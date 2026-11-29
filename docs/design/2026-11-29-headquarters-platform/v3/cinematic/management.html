@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8"><title>HQ, management</title><style>
+@font-face{font-family:Fraunces;src:url(file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/fraunces-latin-600-normal.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Geist;src:url(file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/geist-latin.woff2) format("woff2");font-weight:100 900}
+:root{
+  --ink:#0b120f; --ink2:#121a16;
+  --text:#f3eee5; --muted:rgba(243,238,229,.64); --faint:rgba(243,238,229,.40); --ghost:rgba(243,238,229,.12);
+  --sun:#f5a524; --sunsoft:rgba(245,165,36,.16);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:var(--ink);color:var(--text);font-family:Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","tnum" 0}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
+.av{display:inline-block;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.av.init{display:inline-flex;align-items:center;justify-content:center;color:rgba(243,238,229,.86);font-weight:560;letter-spacing:.01em}
+/* top bar */
+.bar{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-items:center;padding:0 40px;z-index:20}
+.brand{display:flex;align-items:center;gap:11px;font-size:17px}
+.brand img{width:30px;height:30px;image-rendering:pixelated}
+.places{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:34px;font-size:15px;color:var(--muted)}
+.places span{position:relative;padding:6px 0}
+.places .on{color:var(--text)}
+.places .on:after{content:"";position:absolute;left:50%;bottom:-3px;width:18px;height:2px;margin-left:-9px;border-radius:2px;background:var(--sun)}
+.me{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
+.me b{color:var(--text);font-weight:500}
+.sample{position:absolute;font-size:12px;color:var(--faint);letter-spacing:.01em}
+
+.light{position:absolute;inset:0;overflow:hidden}
+.light img{position:absolute;left:-60px;top:-160px;width:1560px;filter:blur(46px) brightness(.55) saturate(1.1);opacity:.95;-webkit-mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,.55) 38%,transparent 66%)}
+.light:after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 46% 0%,rgba(245,165,36,.10),transparent 70%),linear-gradient(180deg,rgba(11,18,15,.2),rgba(11,18,15,.0) 30%)}
+.side{position:absolute;left:40px;top:132px;width:150px;display:flex;flex-direction:column;gap:4px}
+.side a{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--muted);padding:9px 0 9px 14px;position:relative;text-decoration:none}
+.side a.on{color:var(--text)}
+.side a.on:before{content:"";position:absolute;left:0;top:50%;width:2px;height:16px;margin-top:-8px;border-radius:2px;background:var(--sun)}
+.side a em{font-style:normal;font-size:12.5px;color:var(--faint)}
+.side a em.sun{color:var(--sun);font-weight:560}
+.down{position:absolute;left:54px;bottom:62px;font-size:13.5px;color:var(--muted);display:flex;align-items:center;gap:9px}
+.down i{width:7px;height:7px;border-left:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg) translateY(-2px)}
+.head-t{position:absolute;left:236px;top:104px}
+.head-t h1{font-size:36px;line-height:1.05}
+.head-t p{font-size:14.5px;color:var(--muted);margin-top:9px}
+.wires{position:absolute;left:0;top:0;pointer-events:none}
+.node.top{position:absolute;transform:translateX(-26px);display:flex;align-items:center;gap:14px}
+.node b{display:block;font-size:15.5px;font-weight:560}
+.node small{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+.head{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center}
+.head b{font-size:13.5px;font-weight:560;margin-top:10px;white-space:nowrap}
+.head small{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.3;padding:0 4px}
+.head.sel .av{box-shadow:0 0 0 2px var(--ink),0 0 0 3.5px var(--sun),0 0 28px 4px rgba(245,165,36,.35)}
+.head.away .av,.mate.away .av{opacity:.42;filter:grayscale(.5)}
+.head.away b,.mate.away span{color:var(--faint)}
+.mate{position:absolute;display:flex;flex-direction:column;align-items:center}
+.mate .av{box-shadow:0 0 0 3px var(--ink)}
+.mate span{font-size:12px;color:rgba(243,238,229,.82);margin-top:6px;white-space:nowrap;background:var(--ink);padding:0 4px}
+.mate em{font-style:normal;font-size:11px;color:var(--faint);background:var(--ink);padding:0 4px}
+.mate.paused .av{opacity:.55}
+/* person */
+.person{position:absolute;right:28px;top:96px;bottom:28px;width:372px;border-radius:24px;background:rgba(243,238,229,.035);padding:12px;display:flex;flex-direction:column}
+.shot{height:190px;border-radius:16px;background:url(file:///workspace/LIfeFlow/public/hq/office/marketing-working.webp) 62% 40%/auto 160% no-repeat;position:relative}
+.shot:after{content:"";position:absolute;inset:0;border-radius:16px;background:linear-gradient(180deg,rgba(0,0,0,0) 50%,rgba(11,18,15,.55))}
+.shot span{position:absolute;left:14px;bottom:12px;z-index:1;font-size:12.5px;color:var(--text);display:flex;align-items:center;gap:7px}
+.shot span i{width:6px;height:6px;border-radius:50%;background:#9fd3a8;box-shadow:0 0 10px 2px rgba(159,211,168,.5)}
+.pbody{padding:20px 12px 6px;display:flex;flex-direction:column;flex:1}
+.pbody h2{font-size:31px;line-height:1.05}
+.role{font-size:14.5px;color:var(--muted);margin-top:7px}
+.quote{font-family:Fraunces,serif;font-weight:600;font-size:16px;line-height:1.45;color:rgba(243,238,229,.86);margin-top:16px;padding-left:14px;box-shadow:inset 2px 0 0 var(--ghost)}
+.quote small{display:block;font-family:Geist,sans-serif;font-weight:400;font-size:12px;color:var(--faint);margin-top:6px}
+.facts{margin-top:10px;display:flex;flex-direction:column}
+.f{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-size:14px}
+.f>span:first-child{color:var(--muted);font-size:13px}
+.f .v{display:flex;align-items:center;gap:8px}
+.bud{width:100%;height:3px;border-radius:3px;background:rgba(243,238,229,.12);margin:-2px 0 6px}
+.bud i{display:block;height:100%;width:55%;border-radius:3px;background:rgba(243,238,229,.82)}
+.doing{display:flex;gap:14px;align-items:center;margin-top:14px;padding:10px;border-radius:14px;background:rgba(243,238,229,.045)}
+.dp{width:38px;height:62px;border-radius:7px;background:url(file:///workspace/LIfeFlow/public/hq/office/researcher-working.webp) 66% 35%/auto 120% no-repeat;flex:none}
+.doing small{display:block;font-size:12px;color:var(--faint)}
+.doing b{display:block;font-family:Fraunces,serif;font-weight:600;font-size:17px;margin-top:3px}
+.doing span{display:block;font-size:13px;color:var(--sun);margin-top:3px}
+.doing u{text-decoration:none;color:var(--text);font-weight:520}
+.pacts{display:flex;gap:8px;margin-top:auto}
+.pacts button{font:inherit;border:0;height:42px;border-radius:11px;font-size:14.5px;font-weight:540;padding:0 18px}
+.talk{flex:1;background:var(--text);color:#131a16}
+.pause{background:rgba(243,238,229,.09);color:var(--text)}
+</style></head><body><div class="light"><img src="file:///workspace/LIfeFlow/public/hq/office/lounge.webp" alt=""></div>
+    <header class="bar">
+    <div class="brand"><img src="file:///workspace/LIfeFlow/public/brand/lifeflow-mark-transparent-512.png" alt=""><span class="serif">LifeFlow HQ</span></div>
+    <nav class="places"><span class="">Building</span><span class="on">Management</span></nav>
+    <div class="me"><span>Sunday, 11:42 PM</span><span class="av " style="width:34px;height:34px;background:url(file:///workspace/LIfeFlow/public/hq/office/penthouse.webp) -69.5px -23.7px/174.9px 116.6px no-repeat"></span></div>
+  </header>
+    <nav class="side">
+      <a class="on">People <em>28</em></a>
+      <a>Approvals <em class="sun">1</em></a>
+      <a>Work <em>3</em></a>
+      <a>Training <em>#14</em></a>
+      <a>Videos <em>12</em></a>
+    </nav>
+    <div class="down"><i></i>Back to the meeting room</div>
+    <div class="head-t"><h1 class="serif">The company</h1><p>You, Maya and eight heads with their teams. Dimmed people are asleep.</p></div>
+    <svg class="wires" width="1440" height="900" viewBox="0 0 1440 900"><path d="M632 256 V284" stroke="rgba(245,165,36,.75)" stroke-width="1.5" fill="none"/><path d="M632 346 V376" stroke="rgba(245,165,36,.75)" stroke-width="1.5" fill="none"/><path d="M275 376 H989" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M632 376 H785" stroke="rgba(245,165,36,.75)" stroke-width="1.5" fill="none"/><path d="M275 376 V402" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M275 506 V558" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M377 376 V402" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M377 506 V624" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M479 376 V402" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M479 506 V756" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M581 376 V402" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M581 506 V690" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M683 376 V402" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M683 506 V690" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M785 376 V402" stroke="rgba(245,165,36,.75)" stroke-width="1.5" fill="none"/><path d="M785 506 V756" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M887 376 V402" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M887 506 V558" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/><path d="M989 376 V402" stroke="rgba(243,238,229,.16)" stroke-width="1" fill="none"/></svg><div class="node top" style="left:632px;top:200px"><span class="av " style="width:52px;height:52px;background:url(file:///workspace/LIfeFlow/public/hq/office/penthouse.webp) -106.2px -36.2px/267.4px 178.3px no-repeat"></span><div><b>Ali</b><small>CEO · you</small></div></div><div class="node top" style="left:632px;top:288px"><span class="av init " style="width:52px;height:52px;background:#33404c;font-size:19px">ML</span><div><b>Maya Lin</b><small>COO · runs the floor</small></div></div><div class="head  " style="left:224px;top:404px;width:102px"><span class="av " style="width:56px;height:56px;background:url(file:///workspace/LIfeFlow/public/hq/office/assistant-working.webp) -162.4px -28.0px/298.7px 199.1px no-repeat"></span><b>Victor Hale</b><small>CFO</small></div><div class="mate  " style="left:224px;top:546px;width:102px"><span class="av init " style="width:32px;height:32px;background:#33404c;font-size:12px">RK</span><span>Ruth Kim</span></div><div class="head  " style="left:326px;top:404px;width:102px"><span class="av init " style="width:56px;height:56px;background:#463440;font-size:20px">OP</span><b>Owen Park</b><small>Chief Product Officer</small></div><div class="mate  " style="left:326px;top:546px;width:102px"><span class="av " style="width:32px;height:32px;background:url(file:///workspace/LIfeFlow/public/hq/office/designer-working.webp) -164.4px -65.7px/292.6px 195.0px no-repeat"></span><span>Nina Brooks</span></div><div class="mate  " style="left:326px;top:612px;width:102px"><span class="av init " style="width:32px;height:32px;background:#3d4230;font-size:12px">ER</span><span>Ethan Ross</span></div><div class="head  " style="left:428px;top:404px;width:102px"><span class="av init " style="width:56px;height:56px;background:#3d4230;font-size:20px">PS</span><b>Priya Shah</b><small>CTO</small></div><div class="mate  " style="left:428px;top:546px;width:102px"><span class="av " style="width:32px;height:32px;background:url(file:///workspace/LIfeFlow/public/hq/office/developer-working.webp) -140.7px -62.1px/260.3px 173.6px no-repeat"></span><span>Sam Ortiz</span></div><div class="mate  " style="left:428px;top:612px;width:102px"><span class="av init " style="width:32px;height:32px;background:#33404c;font-size:12px">LC</span><span>Leo Chen</span></div><div class="mate  " style="left:428px;top:678px;width:102px"><span class="av init " style="width:32px;height:32px;background:#433629;font-size:12px">AK</span><span>Ava Kim</span></div><div class="mate  " style="left:428px;top:744px;width:102px"><span class="av init " style="width:32px;height:32px;background:#3d4230;font-size:12px">BC</span><span>Ben Carter</span></div><div class="head away " style="left:530px;top:404px;width:102px"><span class="av init " style="width:56px;height:56px;background:#2f4038;font-size:20px">GM</span><b>Grace Moreno</b><small>Quality and Security</small></div><div class="mate away " style="left:530px;top:546px;width:102px"><span class="av init " style="width:32px;height:32px;background:#2c3d45;font-size:12px">TN</span><span>Tara Nguyen</span></div><div class="mate away " style="left:530px;top:612px;width:102px"><span class="av " style="width:32px;height:32px;background:url(file:///workspace/LIfeFlow/public/hq/office/qa-working.webp) -185.8px -70.6px/292.6px 195.0px no-repeat"></span><span>Daniel Ross</span></div><div class="mate away " style="left:530px;top:678px;width:102px"><span class="av init " style="width:32px;height:32px;background:#2f4038;font-size:12px">HW</span><span>Hannah Wolfe</span></div><div class="head  " style="left:632px;top:404px;width:102px"><span class="av init " style="width:56px;height:56px;background:#3d4230;font-size:20px">KM</span><b>Kenji Mori</b><small>Chief AI Officer</small></div><div class="mate  " style="left:632px;top:546px;width:102px"><span class="av init " style="width:32px;height:32px;background:#433629;font-size:12px">SA</span><span>Sofia Alvarez</span></div><div class="mate  " style="left:632px;top:612px;width:102px"><span class="av init " style="width:32px;height:32px;background:#463440;font-size:12px">EL</span><span>Ezra Lane</span></div><div class="mate  " style="left:632px;top:678px;width:102px"><span class="av " style="width:32px;height:32px;background:url(file:///workspace/LIfeFlow/public/hq/office/ailab-working.webp) -128.0px -46.2px/219.4px 146.3px no-repeat"></span><span>Mina Patel</span></div><div class="head  sel" style="left:734px;top:404px;width:102px"><span class="av " style="width:56px;height:56px;background:url(file:///workspace/LIfeFlow/public/hq/office/marketing-working.webp) -336.0px -118.7px/537.6px 358.4px no-repeat"></span><b>Chloe Dubois</b><small>CMO</small></div><div class="mate  " style="left:734px;top:546px;width:102px"><span class="av init " style="width:32px;height:32px;background:#2c3d45;font-size:12px">MH</span><span>Marcus Hill</span></div><div class="mate  " style="left:734px;top:612px;width:102px"><span class="av init " style="width:32px;height:32px;background:#463440;font-size:12px">ZA</span><span>Zoe Adams</span></div><div class="mate  " style="left:734px;top:678px;width:102px"><span class="av init " style="width:32px;height:32px;background:#2c3d45;font-size:12px">JM</span><span>Jade Morgan</span></div><div class="mate  paused" style="left:734px;top:744px;width:102px"><span class="av init " style="width:32px;height:32px;background:#2c3d45;font-size:12px">LF</span><span>Liam Foster</span><em>Paused</em></div><div class="head  " style="left:836px;top:404px;width:102px"><span class="av " style="width:56px;height:56px;background:url(file:///workspace/LIfeFlow/public/hq/office/support-working.webp) -336.8px -106.4px/512.0px 341.3px no-repeat"></span><b>Rosa Delgado</b><small>Customer Feedback</small></div><div class="mate  " style="left:836px;top:546px;width:102px"><span class="av init " style="width:32px;height:32px;background:#3d4230;font-size:12px">NP</span><span>Noah Price</span></div><div class="head away " style="left:938px;top:404px;width:102px"><span class="av init " style="width:56px;height:56px;background:#2c3d45;font-size:20px">AB</span><b>Aaron Blake</b><small>Head of Research</small></div>
+    <section class="person">
+      <div class="shot"><span><i></i>In her room · working</span></div>
+      <div class="pbody">
+        <h2 class="serif">Chloe Dubois</h2>
+        <div class="role">Chief Marketing Officer</div>
+        <div class="quote">“Study with me” is rendered. Posting waits for your yes.<small>In the meeting room, 11:38 PM</small></div>
+        <div class="facts">
+          <div class="f"><span>Reports to</span><span class="v"><span class="av init " style="width:22px;height:22px;background:#33404c;font-size:8px">ML</span>Maya Lin, COO</span></div>
+          <div class="f"><span>Team</span><span class="v">Marcus, Zoe, Jade, Liam</span></div>
+          <div class="f"><span>Shift</span><span class="v">On until 2 AM</span></div>
+          <div class="f"><span>Budget used</span><span class="v">11 of 20 credits</span></div>
+          <div class="bud"><i></i></div>
+        </div>
+        <div class="doing"><div class="dp"></div><div><small>Working on</small><b>Study with me</b><span>Waits for your yes · <u>Review</u></span></div></div>
+        <div class="pacts"><button class="talk">Talk to Chloe</button><button class="pause">Pause</button></div>
+      </div>
+    </section>
+    <div class="sample" style="left:54px;bottom:28px">Sample data</div></body></html>

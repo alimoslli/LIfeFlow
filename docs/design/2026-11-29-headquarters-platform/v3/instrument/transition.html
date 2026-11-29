@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Headquarters</title><style>
+@font-face{font-family:Fraunces;src:url('file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/fraunces-latin-600-normal.woff2') format('woff2');font-weight:600}
+@font-face{font-family:Geist;src:url('file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/geist-latin.woff2') format('woff2');font-weight:100 900}
+:root{
+  --paper:#f3efe6; --sheet:#fffdf8; --ink:#191c19; --ink2:#454a44; --muted:#878a81; --faint:#b9b9ae;
+  --rule:rgba(25,28,25,.08); --night:#0d1311; --sun:#f5a524; --sunInk:#9a5b00;
+  --moss:#dfe6d6; --mossInk:#3e5639; --walnut:#ecdfcd; --walnutInk:#6d4b2a; --dusk:#dbe1ea; --duskInk:#344863;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font-family:Geist,system-ui,sans-serif;font-size:14px;line-height:1.45;
+  -webkit-font-smoothing:antialiased;font-feature-settings:"ss01","tnum" 0}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
+.num{font-variant-numeric:tabular-nums}
+.av{border-radius:50%;flex:none;background-color:#ddd}
+.mono{display:grid;place-items:center;font-family:Fraunces,serif;font-weight:600;border-radius:50%;flex:none}
+.t-moss{background:var(--moss);color:var(--mossInk)} .t-walnut{background:var(--walnut);color:var(--walnutInk)} .t-dusk{background:var(--dusk);color:var(--duskInk)}
+
+body{background:#0b0f0d}
+.out{position:absolute;inset:0;background:url('file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/v3/instrument/_push.png') 0 0/1440px 900px no-repeat;filter:blur(7px);transform:scale(1.03)}
+.veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,15,13,.86),rgba(11,15,13,.6) 420px,rgba(11,15,13,.55))}
+.door{position:absolute;left:420px;top:36px;width:880px;height:1018.9473684210526px;border-radius:440px 440px 0 0;overflow:hidden;
+  box-shadow:0 0 0 1.5px rgba(245,196,110,.8),0 0 0 16px rgba(11,15,13,.25),0 0 140px 20px rgba(245,165,36,.28)}
+.door .lounge{position:absolute;inset:-20px;background:url('file:///workspace/LIfeFlow/public/hq/office/lounge.webp') 50% 30%/cover;}
+.door .lounge:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,15,13,.1),rgba(11,15,13,.55) 70%)}
+.page{position:absolute;left:36.799999999999955px;top:282px;width:806.4000000000001px;height:504.00000000000006px;border-radius:12px;overflow:hidden;
+  background:url('file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/v3/instrument/management.png') 0 0/806.4000000000001px 504.00000000000006px;box-shadow:0 40px 90px -20px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.06)}
+.cap{position:absolute;left:56px;bottom:56px;color:rgba(244,239,229,.75);font-size:13.5px;line-height:1.55;width:300px}
+.cap b{display:block;font-family:Fraunces,serif;font-weight:600;font-size:24px;color:#f4efe5;margin-bottom:8px;letter-spacing:-.01em}
+.cap span{display:block;margin-top:14px;font-size:12.5px;color:rgba(244,239,229,.5)}
+.top{position:absolute;left:56px;top:24px;font-size:13px;color:rgba(244,239,229,.55)}
+</style></head><body>
+<div class="out"></div><div class="veil"></div>
+<div class="door"><div class="lounge"></div><div class="page"></div></div>
+<div class="cap"><b>Walking in</b>Tap Management in the building. The view pushes through the lit arch, the room behind it opens, and the company tree settles into place. Back plays it in reverse.<span class="num">Frame at 0.33 of 0.6 s</span></div>
+</body></html>

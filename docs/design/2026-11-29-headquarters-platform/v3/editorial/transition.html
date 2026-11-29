@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HQ transition</title><style>
+@font-face{font-family:Fraunces;src:url(file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/fraunces-latin-600-normal.woff2) format('woff2');font-weight:600}
+@font-face{font-family:Geist;src:url(file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/geist-latin.woff2) format('woff2');font-weight:100 900}
+:root{
+  --bg:#12130f;          /* warm ink, a green-black taken from the art's shadows */
+  --raise:#1a1b16;       /* the one raised surface */
+  --text:#eee7d9;        /* paper */
+  --muted:#a59d8e;
+  --faint:#6f695e;
+  --line:rgba(238,231,217,.09);
+  --gold:#f2a93b;        /* the one accent: only for what needs you */
+  --gold-ink:#1b1408;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:Geist,system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","tnum" 0}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+img{display:block}
+.photo{background-repeat:no-repeat;border-radius:3px;position:relative;overflow:hidden}
+.photo::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px rgba(255,240,215,.06);border-radius:inherit;pointer-events:none}
+
+/* top bar */
+.top{position:absolute;left:56px;right:56px;top:0;height:76px;display:flex;align-items:center}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:30px;height:30px;image-rendering:pixelated}
+.brand span{font-size:19px}
+.nav{display:flex;gap:30px;margin-left:64px;font-size:15px}
+.nav a{color:var(--muted);text-decoration:none;position:relative;padding:4px 0}
+.nav a.on{color:var(--text)}
+.nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;background:var(--text);border-radius:2px}
+.when{margin-left:auto;display:flex;gap:22px;font-size:13px;color:var(--muted)}
+.when .sample{color:var(--faint)}
+
+.bar{height:2px;background:var(--line);margin-top:14px;border-radius:2px}
+.bar i{display:block;height:2px;background:var(--text);border-radius:2px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;font:500 14px Geist;border:0;cursor:pointer;white-space:nowrap}
+.btn.gold{background:var(--gold);color:var(--gold-ink);font-weight:600}
+.btn.paper{background:var(--text);color:#16140f;font-weight:600}
+.btn.quiet{background:transparent;color:var(--text);padding:0 6px}
+.btn.quiet.dim{color:var(--muted)}
+.play{width:0;height:0;border-left:8px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent}
+
+  .scene{position:absolute;inset:0;overflow:hidden}
+  .lounge{position:absolute;left:-963px;top:-344px;width:3264px;height:2176px;background:url(file:///workspace/LIfeFlow/public/hq/office/lounge.webp) 0 0/100% 100%;filter:blur(2.5px) brightness(.62) saturate(.9)}
+  .vig{position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 50% 55%,transparent 40%,rgba(10,10,8,.75) 100%)}
+  .arch{position:absolute;left:505.8px;top:132px;width:428.4px;height:772px;border-radius:214.2px 214.2px 0 0;overflow:hidden;box-shadow:0 0 0 2px rgba(242,232,210,.75),0 30px 90px rgba(0,0,0,.6)}
+  .arch img{position:absolute;width:1007.9999999999999px;height:576.8px;left:-13.199999999999996px;top:96px}
+  .arch .inside{position:absolute;inset:0;background:var(--bg)}
+  .edge{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 36px 10px rgba(8,8,6,.85)}
+  .light{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,236,200,.10),transparent 30%)}
+  .fade-top{position:absolute;left:0;right:0;top:0;height:150px;background:linear-gradient(180deg,var(--bg) 30%,rgba(18,19,15,0))}
+  .crumb{position:absolute;left:56px;bottom:40px;max-width:420px}
+  .crumb .k{font-size:13px;color:var(--muted)}
+  .crumb h2{font-size:30px;line-height:1.15;margin-top:6px}
+  .note{position:absolute;right:56px;bottom:40px;width:330px;font-size:13px;color:var(--faint);line-height:1.55;text-align:right}
+  .nav a.mid{color:var(--text);opacity:.6}
+  </style></head><body><div class="scene"><div class="lounge"></div><div class="vig"></div>
+    <div class="arch"><div class="inside"></div><img src="file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/v3/editorial/_management-inner.png" alt=""><div class="light"></div><div class="edge"></div></div></div>
+    <div class="fade-top"></div>
+    <header class="top">
+    <div class="brand"><img src="file:///workspace/LIfeFlow/public/brand/lifeflow-mark-transparent-512.png" alt=""><span class="serif">Headquarters</span></div>
+    <nav class="nav"><a class="">Building</a><a class="mid">Management</a></nav>
+    <div class="when"><span>Sunday 29 November, 9:41 PM</span><span class="sample">Sample data</span></div>
+  </header>
+    <div class="crumb"><div class="k">Leaving the meeting room</div><h2 class="serif">Through the door to Management</h2></div>
+    <div class="note">In between, 300 of 600 ms. The camera walks into the room&rsquo;s arched door; the company is already waiting on the other side. Back returns through the same door.</div></body></html>

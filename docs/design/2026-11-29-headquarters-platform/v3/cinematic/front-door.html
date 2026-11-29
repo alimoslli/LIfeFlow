@@ -1,0 +1,160 @@
+<!doctype html><html><head><meta charset="utf-8"><title>HQ, front door</title><style>
+@font-face{font-family:Fraunces;src:url(file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/fraunces-latin-600-normal.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Geist;src:url(file:///workspace/LIfeFlow/docs/design/2026-11-29-headquarters-platform/fonts/geist-latin.woff2) format("woff2");font-weight:100 900}
+:root{
+  --ink:#0b120f; --ink2:#121a16;
+  --text:#f3eee5; --muted:rgba(243,238,229,.64); --faint:rgba(243,238,229,.40); --ghost:rgba(243,238,229,.12);
+  --sun:#f5a524; --sunsoft:rgba(245,165,36,.16);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:var(--ink);color:var(--text);font-family:Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","tnum" 0}
+.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
+.av{display:inline-block;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.av.init{display:inline-flex;align-items:center;justify-content:center;color:rgba(243,238,229,.86);font-weight:560;letter-spacing:.01em}
+/* top bar */
+.bar{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-items:center;padding:0 40px;z-index:20}
+.brand{display:flex;align-items:center;gap:11px;font-size:17px}
+.brand img{width:30px;height:30px;image-rendering:pixelated}
+.places{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:34px;font-size:15px;color:var(--muted)}
+.places span{position:relative;padding:6px 0}
+.places .on{color:var(--text)}
+.places .on:after{content:"";position:absolute;left:50%;bottom:-3px;width:18px;height:2px;margin-left:-9px;border-radius:2px;background:var(--sun)}
+.me{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
+.me b{color:var(--text);font-weight:500}
+.sample{position:absolute;font-size:12px;color:var(--faint);letter-spacing:.01em}
+
+.scene{position:absolute;inset:0;overflow:hidden}
+.scene img{position:absolute;left:-20px;top:-40px;width:1480px;height:987px;object-fit:cover;filter:brightness(.78) saturate(.95) contrast(1.04)}
+.grade{position:absolute;inset:0;background:
+  radial-gradient(120% 90% at 52% 60%,transparent 30%,rgba(5,9,7,.70) 100%),
+  linear-gradient(0deg,rgba(5,9,7,.86) 0,rgba(5,9,7,0) 34%),
+  linear-gradient(180deg,rgba(5,9,7,.70) 0,rgba(5,9,7,0) 18%),
+  linear-gradient(270deg,rgba(5,9,7,.88) 0,rgba(5,9,7,.55) 20%,rgba(5,9,7,0) 34%)}
+.smoke{position:absolute;top:0;bottom:0;left:392px;width:656px;backdrop-filter:blur(26px) brightness(.42) saturate(.9);-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 13%,#000 87%,transparent 100%)}
+.room{position:absolute;left:444px;top:96px;width:556px;bottom:28px;display:flex;flex-direction:column}
+.kicker{font-size:13.5px;color:var(--muted)}
+.kicker .dot{margin:0 4px;color:var(--faint)}
+.hello{font-size:42px;line-height:1.05;margin-top:12px}
+.sub{font-size:16px;color:var(--muted);margin-top:10px}
+.log{margin-top:26px;display:flex;flex-direction:column;gap:15px;flex:1}
+.when{font-size:12px;color:var(--faint);padding-left:132px}
+.m{display:grid;grid-template-columns:116px 1fr;column-gap:16px;align-items:baseline}
+.who{font-size:13px;color:var(--muted);text-align:right;line-height:1.5}
+.say{font-size:16.5px;line-height:1.5;color:var(--text)}
+.m.you .who{color:var(--text)}
+.m.you .say{color:rgba(243,238,229,.80)}
+.askrow{margin-top:2px}
+.ask{display:flex;gap:22px;padding:16px;border-radius:18px;background:rgba(14,20,17,.66);box-shadow:0 30px 70px -20px rgba(0,0,0,.7),0 0 0 1px rgba(245,165,36,.14),0 0 90px -10px rgba(245,165,36,.18)}
+.poster{position:relative;width:112px;height:199px;border-radius:11px;flex:none;background:url(file:///workspace/LIfeFlow/public/hq/office/researcher-working.webp) 66% 35%/auto 120% no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.poster:after{content:"";position:absolute;inset:0;border-radius:11px;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.55))}
+.play{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(10,14,12,.55);backdrop-filter:blur(6px);z-index:1}
+.play:after{content:"";position:absolute;left:16px;top:12px;border-left:12px solid var(--text);border-top:8px solid transparent;border-bottom:8px solid transparent}
+.len{position:absolute;right:8px;bottom:7px;font-size:11.5px;color:var(--text);z-index:1;font-variant-numeric:tabular-nums}
+.askbody{display:flex;flex-direction:column;padding-top:2px}
+.needs{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sun);font-weight:500}
+.needs i{width:7px;height:7px;border-radius:50%;background:var(--sun);box-shadow:0 0 12px 2px rgba(245,165,36,.6)}
+.ask h2{font-size:27px;margin-top:8px;line-height:1.1}
+.meta{font-size:13.5px;color:var(--muted);margin-top:6px}
+.why{font-size:14px;color:rgba(243,238,229,.78);margin-top:12px;line-height:1.45;max-width:340px}
+.acts{display:flex;gap:8px;margin-top:auto;align-items:center}
+button{font:inherit;border:0;cursor:pointer;white-space:nowrap;height:38px;padding:0 15px;border-radius:10px;font-size:14px;font-weight:520}
+.yes{background:var(--sun);color:#1a1206}
+.soft{background:rgba(243,238,229,.09);color:var(--text)}
+.ghost{background:none;color:var(--muted);padding:0 8px;display:flex;align-items:center;gap:8px}
+.tri{width:0;height:0;border-left:8px solid var(--muted);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.reply{margin-top:18px;height:50px;border-radius:14px;background:rgba(243,238,229,.065);display:flex;align-items:center;padding:0 8px 0 16px;gap:14px;font-size:14.5px}
+.to{color:var(--text);display:flex;align-items:center;gap:7px;padding-right:14px;box-shadow:1px 0 0 var(--ghost)}
+.to em{width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg) translateY(-2px)}
+.ph{color:var(--faint);flex:1}
+.send{height:34px;padding:0 14px;border-radius:9px;background:rgba(243,238,229,.10);display:flex;align-items:center;color:var(--muted)}
+/* left: the stairs and the seats */
+.way{position:absolute;left:150px;top:236px;display:flex;align-items:flex-start;gap:14px}
+.pin{position:relative;width:22px;height:22px;margin-top:3px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(243,238,229,.85),0 0 0 9px rgba(243,238,229,.10)}
+.pin:after{content:"";position:absolute;left:7px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--text)}
+.way .t{font-size:21px;line-height:1.1;text-shadow:0 2px 18px rgba(0,0,0,.8)}
+.way small{display:block;font-size:13px;color:var(--muted);margin-top:5px;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+.way .key{display:inline-flex;margin-top:10px;font-size:12px;color:var(--text);background:rgba(10,14,12,.6);backdrop-filter:blur(6px);padding:5px 9px;border-radius:7px;gap:6px;align-items:center}
+.way .key b{font-weight:500;color:var(--muted)}
+.seats{position:absolute;left:48px;bottom:36px;width:292px}
+.seats h3{font-size:19px;margin-bottom:12px}
+.seat{display:flex;justify-content:space-between;font-size:14px;line-height:1;padding:6.5px 0;color:var(--text)}
+.seat span:last-child{color:var(--muted);font-size:13px}
+.seat.away{color:var(--faint)}
+.seat.away span:last-child{color:var(--faint)}
+.seat.typing span:last-child{color:var(--text)}
+.hint{font-size:12.5px;color:var(--faint);margin-top:12px}
+/* right: also tonight */
+.also{position:absolute;right:44px;top:120px;width:272px}
+.also h3{font-size:19px}
+.grp{margin-top:26px}
+.lbl{font-size:12.5px;color:var(--faint);margin-bottom:10px}
+.w{display:flex;flex-direction:column;margin-bottom:11px}
+.w span{font-size:14.5px}
+.w small{font-size:12.5px;color:var(--muted);margin-top:3px}
+.track{height:3px;border-radius:3px;background:rgba(243,238,229,.12);margin-top:2px}
+.track i{display:block;height:100%;border-radius:3px;background:rgba(243,238,229,.82)}
+.vids{display:flex;gap:10px}
+.vids figure{width:84px}
+.vt{width:84px;height:149px;border-radius:9px;background-size:auto 115%;background-repeat:no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.vids figcaption{font-size:12.5px;margin-top:8px;line-height:1.3}
+.vids small{display:block;color:var(--faint);font-size:11.5px;margin-top:2px}
+.vids small.wait{color:var(--sun)}
+</style></head><body><div class="scene"><img src="file:///workspace/LIfeFlow/public/hq/office/lounge.webp" alt=""><div class="grade"></div><div class="smoke"></div></div>
+    <header class="bar">
+    <div class="brand"><img src="file:///workspace/LIfeFlow/public/brand/lifeflow-mark-transparent-512.png" alt=""><span class="serif">LifeFlow HQ</span></div>
+    <nav class="places"><span class="on">Building</span><span class="">Management</span></nav>
+    <div class="me"><span>Sunday, 11:42 PM</span><span class="av " style="width:34px;height:34px;background:url(file:///workspace/LIfeFlow/public/hq/office/penthouse.webp) -69.5px -23.7px/174.9px 116.6px no-repeat"></span></div>
+  </header>
+    <div class="way"><span class="pin"></span><div><div class="serif t">Upstairs</div><small>Management · the whole company</small><span class="key">Walk up <b>M</b></span></div></div>
+    <aside class="seats">
+    <h3 class="serif">In the room</h3>
+    <div class="seat"><span>You, CEO</span><span></span></div><div class="seat"><span>COO</span><span></span></div><div class="seat"><span>CFO</span><span></span></div><div class="seat"><span>Chief Product Officer</span><span></span></div><div class="seat"><span>CTO</span><span></span></div><div class="seat away"><span>Quality and Security Manager</span><span>asleep till 8</span></div><div class="seat"><span>Chief AI Officer</span><span></span></div><div class="seat typing"><span>CMO</span><span>typing</span></div><div class="seat"><span>Customer Feedback Manager</span><span></span></div><div class="seat away"><span>Head of Research</span><span>asleep till 9</span></div>
+    <p class="hint">Everyone else is here. Tap a title for a private 1:1.</p>
+  </aside>
+    
+  <section class="room">
+    <div class="kicker">The meeting room <span class="dot">·</span> since 10:04 PM</div>
+    <h1 class="serif hello">Good evening, Ali.</h1>
+    <p class="sub">Seven of nine are here. One thing needs you.</p>
+    <div class="log">
+      <div class="when">11:31 PM</div>
+      <div class="m"><div class="who">COO</div><div class="say">Nothing ships today. One video waits for your yes.</div></div><div class="m"><div class="who">CTO</div><div class="say">The sync retry fix is in review. Sam is reading it now.</div></div><div class="m"><div class="who">CFO</div><div class="say">Training spend is 18 of 60 credits this month.</div></div><div class="m"><div class="who">Chief AI Officer</div><div class="say">Training run #14 is at 4,180 of 10,000 steps. It should finish around 6 AM.</div></div><div class="m you"><div class="who">You</div><div class="say">Good. Let it run overnight.</div></div>
+      <div class="m"><div class="who">CMO</div><div class="say">“Study with me” is rendered. Posting waits for your yes.</div></div>
+      <div class="askrow">
+        <div class="ask">
+          <div class="poster"><span class="play"></span><span class="len">0:42</span></div>
+          <div class="askbody">
+            <div class="needs"><i></i>Needs you</div>
+            <h2 class="serif">Study with me</h2>
+            <p class="meta">TikTok and Reels · posts Monday at 7:30 PM</p>
+            <p class="why">Cut from Tuesday’s library shoot. Captions checked by Quality.</p>
+            <div class="acts"><button class="yes">Yes, post it</button><button class="soft">Send changes</button><button class="ghost"><span class="tri"></span>Watch</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply"><span class="to">To the room <em></em></span><span class="ph">Reply, or ask anyone…</span><span class="send">Send</span></div>
+  </section>
+    <aside class="also">
+    <h3 class="serif">Also tonight</h3>
+    <div class="grp">
+      <div class="lbl">Work in progress</div>
+      <div class="w"><span>Sync retry fix</span><small>In review · CTO</small></div>
+      <div class="w"><span>Student price page</span><small>Drafting · CFO</small></div>
+      <div class="w"><span>Answer grader v2</span><small>Testing · Chief AI Officer</small></div>
+    </div>
+    <div class="grp">
+      <div class="lbl">Training</div>
+      <div class="w"><span>Run #14</span><small>4,180 of 10,000 steps · about 6 hours left</small></div>
+      <div class="track"><i style="width:41.8%"></i></div>
+    </div>
+    <div class="grp">
+      <div class="lbl">Latest videos</div>
+      <div class="vids">
+        <figure><div class="vt" style="background-image:url(file:///workspace/LIfeFlow/public/hq/office/researcher-working.webp);background-position:66% 30%"></div><figcaption>Study with me<small class="wait">Waits for you</small></figcaption></figure>
+        <figure><div class="vt" style="background-image:url(file:///workspace/LIfeFlow/public/hq/office/support-working.webp);background-position:72% 30%"></div><figcaption>Night shift<small>Posted Fri</small></figcaption></figure>
+        <figure><div class="vt" style="background-image:url(file:///workspace/LIfeFlow/public/hq/office/designer-working.webp);background-position:62% 35%"></div><figcaption>Bill day<small>Posted Wed</small></figcaption></figure>
+      </div>
+    </div>
+  </aside>
+    <div class="sample" style="right:44px;bottom:24px">Sample data</div></body></html>
