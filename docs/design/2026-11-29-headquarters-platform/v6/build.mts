@@ -349,8 +349,9 @@ const page = (title: string, body: string, extra = "") =>
 
 // ---------------------------------------------------------------- pieces
 const HS = [8, 14, 20, 12, 24, 18, 10, 16, 22, 26, 14, 9, 18, 24, 12, 20, 8, 15, 22, 11, 17, 6, 13, 19, 10, 7];
+let waveSeed = 0;
 const wave = (n: number, played = 0, scale = 1) =>
-  `<span class="wave">${HS.slice(0, n).map((h, i) => `<i class="${i < played ? "on" : ""}" style="height:${Math.round(h * scale)}px"></i>`).join("")}</span>`;
+  `<span class="wave">${[...HS, ...HS].slice((waveSeed = (waveSeed + 7) % HS.length), waveSeed + n).map((h, i) => `<i class="${i < played ? "on" : ""}" style="height:${Math.round(h * scale)}px"></i>`).join("")}</span>`;
 
 type Msg =
   | { t: string; q?: [string, string]; react?: string }
@@ -376,7 +377,7 @@ const thumbSmall = (w: number, h: number, sk: number) => `<div class="col" style
     <span class="play" style="position:absolute;right:3px;bottom:3px;width:24px;height:24px;background:#13213dcc;color:#fff">${icon("play", 16)}</span>
    </div>Watch</div>`;
 const chatCloud = (q: string) => `<div class="cloud chatcloud"><div class="body"><div class="in">
-  <div class="row" style="gap:12px;align-items:flex-start;margin-bottom:10px"><div style="flex:1;font-size:17px;font-weight:700;line-height:1.3">${q}</div>${thumbSmall(52, 60, 48)}</div>
+  <div class="row" style="gap:12px;align-items:flex-start;margin-bottom:10px"><div style="flex:1;font-size:17px;font-weight:700;line-height:1.3">${q}</div>${thumbSmall(46, 50, 44)}</div>
   <div class="row" style="gap:8px"><span class="btn go">${icon("check", 16)}Yes</span><span class="btn">Send changes</span></div>
 </div></div></div>`;
 const videoCard = `<div class="b" style="padding:6px;width:180px">
@@ -418,9 +419,10 @@ const ROOM = [
   run(P("cto"), [{ t: "Heads up, the chat was down for some people earlier 😬" }, { t: "About 10 minutes. It's fixed." }]),
   mine([{ t: "Wait, who saw it?" }]),
   run(P("cto"), [{ t: "Maybe 6 people. Nobody wrote in.", q: ["You", "Wait, who saw it?"] }, { t: "Oh and the sync fix is done 👍 Sam's checking it now." }]),
-  run(P("ai"), [{ v: "Training's going really well. Should be done around 6 in the morning.", len: "0:18", react: myReact("thumbup") }]),
+  run(P("ai"), [{ v: "Training's going great. Should be done around 6 am.", len: "0:18", react: myReact("thumbup") }]),
   run(P("cmo"), [{ t: "Study with me is ready 🎬" }, { html: chatCloud("Can I post it Monday at 7:30?") }]),
   run(COO, [{ v: "That's it. Nothing else tonight.", len: "0:09" }]),
+  mine([{ t: "Thanks all 🙏" }]),
 ];
 
 // ---------------------------------------------------------------- phone: meeting room
@@ -458,8 +460,8 @@ ${roomHeader(`<span style="width:8px;height:8px;border-radius:50%;background:#f0
 <section class="rec">
  <div class="row" style="gap:10px;justify-content:center">
   <span class="row" style="gap:8px;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums"><span class="live"></span>0:07</span>
-  <span class="row glass" style="height:36px;padding:0 12px 0 6px;border-radius:999px;gap:6px;font-size:14px;font-weight:600;color:var(--tx2)">${badge(P("cmo"), 26, 16)}Replying to CMO</span>
- </div>
+</div>
+ <div class="row glass" style="margin-top:16px;padding:8px 14px 8px 8px;border-radius:18px;gap:10px;border-left:3px solid #f9b45c">${badge(P("cmo"), 32, 16)}<div class="col" style="gap:1px;min-width:0"><b style="font-size:13px;color:#f9b45c">Replying to CMO</b><span style="font-size:15px;color:var(--tx2)">Can I post it Monday at 7:30?</span></div></div>
  <p class="words">Yes, post it Monday. But cut the first two seconds, <span>it starts kind of slow</span></p>
  <div class="livewave">${Array.from({ length: 34 }, (_, i) => `<i style="height:${[10, 18, 30, 22, 40, 26, 14, 34, 46, 30, 18, 24, 38, 50, 28, 16, 36, 44, 22, 12, 30, 40, 26, 18, 10, 22, 34, 16, 8, 12, 6, 8, 5, 4][i]}px;opacity:${i > 27 ? 0.35 : 1}"></i>`).join("")}</div>
  <div class="hold">
@@ -471,7 +473,7 @@ ${roomHeader(`<span style="width:8px;height:8px;border-radius:50%;background:#f0
 </section>`,
     `.rec{position:absolute;left:0;right:0;bottom:0;padding:0 22px 28px;z-index:6}
 .live{width:12px;height:12px;border-radius:50%;background:#f08a78;box-shadow:0 0 0 5px rgb(240 138 120 / .25)}
-.words{font-size:27px;line-height:1.3;font-weight:600;margin:22px 0 18px;text-wrap:pretty;color:#fff}
+.words{font-size:27px;line-height:1.3;font-weight:600;margin:18px 0 14px;text-wrap:pretty;color:#fff}
 .words span{color:rgb(238 243 251 / .55)}
 .words span:after{content:"";display:inline-block;width:3px;height:28px;margin-left:3px;vertical-align:-4px;border-radius:2px;background:var(--sun)}
 .livewave{display:flex;align-items:center;justify-content:center;gap:4px;height:56px}
@@ -515,6 +517,7 @@ ${roomHeader(`<span style="width:8px;height:8px;border-radius:50%;background:#f0
 </div>
 <span class="sample" style="position:absolute;right:14px;top:22px;z-index:6">Sample data</span>
 ${composer}`,
+      `.run .who{display:none}`,
     ),
   };
 }
@@ -534,7 +537,7 @@ const dock = (on: string) =>
     html: page(
       "HQ Home",
       `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#142451 0%,#233c6e ${HZ - 80}px,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 ${HZ + 110}px,#13213f 100%)">
- ${skyDeco(390, 844, HZ, 5, [[10, 66, 380, 316]])}
+ ${skyDeco(390, 844, HZ, 5, [[10, 66, 380, 316], [10, 8, 140, 56]])}
  ${sparkle(40, 326, 16)}${sparkle(190, 334, 12)}
  <div style="position:absolute;left:0;right:0;top:${HZ}px;height:2px;background:rgb(255 255 255 / .55);box-shadow:0 0 14px rgb(255 255 255 / .35)"></div>
  ${sunOnHorizon(268, HZ, 4)}
@@ -592,7 +595,7 @@ const dock = (on: string) =>
   const open = "cto";
   const mini = (team: string[], hue: string) => {
     const show = team.slice(0, 2);
-    return `<span class="mini">${show.map((n) => initials(n, 24, hue, "#1e3150")).join("")}${team.length > 2 ? `<span class="more">+${team.length - 2}</span>` : ""}</span>`;
+    return `<span class="mini">${show.map((n) => initials(n, 26, hue, "rgb(255 255 255 / .2)")).join("")}${team.length > 2 ? `<span class="more">+${team.length - 2}</span>` : ""}</span>`;
   };
   const head = (p: Person) => {
     const top = `<div class="hrow">
@@ -615,12 +618,12 @@ const dock = (on: string) =>
     html: page(
       "HQ Team",
       `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#142451 0%,#1b3160 50%,#22365e 100%)"></div>
-${skyDeco(390, 844, 844, 41, [[0, 60, 390, 760]], 40)}
+${skyDeco(390, 844, 844, 41, [[0, 60, 390, 760], [140, 10, 260, 64]], 40)}
 <div class="row" style="position:absolute;left:18px;top:22px;gap:10px">${icon("team", 32)}<h1 class="serif" style="font-size:32px">Team</h1><span class="sample" style="margin-left:4px">Sample data</span></div>
 <div class="lead" style="position:absolute;right:12px;top:12px">${me(44, "#f7b955", 3)}<div class="col"><b>You</b><span>CEO</span></div></div>
 <svg style="position:absolute;left:0;top:0" width="390" height="844" aria-hidden="true">
- <path d="M341 68 V104 H226" fill="none" stroke="rgb(200 220 255 / .4)" stroke-width="2"/>
- <path d="M44 132 V${146 + 7 * 58 + 27}" fill="none" stroke="rgb(200 220 255 / .4)" stroke-width="2"/>
+ <path d="M341 68 V104 H216" fill="none" stroke="rgb(200 220 255 / .4)" stroke-width="2"/>
+ <path d="M44 132 V150" fill="none" stroke="rgb(200 220 255 / .4)" stroke-width="2"/>
 </svg>
 <div class="lead" style="position:absolute;left:12px;top:76px">${initials(COO.name, 50, COO.hue, "rgb(255 255 255 / .45)")}<div class="col"><b>${COO.name}</b><span>COO</span></div>${badge(COO, 30, 16)}</div>
 <div class="col" style="position:absolute;left:12px;right:12px;top:146px;gap:4px">${HEADS.map(head).join("")}</div>
@@ -629,9 +632,11 @@ ${dock("Team")}`,
 .lead b{font-size:17px;font-weight:650;line-height:1.2}.lead span{font-size:14px;color:var(--tx2)}
 .branch{position:relative;padding-left:52px}
 .branch:before{content:"";position:absolute;left:32px;top:27px;width:20px;height:2px;background:rgb(200 220 255 / .4)}
+.branch:after{content:"";position:absolute;left:31px;top:-4px;bottom:0;width:2px;background:rgb(200 220 255 / .4)}
+.branch:last-child:after{bottom:auto;height:33px}
 .hrow{display:flex;align-items:center;gap:14px;min-height:54px;padding:5px 12px 5px 5px;border-radius:999px;background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
 .hrow b{font-size:16px;font-weight:650;line-height:1.2}.hrow .t{font-size:13.5px;color:var(--tx2);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini{display:flex;align-items:center}.mini .ini{margin-left:-7px}.mini .ini:first-child{margin-left:0}
+.mini{display:flex;align-items:center}.mini .ini{margin-left:3px}.mini .ini:first-child{margin-left:0}
 .mini .more{margin-left:4px;font-size:13px;font-weight:650;color:var(--tx2)}
 .opened{padding:0 0 14px;border-radius:28px;background:rgb(52 76 118 / .82);box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #f7b955}
 .opened .hrow{background:transparent;box-shadow:none}
@@ -712,7 +717,8 @@ for (const [name, f] of Object.entries(files)) {
   await p.evaluate(() => document.fonts.ready);
   await p.waitForLoadState("networkidle");
   words[name] = await p.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length);
-  await p.screenshot({ path: resolve(OUT, name + ".png") });
+  // headless Chromium now and then fails a capture of a blurred page; one retry is enough
+  await p.screenshot({ path: resolve(OUT, name + ".png") }).catch(() => p.waitForTimeout(500).then(() => p.screenshot({ path: resolve(OUT, name + ".png") })));
   await ctx.close();
 }
 await browser.close();
