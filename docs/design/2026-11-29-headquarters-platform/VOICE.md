@@ -15,6 +15,7 @@ This is the main thing Headquarters fixes. A message the owner skips is a messag
 8. **Ask real questions.** One clear question with the answer options he can just say or tap.
 9. **Reply like a person.** Answer what he asked, in his words, and refer back to the message you're answering.
 10. **Voice notes sound like a person talking,** 10 to 40 seconds, the same rules. Every voice note has a one-line text version under it.
+11a. **Every message looks like a voice note, but it's the phone reading the text (owner, 2026-11-29).** Each team message shows as a voice-note bubble: a round play button, a waveform, and a length (estimated from the words, e.g. 0:12), with the short text right under it. Tapping play reads the text aloud with the phone's own most natural voice, and the waveform moves and fills as it speaks. Nobody records anything; it is text-to-speech made to look and feel like a real voice message. Messages are written to be heard (VOICE.md), so they sound like a person.
 11. **Titles in the group chat, names on the Team page.** In the meeting room each person shows as their title; they still talk like people.
 
 ## Employee and manager, in every interaction (owner, 2026-11-29)
