@@ -6,7 +6,7 @@ import { closeDb, getDb } from "@/server/db/client";
 import { hqActivity, hqApprovals, hqChats, hqKeys, hqMissions, hqRoomMessages, rateLimitBuckets } from "@/server/db/schema";
 import { ROOM } from "@/server/hq/wording";
 import { createHqKey, saveChat } from "@/server/services/hq";
-import { INBOX_WINDOW_MS, ownerMessagesFor, postAgentMessage, postOwnerMessage } from "@/server/services/hq-room";
+import { HELD_ANSWER_MS, INBOX_WINDOW_MS, ownerMessagesFor, postAgentMessage, postOwnerMessage } from "@/server/services/hq-room";
 import { privateFeed, roomFeed, type FeedMessage } from "@/server/services/hq-room-feed";
 import { makeUser } from "../helpers";
 
@@ -80,13 +80,16 @@ describe("the owner's words reach the team", () => {
     expect((await inbox(cmo, "?role=developer")).messages.map((m) => m.id)).toEqual([room.id]);
   });
 
-  it("a shared key reads the room, plus only the line of the head its chat is mapped to", async () => {
+  it("a shared key reads the room only, even naming a mapped head's chat", async () => {
     const shared = (await createHqKey(db(), admin, "Shared")).token;
     const dm = (await postOwnerMessage(db(), owner, { chat: "designer", text: "Love the new sky." })).message;
     const room = (await postOwnerMessage(db(), owner, { text: "Thanks all." })).message;
     expect((await inbox(shared)).messages.map((m) => m.id)).toEqual([room.id]);
     await saveChat(db(), admin, { id: MAPPED, role: "designer", title: "Design", isPrimary: true });
-    expect((await inbox(shared, `?session=${MAPPED}`)).messages.map((m) => m.id)).toEqual([dm.id, room.id]);
+    // The session is the client's own word, so it never opens a head's private line.
+    expect((await inbox(shared, `?session=${MAPPED}`)).messages.map((m) => m.id)).toEqual([room.id]);
+    const designer = (await createHqKey(db(), admin, "Design", "designer")).token;
+    expect((await inbox(designer)).messages.map((m) => m.id)).toEqual([dm.id, room.id]);
     const bad = await inboxGET(new Request("https://lifeflow.test/api/hq/inbox?session=nope", { headers: { authorization: `Bearer ${shared}` } }));
     expect(bad.status).toBe(400);
   });
@@ -123,6 +126,8 @@ describe("the owner's words reach the team", () => {
     expect((feed[0] as FeedMessage).receipt).toBe("seen");
     // A held answer still counts as answered for the inbox: the COO says it simpler, so the head doesn't answer twice.
     expect((await inbox(cto)).messages).toEqual([]);
+    // Never released within a day: it comes back so someone answers it.
+    expect((await ownerMessagesFor(db(), "developer", new Date(Date.now() + HELD_ANSWER_MS + 60_000))).map((x) => x.id)).toEqual([m.id]);
   });
 
   it("a head answers in its own line or the room, never another head's", async () => {

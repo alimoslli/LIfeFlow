@@ -4,7 +4,7 @@ import { isHqRole } from "@/server/hq/team";
 import { errorResponse, HttpError } from "@/server/http";
 import { authenticateHq } from "@/server/hq/request";
 import { agentInbox, getMission, normalizeSessionId } from "@/server/services/hq";
-import { listHeldMessages, ownerMessagesFor, roomSender } from "@/server/services/hq-room";
+import { listHeldMessages, ownerMessagesFor } from "@/server/services/hq-room";
 import { ROOM } from "@/server/hq/wording";
 
 export const dynamic = "force-dynamic";
@@ -27,19 +27,19 @@ export async function GET(req: Request) {
     const sinceRaw = params.get("since");
     const since = sinceRaw ? new Date(sinceRaw) : undefined;
     if (since && Number.isNaN(since.getTime())) throw new HttpError(400, "since must be a date.");
-    // Which chat is asking (the CLI sends its own, like a report body does): a shared key speaks for the head its chat is mapped to.
+    // Which chat is asking (the CLI sends its own). Checked for shape only: it never picks whose private line is read.
     const sessionRaw = params.get("session");
-    let sessionId: string | null = null;
     if (sessionRaw) {
       try {
-        sessionId = normalizeSessionId(sessionRaw);
+        normalizeSessionId(sessionRaw);
       } catch {
         throw new HttpError(400, "session must be a chat id (it looks like session_01ABC...).");
       }
     }
     const r = await agentInbox(getDb(), { role: role && isHqRole(role) ? role : undefined, since });
-    // The owner's words (Track 1 step 3): the room, plus the asking head's own private line, by its key, never by `role`.
-    const messages = await ownerMessagesFor(getDb(), await roomSender(getDb(), key, sessionId));
+    // The owner's words (Track 1 step 3): the room, plus the asking head's own private line, only with a key tied to that
+    // head. A shared key names its chat itself (`session`), so it could name another head's: it reads the room only.
+    const messages = await ownerMessagesFor(getDb(), key.role ?? null);
     // Room messages held by the voice check go to the COO only, and only with the COO's own key (never a shared one).
     const held =
       key.role === "assistant"

@@ -393,6 +393,11 @@ export async function releaseRoomMessage(
 
 /** How long one of the owner's messages waits in the team's inbox for an answer. */
 export const INBOX_WINDOW_MS = 7 * 24 * 3_600_000;
+/**
+ * How long a held answer (the voice check stopped it, the COO says it simpler) keeps the owner's message out of the
+ * inboxes. After that, if the COO never released it, the message comes back so someone answers it.
+ */
+export const HELD_ANSWER_MS = 24 * 3_600_000;
 const INBOX_MAX = 50;
 
 /** One of the owner's messages as an agent's inbox carries it (Track 1 step 3). */
@@ -411,9 +416,9 @@ export type InboxMessage = {
 
 /**
  * The owner's messages an agent should answer: in the room, plus its own private line (never another head's), from the
- * last week, that nobody on the team has answered yet (a reply held for the COO counts: it reaches him once said
- * simpler). `role` is the agent's head from its key or chat mapping, never from the request; null (a shared key tied to
- * no one) sees the room only. The first time any inbox carries one, it is stamped `picked_up_at`, which his bubble shows
+ * last week, that nobody on the team has answered yet (a reply held for the COO counts for `HELD_ANSWER_MS`: it reaches
+ * him once said simpler; a held reply older than that no longer counts, so a message is never left unanswered).
+ * `role` is the agent's head from its own key, never from the request; null (a shared key) sees the room only. The first time any inbox carries one, it is stamped `picked_up_at`, which his bubble shows
  * as "Seen".
  */
 export async function ownerMessagesFor(db: Database, role: HqRole | null, now: Date = new Date()): Promise<InboxMessage[]> {
@@ -429,7 +434,7 @@ export async function ownerMessagesFor(db: Database, role: HqRole | null, now: D
           eq(hqRoomMessages.fromRole, "owner"),
           gte(hqRoomMessages.createdAt, since),
           // The inner table is aliased, so the bare table name is the outer row.
-          sql`not exists (select 1 from hq_room_messages r where r.reply_to = ${hqRoomMessages.id} and r.from_role <> 'owner')`,
+          sql`not exists (select 1 from hq_room_messages r where r.reply_to = ${hqRoomMessages.id} and r.from_role <> 'owner' and (r.held = false or r.created_at > ${new Date(now.getTime() - HELD_ANSWER_MS)}))`,
         ),
       )
       .orderBy(hqRoomMessages.createdAt, hqRoomMessages.id)
