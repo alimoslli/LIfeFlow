@@ -193,6 +193,8 @@ Pictures: `docs/design/tonight/` and `docs/design/brand/morning-mark.png`. What 
 - ADR 0022 and 0024 to 0030;
 - `CLAUDE.md`, "LifeFlow HQ".
 
+**Next (planned 2026-11-29, owner's yes to the order; pictures and brief only, nothing built):** LifeFlow Headquarters becomes its own platform, and `/admin` in LifeFlow keeps only the standard owner tools. The brief is `docs/design/2026-11-29-headquarters-platform/PRODUCT.md`, its rulebook `RULEBOOK.md`, and the pictures are in the same folder. Milestones in order: separate data; foundations and the rulebook enforced (spend caps, permissions, archive-not-delete, pause, review gate); the autonomous runtime; hiring a new agent; small fixes shipped to main through the merge gate only; LifeFlow's own business signals; organizational memory; graduated autonomy. Agents never push to main directly.
+
 **Status:** live at `/admin`, in the app's Day Sky look since 11-09, with five places (Office, Work, Marketing, People, App) and the settings gear. It includes the desk, live HQ (what each chat is doing right now), the hourly sync, decision cards and the building pictures. The night round on 11-07 audited it: the founder-only locks, the API key checks and the card rules all hold.
 
 **Paused for new work** (owner, 11-10, through the COO) until the relaunch work is done. Nothing is removed or switched off: the Office, Work, People, App, the hourly sync, decision cards and rounds keep running. Only bugs that break something that exists get fixed, plus anything the owner asks LF HQ for directly (and LF HQ tells the COO).
@@ -549,3 +551,4 @@ Newest first. One line per real change, by the chat that made it.
 - 2026-11-08, LF COO: the owner's list created; marketing decisions recorded and handed to Marketing.
 - 2026-11-08, LF Marketing: the School Project dates, voice rules, the Arabic dub and the cost cuts.
 - 2026-11-11, LF COO: waitlist step 5 (referral boosts and the email code) built on `claude/waitlist-referrals-v2` and held for two owner yeses; step 6 (nicknames) in progress on `claude/waitlist-nicknames`; step 7's picture is in `docs/design/2026-11-11-preview/` for the owner's yes, nothing built. The backlog's progress table is updated.
+- 2026-11-29, LF HQ: the Headquarters platform planned as its own app (brief, rulebook and pictures in `docs/design/2026-11-29-headquarters-platform/`), milestones reordered, nothing built.

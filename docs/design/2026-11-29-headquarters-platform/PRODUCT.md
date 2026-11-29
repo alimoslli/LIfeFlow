@@ -36,12 +36,27 @@ No first outside business. For now Headquarters runs LifeFlow alone. A new busin
 ## Hiring a new agent
 When a new idea needs work that none of the existing agents or subagents already do, the owner says so in the room. The COO then proposes a new role (its title, its contract, its boss, its shift, its tools, its budget), and the owner approves it as a card, like any other change. Once approved, the new agent joins the roster tree, gets its own chat, and appears in the group room, like a new hire for that business. Work that an existing agent already covers goes to that agent, not to a new hire.
 
-## Milestones (proposed, each needs the owner's yes)
-1. Separate the HQ app from LifeFlow's data (its own app and database), still for LifeFlow only.
-2. Hiring a new agent from inside the app (the approval card above), tested on one real LifeFlow idea.
-3. An always-on runner: work continues on schedules and triggers with the owner offline, with spend caps.
-4. One real connector beyond LifeFlow, read-only.
-5. Only later, and only if the owner decides: adding another business, and any decision on selling.
+## Milestones (in order; each one is useful on its own; each needs the owner's yes)
+1. **Separate Headquarters from LifeFlow's data**, with its own app and database. Nothing else yet.
+2. **Foundations and the rulebook enforced**: spend caps, per-agent permissions, archive-not-delete, pause controls (one agent, a workflow, the whole company), the review gate, the consequence log. The rulebook (RULEBOOK.md) stops being a wish here.
+3. **Autonomous runtime**: work keeps going on schedules and triggers while the owner is offline, and survives restarts without duplicating anything.
+4. **Hiring a new agent** from inside the app (the approval card above), tested on one real LifeFlow idea.
+5. **Small fixes that ship while the owner sleeps**: a bug is found, fixed on its own branch with a failing test first, reviewed by a second agent, and merged only through the gate (see "Getting fixes to main" below). Anything bigger waits for a card.
+6. **Business senses, LifeFlow's own signals first**: app errors, waitlist movement, spend against caps, and what students report. Each signal wakes the right agent; the owner hears only what needs him.
+7. **Organizational memory**: lessons and outcomes kept in one place, with source and status (verified, assumption, failed), so a new agent starts knowing them.
+8. **Graduated autonomy per workflow**: the owner grants a level for one workflow, with limits and expiry.
+9. **Later, only if the owner decides**: the simulation laboratory, more than one business, humans working alongside agents, and selling. These live in a separate vision note, not in this plan.
+
+## Getting fixes to main (the answer to "can agents push to main?")
+Agents never push to main directly. A fix reaches main only through this path:
+- The fixing agent works on its own branch and writes the failing test first.
+- An independent reviewer agent checks the change and the tests. The author can't approve its own work.
+- A merge gate, not an agent, merges to main, and only when every check passes and the change is in the pre-approved class: a bug or small fix, under a set size, no database schema change, no change to money, sign-in, data or minors' rules. The owner already pre-approved small fixes and bugs (CLAUDE.md). Anything outside that class becomes a card.
+- Deploy happens from main through the existing pipeline. If error rates rise after a deploy, the gate rolls it back automatically and tells the owner.
+- Every merge is logged with who fixed it, who reviewed it, and what tests passed.
+
+## Example: a bug found while the owner sleeps
+A student reports a problem in the app. The report arrives as a scrubbed error (no private content). The customer-success agent groups it with similar reports and opens a mission. The engineering agent writes a failing test, fixes it on a branch, and the reviewer agent checks it. The gate merges and deploys it. The morning message says what broke, what was fixed, and that it's live. The owner hears after, not before, which is what he asked for. Anything that touches money, sign-in or minors stops at the card step.
 
 ## Open decisions for the owner
 - The name, and whether Headquarters is a separate repository from LifeFlow now or after milestone 1.
