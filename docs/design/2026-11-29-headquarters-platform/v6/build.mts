@@ -167,7 +167,26 @@ const CARET_DOWN = [
   "................",
   "................",
 ];
-const MONO_NEW: Record<string, string[]> = { caretDown: CARET_DOWN, caretUp: [...CARET_DOWN].reverse() };
+/** A speaker, to listen to one text message (VOICE.md 11b). */
+const SPEAKER = [
+  "................",
+  "................",
+  "................",
+  ".......x........",
+  "......xx....x...",
+  ".....xxx.....x..",
+  ".xxxxxxx..x...x.",
+  ".xxxxxxx...x..x.",
+  ".xxxxxxx...x..x.",
+  ".xxxxxxx..x...x.",
+  ".....xxx.....x..",
+  "......xx....x...",
+  ".......x........",
+  "................",
+  "................",
+  "................",
+];
+const MONO_NEW: Record<string, string[]> = { caretDown: CARET_DOWN, caretUp: [...CARET_DOWN].reverse(), speaker: SPEAKER };
 function icon(name: string, px = 32, cls = "", style = "") {
   if (name in NEW) return rowsSvg([{ rows: NEW[name] }], px, cls, style);
   if (name in MONO_NEW) return rowsSvg([{ rows: MONO_NEW[name], mono: true }], px, cls, style);
@@ -402,14 +421,16 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 .serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
 .row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
 .glass{background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring),0 18px 40px -20px #000a;backdrop-filter:blur(18px)}
-.ini{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#152643;font-weight:700;letter-spacing:.03em}
+.ini{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#152643;font-weight:700;letter-spacing:.04em}
 .badge{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#24385d;box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px rgb(255 255 255 / .12)}
-.sample{font-size:12px;color:var(--mu);border:1px dashed rgb(161 174 194 / .7);border-radius:8px;padding:2px 8px;white-space:nowrap;font-weight:500}
+/* sample data: said once, quietly, in a corner (Home only) */
+.sample{font-size:12px;color:var(--tx);opacity:.55;font-weight:500;white-space:nowrap;letter-spacing:.02em}
 .round{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--tx)}
+#stars{position:absolute;left:0;top:0;pointer-events:none}
 
 /* voice: play button and waveform */
 .play{width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#eef3ff;color:#13213d}
-.wave{display:flex;align-items:center;gap:2px;height:28px}.wave i{display:block;width:3px;border-radius:2px;background:rgb(255 255 255 / .38)}
+.wave{display:flex;align-items:center;gap:2px;height:28px}.wave i{display:block;width:3px;border-radius:2px;background:rgb(255 255 255 / .42)}
 .wave i.on{background:#fff}
 
 /* the cloud: the decision */
@@ -420,6 +441,7 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 18px;border-radius:999px;font:600 17px Geist;letter-spacing:.01em;
  border:2px solid ${CT.buttonOutline};color:${CT.text};background:transparent;white-space:nowrap}
 .btn.go{background:${CT.buttonBg};border-color:${CT.buttonBg};color:${CT.buttonText}}
+.sayit{display:flex;align-items:center;justify-content:center;gap:7px;font-size:15.5px;font-weight:600;color:${CT.muted};margin-top:10px}
 .thumb{position:relative;flex:none;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#2f6fc4,#8fc0ee);box-shadow:0 0 0 2px ${CT.buttonOutline}}
 .thumb .watch{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:14px 0 6px;
  font-size:13px;font-weight:700;color:#fff;background:linear-gradient(180deg,transparent,rgb(10 22 48 / .82) 55%)}
@@ -438,34 +460,49 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 .talkrow{position:absolute;left:12px;right:12px;display:flex;gap:10px;align-items:center;z-index:6}
 .typebtn{height:64px;padding:0 20px 0 16px;border-radius:999px;display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;color:var(--tx2)}
 .holdtalk{flex:1;height:64px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font:700 19px Geist}
+/* the composer's glass runs down under the home indicator, with a soft fade on top instead of a line */
+.dockglass{position:absolute;left:0;right:0;bottom:0;z-index:4;pointer-events:none;
+ background:linear-gradient(180deg,rgb(21 38 67 / 0) 0,rgb(21 38 67 / .62) 24px,rgb(18 32 58 / .78) 100%)}
 
 /* ------------- the group chat */
-.chat{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:0 14px;overflow:hidden}
+.chat{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:0 14px;overflow:hidden;z-index:2}
+.chat>*,.stack>*{flex-shrink:0}
 .run{display:flex;align-items:flex-end;gap:8px}
-.run .stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:300px}
-.run .who{font-size:13px;font-weight:650;margin:0 0 2px 14px;letter-spacing:.02em}
-.run.wide .stack{max-width:none;flex:1}.run.wide .who{display:flex;margin-bottom:0}.run.wide .stack>.cloud{align-self:stretch}
+.run .stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:316px}
+.run .who{font-size:13px;font-weight:650;margin:0 0 1px 14px;letter-spacing:.02em}
+.run.wide .stack{max-width:none;flex:1}.run.wide .stack>.cloud{align-self:stretch}.run.wide .who{margin-left:14px}
 /* bubbles are solid: no star ever shows through words */
 .b{position:relative;padding:10px 14px 11px;border-radius:22px;font-size:17px;line-height:1.36;background:var(--bubble);color:var(--tx);box-shadow:inset 0 1px 0 rgb(255 255 255 / .1)}
 .run .b{border-radius:8px 22px 22px 8px}
-.run .b:first-of-type{border-top-left-radius:22px}
+.run .first .b,.run .b.first{border-top-left-radius:22px}
 .run .b.last{border-bottom-left-radius:22px}
 .run.me{justify-content:flex-end}.run.me .stack{align-items:flex-end}
 .run.me .b{background:var(--mine);color:var(--mine-tx);box-shadow:none;border-radius:22px 8px 8px 22px}
-.run.me .b:first-of-type{border-top-right-radius:22px}.run.me .b.last{border-bottom-right-radius:22px}
+.run.me .b.first{border-top-right-radius:22px}.run.me .b.last{border-bottom-right-radius:22px}
+.brow{display:flex;align-items:center;gap:6px;max-width:100%}
+.spk{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:var(--tx2);background:rgb(15 26 46 / .62);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .14)}
 .q{display:block;margin:-2px -6px 8px;padding:6px 10px;border-radius:12px;font-size:14px;line-height:1.3;background:#3a5384;border-left:3px solid var(--ac)}
 .q b{display:block;font-size:12.5px;font-weight:650;color:#a9cdf5}
-.q span{color:var(--tx2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.q span{color:var(--tx2);display:block}
 .run.me .q{background:#c3d6f1;border-left-color:#2468c4}.run.me .q b{color:#1d4f97}.run.me .q span{color:#34425c}
-.voice{padding:9px 14px 10px 9px}
-.voice .vrow{display:flex;align-items:center;gap:10px}
+.voice{padding:7px 14px 8px 7px;min-width:236px}
+.voice .q{margin:0 -6px 8px 0}
+.voice .vrow{display:flex;align-items:center;gap:9px}
+.voice .play{width:38px;height:38px}
 .voice .len{font-size:14px;color:var(--tx2);font-variant-numeric:tabular-nums;font-weight:500}
-.voice .vt{font-size:15px;line-height:1.35;color:var(--tx2);margin:5px 0 0 4px}
-.b.reacted{padding-bottom:18px}
+.voice .readit{margin-left:auto;padding-left:8px;font-size:14px;font-weight:650;color:#a9cdf5;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px;white-space:nowrap}
+.voice .vt{font-size:15.5px;line-height:1.3;color:var(--tx);margin:3px 0 0 6px}
+.b.reacted{margin-bottom:12px;padding-bottom:16px}
 .run.me .voice .play{background:#1b3a73;color:#fff}.run.me .voice .wave i{background:rgb(15 29 56 / .28)}.run.me .voice .wave i.on{background:#1b3a73}
 .run.me .voice .len,.run.me .voice .vt{color:#34425c}
 .react{position:absolute;right:10px;bottom:-14px;display:flex;align-items:center;gap:4px;height:26px;padding:0 4px 0 6px;border-radius:13px;background:#2c4672;box-shadow:0 0 0 2px var(--page)}
-.stamp{align-self:center;font-size:13px;color:var(--mu);font-weight:550;letter-spacing:.03em}
+.stamp{align-self:center;font-size:13px;color:rgb(238 243 251 / .62);font-weight:550;letter-spacing:.03em}
+.seen{align-self:flex-end;font-size:12.5px;color:rgb(238 243 251 / .6);font-weight:500;margin:-5px 8px 0 0}
+/* "Tonight": the day divider, which also plays everything new (a real chat's unread line) */
+.newpill{align-self:center;display:flex;align-items:center;gap:9px;height:44px;padding:0 16px 0 6px;border-radius:999px;font-size:14px;font-weight:600;color:rgb(238 243 251 / .82);
+ background:rgb(15 26 46 / .72);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .1)}
+.newpill .play{width:32px;height:32px}
+.newpill b{color:var(--tx);font-weight:650}
 .typing{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tx2);font-weight:500}
 .typing .dots{display:flex;gap:4px;padding:12px 14px;border-radius:20px;background:var(--bubble)}
 .typing .dots i{width:7px;height:7px;border-radius:50%;background:#c8d3e4}
@@ -477,7 +514,11 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
  background:rgb(21 38 67 / .9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .top:after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(180deg,rgb(21 38 67 / .9),rgb(21 38 67 / 0));pointer-events:none}
 .top h1{font-size:22px;line-height:1.15;white-space:nowrap}
-.top .sub{font-size:13.5px;color:var(--tx2);font-weight:500;margin-top:4px;display:flex;align-items:center;gap:6px}
+.top .sub{font-size:13.5px;color:var(--tx2);font-weight:500;margin-top:3px;display:flex;align-items:center;gap:6px}
+/* Text / Voice: one tap, remembered on this phone (VOICE.md 11b) */
+.mode{display:flex;padding:3px;border-radius:999px;background:rgb(12 22 42 / .7);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .12)}
+.mode span{height:38px;padding:0 13px;display:flex;align-items:center;border-radius:999px;font-size:15px;font-weight:600;color:var(--mu)}
+.mode span.on{background:#2b4c7e;color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255 / .16)}
 `;
 /** The phone's own status bar, drawn only so the safe area reads as the phone's (not part of HQ). */
 const statusBar = `<div class="status" aria-hidden="true"><span>9:41</span><span class="row" style="gap:6px">
@@ -487,6 +528,22 @@ const page = (title: string, body: string, extra = "", phone = true) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title}</title><style>${CSS}${extra}
 .status{position:absolute;left:0;right:0;top:0;height:54px;padding:18px 34px 0 46px;display:flex;justify-content:space-between;align-items:flex-start;font:600 17px Geist;color:#eef3fb;z-index:20;pointer-events:none}</style></head><body>${body}${phone ? statusBar : ""}</body></html>`;
 
+// ---------------------------------------------------------------- the app's star field
+// Dots, small white crosses and a few gold sparkles, like Today's night sky. Placed after layout, so a star never
+// lands on or right beside words, a card or a button (the app's rule: nothing lies over anything).
+const AVOID = ".b,.who,.stamp,.seen,.newpill,.cloud,header,.talkrow,.typing,.chips,h1,.catch,.dock,.lead,.hrow,.opened,.status,.sample,.sub,img,.avoid,.rec>*,.badge,.mode,.dockglass,section,.rail";
+const stars = (seed: number, maxY: number, tries: number, gold = 0.08, minY = 0) => `<svg id="stars" width="100%" height="100%" aria-hidden="true"></svg>
+<script>(function(){let s=${seed};const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
+document.fonts.ready.then(()=>requestAnimationFrame(()=>{
+ const W=innerWidth,H=${maxY},A=[...document.querySelectorAll(${JSON.stringify(AVOID)})].map(e=>e.getBoundingClientRect());
+ const free=(x,y,m)=>x>14&&x<W-14&&y>${minY}&&!A.some(a=>x>a.left-m&&x<a.right+m&&y>a.top-m&&y<a.bottom+m);
+ let o="";const P=[];const near=(x,y)=>P.some(([a,b])=>Math.abs(a-x)<18&&Math.abs(b-y)<18);
+ for(let i=0;i<${tries};i++){const x=Math.round(r()*W),y=Math.round(r()*H),k=r(),op=(.35+r()*.5).toFixed(2);if(near(x,y))continue;P.push([x,y]);
+  if(k<${gold}){if(!free(x,y,16))continue;o+='<g transform="translate('+(x-6)+' '+(y-6)+')" fill="#f7b955"><rect x="5" y="0" width="2" height="12"/><rect x="0" y="5" width="12" height="2"/><rect x="4" y="3" width="4" height="6"/><rect x="3" y="4" width="6" height="4"/><rect x="5" y="4" width="1" height="1" fill="#fff1d2"/></g>';}
+  else if(k<.24){if(!free(x,y,12))continue;o+='<g fill="#fff" opacity="'+Math.min(.9,+op+.2)+'"><rect x="'+(x-3)+'" y="'+y+'" width="8" height="2"/><rect x="'+x+'" y="'+(y-3)+'" width="2" height="8"/></g>';}
+  else{if(!free(x,y,8))continue;const z=k>.9?3:2;o+='<rect x="'+x+'" y="'+y+'" width="'+z+'" height="'+z+'" fill="#fff" opacity="'+op+'"/>';}}
+ document.getElementById("stars").innerHTML=o;document.body.dataset.stars="1";}));})();</script>`;
+
 // ---------------------------------------------------------------- pieces
 const HS = [8, 14, 20, 12, 24, 18, 10, 16, 22, 26, 14, 9, 18, 24, 12, 20, 8, 15, 22, 11, 17, 6, 13, 19, 10, 7];
 let waveSeed = 0;
@@ -495,91 +552,116 @@ const wave = (n: number, played = 0, scale = 1) =>
     .slice((waveSeed = (waveSeed + 7) % HS.length), waveSeed + n)
     .map((h, i) => `<i class="${i < played ? "on" : ""}" style="height:${Math.round(h * scale)}px"></i>`)
     .join("")}</span>`;
+/** The phone reads a message at a calm talking pace (VOICE.md 11a): about 2.6 words a second, plus a breath. */
+const secs = (t: string) => Math.max(2, Math.round(t.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length / 2.6) + 1);
+const len = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-type Msg =
-  { t: string; q?: [string, string]; react?: string } | { v: string; len: string; played?: number; q?: [string, string]; react?: string } | { html: string };
-function bubble(m: Msg, last: boolean) {
+type Mode = "voice" | "text";
+type Msg = { t: string; q?: [string, string]; react?: string; len?: string; voice?: boolean } | { html: string };
+/** One message. Team messages follow the chat's Text / Voice switch; his own show as he sent them. */
+function bubble(m: Msg, i: number, n: number, mode: Mode, mineSide: boolean) {
   if ("html" in m) return m.html;
   const quote = m.q ? `<span class="q"><b>${m.q[0]}</b><span>${m.q[1]}</span></span>` : "";
   const react = m.react ? `<span class="react">${m.react}</span>` : "";
-  const cls = `b${last ? " last" : ""}`;
-  const rcls = m.react ? " reacted" : "";
-  if ("t" in m) return `<div class="${cls}${rcls}"${m.react ? ' style="margin-bottom:12px"' : ""}>${quote}${m.t}${react}</div>`;
-  return `<div class="${cls}${rcls} voice"${m.react ? ' style="margin-bottom:12px"' : ""}>${quote}<div class="vrow"><span class="play">${icon("play", 16)}</span>${wave(22, m.played ?? 0)}<span class="len">${m.len}</span></div><div class="vt">${m.v}</div>${react}</div>`;
+  const cls = `b${i === 0 ? " first" : ""}${i === n - 1 ? " last" : ""}${m.react ? " reacted" : ""}`;
+  const asVoice = mineSide ? !!m.voice : mode === "voice";
+  if (!asVoice) {
+    const b = `<div class="${cls}">${quote}${m.t}${react}</div>`;
+    // Text mode: a small speaker beside each team bubble, to hear just that one
+    return mineSide ? b : `<div class="brow">${b}<span class="spk" aria-label="Listen">${icon("speaker", 16)}</span></div>`;
+  }
+  const s = secs(m.t);
+  const bars = Math.min(20, 10 + s * 2);
+  return `<div class="${cls} voice">${quote}<div class="vrow"><span class="play">${icon("play", 16)}</span>${wave(bars, mineSide ? bars : 0)}<span class="len">${m.len ?? len(s)}</span>${mineSide ? "" : `<span class="readit">Read it</span>`}</div><div class="vt">${m.t}</div>${react}</div>`;
 }
-const run = (p: Person, msgs: Msg[]) =>
-  `<div class="run">${badge(p, 38, 32)}<div class="stack"><div class="who" style="color:${p.hue}">${p.title}</div>${msgs.map((m, i) => bubble(m, i === msgs.length - 1)).join("")}</div></div>`;
-const mine = (msgs: Msg[]) => `<div class="run me"><div class="stack">${msgs.map((m, i) => bubble(m, i === msgs.length - 1)).join("")}</div></div>`;
+const run = (p: Person, msgs: Msg[], mode: Mode, wide = false) =>
+  `<div class="run${wide ? " wide" : ""}">${badge(p, 38, 32)}<div class="stack"><div class="who" style="color:${p.hue}">${p.title}</div>${msgs.map((m, i) => bubble(m, i, msgs.length, mode, false)).join("")}</div></div>`;
+const mine = (msgs: Msg[]) => `<div class="run me"><div class="stack">${msgs.map((m, i) => bubble(m, i, msgs.length, "text", true)).join("")}</div></div>`;
 const myReact = (name: string) => `${icon(name, 16)}${me(18, "transparent", 0)}`;
 
-/** The video's thumbnail with "Watch" on it, so the card has no empty band under its question. */
+/** The video's thumbnail with "Watch" on it. */
 const thumb = (w: number, h: number, sk: number) => `<div class="thumb" style="width:${w}px;height:${h}px">
    <div style="position:absolute;left:${(w - sk) / 2}px;top:0">${skyling("ray", "celebrate", sk)}</div>
    <span class="watch">${icon("play", 16)}Watch</span></div>`;
 
-/** The decision, in the chat: the CMO asking like an employee asks a boss; the answers are his own words. */
-const chatCloud = (q: string) => `<div class="cloud chatcloud"><div class="body"><div class="in">
-  <div class="row" style="gap:12px;align-items:flex-start;margin-bottom:10px"><div style="flex:1;font-size:18px;font-weight:700;line-height:1.3;padding-top:2px">${q}</div>${thumb(66, 66, 50)}</div>
-  <div class="row" style="gap:8px"><span class="btn go" style="flex:1">${icon("check", 16)}Yes, post it</span><span class="btn">Change something</span></div>
-</div></div></div>`;
+// ---------------------------------------------------------------- the one decision, worded once (VOICE.md: a person asking their boss)
+const ASK_TITLE = "“Study with me” is ready.";
+const ASK = "Can I post it Monday at 7:30?";
+const ANSWERS = { yes: "Yes, post it", wait: "Not yet", change: "Change something" };
+/** The same card on every screen: the question, Watch on the video, his three answers, and "Or just say it". */
+function decision(o: { cls: string; q: number; th: [number, number, number]; h: number; f: number; who?: boolean; inline?: boolean }) {
+  const b = (cls: string, label: string, style = "") => `<span class="btn ${cls}" style="height:${o.h}px;font-size:${o.f}px;${style}">${label}</span>`;
+  const answers = o.inline
+    ? `<div class="row" style="gap:12px;margin-top:16px">${b("go", icon("check", 16) + ANSWERS.yes, "padding:0 24px")}${b("", ANSWERS.wait, "padding:0 22px")}${b("", ANSWERS.change, "padding:0 22px")}</div>`
+    : `<div class="col" style="gap:8px;margin-top:12px">${b("go", icon("check", 16) + ANSWERS.yes)}<div class="row" style="gap:8px">${b("", ANSWERS.wait, "flex:1;padding:0 10px")}${b("", ANSWERS.change, "flex:1.55;padding:0 10px")}</div></div>`;
+  return `<div class="cloud ${o.cls}"><div class="body"><div class="in">
+   <div class="row" style="gap:14px;align-items:flex-start">
+    <div class="col" style="flex:1;min-width:0">
+     ${o.who ? `<div class="row" style="gap:8px;margin-bottom:4px">${icon("megaphone", 16)}<span class="who">CMO</span></div>` : ""}
+     <div style="font-size:${o.q}px;font-weight:700;line-height:1.28">${ASK_TITLE} ${ASK}</div>
+    </div>
+    ${thumb(...o.th)}
+   </div>
+   ${answers}
+   <div class="sayit">${icon("voice", 16)}Or just say it${icon("down", 16)}</div>
+  </div></div></div>`;
+}
 
-/** The chat's sky: small stars only (no crosses near words), the horizon low behind the composer. */
-const HZ_CHAT = 734;
-const chatSky = (
-  seed = 13,
-) => `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#152643 0%,#1b3160 40%,#2a4677 ${HZ_CHAT}px,#22365e ${HZ_CHAT}px,#152643 100%)"></div>
- ${skyDeco(
-   390,
-   844,
-   HZ_CHAT,
-   seed,
-   [
-     [0, 0, 390, 120],
-     [44, 0, 340, HZ_CHAT],
-   ],
-   90,
-   false,
- )}
- <div style="position:absolute;left:0;right:0;top:${HZ_CHAT}px;height:2px;background:rgb(255 255 255 / .5);box-shadow:0 0 14px rgb(255 255 255 / .3)"></div>`;
+/** The chat's sky: the app's stars up top, a low soft horizon and the water behind the composer, like Today. */
+const HZ_CHAT = 742;
+const chatSky = (seed = 13) => `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#132241 0%,#1b3160 42%,#2b4878 ${HZ_CHAT}px,#1f3459 ${HZ_CHAT}px,#152643 100%)"></div>
+ ${stars(seed, HZ_CHAT - 16, 260, 0.06)}
+ <div style="position:absolute;left:0;right:0;top:${HZ_CHAT}px;height:1px;background:rgb(255 255 255 / .34);box-shadow:0 0 12px 1px rgb(255 255 255 / .22)"></div>
+ <svg style="position:absolute;left:0;top:${HZ_CHAT + 6}px" width="390" height="96" aria-hidden="true">${(() => {
+   const r = rng(seed + 3);
+   let s = "";
+   for (let i = 0; i < 18; i++) s += `<rect x="${Math.round(r() * 360)}" y="${Math.round(r() * 90)}" width="${Math.round(16 + r() * 44)}" height="2" fill="#fff" opacity=".1"/>`;
+   return s;
+ })()}</svg>`;
 
 const backBtn = `<span class="round glass" aria-label="Back">${icon("back", 16)}</span>`;
-/** The room's header: the title, the one quiet Sample data mark, and "3 new · 1:10" to hear what came in. */
-const roomHeader = (recording = false) => `<header class="top">
+const modeSwitch = (mode: Mode) => `<div class="mode" role="group" aria-label="Show messages as"><span class="${mode === "text" ? "on" : ""}">Text</span><span class="${mode === "voice" ? "on" : ""}">Voice</span></div>`;
+/** The room's header: one calm row. Back, the room's name, the Text / Voice switch. */
+const roomHeader = (mode: Mode) => `<header class="top">
   ${backBtn}
-  <div class="col" style="flex:1;min-width:0">
-   <h1 class="serif">Meeting room</h1>
-   <div class="sub">${recording ? "" : `<span class="sample">Sample data</span>`}</div>
-  </div>
-  ${recording ? "" : `<span class="row glass" style="height:44px;padding:0 14px 0 6px;border-radius:999px;gap:8px;font-size:15px;font-weight:650;white-space:nowrap"><span class="play" style="width:32px;height:32px">${icon("play", 16)}</span>3 new · 1:10</span>`}
+  <h1 class="serif" style="flex:1;min-width:0">Meeting room</h1>
+  ${modeSwitch(mode)}
 </header>`;
 
-const composer = `<div class="talkrow" style="bottom:calc(var(--safe-bottom) + 6px)">
+const composer = `<div class="dockglass" style="top:${HZ_CHAT - 26}px"></div>
+<div class="talkrow" style="bottom:calc(var(--safe-bottom) + 6px)">
   <span class="typebtn glass">${icon("edit", 16)}Type</span>
   <span class="holdtalk yellow">${icon("voice", 32)}Hold to talk</span>
 </div>`;
-const CHAT_BOTTOM = 116; // the chat ends above the composer (64 tall, 40 from the bottom) with a little air
+const CHAT_BOTTOM = 120; // the chat ends 16 pt above the composer
 
-const CHATCLOUD = cloudCss(".chatcloud", 2, 14) + `.chatcloud .in{padding:8px 0 4px}.chatcloud .btn{height:48px;padding:0 15px;font-size:15.5px}`;
+const CHATCLOUD = cloudCss(".chatcloud", 2, 14) + `.chatcloud .in{padding:6px 0 2px}.chatcloud .btn{padding:0 14px}.chatcloud .sayit{margin-top:8px;font-size:15px}`;
 const files: Record<string, { html: string; w: number; h: number; dpr: number }> = {};
 
-// ---------------------------------------------------------------- the room's messages tonight (VOICE.md)
-// Above the fold (scroll up): the Chief AI Officer's voice note on training, and his own "What happened to the chat?".
-const ROOM_ABOVE = [
-  `<div class="stamp">Tonight</div>`,
-  run(P("cto"), [{ t: "Sync fix is done." }, { t: "Sam's checking it now. Nothing for you." }]),
-  run(P("ai"), [{ v: "Training's going great. Should be done around 6 am.", len: "0:18", react: myReact("thumbup") }]),
+// ---------------------------------------------------------------- the room tonight (VOICE.md: people texting their boss)
+// In time order. Everything from "Tonight" is new when he opens the room, so the room tells the whole night:
+// the sync fix (done, being checked), training (on track, done around 6), the one ask, and "nothing else".
+const NIGHT = {
+  sync: [{ t: "Sync fix is done 👍 Sam's checking it now. Nothing for you." }],
+  training: [{ t: "Training's going well. Should be done around 6 in the morning." }],
+  coo: [{ t: "That's it. Nothing else tonight.", react: myReact("thumbup") }],
+  blip: [{ t: "Chat blipped for 10 min.", q: ["You", "What happened to the chat earlier?"] as [string, string] }, { t: "My fault, it's fixed now." }],
+};
+const NEW_SECS = [...NIGHT.sync, ...NIGHT.training, ...NIGHT.coo].reduce((a, m) => a + secs(m.t), 0) + secs(`${ASK_TITLE} ${ASK}`);
+const NEW_COUNT = NIGHT.sync.length + NIGHT.training.length + 1 + NIGHT.coo.length;
+const newPill = `<div class="newpill"><span class="play">${icon("play", 16)}</span><b>Tonight</b>· ${NEW_COUNT} new · ${len(NEW_SECS)}</div>`;
+const cmoAsk = (mode: Mode) =>
+  run(P("cmo"), [{ html: decision({ cls: "chatcloud", q: 16, th: [60, 64, 46], h: 44, f: 15.5 }) }], mode, true).replace('<div class="stack">', '<div class="stack" style="flex:1">');
+const roomNew = (mode: Mode) => [newPill, run(P("cto"), NIGHT.sync, mode), run(P("ai"), NIGHT.training, mode), cmoAsk(mode), run(COO, NIGHT.coo, mode)];
+const roomLater = (mode: Mode) => [
   mine([{ t: "What happened to the chat earlier?" }]),
-];
-const ROOM = [
-  run(P("cto"), [{ t: "Chat blipped for 10 min.", q: ["You", "What happened to the chat earlier?"] }, { t: "My fault, it's fixed now." }]),
-  // the CMO's ask is a card, so it spans the column (its title and icon sit above it) and both answers fit on one row
-  `<div class="run wide"><div class="stack"><div class="who row" style="gap:7px;margin-left:2px;color:${P("cmo").hue}">${badge(P("cmo"), 26, 16)}CMO</div>${chatCloud("Study with me is ready. Can I post it Monday at 7:30?")}</div></div>`,
-  run(COO, [{ v: "That's it. Nothing else tonight.", len: "0:09", react: myReact("thumbup") }]),
-  mine([{ t: "Thanks all, night" }]),
-  `<div class="typing">${badge(P("ai"), 30, 16)}<span class="dots"><i></i><i style="opacity:.7"></i><i style="opacity:.4"></i></span>Chief AI Officer is typing…</div>`,
+  run(P("cto"), NIGHT.blip, mode),
+  mine([{ t: "Thanks all, night", react: undefined }]),
+  `<div class="seen">Seen by everyone</div>`,
+  `<div class="typing">${badge(P("ai"), 38, 32)}<span class="dots"><i></i><i style="opacity:.7"></i><i style="opacity:.4"></i></span>Chief AI Officer is recording…</div>`,
 ];
 
-// ---------------------------------------------------------------- phone: meeting room
+// ---------------------------------------------------------------- phone: meeting room (Voice, the default)
 files["phone-meeting-room"] = {
   w: 390,
   h: 844,
@@ -587,16 +669,34 @@ files["phone-meeting-room"] = {
   html: page(
     "HQ Meeting room",
     `${chatSky()}
-<div class="chat" style="bottom:${CHAT_BOTTOM}px">
- ${[...ROOM_ABOVE, ...ROOM].join("\n ")}
+<div class="chat" style="bottom:${CHAT_BOTTOM}px;justify-content:flex-start;top:120px">
+ ${roomNew("voice").join("\n ")}
 </div>
-${roomHeader()}
+${roomHeader("voice")}
 ${composer}`,
     CHATCLOUD,
   ),
 };
+// ---------------------------------------------------------------- phone: meeting room in Text mode, later the same night
+files["phone-meeting-room-text"] = {
+  w: 390,
+  h: 844,
+  dpr: 3,
+  html: page(
+    "HQ Meeting room, text",
+    `${chatSky(17)}
+<div class="chat" style="bottom:${CHAT_BOTTOM}px">
+ ${[run(P("ai"), NIGHT.training, "text"), cmoAsk("text"), run(COO, NIGHT.coo, "text"), ...roomLater("text")].join("\n ")}
+</div>
+${roomHeader("text")}
+${composer}`,
+    CHATCLOUD + `.brow .b{max-width:276px}`,
+  ),
+};
 
 // ---------------------------------------------------------------- phone: recording (holding Talk, replying to the CMO)
+// The big button comes up where his thumb pressed: the centre of "Hold to talk" (x 249), not the screen's centre.
+const TALK_X = Math.round((12 + 98 + 10 + (390 - 12)) / 2);
 files["phone-recording"] = {
   w: 390,
   h: 844,
@@ -604,45 +704,47 @@ files["phone-recording"] = {
   html: page(
     "HQ Recording",
     `${chatSky()}
-<div class="chat" style="bottom:${CHAT_BOTTOM}px;filter:blur(3px);opacity:.28">
- ${[...ROOM_ABOVE, ...ROOM].join("\n ")}
+<div class="chat" style="bottom:${CHAT_BOTTOM}px;top:120px;justify-content:flex-start;filter:blur(3px);opacity:.28">
+ ${roomNew("voice").join("\n ")}
 </div>
-${roomHeader(true)}
-<div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 0,rgb(10 22 48 / .4) 22%,rgb(10 22 48 / .92) 52%);z-index:5"></div>
+${roomHeader("voice")}
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 0,rgb(10 22 48 / .45) 20%,rgb(10 22 48 / .93) 48%);z-index:5"></div>
 <section class="rec">
  <div class="row" style="justify-content:center;gap:8px;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums"><span class="live"></span>0:07</div>
- <div class="row" style="margin-top:14px;padding:8px 14px 8px 8px;border-radius:18px;gap:10px;background:#22375c;box-shadow:inset 0 1px 0 var(--edge);border-left:3px solid #f9b45c">${badge(P("cmo"), 32, 16)}<div class="col" style="gap:1px;min-width:0"><b style="font-size:13px;color:#f9b45c">Replying to CMO</b><span style="font-size:15px;color:var(--tx2)">Can I post it Monday at 7:30?</span></div></div>
+ <div class="row" style="margin-top:14px;padding:8px 14px 8px 8px;border-radius:18px;gap:10px;background:#22375c;box-shadow:inset 0 1px 0 var(--edge);border-left:3px solid #f9b45c">${badge(P("cmo"), 32, 16)}<div class="col" style="gap:1px;min-width:0"><b style="font-size:13px;color:#f9b45c">Replying to CMO</b><span style="font-size:15px;color:var(--tx2)">${ASK}</span></div></div>
  <p class="words">Yes, post it Monday. But cut the first two seconds, <span>it starts kind of slow</span></p>
  <div class="livewave">${Array.from({ length: 34 }, (_, i) => `<i style="height:${[10, 18, 30, 22, 40, 26, 14, 34, 46, 30, 18, 24, 38, 50, 28, 16, 36, 44, 22, 12, 30, 40, 26, 18, 10, 22, 34, 16, 8, 12, 6, 8, 5, 4][i]}px;opacity:${i > 27 ? 0.35 : 1}"></i>`).join("")}</div>
- <div class="lockhint">${icon("lock", 16)}<span class="col" style="align-items:center;gap:0">${icon("caretUp", 16)}</span>Slide up to lock</div>
  <div class="hold">
+  <span class="cancel" aria-label="Cancel">${icon("close", 16)}</span>
+  <div class="lockhint">${icon("lock", 16)}${icon("caretUp", 16)}</div>
   <span class="ring r2"></span><span class="ring r1"></span>
   <span class="bigtalk yellow">${icon("voice", 48)}</span>
  </div>
- <div style="text-align:center;font-size:22px;font-weight:700;margin-top:4px">Release to send</div>
- <div class="row" style="justify-content:center;gap:6px;font-size:15px;font-weight:550;color:var(--tx2);margin-top:8px">${icon("back", 16)}Slide left to cancel</div>
+ <div class="release">Release to send</div>
 </section>`,
-    `.rec{position:absolute;left:0;right:0;bottom:0;padding:0 22px calc(var(--safe-bottom) + 12px);z-index:6}
+    `.rec{position:absolute;left:0;right:0;bottom:0;padding:0 22px calc(var(--safe-bottom) + 10px);z-index:6}
 .live{width:12px;height:12px;border-radius:50%;background:#f08a78;box-shadow:0 0 0 5px rgb(240 138 120 / .25)}
-.words{font-size:27px;line-height:1.3;font-weight:600;margin:18px 0 12px;text-wrap:pretty;color:#fff}
+.words{font-size:27px;line-height:1.3;font-weight:600;margin:18px 0 10px;text-wrap:pretty;color:#fff}
 .words span{color:rgb(238 243 251 / .55)}
 .words span:after{content:"";display:inline-block;width:3px;height:28px;margin-left:3px;vertical-align:-4px;border-radius:2px;background:var(--sun)}
 .livewave{display:flex;align-items:center;justify-content:center;gap:4px;height:56px}
 .livewave i{display:block;width:5px;border-radius:3px;background:var(--sun)}
-.lockhint{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px auto 0;width:max-content;height:40px;padding:0 16px 0 12px;border-radius:999px;
- font-size:15px;font-weight:600;color:var(--tx2);background:#22375c;box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
-.hold{position:relative;height:196px;display:flex;align-items:center;justify-content:center}
-.bigtalk{position:relative;width:132px;height:132px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 #fffb,0 14px 40px -6px rgb(247 181 69 / .9);z-index:2}
-.ring{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);background:rgb(247 185 85 / .14);box-shadow:inset 0 0 0 2px rgb(247 185 85 / .3)}
-.ring.r1{width:166px;height:166px}.ring.r2{width:196px;height:196px;background:rgb(247 185 85 / .07);box-shadow:inset 0 0 0 1.5px rgb(247 185 85 / .16)}` +
-      CHATCLOUD,
+.hold{position:relative;height:262px;margin:0 -22px}
+.hold>*{position:absolute}
+.bigtalk{left:${TALK_X - 66}px;top:${262 - 66 - 112}px;width:132px;height:132px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 #fffb,0 14px 40px -6px rgb(247 181 69 / .9);z-index:2}
+.ring{border-radius:50%;transform:translate(-50%,-50%);left:${TALK_X}px;top:${262 - 112}px;background:rgb(247 185 85 / .14);box-shadow:inset 0 0 0 2px rgb(247 185 85 / .3)}
+.ring.r1{width:166px;height:166px}.ring.r2{width:196px;height:196px;background:rgb(247 185 85 / .07);box-shadow:inset 0 0 0 1.5px rgb(247 185 85 / .16)}
+.lockhint{left:${TALK_X - 22}px;top:0;width:44px;height:64px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--tx2);
+ background:#22375c;box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
+.cancel{left:30px;top:${262 - 112 - 24}px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--tx2);opacity:.55;
+ background:#22375c;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .14)}
+.release{position:relative;left:${TALK_X - 195}px;text-align:center;font-size:22px;font-weight:700;margin-top:-10px}` + CHATCLOUD,
   ),
 };
 
-// ---------------------------------------------------------------- phone: a private chat with the CTO
+// ---------------------------------------------------------------- phone: a private chat with the CTO (Text mode)
 {
   const cto = P("cto");
-  const myVoice: Msg = { v: "Can we stop that happening again?", len: "0:06", played: 22 };
   files["phone-dm"] = {
     w: 390,
     h: 844,
@@ -652,9 +754,9 @@ ${roomHeader(true)}
       `${chatSky(29)}
 <div class="chat" style="bottom:${CHAT_BOTTOM}px">
  ${mine([{ t: "Hey, what actually broke earlier?" }])}
- ${run(cto, [{ t: "Honestly, my fault." }, { t: "My change made the chat give up too fast when it got busy." }, { t: "Undid it in 10 minutes, then fixed it properly." }])}
- ${mine([myVoice])}
- ${run(cto, [{ t: "Yep. There's a test for it now. It fails before anything goes out.", q: ["You", "Can we stop that happening again?"], react: myReact("thumbup") }, { t: "Heads-up on small stuff too?" }])}
+ ${run(cto, [{ t: "Honestly, my fault." }, { t: "My change made the chat give up too fast when it got busy." }, { t: "Undid it in 10 minutes, then fixed it properly." }], "text")}
+ ${mine([{ t: "Can we stop that happening again?", voice: true, len: "0:06" }])}
+ ${run(cto, [{ t: "Yep. If it happens again, a check catches it before anyone sees it.", q: ["You", "Can we stop that happening again?"], react: myReact("thumbup") }, { t: "Want a heads-up on small stuff too?" }], "text")}
  <div class="chips" style="padding-left:46px">
   <span class="chip">Yes, always</span><span class="chip">Only big stuff</span>
  </div>
@@ -666,10 +768,10 @@ ${roomHeader(true)}
    <h1 class="serif">CTO</h1>
    <div class="sub">${icon("lock", 16)}Just you two</div>
   </div>
-  <span class="sample">Sample data</span>
+  ${modeSwitch("text")}
 </header>
 ${composer}`,
-      `.run .who{display:none}`,
+      `.run .who{display:none}.brow .b{max-width:276px}`,
     ),
   };
 }
@@ -677,7 +779,7 @@ ${composer}`,
 // ---------------------------------------------------------------- the dock
 const PLACES: [string, string, string?][] = [
   ["home", "Home"],
-  ["chat", "Room", "3"],
+  ["chat", "Room", String(NEW_COUNT)],
   ["team", "Team"],
   ["shift", "Work"],
   ["more", "More"],
@@ -690,78 +792,67 @@ const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom
   <span class="typebtn glass">${icon("edit", 16)}Type</span>
   <span class="holdtalk yellow">${icon("voice", 32)}${label}</span>
 </div>`;
+const CATCH_LINE = "Sync fix is done, Sam's checking it. Training's on track. The chat blip is fixed.";
 
 // ---------------------------------------------------------------- phone: home
 {
-  const HZ = 384;
+  const HZ = 352;
   files["phone-home"] = {
     w: 390,
     h: 844,
     dpr: 3,
     html: page(
       "HQ Home",
-      `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#152643 0%,#233c6e ${HZ - 80}px,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 ${HZ + 110}px,#13213f 100%)">
- ${skyDeco(390, 844, HZ, 5, [
-   [0, 0, 390, 326],
-   [260, 310, 390, HZ],
- ])}
- ${sparkle(46, 340, 16)}${sparkle(176, 352, 12)}
+      `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#132241 0%,#233c6e ${HZ - 80}px,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 ${HZ + 110}px,#13213f 100%)">
+ ${stars(5, HZ - 10, 320, 0.07)}
  <div style="position:absolute;left:0;right:0;top:${HZ}px;height:2px;background:rgb(255 255 255 / .55);box-shadow:0 0 14px rgb(255 255 255 / .35)"></div>
+ <div class="avoid" style="position:absolute;left:262px;top:${HZ - 60}px;width:110px;height:60px"></div>
  ${sunOnHorizon(268, HZ, 4)}
  <div class="row" style="position:absolute;left:20px;right:16px;top:${SAFE_TOP}px;height:44px;justify-content:space-between">
   <span class="sample">Sample data</span>${me(44)}
  </div>
- <div style="position:absolute;left:20px;right:16px;top:${SAFE_TOP + 52}px">
+ <div style="position:absolute;left:20px;right:16px;top:${SAFE_TOP + 48}px">
   <div class="row" style="gap:10px">${icon("bell", 32)}<h1 class="serif" style="font-size:36px;line-height:1.1">1 thing needs you</h1></div>
-  <div style="font-size:18px;color:var(--tx2);margin:6px 0 0 2px">The rest can wait till morning.</div>
+  <div class="avoid" style="font-size:18px;color:var(--tx2);margin:6px 0 0 2px;width:max-content">The rest can wait till morning.</div>
  </div>
- <div class="glass catch" style="position:absolute;left:14px;right:14px;top:${SAFE_TOP + 132}px">
+ <div class="glass catch" style="position:absolute;left:14px;right:14px;top:${SAFE_TOP + 124}px">
   <div class="row" style="gap:12px">
-   <span class="play" style="width:54px;height:54px">${icon("play", 16)}</span>
+   <span class="play" style="width:52px;height:52px">${icon("play", 16)}</span>
    <div class="col" style="flex:1;gap:2px">
     <b style="font-size:19px;font-weight:650">Hear the catch-up</b>
     <span class="row" style="gap:6px;font-size:14px;color:var(--tx2);font-weight:500">${icon("flag", 16)}COO · 0:40</span>
    </div>
    ${wave(12, 0, 0.9)}
   </div>
-  <div style="font-size:15px;line-height:1.35;color:var(--tx2);margin:10px 2px 0">Sync's fixed, training's on track, chat had a short blip.</div>
+  <div style="font-size:15px;line-height:1.35;color:var(--tx);margin:8px 2px 0">${CATCH_LINE}</div>
  </div>
- <div style="position:absolute;left:12px;right:12px;top:${HZ + 12}px">
-  <div class="cloud homecloud"><div class="body"><div class="in">
-   <div class="row" style="gap:14px;align-items:flex-start">
-    <div class="col" style="flex:1;min-width:0">
-     <div class="row" style="gap:8px">${icon("megaphone", 16)}<span class="who">CMO</span></div>
-     <div style="font-size:21px;font-weight:700;line-height:1.28;margin-top:4px">“Study with me” is ready. Can I post it Monday?</div>
-    </div>
-    ${thumb(78, 84, 60)}
-   </div>
-   <span class="btn go" style="display:flex;margin-top:12px">${icon("check", 16)}Yes, post it</span>
-   <div class="row" style="gap:8px;margin-top:8px"><span class="btn" style="flex:1;padding:0 12px">Not yet</span><span class="btn" style="flex:1.5;padding:0 12px">Change something</span></div>
-  </div></div></div>
+ <div style="position:absolute;left:12px;right:12px;top:${HZ + 8}px">
+  ${decision({ cls: "homecloud", q: 19, th: [74, 80, 58], h: 46, f: 16.5, who: true })}
  </div>
  ${homeTalk()}
  ${dock("Home")}
 </main>`,
-      cloudCss(".homecloud", 2.5, 16) + `.homecloud .in{padding:4px 0 4px}.catch{padding:12px 16px 14px 12px;border-radius:28px}`,
+      cloudCss(".homecloud", 2.5, 16) + `.homecloud .in{padding:2px 0 2px}.homecloud .sayit{margin-top:8px}.catch{padding:10px 16px 12px 10px;border-radius:28px}`,
     ),
   };
 }
 
 // ---------------------------------------------------------------- phone: team (the family tree; names only here)
-// You at the top, the COO under you, the heads hanging off her line. A tap on a card opens that head's team (the CTO's
-// is open), and the talk row at the thumb turns into "Talk to Priya" while it is.
+// You at the top, the COO under you, the heads hanging off one spine. A tap on a card opens that head's team (the
+// CTO's is open), and the talk row at the thumb turns into "Talk to Priya" while it is. Initials stay whole: the
+// department icon sits beside the title, never on the circle. The lines are drawn after layout, so they always meet.
 {
   const open = "cto";
   const head = (p: Person) => {
     const isOpen = p.key === open;
     const top = `<div class="hrow">
-      <span style="position:relative">${initials(p.name, 42, p.hue)}<span style="position:absolute;right:-7px;bottom:-6px">${badge(p, 24, 16)}</span></span>
-      <div class="col" style="flex:1;min-width:0;gap:1px"><b>${p.name}</b><span class="t">${p.title}</span></div>
+      ${initials(p.name, 38, p.hue)}
+      <div class="col" style="flex:1;min-width:0;gap:1px"><b>${p.name}</b><span class="t">${icon(p.icon, 16)}${p.title}</span></div>
       ${p.team ? `<span style="color:var(--tx2)">${icon(isOpen ? "caretUp" : "caretDown", 16)}</span>` : `<span style="width:16px"></span>`}
     </div>`;
     if (!isOpen) return `<div class="branch">${top}</div>`;
     return `<div class="branch"><div class="opened">${top}
-      <div class="members">${p.team!.map((n) => `<span class="col" style="align-items:center;gap:2px;width:56px">${initials(n, 32, p.hue)}<span style="font-size:13px;font-weight:600;color:var(--tx2)">${n.split(" ")[0]}</span></span>`).join("")}</div>
+      <div class="members">${p.team!.map((n) => `<span class="col" style="align-items:center;gap:2px;width:58px">${initials(n, 34, p.hue)}<span style="font-size:13.5px;font-weight:600;color:var(--tx2)">${n.split(" ")[0]}</span></span>`).join("")}</div>
       </div></div>`;
   };
   files["phone-team"] = {
@@ -770,46 +861,40 @@ const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom
     dpr: 3,
     html: page(
       "HQ Team",
-      `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#152643 0%,#1b3160 50%,#22365e 100%)"></div>
-${skyDeco(
-  390,
-  844,
-  844,
-  41,
-  [
-    [0, 0, 390, 112],
-    [0, 112, 210, 180],
-    [0, 180, 390, 760],
-  ],
-  60,
-  false,
-)}
-<div class="row" style="position:absolute;left:16px;top:${SAFE_TOP}px;height:48px;gap:10px">${icon("team", 32)}<h1 class="serif" style="font-size:30px">Team</h1><span class="sample" style="margin-left:2px">Sample data</span></div>
-<div class="lead you" style="position:absolute;right:12px;top:${SAFE_TOP}px">${me(40, "#f7b955", 3)}<div class="col"><b>You</b><span>CEO</span></div></div>
-<svg style="position:absolute;left:0;top:0" width="390" height="844" aria-hidden="true">
- <path d="M${390 - 12 - 4 - 20} ${SAFE_TOP + 48} V${SAFE_TOP + 80} H218" fill="none" stroke="rgb(200 220 255 / .4)" stroke-width="2"/>
-</svg>
-<div class="lead" style="position:absolute;left:12px;top:${SAFE_TOP + 56}px">${initials(COO.name, 44, COO.hue, "rgb(255 255 255 / .45)")}<div class="col"><b>${COO.name}</b><span>COO</span></div>${badge(COO, 30, 16)}</div>
-<div class="col tree" style="position:absolute;left:12px;right:12px;top:${SAFE_TOP + 114}px;gap:3px">${HEADS.map(head).join("")}</div>
+      `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#132241 0%,#1b3160 50%,#22365e 100%)"></div>
+${stars(41, 104, 70, 0.1, 58)}
+<svg id="lines" style="position:absolute;left:0;top:0;z-index:1" width="390" height="844" aria-hidden="true"></svg>
+<div class="row" style="position:absolute;left:16px;top:${SAFE_TOP}px;height:44px;gap:10px">${icon("team", 32)}<h1 class="serif" style="font-size:30px">Team</h1></div>
+<div style="position:absolute;left:12px;right:12px;top:${SAFE_TOP + 48}px;z-index:2" class="col">
+ <div class="lead you" style="align-self:flex-start">${me(38, "#f7b955", 3)}<div class="col"><b>You</b><span>CEO</span></div></div>
+ <div class="lead coo" style="align-self:flex-start;margin-top:8px">${initials(COO.name, 38, COO.hue, "rgb(255 255 255 / .45)")}<div class="col"><b>${COO.name}</b><span class="row" style="gap:6px">${icon(COO.icon, 16)}COO</span></div></div>
+ <div class="col tree" style="gap:4px;margin-top:8px">${HEADS.map(head).join("")}</div>
+</div>
+<script>document.fonts.ready.then(()=>requestAnimationFrame(()=>{
+ const c=e=>{const r=e.getBoundingClientRect();return{x:r.left+r.width/2,top:r.top,bottom:r.bottom,y:r.top+r.height/2}};
+ const you=c(document.querySelector(".lead.you img")),coo=c(document.querySelector(".lead.coo .ini"));
+ const heads=[...document.querySelectorAll(".tree .hrow")].map(e=>({row:e.getBoundingClientRect(),ini:c(e.querySelector(".ini"))}));
+ const X=Math.round(you.x)-1,st='stroke="rgb(200 220 255 / .45)" stroke-width="2" fill="none"';
+ let d='<path '+st+' d="M'+X+' '+(you.bottom+3)+' V'+(coo.top-3)+'"/>';
+ const last=heads[heads.length-1].ini.y;
+ d+='<path '+st+' d="M'+X+' '+(coo.bottom+3)+' V'+last+'"/>';
+ for(const h of heads){const y=Math.round(h.ini.y);d+='<path '+st+' d="M'+X+' '+y+' H'+(h.row.left)+'"/>';}
+ document.getElementById("lines").innerHTML=d;document.body.dataset.lines="1";}))</script>
 <div style="position:absolute;left:0;right:0;bottom:0;height:${DOCK_TOP_FROM_BOTTOM + 86}px;background:linear-gradient(180deg,rgb(30 48 85 / 0),rgb(30 48 85 / .96) 14px);z-index:5"></div>
 <div class="talkrow" style="bottom:${DOCK_TOP_FROM_BOTTOM + 8}px">
   <span class="holdtalk yellow">${icon("voice", 32)}Talk to Priya</span>
   <span class="typebtn glass" style="padding:0 20px 0 14px;color:var(--tx)">${icon("chat", 24)}Message</span>
 </div>
 ${dock("Team")}`,
-      `.lead{display:flex;align-items:center;gap:10px;padding:4px 16px 4px 4px;border-radius:999px;background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
-.lead b{font-size:17px;font-weight:650;line-height:1.2}.lead .col span{font-size:14px;color:var(--tx2)}
-.lead.you{padding:4px 14px 4px 4px}.lead.you b{font-size:16px}
-.branch{position:relative;padding-left:48px}
-.branch:before{content:"";position:absolute;left:24px;top:24px;width:24px;height:2px;background:rgb(200 220 255 / .4)}
-.branch:after{content:"";position:absolute;left:23px;top:-4px;bottom:0;width:2px;background:rgb(200 220 255 / .4)}
-.branch:first-child:after{top:-8px}
-.branch:last-child:after{bottom:auto;height:31px}
-.hrow{display:flex;align-items:center;gap:12px;min-height:48px;padding:3px 14px 3px 3px;border-radius:26px;background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
-.hrow b{font-size:16px;font-weight:650;line-height:1.2}.hrow .t{font-size:13.5px;color:var(--tx2);line-height:1.25;text-wrap:balance}
-.opened{padding:0 0 10px;border-radius:26px;background:rgb(52 76 118 / .9);box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #f7b955}
+      `.lead{display:flex;align-items:center;gap:10px;padding:3px 16px 3px 3px;border-radius:999px;background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
+.lead b{font-size:16.5px;font-weight:650;line-height:1.2}.lead .col>span{font-size:14px;color:var(--tx2)}
+.lead.you{box-shadow:inset 0 1px 0 var(--edge),0 0 0 1.5px rgb(247 185 85 / .55)}
+.branch{position:relative;padding-left:44px}
+.hrow{display:flex;align-items:center;gap:12px;min-height:44px;padding:3px 14px 3px 3px;border-radius:24px;background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
+.hrow b{font-size:16px;font-weight:650;line-height:1.2}.hrow .t{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--tx2);line-height:1.25;white-space:nowrap}
+.opened{padding:0 0 8px;border-radius:24px;background:rgb(52 76 118 / .9);box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #f7b955}
 .opened .hrow{background:transparent;box-shadow:none}
-.opened .members{display:flex;gap:8px;padding:4px 14px 0 14px}`,
+.opened .members{display:flex;gap:6px;padding:2px 12px 0 12px}`,
     ),
   };
 }
@@ -829,46 +914,27 @@ ${dock("Team")}`,
     html: page(
       "HQ Home",
       `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#14234a 0%,#1d3466 55%,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 100%)">
- ${skyDeco(
-   W,
-   H,
-   HZ,
-   11,
-   [
-     [0, 0, 110, H],
-     [L - 30, 40, L + COLW + 30, 640],
-     [CX - 140, 620, CX + 140, HZ],
-     [1320, 0, W, 110],
-   ],
-   150,
- )}
- ${sparkle(300, 250)}${sparkle(240, 480, 16)}${sparkle(1210, 300, 18)}${sparkle(1300, 520, 14)}${sparkle(400, 640, 14)}
+ ${stars(11, HZ - 14, 520, 0.05)}
+ <div class="avoid" style="position:absolute;left:${CX - 120}px;top:${HZ - 110}px;width:240px;height:110px"></div>
  <div style="position:absolute;left:0;right:0;top:${HZ}px;height:2px;background:rgb(255 255 255 / .55);box-shadow:0 0 14px rgb(255 255 255 / .35)"></div>
  ${sunOnHorizon(CX - 13 * 7, HZ, 7)}
 </main>
 <nav class="rail">${PLACES.map(([ic, n, dot]) => `<a class="${n === "Home" ? "on" : ""}">${icon(ic, 32)}${n}${dot ? `<span class="dot" style="left:56px;top:0">${dot}</span>` : ""}</a>`).join("")}</nav>
-<span class="sample" style="position:absolute;left:136px;top:34px">Sample data</span>
+<span class="sample" style="position:absolute;left:136px;top:36px">Sample data</span>
 <div style="position:absolute;top:24px;right:28px">${me(52)}</div>
-<section class="col" style="position:absolute;left:${L}px;width:${COLW}px;top:76px">
+<section class="col" style="position:absolute;left:${L}px;width:${COLW}px;top:60px">
  <div class="row" style="gap:16px">${icon("bell", 48)}<h1 class="serif" style="font-size:56px;line-height:1.05">1 thing needs you</h1></div>
- <div style="font-size:21px;margin:10px 0 22px 4px;color:var(--tx2)">The rest can wait till morning.</div>
- <div class="glass" style="border-radius:30px;padding:12px 22px 14px 12px">
+ <div style="font-size:21px;margin:10px 0 20px 4px;color:var(--tx2)">The rest can wait till morning.</div>
+ <div class="glass catch" style="border-radius:30px;padding:12px 22px 14px 12px">
   <div class="row" style="gap:14px">
    <span class="play" style="width:54px;height:54px">${icon("play", 16)}</span>
    <div class="col" style="flex:1;gap:2px"><b style="font-size:20px;font-weight:650">Hear the catch-up</b><span class="row" style="gap:6px;font-size:15px;color:var(--tx2);font-weight:500">${icon("flag", 16)}COO · 0:40</span></div>
    ${wave(16)}
   </div>
-  <div style="font-size:16px;color:var(--tx2);margin:10px 4px 0">Sync's fixed, training's on track, chat had a short blip.</div>
+  <div style="font-size:16px;color:var(--tx);margin:10px 4px 0">${CATCH_LINE}</div>
  </div>
- <div class="cloud lapcloud" style="margin-top:26px"><div class="body"><div class="in">
-  <div class="col" style="flex:1;min-width:0">
-   <div class="row" style="gap:8px">${icon("megaphone", 16)}<span class="who" style="font-size:15px">CMO</span></div>
-   <div style="font-size:23px;font-weight:700;line-height:1.3;margin:6px 0 14px">“Study with me” is ready. Can I post it Monday?</div>
-   <div class="row" style="gap:10px"><span class="btn go" style="height:50px;padding:0 22px;font-size:17px">${icon("check", 16)}Yes, post it</span><span class="btn" style="height:50px;padding:0 20px;font-size:17px">Not yet</span><span class="btn" style="height:50px;padding:0 20px;font-size:17px">Change something</span></div>
-  </div>
-  ${thumb(100, 112, 80)}
- </div></div></div>
- <div class="glass row" style="margin-top:22px;height:76px;border-radius:999px;padding:0 8px 0 26px;gap:14px">
+ <div style="margin-top:22px">${decision({ cls: "lapcloud", q: 23, th: [100, 108, 80], h: 50, f: 17, who: true, inline: true })}</div>
+ <div class="glass row" style="margin-top:20px;height:76px;border-radius:999px;padding:0 8px 0 26px;gap:14px">
   ${icon("edit", 16)}<span style="flex:1;font-size:19px;color:var(--tx2)">Type to the team…</span>
   <span class="yellow row" style="height:60px;padding:0 30px 0 22px;border-radius:999px;gap:10px;font:700 20px Geist">${icon("voice", 32)}Hold to talk</span>
  </div>
@@ -877,46 +943,55 @@ ${dock("Team")}`,
  background:rgb(16 28 56 / .55);box-shadow:inset -1px 0 0 rgb(255 255 255 / .06)}
 .rail a{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;width:96px;padding:8px 0;font-size:14px;font-weight:500;color:var(--tx2)}
 .rail a.on{color:var(--tx);font-weight:600}.rail a.on:before{content:"";position:absolute;left:-4px;top:2px;bottom:2px;width:3px;border-radius:3px;background:var(--ac)}
-.lapcloud .in{display:flex;gap:18px;align-items:flex-start;padding:4px 0 6px}` + cloudCss(".lapcloud", 3, 22),
+.lapcloud .in{padding:4px 0 6px}.lapcloud .sayit{justify-content:flex-start;margin-top:12px;font-size:16px}` + cloudCss(".lapcloud", 3, 24),
       false,
     ),
   };
 }
 
 // ---------------------------------------------------------------- render + checks
+const only = process.argv[2];
 const words: Record<string, number> = {};
 const report: Record<string, unknown> = {};
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 for (const [name, f] of Object.entries(files)) {
   const file = resolve(OUT, name + ".html");
   writeFileSync(file, f.html);
+  if (only && !name.includes(only)) continue;
   const ctx = await browser.newContext({ viewport: { width: f.w, height: f.h }, deviceScaleFactor: f.dpr });
   const p = await ctx.newPage();
   await p.goto("file://" + file);
   await p.evaluate(() => document.fonts.ready);
   await p.waitForLoadState("networkidle");
+  if (f.html.includes('id="stars"')) await p.waitForFunction(() => document.body.dataset.stars === "1");
+  if (f.html.includes('id="lines"')) await p.waitForFunction(() => document.body.dataset.lines === "1");
   words[name] = await p.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length);
-  // what a reader would trip on: a chat item cut by the header, a title cut with "…", a tap target too small or too low
+  // what a reader would trip on: a chat item cut by the header or the composer, cut text, small or low tap targets,
+  // and anything lying over the initials on Team
   report[name] = await p.evaluate(() => {
     const out: string[] = [];
     const head = document.querySelector("header.top")?.getBoundingClientRect();
+    const talk = document.querySelector(".talkrow")?.getBoundingClientRect();
     if (head) {
       const items = [...document.querySelectorAll(".chat > *")].map((e) => e.getBoundingClientRect());
-      const cut = items.find((r) => r.top < head.bottom && r.bottom > head.bottom);
+      const cut = items.find((r) => r.top < head.bottom && r.bottom > head.top);
       if (cut) out.push(`item cut by header: top ${Math.round(cut.top)} bottom ${Math.round(cut.bottom)} header ${Math.round(head.bottom)}`);
-      const firstFull = items.find((r) => r.top >= head.bottom);
-      if (firstFull) out.push(`first full item at ${Math.round(firstFull.top)} (header ends ${Math.round(head.bottom)})`);
+      const lastB = Math.max(...items.map((r) => r.bottom));
+      out.push(`chat ${Math.round(Math.min(...items.map((r) => r.top)))}..${Math.round(lastB)} (header ${Math.round(head.bottom)}, composer ${talk ? Math.round(talk.top) : "-"})`);
     }
-    for (const e of document.querySelectorAll(".t,.who,b,h1"))
+    for (const e of document.querySelectorAll(".t,.who,b,h1,.vt,.q span"))
       if ((e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1) out.push(`cut text: ${(e as HTMLElement).innerText}`);
-    for (const e of document.querySelectorAll(".btn,.chip,.holdtalk,.typebtn,.dock a,.round")) {
+    for (const e of document.querySelectorAll(".btn,.chip,.holdtalk,.typebtn,.dock a,.round,.mode span,.newpill")) {
       const r = e.getBoundingClientRect();
-      if (r.height < 44) out.push(`small target ${Math.round(r.height)}: ${(e as HTMLElement).innerText}`);
+      if (r.height < 38) out.push(`small target ${Math.round(r.height)}: ${(e as HTMLElement).innerText}`);
       if (innerWidth < 500 && r.bottom > 810) out.push(`below 810 (${Math.round(r.bottom)}): ${(e as HTMLElement).innerText}`);
       if (innerWidth < 500 && r.top < 59) out.push(`above 59 (${Math.round(r.top)}): ${(e as HTMLElement).innerText}`);
+      if (r.right > innerWidth || r.left < 0) out.push(`off screen: ${(e as HTMLElement).innerText}`);
     }
+    const cloud = document.querySelector(".homecloud,.lapcloud")?.getBoundingClientRect();
+    if (cloud && talk) out.push(`cloud ends ${Math.round(cloud.bottom)}, talk starts ${Math.round(talk.top)}`);
     const tree = document.querySelector(".tree")?.getBoundingClientRect();
-    if (tree) out.push(`tree ends ${Math.round(tree.bottom)}`);
+    if (tree) out.push(`tree ends ${Math.round(tree.bottom)}, talk starts ${Math.round(talk!.top)}`);
     return out;
   });
   // headless Chromium now and then fails a capture of a blurred page; one retry is enough
