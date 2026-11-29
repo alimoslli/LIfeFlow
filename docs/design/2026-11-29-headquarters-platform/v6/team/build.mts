@@ -158,23 +158,37 @@ NEW.palette = drawIcon([
 function rng(seed: number) {
   return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
-function skyStars(keepOut: [number, number, number, number][], seed = 31, n = 150) {
+// dots and Home's small white crosses; never on a node, a team star or a line (so nothing reads as a stray team star)
+type Seg = [number, number, number, number];
+const segDist = (x: number, y: number, [a, b, c, d]: Seg) => {
+  const vx = c - a, vy = d - b, l2 = vx * vx + vy * vy || 1;
+  const t = Math.max(0, Math.min(1, ((x - a) * vx + (y - b) * vy) / l2));
+  return Math.hypot(x - (a + t * vx), y - (b + t * vy));
+};
+function skyStars(keepOut: [number, number, number, number][], segs: Seg[], seed = 31, n = 150) {
   const r = rng(seed);
   let s = "";
-  const free = (x: number, y: number) => x > 12 && x < W - 12 && !keepOut.some(([a, b, c, d]) => x > a && x < c && y > b && y < d);
+  const free = (x: number, y: number, m: number) =>
+    x > 14 && x < W - 14 && y > 96 && y < 724 && !keepOut.some(([a, b, c, d]) => x > a - m && x < c + m && y > b - m && y < d + m) && segs.every((g) => segDist(x, y, g) > 6 + m);
   for (let i = 0; i < n; i++) {
     const x = r() * W,
-      y = 96 + r() * (H - 230);
+      y = 96 + r() * 640;
     const big = r() > 0.9,
-      o = 0.14 + r() * 0.36;
-    if (!free(x, y)) continue;
+      o = 0.16 + r() * 0.36;
+    if (!free(x, y, 0)) continue;
     s += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${big ? 2.5 : 1.5}" height="${big ? 2.5 : 1.5}" fill="#fff" opacity="${o.toFixed(2)}"/>`;
+  }
+  // Home's small white crosses: a few, well clear of everything
+  const put: P[] = [];
+  for (let i = 0; i < 600 && put.length < 6; i++) {
+    const x = Math.round(r() * W),
+      y = Math.round(100 + r() * 620);
+    if (!free(x, y, 16) || put.some((q) => Math.hypot(q.x - x, q.y - y) < 110)) continue;
+    put.push({ x, y });
+    s += `<g class="cross" fill="#fff" opacity=".7"><rect x="${x - 4}" y="${y}" width="10" height="2"/><rect x="${x}" y="${y - 4}" width="2" height="10"/></g>`;
   }
   return s;
 }
-// the app's little sun-coloured sparkle (as on Home)
-const sparkle = (x: number, y: number, size = 18, op = 1) =>
-  `<svg class="px" style="position:absolute;left:${x}px;top:${y}px;opacity:${op}" width="${size}" height="${size}" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><g fill="#f7b955"><rect x="4" y="0" width="1" height="9"/><rect x="0" y="4" width="9" height="1"/><rect x="3" y="2" width="3" height="5"/><rect x="2" y="3" width="5" height="3"/></g><rect x="4" y="3" width="1" height="1" fill="#fff1d2"/></svg>`;
 
 // ---------------------------------------------------------------- people (sample data)
 type Member = { name: string; job: string; working?: boolean };
@@ -183,7 +197,7 @@ const COO: Head = { key: "coo", title: "COO", name: "Maya Lin", icon: "flag", fi
 // four above you, left to right, then four below, right to left. Eight clearly different hues (no green),
 // each well over 3:1 on the night sky.
 const HEADS: Head[] = [
-  { key: "cfo", title: "CFO", name: "Victor Hale", pron: "His", icon: "money", fill: "#f59c8b", job: "Watches the money and the spend limits.", team: [{ name: "Ruth Kim", job: "Checks prices and spending" }] },
+  { key: "cfo", title: "CFO", name: "Victor Hale", pron: "His", icon: "money", fill: "#f5968a", job: "Watches the money and the spend limits.", team: [{ name: "Ruth Kim", job: "Checks prices and spending" }] },
   {
     key: "design", title: "Chief Design Officer", name: "Owen Park", pron: "His", icon: "palette", fill: "#ffdb6a", job: "Decides what the app does and how it looks.",
     team: [
@@ -192,7 +206,7 @@ const HEADS: Head[] = [
     ],
   },
   {
-    key: "cto", title: "CTO", name: "Priya Shah", pron: "Her", icon: "code", fill: "#b6b2f7", job: "Builds the app and keeps it working.", working: true,
+    key: "cto", title: "CTO", name: "Priya Shah", pron: "Her", icon: "code", fill: "#bba6f6", job: "Builds the app and keeps it working.", working: true,
     team: [
       { name: "Sam Ortiz", job: "Checks every code change", working: true },
       { name: "Leo Chen", job: "Keeps the app up and fast", working: true },
@@ -209,16 +223,16 @@ const HEADS: Head[] = [
     ],
   },
   {
-    key: "ai", title: "Chief AI Officer", name: "Kenji Mori", pron: "His", icon: "chip", fill: "#94c8f2", job: "Trains our own AI and checks its answers.", working: true,
+    key: "ai", title: "Chief AI Officer", name: "Kenji Mori", pron: "His", icon: "chip", fill: "#82a4f4", job: "Trains our own AI and checks its answers.", working: true,
     team: [
       { name: "Sofia Alvarez", job: "Writes real-life tests for the skyling" },
       { name: "Ezra Lane", job: "Checks the skyling's answers", working: true },
       { name: "Mina Patel", job: "Scores the answers" },
     ],
   },
-  { key: "fb", title: "Customer Feedback", name: "Rosa Delgado", pron: "Her", icon: "feedback", fill: "#f6aacb", job: "Turns what users say into fixes.", team: [{ name: "Noah Price", job: "Answers people's reports" }] },
+  { key: "fb", title: "Customer Feedback", name: "Rosa Delgado", pron: "Her", icon: "feedback", fill: "#ffb0c6", job: "Turns what users say into fixes.", team: [{ name: "Noah Price", job: "Answers people's reports" }] },
   {
-    key: "cmo", title: "CMO", name: "Chloe Dubois", pron: "Her", icon: "megaphone", fill: "#d6b4f2", job: "Makes the videos and gets people to find us.", working: true,
+    key: "cmo", title: "CMO", name: "Chloe Dubois", pron: "Her", icon: "megaphone", fill: "#e284d9", job: "Makes the videos and gets people to find us.", working: true,
     team: [
       { name: "Marcus Hill", job: "Makes the videos", working: true },
       { name: "Zoe Adams", job: "Talks with our followers" },
@@ -226,7 +240,7 @@ const HEADS: Head[] = [
       { name: "Liam Foster", job: "Sees what brings people in" },
     ],
   },
-  { key: "res", title: "Head of Research", name: "Aaron Blake", pron: "His", icon: "find", fill: "#7fd3da", job: "Finds out what students need next.", team: [] },
+  { key: "res", title: "Head of Research", name: "Aaron Blake", pron: "His", icon: "find", fill: "#74d6fb", job: "Finds out what students need next.", team: [] },
 ];
 const initialsOf = (name: string) =>
   name
@@ -238,24 +252,31 @@ const initialsOf = (name: string) =>
 // You in the middle, the COO right beside you, inside one soft sun-lit ring ("us") that hugs the two of you.
 // The eight heads sit the same step out from that ring, four in an arc above and four below, evenly spaced, so every
 // spoke is the same length. (A phone is too narrow for heads at your sides: their spokes would be stubs.)
-const TOP_FREE = 92 + 16, BOTTOM_FREE = 738 - 16; // under the Sample data pill, above the dock
+const TOP_FREE = 100, BOTTOM_FREE = 738 - 20; // under Sample data, above the dock
 const CX = 195;
-const YOU_D = 98, COO_D = 64, GAP = 22; // the pair, side by side
-const HALF = (YOU_D + GAP + COO_D) / 2;
-const US = { rx: HALF + 18, ry: YOU_D / 2 + 20 }; // the ring round the two of you
-const STEP = 138; // ring to head centre, the same for every head
-const SIDE = 142; // the outer heads' centres stay this close to the middle (stars fan up or down there)
-const NODE = 56;
-const STAR_AT = 42, FAN = 34; // a team star's distance from its head's centre; degrees between stars
+// the pair, side by side, with a clear gap so the bright line between you and the COO reads at a glance
+const YOU_D = 102, COO_D = 74, GAP = 40;
+// the pair is centred as a whole (you are bigger, so your centre sits left of the middle)
+const PAIR_HALF = (YOU_D + GAP + COO_D) / 2;
+const C1 = CX - PAIR_HALF + YOU_D / 2, C2 = CX + PAIR_HALF - COO_D / 2;
+// "us": one soft halo round the two of you, clear of both by at least 12 pt, where every head's line lands
+const US = { rx: PAIR_HALF + 18, ry: YOU_D / 2 + 22 };
+let STEP = 150; // halo edge to head centre, the same for every head (solved below to fill the screen)
+const STEP_MAX = 162; // longer spokes would flatten the arcs into two rows
+const SIDE = 140; // the outer heads' centres stay this close to the middle (stars fan up or down there)
+const NODE = 60;
+const STAR_AT = 44, FAN = 34; // a team star's distance from its head's centre; degrees between stars
 const EDGE = 18; // every star stays this far inside the screen
 type P = { x: number; y: number };
 const f1 = (n: number) => n.toFixed(1);
 const rad = (d: number) => (d * Math.PI) / 180;
 const at = (p: P, deg: number, dist: number): P => ({ x: p.x + Math.sin(rad(deg)) * dist, y: p.y - Math.cos(rad(deg)) * dist });
 
+// the top half of the halo's edge, left to right, relative to (CX, CY): t in [0, 1]; each head sits out along the normal
 function headCurve(t: number) {
-  const hx = US.rx * Math.sin(t), hy = -US.ry * Math.cos(t);
-  let nx = Math.sin(t) / US.rx, ny = -Math.cos(t) / US.ry;
+  const a = -Math.PI / 2 + t * Math.PI;
+  const hx = US.rx * Math.sin(a), hy = -US.ry * Math.cos(a);
+  let nx = Math.sin(a) / US.rx, ny = -Math.cos(a) / US.ry;
   const l = Math.hypot(nx, ny);
   nx /= l;
   ny /= l;
@@ -263,17 +284,22 @@ function headCurve(t: number) {
 }
 // the top arc, from the left limit to the right limit, split into four even lengths; the bottom arc mirrors it
 const SAMPLES = 4000;
-const arc = Array.from({ length: SAMPLES + 1 }, (_, i) => headCurve(-Math.PI / 2 + (i / SAMPLES) * Math.PI)).filter((c) => Math.abs(c.head.x) <= SIDE);
-const cum: number[] = [0];
-for (let i = 1; i < arc.length; i++) cum.push(cum[i - 1] + Math.hypot(arc[i].head.x - arc[i - 1].head.x, arc[i].head.y - arc[i - 1].head.y));
-const topArc = [0, 1, 2, 3].map((i) => arc[cum.findIndex((c) => c >= (i / 3) * cum[cum.length - 1] - 1e-6)]);
+let arc = Array.from({ length: SAMPLES + 1 }, (_, i) => headCurve(i / SAMPLES)).filter((c) => Math.abs(c.head.x) <= SIDE);
 const flip = (c: ReturnType<typeof headCurve>) => ({ ring: { x: -c.ring.x, y: -c.ring.y }, head: { x: -c.head.x, y: -c.head.y }, n: { x: -c.n.x, y: -c.n.y } });
-const placed = [...topArc, ...topArc.map(flip)]; // the bottom four run right to left
+let placed: ReturnType<typeof headCurve>[] = [];
+function place() {
+  arc = Array.from({ length: SAMPLES + 1 }, (_, i) => headCurve(i / SAMPLES)).filter((c) => Math.abs(c.head.x) <= SIDE);
+  const cum: number[] = [0];
+  for (let i = 1; i < arc.length; i++) cum.push(cum[i - 1] + Math.hypot(arc[i].head.x - arc[i - 1].head.x, arc[i].head.y - arc[i - 1].head.y));
+  const topArc = [0, 1, 2, 3].map((i) => arc[cum.findIndex((c) => c >= (i / 3) * cum[cum.length - 1] - 1e-6)]);
+  placed = [...topArc, ...topArc.map(flip)]; // the bottom four run right to left
+}
 
-// the whole constellation, centred between the Sample data pill and the dock
+// the whole constellation, centred between Sample data and the dock
 let CY = 0;
 const geo = new Map<string, { p: P; ring: P; n: P; stars: P[] }>();
 function layout(cy: number) {
+  place();
   geo.clear();
   HEADS.forEach((h, i) => {
     const c = placed[i];
@@ -292,18 +318,28 @@ function layout(cy: number) {
     geo.set(h.key, { p, ring, n: c.n, stars });
   });
 }
-layout(0);
-{
+function extent() {
   let top = Infinity, bottom = -Infinity;
   for (const g of geo.values()) {
-    top = Math.min(top, g.p.y - NODE / 2, ...g.stars.map((q) => q.y - 4));
-    bottom = Math.max(bottom, g.p.y + NODE / 2, ...g.stars.map((q) => q.y + 4));
+    top = Math.min(top, g.p.y - NODE / 2 - 8, ...g.stars.map((q) => q.y - 6));
+    bottom = Math.max(bottom, g.p.y + NODE / 2 + 8, ...g.stars.map((q) => q.y + 6));
   }
+  return { top, bottom };
+}
+// the longest even spoke that still fits between Sample data and the dock, so the map fills the screen calmly
+for (let s = STEP_MAX; s >= 110; s -= 2) {
+  STEP = s;
+  layout(0);
+  const { top, bottom } = extent();
+  if (bottom - top <= BOTTOM_FREE - TOP_FREE) break;
+}
+{
+  const { top, bottom } = extent();
   CY = Math.round((TOP_FREE + BOTTOM_FREE) / 2 - (top + bottom) / 2);
   layout(CY);
 }
-const YOU = { x: CX - HALF + YOU_D / 2, y: CY, d: YOU_D };
-const COOP = { x: CX + HALF - COO_D / 2, y: CY, d: COO_D };
+const YOU = { x: C1, y: CY, d: YOU_D };
+const COOP = { x: C2, y: CY, d: COO_D };
 const spot = (h: Head) => geo.get(h.key)!.p;
 
 // only: draw just that head's spoke and team, to lift them above the dimmed map when it's tapped
@@ -334,16 +370,17 @@ function lines(picked: string | null, only = false) {
   const defs = HEADS.map(
     (h) => `<radialGradient id="glow-${h.key}"><stop offset="0" stop-color="${h.fill}" stop-opacity=".6"/><stop offset="1" stop-color="${h.fill}" stop-opacity="0"/></radialGradient>`,
   ).join("");
-  // "us": one soft solid ring round the two of you, where every head's line lands
-  const ring = `<ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="url(#core)"/>
-   <ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="none" stroke="rgb(255 214 120 / .09)" stroke-width="5"/>
-   <ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="none" stroke="rgb(255 222 150 / .55)" stroke-width="1.5"/>`;
-  const x1 = YOU.x + YOU.d / 2 + 4,
-    x2 = COOP.x - COOP.d / 2 - 4;
-  const bond = `<line x1="${x1}" y1="${YOU.y}" x2="${x2}" y2="${COOP.y}" stroke="#ffd25e" stroke-width="10" opacity=".22" stroke-linecap="round"/>
-   <line x1="${x1}" y1="${YOU.y}" x2="${x2}" y2="${COOP.y}" stroke="#ffe49a" stroke-width="3" stroke-linecap="round"/>`;
+  // "us": one soft halo round the two of you (you and the COO share it), where every head's line lands
+  const halo = (extra: string) => `<ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" ${extra}/>`;
+  const ring = `${halo(`fill="url(#core)"`)}
+   ${halo(`fill="none" stroke="rgb(255 214 120 / .13)" stroke-width="8"`)}
+   ${halo(`fill="none" stroke="rgb(255 228 164 / .72)" stroke-width="1.6"`)}`;
+  const x1 = YOU.x + YOU.d / 2 + 3,
+    x2 = COOP.x - COOP.d / 2 - 3;
+  const bond = `<line x1="${x1}" y1="${YOU.y}" x2="${x2}" y2="${COOP.y}" stroke="#ffd25e" stroke-width="12" opacity=".2" stroke-linecap="round"/>
+   <line x1="${x1}" y1="${YOU.y}" x2="${x2}" y2="${COOP.y}" stroke="#ffe8a8" stroke-width="4" stroke-linecap="round"/>`;
   return `<svg class="lines" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}
-   <radialGradient id="core"><stop offset="0" stop-color="#ffd25e" stop-opacity=".16"/><stop offset=".7" stop-color="#ffd25e" stop-opacity=".07"/><stop offset="1" stop-color="#ffd25e" stop-opacity=".03"/></radialGradient></defs>
+   <radialGradient id="core"><stop offset="0" stop-color="#ffd25e" stop-opacity=".2"/><stop offset=".75" stop-color="#ffd25e" stop-opacity=".1"/><stop offset="1" stop-color="#ffd25e" stop-opacity=".06"/></radialGradient></defs>
    ${only ? s : ring + s + bond}</svg>`;
 }
 
@@ -360,15 +397,23 @@ function keepOut(): [number, number, number, number][] {
     k.push([g.p.x - 40, g.p.y - 40, g.p.x + 40, g.p.y + 40]);
     for (const q of g.stars) k.push([q.x - 12, q.y - 12, q.x + 12, q.y + 12]);
   }
-  k.push([CX - US.rx - 8, CY - US.ry - 8, CX + US.rx + 8, CY + US.ry + 8]);
+  k.push([CX - US.rx - 10, CY - US.ry - 10, CX + US.rx + 10, CY + US.ry + 10]);
   return k;
+}
+function segs(): Seg[] {
+  const out: Seg[] = [];
+  for (const h of HEADS) {
+    const g = geo.get(h.key)!;
+    out.push([g.ring.x, g.ring.y, g.p.x, g.p.y]);
+    for (const q of g.stars) out.push([g.p.x, g.p.y, q.x, q.y]);
+  }
+  return out;
 }
 
 const map = (picked: string | null) => `
 <div class="sky"></div>
 <div class="field${picked ? " up" : ""}">
-<svg class="stars" width="${W}" height="${H}" aria-hidden="true">${skyStars(keepOut())}</svg>
-${sparkle(330, 118, 18, 0.9)}${sparkle(24, 446, 14, 0.7)}${sparkle(350, 360, 12, 0.55)}${sparkle(348, 676, 14, 0.6)}
+<svg class="stars" width="${W}" height="${H}" aria-hidden="true">${skyStars(keepOut(), segs())}</svg>
 ${lines(picked)}
 <div class="core-glow" style="left:${YOU.x}px;top:${YOU.y}px"></div>
 <button class="you" style="left:${YOU.x}px;top:${YOU.y}px" aria-label="You">
@@ -379,12 +424,12 @@ ${lines(picked)}
 </button>
 ${HEADS.map((h) => node(h, picked === h.key)).join("")}
 </div>
-<span class="sample" style="position:absolute;left:20px;top:calc(var(--safe-top) + 12px);z-index:3">Sample data</span>`;
+<span class="sample" style="position:absolute;left:20px;top:calc(var(--safe-top) + 14px);z-index:3">Sample data</span>`;
 
 // ---------------------------------------------------------------- the dock (the app's)
 const PLACES: [string, string, string?][] = [
   ["home", "Home"],
-  ["chat", "Room", "3"],
+  ["chat", "Room", "4"], // the same sample count as Home
   ["team", "Team"],
   ["shift", "Work"],
   ["more", "More"],
@@ -419,7 +464,7 @@ function sheet(h: Head) {
       .map(
         (m) => `<div class="mem">
       <span class="star${m.working ? " on" : ""}" style="--h:${h.fill}"></span>
-      <div class="col" style="min-width:0;gap:2px"><b>${m.name}</b><span>${m.job}</span></div>
+      <div class="col" style="min-width:0;gap:2px"><span class="row" style="gap:12px"><b>${m.name}</b>${m.working ? `<span class="row now"><i class="livedot sm"></i>Working now</span>` : ""}</span><span>${m.job}</span></div>
     </div>`,
       )
       .join("")}
@@ -441,7 +486,8 @@ button{all:unset}
 .px{display:block;flex:none;image-rendering:pixelated}
 .serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
 .row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
-.sample{font-size:12px;color:var(--mu);border:1px dashed rgb(161 174 194 / .6);border-radius:8px;padding:2px 8px;white-space:nowrap;font-weight:500}
+/* sample data: said once, quietly, in a corner (as on Home) */
+.sample{font-size:12px;color:var(--tx);opacity:.55;font-weight:500;white-space:nowrap;letter-spacing:.02em}
 .round{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--tx)}
 .yellow{color:#262320;background:linear-gradient(180deg,#ffe49a,#f7b545);box-shadow:inset 0 1px 0 #fffb,0 10px 26px -8px rgb(247 181 69 / .75)}
 .status{position:absolute;left:0;right:0;top:0;height:54px;padding:18px 34px 0 46px;display:flex;justify-content:space-between;align-items:flex-start;font:600 17px Geist;color:#eef3fb;z-index:20;pointer-events:none}
@@ -450,12 +496,13 @@ button{all:unset}
 .sky{position:absolute;inset:0;background:
   radial-gradient(ellipse 250px 330px at ${CX}px ${CY}px,rgb(46 78 134 / .9) 0%,rgb(46 78 134 / 0) 100%),
   linear-gradient(180deg,#152643 0%,#1a3060 42%,#1c3361 68%,#16294b 100%)}
+.field{position:absolute;inset:0}
 .stars,.lines{position:absolute;left:0;top:0}
 
 /* you, in the middle, with a soft sun glow */
-.core-glow{position:absolute;width:230px;height:230px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,rgb(255 200 90 / .38),rgb(255 200 90 / .12) 58%,transparent)}
+.core-glow{position:absolute;width:190px;height:190px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,rgb(255 200 90 / .34),rgb(255 200 90 / .1) 60%,transparent)}
 .you{position:absolute;transform:translate(-50%,-50%);display:block}
-.you img{display:block;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px #f7b955,0 0 0 8px rgb(247 185 85 / .2),0 0 34px 6px rgb(255 200 90 / .35),0 14px 30px -10px #000c}
+.you img{display:block;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px #f7b955,0 0 0 6px rgb(247 185 85 / .2),0 0 26px 4px rgb(255 200 90 / .35),0 14px 30px -10px #000c}
 
 /* a head on the map: a disc in its colour, its pixel icon, nothing else */
 .node{position:absolute;transform:translate(-50%,-50%);display:block}
@@ -464,7 +511,8 @@ button{all:unset}
   box-shadow:0 0 0 2px rgb(255 255 255 / .22),0 0 18px 2px color-mix(in srgb,var(--f) 22%,transparent),0 10px 22px -10px #000c}
 /* working now: a soft sun glow round the node */
 .node.live .disc{box-shadow:0 0 0 2px rgb(255 232 166 / .95),0 0 0 7px rgb(255 210 94 / .16),0 0 26px 7px rgb(255 210 94 / .36),0 10px 22px -10px #000c}
-.node.coo .disc{box-shadow:0 0 0 3px #ffe49a,0 0 0 8px rgb(255 210 94 / .18),0 0 30px 8px rgb(255 210 94 / .4),0 10px 22px -10px #000c}
+/* the COO: bigger, warm cream, the same gold ring as you, inside the halo you share */
+.node.coo .disc{box-shadow:0 0 0 3px #f7b955,0 0 0 6px rgb(247 185 85 / .2),0 0 24px 4px rgb(255 210 94 / .38),0 10px 22px -10px #000c}
 .node.picked .disc{box-shadow:0 0 0 3px #fff,0 0 0 9px rgb(255 228 154 / .42),0 0 34px 10px rgb(255 210 94 / .5)}
 
 /* the dock (the app's) */
@@ -479,7 +527,7 @@ button{all:unset}
 .under{opacity:0}
 .picked-copy{position:absolute;inset:0;z-index:8;pointer-events:none}
 /* when the sheet comes up, the map slides up a little so the tapped head, its line and the ring sit clear of it */
-.field.up,.picked-copy{transform:translateY(-34px)}
+.field.up,.picked-copy{transform:translateY(-14px)}
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:10px 18px calc(var(--safe-bottom) + 8px);border-radius:30px 30px 0 0;
   background:linear-gradient(180deg,#25416f 0%,#1d3359 100%);box-shadow:inset 0 1px 0 rgb(255 255 255 / .16),0 -14px 34px -12px #0007}
 .grab{display:block;width:40px;height:5px;border-radius:3px;background:rgb(255 255 255 / .3);margin:0 auto 14px}
@@ -487,7 +535,7 @@ button{all:unset}
 .avatar{position:relative;flex:none;margin-left:3px}
 .ini{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#152643;font-weight:700;font-size:21px;letter-spacing:.03em;
   box-shadow:0 0 0 3px rgb(255 228 154 / .9),0 0 22px rgb(255 210 94 / .45)}
-.badge{position:absolute;right:-13px;bottom:-9px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#24385d;box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #25416f}
+.badge{position:absolute;right:-14px;bottom:-10px;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#24385d;box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #25416f}
 .sheet .x{width:48px;height:48px;background:rgb(255 255 255 / .08);box-shadow:inset 0 1px 0 var(--edge);color:rgb(200 211 228 / .8);align-self:flex-start;margin-top:-4px}
 .livedot{display:block;width:10px;height:10px;border-radius:50%;background:#ffd25e;box-shadow:0 0 0 3px rgb(255 210 94 / .22),0 0 10px 2px rgb(255 210 94 / .55)}
 .job{font-size:18px;line-height:1.4;color:var(--tx);margin-top:14px}
@@ -498,8 +546,9 @@ button{all:unset}
 .mem{display:flex;align-items:center;gap:16px;min-height:44px}
 .mem b{font-size:17px;font-weight:650;line-height:1.25}
 .mem div span{font-size:15.5px;color:var(--tx2);line-height:1.3}
-.mem .star{flex:none;width:8px;height:8px;margin:0 5px;border-radius:50%;background:var(--h);opacity:.85}
-.mem .star.on{width:10px;height:10px;margin:0 4px;opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--h) 28%,transparent),0 0 14px 4px color-mix(in srgb,var(--h) 55%,transparent)}
+.mem .star{flex:none;width:10px;height:10px;margin:0 4px;border-radius:50%;background:var(--h)}
+.mem .now{gap:7px;font-size:14px;font-weight:500;color:var(--mu)}
+.livedot.sm{width:8px;height:8px;box-shadow:0 0 0 2px rgb(255 210 94 / .22),0 0 8px 2px rgb(255 210 94 / .5)}
 .homebar{display:block;position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:rgb(238 243 251 / .85)}
 `;
 const statusBar = `<div class="status" aria-hidden="true"><span>9:41</span><span class="row" style="gap:6px">
@@ -512,7 +561,9 @@ const page = (title: string, body: string) =>
 const FADE = `<script>{const top=document.querySelector(".sheet").getBoundingClientRect().top;
 for(const n of document.querySelectorAll(".field .node[data-k]")){const r=n.getBoundingClientRect();
 if(r.bottom>top-14){n.classList.add("under");document.querySelector('.field g[data-k="'+n.dataset.k+'"]')?.classList.add("under")}}
-for(const sp of document.querySelectorAll(".field > svg.px"))if(sp.getBoundingClientRect().bottom>top-6)sp.classList.add("under")}</script>`;
+/* the map fades out just above the sheet's edge, so no glow, star or line is cut in half by it */
+for(const el of document.querySelectorAll(".field,.picked-copy")){const y=top-el.getBoundingClientRect().top;
+const m="linear-gradient(180deg,#000 0,#000 "+(y-64)+"px,transparent "+(y-14)+"px)";el.style.maskImage=m;el.style.webkitMaskImage=m}}</script>`;
 // ---------------------------------------------------------------- the two states
 const cto = HEADS.find((h) => h.key === "cto")!;
 const files: Record<string, string> = {
