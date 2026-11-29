@@ -59,9 +59,14 @@ const body = z.discriminatedUnion("type", [
   }),
 ]);
 
-/** What a paused head may still send: a check-in (live pings too), the hourly chat sync, and "Sure, holding." in the room. */
+/**
+ * What a paused head may still send: a check-in (live pings too), the hourly chat sync, "Sure, holding." in the room, and
+ * settling or releasing a hold it already set aside (a paid step that already ran is recorded at what it really cost,
+ * never left to run out at the held amount; nothing new can be set aside).
+ */
 function allowedWhilePaused(b: Record<string, unknown> & { type: string }) {
   if (b.type === "checkin" || b.type === "sessions") return true;
+  if (b.type === "spend" && (b.action === "settle" || b.action === "release")) return true;
   return b.type === "say" && typeof b.text === "string" && b.text.trim() === ACKS.holding && !b.rewrite && (b.chat == null || b.chat === "room");
 }
 

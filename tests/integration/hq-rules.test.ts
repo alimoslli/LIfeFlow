@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { POST as filesPOST } from "@/app/api/hq/files/route";
 import { GET as inboxGET } from "@/app/api/hq/inbox/route";
 import { POST as reportPOST } from "@/app/api/hq/report/route";
 import { closeDb, getDb } from "@/server/db/client";
@@ -9,6 +10,7 @@ import {
   hqBudgets,
   hqChats,
   hqConsequences,
+  hqFiles,
   hqKeys,
   hqMissions,
   hqPauses,
@@ -38,6 +40,7 @@ import {
   spendThisMonth,
 } from "@/server/services/hq-rules";
 import { makeUser } from "../helpers";
+import { PNG } from "../hq-fixtures";
 
 afterAll(closeDb);
 
@@ -97,6 +100,26 @@ describe("pause (RULEBOOK 9)", () => {
     expect((await ib.json()).paused).toMatchObject({ scope: "agent", note: RULES.pausedAgent });
     // Someone else keeps working.
     expect((await post({ ...mission, role: "developer" }, await keyFor("developer"))).status).toBe(200);
+  });
+
+  it("a paused head can't upload pictures either; a shared key waits while anyone is held", async () => {
+    const upload = (token: string) =>
+      filesPOST(
+        new Request("https://lifeflow.test/api/hq/files", {
+          method: "POST",
+          headers: { "content-type": "image/png", authorization: `Bearer ${token}` },
+          body: PNG as BodyInit,
+        }),
+      );
+    await db().delete(hqFiles);
+    const mk = await keyFor("marketing");
+    await pause(db(), { kind: "owner", ...owner }, { scope: "agent", role: "marketing" }, "Held by the owner");
+    const r = await upload(mk);
+    expect(r.status).toBe(423);
+    expect(await r.json()).toMatchObject({ error: RULES.pausedAgent, paused: true });
+    expect((await upload(await keyFor(null))).status).toBe(423);
+    expect(await db().select().from(hqFiles)).toHaveLength(0);
+    expect((await upload(await keyFor("developer"))).status).toBe(200);
   });
 
   it("resume is one call, and every pause and resume is on the log", async () => {
@@ -265,8 +288,11 @@ describe("budgets and spend (RULEBOOK 1)", () => {
     const over = await post({ type: "spend", action: "reserve", key: "post-2", cents: 400 }, mk);
     expect(over.status).toBe(402);
     expect(await over.json()).toMatchObject({ error: RULES.overBudget, overBudget: true, paused: true });
-    // Now paused: even settling waits for the owner.
-    expect((await post({ type: "spend", action: "settle", key: "post-1", cents: 400 }, mk)).status).toBe(423);
+    // Now paused: nothing new can be set aside, but the step that already ran is settled at what it really cost.
+    expect((await post({ type: "spend", action: "reserve", key: "post-3", cents: 1 }, mk)).status).toBe(423);
+    const settled = await post({ type: "spend", action: "settle", key: "post-1", cents: 350 }, mk);
+    expect(settled.status).toBe(200);
+    expect(await settled.json()).toMatchObject({ state: "settled", cents: 350, usedCents: 350 });
     // A shared key held by marketing's pause can't spend either (423 now; 403 before anyone was held, above).
     expect((await post({ type: "spend", action: "reserve", key: "z", cents: 1 }, await keyFor(null))).status).toBe(423);
     expect((await post({ type: "spend", action: "reserve", key: "z", cents: -5 }, await keyFor("developer"))).status).toBe(400);

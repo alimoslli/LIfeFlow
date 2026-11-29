@@ -94,7 +94,8 @@ export const RULES = {
   /** To an agent whose call was refused while it is paused (the route answers 423). */
   pausedAgent: "Paused by the owner, so nothing was saved. You can still read your inbox and check in. Wait until he says carry on.",
   pausedCompany: "Everyone is paused by the owner, so nothing was saved. You can still read your inbox and check in. Wait until he says carry on.",
-  pausedAuto: "Paused because this month's budget ran out, so nothing was saved. You can still read your inbox and check in. The owner decides what's next.",
+  pausedAuto:
+    "Paused because this month's budget ran out, so nothing was saved. You can still read your inbox, check in and settle a step that already ran. The owner decides what's next.",
   /** To an agent whose spend would pass its budget (nothing set aside, and it is paused). */
   overBudget: "That's over your budget for this month, so nothing was set aside and you're paused. The owner decides what's next.",
   /** To a shared key (no head of its own) while someone on the team is held: it can't prove whose work it is. */
