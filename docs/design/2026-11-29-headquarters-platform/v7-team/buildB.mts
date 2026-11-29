@@ -297,22 +297,24 @@ const I_CSS = BASE_EXTRA + `
 .isle.picked .cloud{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 12px rgb(255 228 154 / .9))}
 .sun{display:block;width:12px;height:12px;border-radius:50%}
 `;
-const teamB3 = (h: Head) => `<div class="cgrid">${h.team.map((m) => `<div class="cc">${cloudPx(170, 80, CL.body, CL.shade, CL.hi)}<span class="cct"><span class="cs2" style="--c:${h.fill}">${ini(m.name)}</span><span class="col"><b>${firstName(m)}</b><span>${m.job}</span></span></span></div>`).join("")}</div>`;
-const I_CSS2 = `.cgrid{display:grid;grid-template-columns:170px 170px;gap:10px 14px}.cc{position:relative;width:170px;height:80px}.cc .cloud{position:absolute;left:0;top:0;filter:drop-shadow(0 6px 8px rgb(10 20 50 / .4))}
-.cct{position:absolute;left:14px;right:10px;top:30px;display:flex;gap:8px;align-items:flex-start;color:#1f2f52}.cct b{font-size:15px;font-weight:700}.cct span:not(.cs2){font-size:12.5px;line-height:1.2;color:#3d4d73;display:block}
+const teamB3 = (h: Head) => `<div class="cgrid">${h.team.map((m) => `<div class="cc">${cloudPx(170, 90, CL.body, CL.shade, CL.hi)}<span class="cct"><span class="cs2" style="--c:${h.fill}">${ini(m.name)}</span><span class="col"><b>${firstName(m)}</b><span>${m.job}</span></span></span></div>`).join("")}</div>`;
+const I_CSS2 = `.cgrid{display:grid;grid-template-columns:170px 170px;gap:10px 14px}.cc{position:relative;width:170px;height:90px}.cc .cloud{position:absolute;left:0;top:0;filter:drop-shadow(0 6px 8px rgb(10 20 50 / .4))}
+.cct{position:absolute;left:14px;right:10px;top:28px;display:flex;gap:8px;align-items:flex-start;color:#1f2f52}.cct b{font-size:15px;font-weight:700}.cct span:not(.cs2){font-size:12.5px;line-height:1.2;color:#3d4d73;display:block}
 .cs2{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:var(--c);color:#152643;box-shadow:0 0 0 2px #fff}
 .cct .col{margin-top:-1px}`;
 
 // ------------------------------------------------------------ files
-const mk = (seedName: number, field: (p: string | null) => string, css: string, team: (h: Head) => string, tapped: boolean) =>
-  page(`${sky(seedName)}${field(tapped ? "cto" : null)}${header}${tapped ? sheet(cto, team(cto)) + FADE : dock}`, css);
+const FADE2 = `<script>{const top=document.querySelector(".sheet").getBoundingClientRect().top;const el=document.querySelector(".field");const y=top-el.getBoundingClientRect().top;
+const m="linear-gradient(180deg,#000 0,#000 "+(y-30)+"px,transparent "+(y-4)+"px)";el.style.maskImage=m;el.style.webkitMaskImage=m}</script>`;
+const mk = (seedName: number, field: (p: string | null) => string, css: string, team: (h: Head) => string, tapped: boolean, shift = 0) =>
+  page(`${sky(seedName)}${field(tapped ? "cto" : null)}${header}${tapped ? sheet(cto, team(cto)) + FADE2 : dock}`, css + (tapped && shift ? `.field{transform:translateY(-${shift}px)}.hd{display:none}` : ""));
 const files: Record<string, string> = {
   "B1-page": mk(41, tower, T_CSS + T_CSS2, teamB1, false),
   "B1-tapped": mk(41, tower, T_CSS + T_CSS2, teamB1, true),
   "B2-page": mk(42, garland, G_CSS + G_CSS2, teamB2, false),
-  "B2-tapped": mk(42, garland, G_CSS + G_CSS2, teamB2, true),
+  "B2-tapped": mk(42, garland, G_CSS + G_CSS2, teamB2, true, 30),
   "B3-page": mk(43, islands, I_CSS + I_CSS2, teamB3, false),
-  "B3-tapped": mk(43, islands, I_CSS + I_CSS2, teamB3, true),
+  "B3-tapped": mk(43, islands, I_CSS + I_CSS2, teamB3, true, 30),
 };
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 for (const [name, html] of Object.entries(files)) {
