@@ -16,3 +16,6 @@ requests/*.json
 public/generated/
 public/audio/hectic_music.mp3
 public/audio/olj_music.mp3
+
+# Critic face models (downloaded, see critic/README.md)
+critic/models/
