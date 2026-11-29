@@ -44,8 +44,7 @@ function drawIcon(layers: ((set: (x: number, y: number, c: string) => void) => v
     });
     for (let y = 0; y < 16; y++)
       for (let x = 0; x < 16; x++)
-        if (own[y][x] === "." && [own[y]?.[x - 1], own[y]?.[x + 1], own[y - 1]?.[x], own[y + 1]?.[x]].some((c) => c && c !== "." && c !== "k"))
-          g[y][x] = "k";
+        if (own[y][x] === "." && [own[y]?.[x - 1], own[y]?.[x + 1], own[y - 1]?.[x], own[y + 1]?.[x]].some((c) => c && c !== "." && c !== "k")) g[y][x] = "k";
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (own[y][x] !== ".") g[y][x] = own[y][x];
   }
   return g.map((r) => r.join(""));
@@ -57,8 +56,27 @@ const NEW: Record<string, string[]> = {
       for (let y = 3; y <= 9; y++) for (let x = 2; x <= 13; x++) s(x, y, "n");
       s(1, 2, "w");
       s(2, 2, "w");
-      for (const [x, y] of [[5, 4], [4, 5], [3, 6], [4, 7], [5, 8], [10, 4], [11, 5], [12, 6], [11, 7], [10, 8]]) s(x, y, "b");
-      for (const [x, y] of [[8, 4], [8, 5], [7, 6], [7, 7], [6, 8]]) s(x, y, "y");
+      for (const [x, y] of [
+        [5, 4],
+        [4, 5],
+        [3, 6],
+        [4, 7],
+        [5, 8],
+        [10, 4],
+        [11, 5],
+        [12, 6],
+        [11, 7],
+        [10, 8],
+      ])
+        s(x, y, "b");
+      for (const [x, y] of [
+        [8, 4],
+        [8, 5],
+        [7, 6],
+        [7, 7],
+        [6, 8],
+      ])
+        s(x, y, "y");
       s(7, 11, "S");
       s(8, 11, "S");
       for (let x = 5; x <= 10; x++) s(x, 12, x >= 9 ? "S" : "s");
@@ -67,7 +85,7 @@ const NEW: Record<string, string[]> = {
   chip: drawIcon([
     (s) => {
       for (const p of [5, 8, 10]) {
-        s(p, 1, "k"), s(p, 2, "k"), s(p, 13, "k"), s(p, 14, "k"), s(1, p, "k"), s(2, p, "k"), s(13, p, "k"), s(14, p, "k");
+        (s(p, 1, "k"), s(p, 2, "k"), s(p, 13, "k"), s(p, 14, "k"), s(1, p, "k"), s(2, p, "k"), s(13, p, "k"), s(14, p, "k"));
       }
       for (let y = 3; y <= 12; y++) for (let x = 3; x <= 12; x++) s(x, y, x === 12 || y === 12 ? "V" : "v");
       s(4, 4, "w");
@@ -96,21 +114,26 @@ const NEW: Record<string, string[]> = {
     (s) => {
       for (let y = 1; y <= 4; y++) for (let x = 6; x <= 9; x++) s(x, y, x === 9 || y === 4 ? "Y" : "y");
       s(6, 1, "c");
-      for (const [x0, base, shade] of [[1, "b", "B"], [6, "v", "V"], [11, "r", "R"]] as [number, string, string][])
+      for (const [x0, base, shade] of [
+        [1, "b", "B"],
+        [6, "v", "V"],
+        [11, "r", "R"],
+      ] as [number, string, string][])
         for (let y = 10; y <= 13; y++) for (let x = x0; x <= x0 + 3; x++) s(x, y, x === x0 + 3 || y === 13 ? shade : base);
       s(1, 10, "w");
       s(6, 10, "w");
       s(11, 10, "w");
     },
     (s) => {
-      for (const y of [6, 7]) s(7, y, "k"), s(8, y, "k");
+      for (const y of [6, 7]) (s(7, y, "k"), s(8, y, "k"));
       for (let x = 2; x <= 13; x++) s(x, 7, "k");
       for (const x of [2, 3, 7, 8, 12, 13]) s(x, 8, "k");
     },
   ]),
   feedback: drawIcon([
     (s) => {
-      for (let y = 2; y <= 10; y++) for (let x = 1; x <= 14; x++) if (!((y === 2 || y === 10) && (x === 1 || x === 14))) s(x, y, x === 14 || y === 10 ? "R" : "r");
+      for (let y = 2; y <= 10; y++)
+        for (let x = 1; x <= 14; x++) if (!((y === 2 || y === 10) && (x === 1 || x === 14))) s(x, y, x === 14 || y === 10 ? "R" : "r");
       s(4, 11, "r");
       s(5, 11, "R");
       s(4, 12, "R");
@@ -126,7 +149,24 @@ const NEW: Record<string, string[]> = {
   ]),
 };
 /** Plain carets (mono, like the art's glyphs) for "open this" and "slide up". */
-const CARET_DOWN = ["................", "................", "................", "................", "................", "..xx........xx..", "..xxx......xxx..", "...xxx....xxx...", "....xxx..xxx....", ".....xxxxxx.....", "......xxxx......", ".......xx.......", "................", "................", "................", "................"];
+const CARET_DOWN = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "..xx........xx..",
+  "..xxx......xxx..",
+  "...xxx....xxx...",
+  "....xxx..xxx....",
+  ".....xxxxxx.....",
+  "......xxxx......",
+  ".......xx.......",
+  "................",
+  "................",
+  "................",
+  "................",
+];
 const MONO_NEW: Record<string, string[]> = { caretDown: CARET_DOWN, caretUp: [...CARET_DOWN].reverse() };
 function icon(name: string, px = 32, cls = "", style = "") {
   if (name in NEW) return rowsSvg([{ rows: NEW[name] }], px, cls, style);
@@ -146,7 +186,11 @@ function skyling(key: string, pose: any, size: number) {
 
 // ---------------------------------------------------------------- the LifeFlow sun mark on the horizon (asleep at night)
 function sunMark(s: number, night: boolean) {
-  const W = 26, H = 14, cx = 12.5, cy = 13.6, r = 8.7;
+  const W = 26,
+    H = 14,
+    cx = 12.5,
+    cy = 13.6,
+    r = 8.7;
   const g: (string | null)[][] = Array.from({ length: H }, () => Array(W).fill(null));
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
@@ -154,20 +198,59 @@ function sunMark(s: number, night: boolean) {
         const d = Math.hypot(x - cx, y - cy);
         g[y][x] = x > cx + 3 && d > r - 2.2 ? "#f5a524" : y > 10 ? "#ffc23d" : "#ffd25e";
       }
-  for (const [x, y] of [[8, 6], [9, 5], [10, 5], [7, 7]]) g[y][x] = "#fff1d2";
+  for (const [x, y] of [
+    [8, 6],
+    [9, 5],
+    [10, 5],
+    [7, 7],
+  ])
+    g[y][x] = "#fff1d2";
   const out = g.map((row) => [...row]);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) if (!g[y][x] && [g[y]?.[x - 1], g[y]?.[x + 1], g[y - 1]?.[x], g[y + 1]?.[x]].some(Boolean)) out[y][x] = INK;
   for (let x = 0; x < W; x++) if (out[13][x] === INK) out[13][x] = null;
   const eye = night
-    ? [[8, 9], [9, 10], [10, 10], [11, 9], [14, 9], [15, 10], [16, 10], [17, 9]]
-    : [[9, 9], [10, 9], [9, 10], [10, 10], [15, 9], [16, 9], [15, 10], [16, 10]];
+    ? [
+        [8, 9],
+        [9, 10],
+        [10, 10],
+        [11, 9],
+        [14, 9],
+        [15, 10],
+        [16, 10],
+        [17, 9],
+      ]
+    : [
+        [9, 9],
+        [10, 9],
+        [9, 10],
+        [10, 10],
+        [15, 9],
+        [16, 9],
+        [15, 10],
+        [16, 10],
+      ];
   for (const [x, y] of eye) out[y][x] = INK;
-  for (const [x, y] of [[6, 11], [7, 11], [18, 11], [19, 11]]) out[y][x] = "#f08a78";
+  for (const [x, y] of [
+    [6, 11],
+    [7, 11],
+    [18, 11],
+    [19, 11],
+  ])
+    out[y][x] = "#f08a78";
   const rays: [number, number, string][] = [
-    [12, 0, "#ffdc6e"], [13, 0, "#ffdc6e"], [12, 1, "#f9a63a"], [13, 1, "#f9a63a"],
-    [4, 2, "#ffdc6e"], [5, 2, "#f9a63a"], [20, 2, "#f9a63a"], [21, 2, "#ffdc6e"],
-    [0, 7, "#ffdc6e"], [1, 7, "#f9a63a"], [24, 7, "#f9a63a"], [25, 7, "#ffdc6e"],
+    [12, 0, "#ffdc6e"],
+    [13, 0, "#ffdc6e"],
+    [12, 1, "#f9a63a"],
+    [13, 1, "#f9a63a"],
+    [4, 2, "#ffdc6e"],
+    [5, 2, "#f9a63a"],
+    [20, 2, "#f9a63a"],
+    [21, 2, "#ffdc6e"],
+    [0, 7, "#ffdc6e"],
+    [1, 7, "#f9a63a"],
+    [24, 7, "#f9a63a"],
+    [25, 7, "#ffdc6e"],
   ];
   let d = "";
   for (const [x, y, c] of rays) d += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`;
@@ -175,7 +258,8 @@ function sunMark(s: number, night: boolean) {
   return `<svg class="px" width="${W * s}" height="${H * s}" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges" aria-hidden="true">${d}</svg>`;
 }
 function sunOnHorizon(left: number, hz: number, s: number) {
-  const w = 26 * s, h = 14 * s;
+  const w = 26 * s,
+    h = 14 * s;
   let refl = "";
   for (let i = 0; i < 5; i++) {
     const lw = w * (0.62 - i * 0.1);
@@ -187,7 +271,7 @@ function sunOnHorizon(left: number, hz: number, s: number) {
 
 // ---------------------------------------------------------------- the sky
 function rng(seed: number) {
-  return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 function skyDeco(w: number, h: number, horizon: number, seed = 7, keepOut: [number, number, number, number][] = [], stars = 90, crosses = true) {
   const r = rng(seed);
@@ -195,18 +279,22 @@ function skyDeco(w: number, h: number, horizon: number, seed = 7, keepOut: [numb
   // a star never sits on words: not in a kept-out box and never cut by the screen's edge
   const free = (x: number, y: number) => x > 14 && x < w - 14 && !keepOut.some(([a, b, c, d]) => x > a - 8 && x < c + 8 && y > b - 8 && y < d + 8);
   for (let i = 0; i < stars; i++) {
-    const x = r() * w, y = r() * (horizon - 20);
+    const x = r() * w,
+      y = r() * (horizon - 20);
     if (!free(x, y)) continue;
     const big = r() > 0.86;
     s += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${big ? 3 : 2}" height="${big ? 3 : 2}" fill="#fff" opacity="${(0.3 + r() * 0.5).toFixed(2)}"/>`;
   }
   for (let i = 0; i < (crosses ? Math.round(stars / 10) : 0); i++) {
-    const x = Math.round(r() * w), y = Math.round(r() * (horizon - 60));
+    const x = Math.round(r() * w),
+      y = Math.round(r() * (horizon - 60));
     if (!free(x, y)) continue;
     s += `<g fill="#fff" opacity=".8"><rect x="${x - 4}" y="${y}" width="10" height="2"/><rect x="${x}" y="${y - 4}" width="2" height="10"/></g>`;
   }
   for (let i = 0; i < 40; i++) {
-    const x = r() * w, y = horizon + 10 + r() * (h - horizon - 20), len = 14 + r() * 46;
+    const x = r() * w,
+      y = horizon + 10 + r() * (h - horizon - 20),
+      len = 14 + r() * 46;
     if (y > h) continue;
     s += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${len.toFixed(0)}" height="2" fill="#fff" opacity=".08"/>`;
   }
@@ -216,11 +304,26 @@ const sparkle = (x: number, y: number, size = 18) =>
   `<svg class="px" style="position:absolute;left:${x}px;top:${y}px" width="${size}" height="${size}" viewBox="0 0 9 9" shape-rendering="crispEdges"><g fill="#f7b955"><rect x="4" y="0" width="1" height="9"/><rect x="0" y="4" width="9" height="1"/><rect x="3" y="2" width="3" height="5"/><rect x="2" y="3" width="5" height="3"/></g><rect x="4" y="3" width="1" height="1" fill="#fff1d2"/></svg>`;
 
 // ---------------------------------------------------------------- the pixel cloud (the app's cloud tile)
-const CW = 48, CH = 21, CTOP = 9, CBOT = 5;
-const SHAPE = { puffs: [[11, 8, 6.3], [19.5, 9, 4.2], [38, 9.5, 3.6]] as [number, number, number][], left: 26, right: 14 };
+const CW = 48,
+  CH = 21,
+  CTOP = 9,
+  CBOT = 5;
+const SHAPE = {
+  puffs: [
+    [11, 8, 6.3],
+    [19.5, 9, 4.2],
+    [38, 9.5, 3.6],
+  ] as [number, number, number][],
+  left: 26,
+  right: 14,
+};
 function cloudTile(c: { ink: string; body: string; shade: string }) {
   const inBody = (x: number, y: number) => {
-    const x0 = 1, x1 = CW - 2, y0 = CTOP, y1 = CH - 2, rr = 3.2;
+    const x0 = 1,
+      x1 = CW - 2,
+      y0 = CTOP,
+      y1 = CH - 2,
+      rr = 3.2;
     if (x < x0 || x > x1 || y < y0 || y > y1) return false;
     const cx = x < x0 + rr ? x0 + rr : x > x1 - rr ? x1 - rr : x;
     const cy = y < y0 + rr ? y0 + rr : y > y1 - rr ? y1 - rr : y;
@@ -232,10 +335,12 @@ function cloudTile(c: { ink: string; body: string; shade: string }) {
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= CW || y >= CH ? "." : g[y][x]);
   for (let x = 0; x < CW; x++) for (let y = CH - 4; y < CH; y++) if (g[y][x] === "w" && (at(x, y + 1) === "." || at(x, y + 2) === ".")) g[y][x] = "s";
   const out = g.map((row) => [...row]);
-  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (g[y][x] === "." && [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((ch) => ch !== ".")) out[y][x] = "k";
+  for (let y = 0; y < CH; y++)
+    for (let x = 0; x < CW; x++) if (g[y][x] === "." && [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((ch) => ch !== ".")) out[y][x] = "k";
   const fill: Record<string, string> = { k: c.ink, w: c.body, s: c.shade };
   let rects = "";
-  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (out[y][x] !== ".") rects += `<rect x='${x}' y='${y}' width='1' height='1' fill='${fill[out[y][x]]}'/>`;
+  for (let y = 0; y < CH; y++)
+    for (let x = 0; x < CW; x++) if (out[y][x] !== ".") rects += `<rect x='${x}' y='${y}' width='1' height='1' fill='${fill[out[y][x]]}'/>`;
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${CW}' height='${CH}' viewBox='0 0 ${CW} ${CH}' shape-rendering='crispEdges'>${rects}</svg>`;
   return `url("data:image/svg+xml,${svg.replace(/#/g, "%23")}")`;
 }
@@ -253,7 +358,14 @@ const HEADS: Person[] = [
   { key: "cfo", title: "CFO", name: "Victor Hale", icon: "money", hue: "#ffd66b", team: ["Ruth Kim"] },
   { key: "cpo", title: "Chief Product Officer", name: "Owen Park", icon: "idea", hue: "#ffe9b8", team: ["Nina Brooks", "Ethan Ross"] },
   { key: "cto", title: "CTO", name: "Priya Shah", icon: "code", hue: "#8fb9ee", team: ["Sam Ortiz", "Leo Chen", "Ava Kim", "Ben Carter"] },
-  { key: "qa", title: "Quality and Security Manager", name: "Grace Moreno", icon: "shield", hue: "#c9d6ec", team: ["Tara Nguyen", "Daniel Ross", "Hannah Wolfe"] },
+  {
+    key: "qa",
+    title: "Quality and Security Manager",
+    name: "Grace Moreno",
+    icon: "shield",
+    hue: "#c9d6ec",
+    team: ["Tara Nguyen", "Daniel Ross", "Hannah Wolfe"],
+  },
   { key: "ai", title: "Chief AI Officer", name: "Kenji Mori", icon: "chip", hue: "#c3b8f3", team: ["Sofia Alvarez", "Ezra Lane", "Mina Patel"] },
   { key: "cmo", title: "CMO", name: "Chloe Dubois", icon: "megaphone", hue: "#f9b45c", team: ["Marcus Hill", "Zoe Adams", "Jade Morgan", "Liam Foster"] },
   { key: "fb", title: "Customer Feedback Manager", name: "Rosa Delgado", icon: "feedback", hue: "#f7c1b0", team: ["Noah Price"] },
@@ -262,7 +374,11 @@ const HEADS: Person[] = [
 const P = (key: string) => [COO, ...HEADS].find((p) => p.key === key)!;
 const me = (size: number, ring = "rgb(255 255 255 / .5)", w = 2) =>
   `<img src="${PEOPLE}/ceo-you-avatar.webp" width="${size}" height="${size}" alt="You" style="display:block;flex:none;border-radius:50%;object-fit:cover;box-shadow:0 0 0 ${w}px ${ring},0 8px 20px -10px #000a">`;
-const initialsOf = (name: string) => name.split(" ").map((w) => w[0]).join("");
+const initialsOf = (name: string) =>
+  name
+    .split(" ")
+    .map((w) => w[0])
+    .join("");
 const initials = (name: string, size: number, hue: string, ring = "rgb(255 255 255 / .28)") =>
   `<span class="ini" style="width:${size}px;height:${size}px;background:${hue};font-size:${Math.round(size * 0.36)}px;box-shadow:0 0 0 2px ${ring}">${initialsOf(name)}</span>`;
 /** A title's round badge: its pixel department icon on glass. */
@@ -271,7 +387,8 @@ const badge = (p: Person, size = 40, iconPx = 32) => `<span class="badge" style=
 // ---------------------------------------------------------------- styles
 // Phone frame: an iPhone's safe areas (59 pt on top for the status bar and the island, 34 pt at the bottom for the
 // home indicator). Nothing starts above 59 and nothing tappable sits below 810.
-const SAFE_TOP = 59, SAFE_BOTTOM = 34;
+const SAFE_TOP = 59,
+  SAFE_BOTTOM = 34;
 const CSS = `
 @font-face{font-family:Fraunces;src:url(${FONTS}/fraunces-latin-600-normal.woff2);font-weight:600}
 @font-face{font-family:Geist;src:url(${FONTS}/geist-latin.woff2);font-weight:100 900}
@@ -374,12 +491,13 @@ const page = (title: string, body: string, extra = "", phone = true) =>
 const HS = [8, 14, 20, 12, 24, 18, 10, 16, 22, 26, 14, 9, 18, 24, 12, 20, 8, 15, 22, 11, 17, 6, 13, 19, 10, 7];
 let waveSeed = 0;
 const wave = (n: number, played = 0, scale = 1) =>
-  `<span class="wave">${[...HS, ...HS].slice((waveSeed = (waveSeed + 7) % HS.length), waveSeed + n).map((h, i) => `<i class="${i < played ? "on" : ""}" style="height:${Math.round(h * scale)}px"></i>`).join("")}</span>`;
+  `<span class="wave">${[...HS, ...HS]
+    .slice((waveSeed = (waveSeed + 7) % HS.length), waveSeed + n)
+    .map((h, i) => `<i class="${i < played ? "on" : ""}" style="height:${Math.round(h * scale)}px"></i>`)
+    .join("")}</span>`;
 
 type Msg =
-  | { t: string; q?: [string, string]; react?: string }
-  | { v: string; len: string; played?: number; q?: [string, string]; react?: string }
-  | { html: string };
+  { t: string; q?: [string, string]; react?: string } | { v: string; len: string; played?: number; q?: [string, string]; react?: string } | { html: string };
 function bubble(m: Msg, last: boolean) {
   if ("html" in m) return m.html;
   const quote = m.q ? `<span class="q"><b>${m.q[0]}</b><span>${m.q[1]}</span></span>` : "";
@@ -407,8 +525,21 @@ const chatCloud = (q: string) => `<div class="cloud chatcloud"><div class="body"
 
 /** The chat's sky: small stars only (no crosses near words), the horizon low behind the composer. */
 const HZ_CHAT = 734;
-const chatSky = (seed = 13) => `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#152643 0%,#1b3160 40%,#2a4677 ${HZ_CHAT}px,#22365e ${HZ_CHAT}px,#152643 100%)"></div>
- ${skyDeco(390, 844, HZ_CHAT, seed, [[44, 0, 340, HZ_CHAT]], 90, false)}
+const chatSky = (
+  seed = 13,
+) => `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#152643 0%,#1b3160 40%,#2a4677 ${HZ_CHAT}px,#22365e ${HZ_CHAT}px,#152643 100%)"></div>
+ ${skyDeco(
+   390,
+   844,
+   HZ_CHAT,
+   seed,
+   [
+     [0, 0, 390, 120],
+     [44, 0, 340, HZ_CHAT],
+   ],
+   90,
+   false,
+ )}
  <div style="position:absolute;left:0;right:0;top:${HZ_CHAT}px;height:2px;background:rgb(255 255 255 / .5);box-shadow:0 0 14px rgb(255 255 255 / .3)"></div>`;
 
 const backBtn = `<span class="round glass" aria-label="Back">${icon("back", 16)}</span>`;
@@ -503,7 +634,8 @@ ${roomHeader(true)}
 .hold{position:relative;height:196px;display:flex;align-items:center;justify-content:center}
 .bigtalk{position:relative;width:132px;height:132px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 #fffb,0 14px 40px -6px rgb(247 181 69 / .9);z-index:2}
 .ring{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);background:rgb(247 185 85 / .14);box-shadow:inset 0 0 0 2px rgb(247 185 85 / .3)}
-.ring.r1{width:166px;height:166px}.ring.r2{width:196px;height:196px;background:rgb(247 185 85 / .07);box-shadow:inset 0 0 0 1.5px rgb(247 185 85 / .16)}` + CHATCLOUD,
+.ring.r1{width:166px;height:166px}.ring.r2{width:196px;height:196px;background:rgb(247 185 85 / .07);box-shadow:inset 0 0 0 1.5px rgb(247 185 85 / .16)}` +
+      CHATCLOUD,
   ),
 };
 
@@ -543,7 +675,13 @@ ${composer}`,
 }
 
 // ---------------------------------------------------------------- the dock
-const PLACES: [string, string, string?][] = [["home", "Home"], ["chat", "Room", "3"], ["team", "Team"], ["shift", "Work"], ["more", "More"]];
+const PLACES: [string, string, string?][] = [
+  ["home", "Home"],
+  ["chat", "Room", "3"],
+  ["team", "Team"],
+  ["shift", "Work"],
+  ["more", "More"],
+];
 const dock = (on: string) =>
   `<nav class="dock">${PLACES.map(([ic, n, dot]) => `<a class="${n === on ? "on" : ""}">${icon(ic, 32)}${n}${dot ? `<span class="dot">${dot}</span>` : ""}</a>`).join("")}</nav>`;
 /** The thumb zone above the dock: Type and the yellow Talk, 8 px clear of the dock. */
@@ -563,7 +701,10 @@ const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom
     html: page(
       "HQ Home",
       `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#152643 0%,#233c6e ${HZ - 80}px,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 ${HZ + 110}px,#13213f 100%)">
- ${skyDeco(390, 844, HZ, 5, [[0, 50, 390, 326], [260, 310, 390, HZ]])}
+ ${skyDeco(390, 844, HZ, 5, [
+   [0, 0, 390, 326],
+   [260, 310, 390, HZ],
+ ])}
  ${sparkle(46, 340, 16)}${sparkle(176, 352, 12)}
  <div style="position:absolute;left:0;right:0;top:${HZ}px;height:2px;background:rgb(255 255 255 / .55);box-shadow:0 0 14px rgb(255 255 255 / .35)"></div>
  ${sunOnHorizon(268, HZ, 4)}
@@ -630,7 +771,19 @@ const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom
     html: page(
       "HQ Team",
       `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#152643 0%,#1b3160 50%,#22365e 100%)"></div>
-${skyDeco(390, 844, 844, 41, [[0, 50, 390, 760]], 40, false)}
+${skyDeco(
+  390,
+  844,
+  844,
+  41,
+  [
+    [0, 0, 390, 112],
+    [0, 112, 210, 180],
+    [0, 180, 390, 760],
+  ],
+  60,
+  false,
+)}
 <div class="row" style="position:absolute;left:16px;top:${SAFE_TOP}px;height:48px;gap:10px">${icon("team", 32)}<h1 class="serif" style="font-size:30px">Team</h1><span class="sample" style="margin-left:2px">Sample data</span></div>
 <div class="lead you" style="position:absolute;right:12px;top:${SAFE_TOP}px">${me(40, "#f7b955", 3)}<div class="col"><b>You</b><span>CEO</span></div></div>
 <svg style="position:absolute;left:0;top:0" width="390" height="844" aria-hidden="true">
@@ -663,8 +816,12 @@ ${dock("Team")}`,
 
 // ---------------------------------------------------------------- laptop: home (secondary: the same story, full-bleed sky)
 {
-  const W = 1440, H = 900, HZ = 760, CX = 104 + (W - 104) / 2; // the content column is centred on the sky right of the rail
-  const COLW = 640, L = CX - COLW / 2;
+  const W = 1440,
+    H = 900,
+    HZ = 760,
+    CX = 104 + (W - 104) / 2; // the content column is centred on the sky right of the rail
+  const COLW = 640,
+    L = CX - COLW / 2;
   files["laptop-home"] = {
     w: W,
     h: H,
@@ -672,7 +829,19 @@ ${dock("Team")}`,
     html: page(
       "HQ Home",
       `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#14234a 0%,#1d3466 55%,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 100%)">
- ${skyDeco(W, H, HZ, 11, [[0, 0, 110, H], [L - 30, 40, L + COLW + 30, 640], [CX - 140, 620, CX + 140, HZ], [1320, 0, W, 110]], 150)}
+ ${skyDeco(
+   W,
+   H,
+   HZ,
+   11,
+   [
+     [0, 0, 110, H],
+     [L - 30, 40, L + COLW + 30, 640],
+     [CX - 140, 620, CX + 140, HZ],
+     [1320, 0, W, 110],
+   ],
+   150,
+ )}
  ${sparkle(300, 250)}${sparkle(240, 480, 16)}${sparkle(1210, 300, 18)}${sparkle(1300, 520, 14)}${sparkle(400, 640, 14)}
  <div style="position:absolute;left:0;right:0;top:${HZ}px;height:2px;background:rgb(255 255 255 / .55);box-shadow:0 0 14px rgb(255 255 255 / .35)"></div>
  ${sunOnHorizon(CX - 13 * 7, HZ, 7)}
@@ -738,7 +907,8 @@ for (const [name, f] of Object.entries(files)) {
       const firstFull = items.find((r) => r.top >= head.bottom);
       if (firstFull) out.push(`first full item at ${Math.round(firstFull.top)} (header ends ${Math.round(head.bottom)})`);
     }
-    for (const e of document.querySelectorAll(".t,.who,b,h1")) if ((e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1) out.push(`cut text: ${(e as HTMLElement).innerText}`);
+    for (const e of document.querySelectorAll(".t,.who,b,h1"))
+      if ((e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1) out.push(`cut text: ${(e as HTMLElement).innerText}`);
     for (const e of document.querySelectorAll(".btn,.chip,.holdtalk,.typebtn,.dock a,.round")) {
       const r = e.getBoundingClientRect();
       if (r.height < 44) out.push(`small target ${Math.round(r.height)}: ${(e as HTMLElement).innerText}`);
