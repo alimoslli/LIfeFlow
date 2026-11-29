@@ -243,7 +243,7 @@ const CX = 195;
 const YOU_D = 98, COO_D = 64, GAP = 22; // the pair, side by side
 const HALF = (YOU_D + GAP + COO_D) / 2;
 const US = { rx: HALF + 18, ry: YOU_D / 2 + 20 }; // the ring round the two of you
-const STEP = 104; // ring to head centre, the same for every head
+const STEP = 138; // ring to head centre, the same for every head
 const SIDE = 142; // the outer heads' centres stay this close to the middle (stars fan up or down there)
 const NODE = 56;
 const STAR_AT = 42, FAN = 34; // a team star's distance from its head's centre; degrees between stars
@@ -336,7 +336,7 @@ function lines(picked: string | null, only = false) {
   ).join("");
   // "us": one soft solid ring round the two of you, where every head's line lands
   const ring = `<ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="url(#core)"/>
-   <ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="none" stroke="rgb(255 214 120 / .14)" stroke-width="7"/>
+   <ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="none" stroke="rgb(255 214 120 / .09)" stroke-width="5"/>
    <ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="none" stroke="rgb(255 222 150 / .55)" stroke-width="1.5"/>`;
   const x1 = YOU.x + YOU.d / 2 + 4,
     x2 = COOP.x - COOP.d / 2 - 4;
@@ -366,9 +366,9 @@ function keepOut(): [number, number, number, number][] {
 
 const map = (picked: string | null) => `
 <div class="sky"></div>
-<div class="field">
+<div class="field${picked ? " up" : ""}">
 <svg class="stars" width="${W}" height="${H}" aria-hidden="true">${skyStars(keepOut())}</svg>
-${sparkle(330, 118, 18, 0.9)}${sparkle(26, 214, 14, 0.7)}${sparkle(348, 664, 14, 0.6)}
+${sparkle(330, 118, 18, 0.9)}${sparkle(24, 446, 14, 0.7)}${sparkle(350, 360, 12, 0.55)}${sparkle(348, 676, 14, 0.6)}
 ${lines(picked)}
 <div class="core-glow" style="left:${YOU.x}px;top:${YOU.y}px"></div>
 <button class="you" style="left:${YOU.x}px;top:${YOU.y}px" aria-label="You">
@@ -478,6 +478,8 @@ button{all:unset}
 .scrim{position:absolute;inset:0;background:rgb(16 30 60 / .26);z-index:7}
 .under{opacity:0}
 .picked-copy{position:absolute;inset:0;z-index:8;pointer-events:none}
+/* when the sheet comes up, the map slides up a little so the tapped head, its line and the ring sit clear of it */
+.field.up,.picked-copy{transform:translateY(-34px)}
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:10px 18px calc(var(--safe-bottom) + 8px);border-radius:30px 30px 0 0;
   background:linear-gradient(180deg,#25416f 0%,#1d3359 100%);box-shadow:inset 0 1px 0 rgb(255 255 255 / .16),0 -14px 34px -12px #0007}
 .grab{display:block;width:40px;height:5px;border-radius:3px;background:rgb(255 255 255 / .3);margin:0 auto 14px}
@@ -486,7 +488,7 @@ button{all:unset}
 .ini{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#152643;font-weight:700;font-size:21px;letter-spacing:.03em;
   box-shadow:0 0 0 3px rgb(255 228 154 / .9),0 0 22px rgb(255 210 94 / .45)}
 .badge{position:absolute;right:-13px;bottom:-9px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#24385d;box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #25416f}
-.sheet .x{width:48px;height:48px;background:rgb(255 255 255 / .08);box-shadow:inset 0 1px 0 var(--edge);color:var(--tx2);align-self:flex-start;margin-top:-4px}
+.sheet .x{width:48px;height:48px;background:rgb(255 255 255 / .08);box-shadow:inset 0 1px 0 var(--edge);color:rgb(200 211 228 / .8);align-self:flex-start;margin-top:-4px}
 .livedot{display:block;width:10px;height:10px;border-radius:50%;background:#ffd25e;box-shadow:0 0 0 3px rgb(255 210 94 / .22),0 0 10px 2px rgb(255 210 94 / .55)}
 .job{font-size:18px;line-height:1.4;color:var(--tx);margin-top:14px}
 .act{flex:1;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font:700 18px Geist}
@@ -509,7 +511,8 @@ const page = (title: string, body: string) =>
 // a head the sheet would cut in half fades out with its team, so nothing pokes out above the sheet's edge
 const FADE = `<script>{const top=document.querySelector(".sheet").getBoundingClientRect().top;
 for(const n of document.querySelectorAll(".field .node[data-k]")){const r=n.getBoundingClientRect();
-if(r.bottom>top-14){n.classList.add("under");document.querySelector('.field g[data-k="'+n.dataset.k+'"]')?.classList.add("under")}}}</script>`;
+if(r.bottom>top-14){n.classList.add("under");document.querySelector('.field g[data-k="'+n.dataset.k+'"]')?.classList.add("under")}}
+for(const sp of document.querySelectorAll(".field > svg.px"))if(sp.getBoundingClientRect().bottom>top-6)sp.classList.add("under")}</script>`;
 // ---------------------------------------------------------------- the two states
 const cto = HEADS.find((h) => h.key === "cto")!;
 const files: Record<string, string> = {
