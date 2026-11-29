@@ -5,6 +5,14 @@ Status: a draft for the owner's read. Nothing is built, deployed or sold. This b
 ## The idea
 Headquarters is a way to run a company with AI agents, and it has to work for any business, not only LifeFlow. The owner opens one place mid-work, sees what is going on, approves what needs a yes, and gives the next instruction. The agents keep working between those visits, including while the owner sleeps. Each agent has a real role, a contract, a boss, and a shift.
 
+## Decided by the owner (2026-11-29)
+- **Phone first.** The owner opens HQ from his phone most of the time; the laptop is second.
+- **Room first.** Home is the meeting room: one thing that needs him, the catch-up he can listen to, and the group chat, with a big Talk button.
+- **Talk and listen.** He speaks instead of typing, and every message can be heard like a voice note.
+- **Agents talk like people.** The core problem HQ solves: agent-speak gets skipped and leaves him clueless. Every message, text or voice, reads like a real group chat. Rules in `VOICE.md`.
+- **Built for ADHD and dyslexia.** Few words, one thing at a time, no walls of text.
+- **The LifeFlow look.** Same sky, type, pixel icons and chat bar as the app; no green, no old HQ art.
+
 ## What the owner gets
 - **One room**: a group conversation with the COO and the department heads, where the owner approves, asks, and decides.
 - **A private line to any chat**: the owner can talk to one agent or head directly, with the same history.
