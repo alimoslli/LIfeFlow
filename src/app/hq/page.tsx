@@ -8,7 +8,7 @@ import { safe } from "@/server/services/admin";
 import { hqOffice, type Desk } from "@/server/services/hq-office";
 import { hqHome, privateFeed, roomFeed } from "@/server/services/hq-room-feed";
 import { hqWork } from "@/server/services/hq-work";
-import { pauseState, slipsThisMonth } from "@/server/services/hq-rules";
+import { budgets, pauseState, slipsThisMonth, spendThisMonth } from "@/server/services/hq-rules";
 import { LiveRefresh } from "@/components/hq/live-refresh";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { CatchUp } from "@/hq/ui/catch-up";
@@ -39,7 +39,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
   const sp = await searchParams;
   const head = sp.desk ? headByKey(sp.desk) : null;
   const showWork = sp.work === "1" && !head;
-  const [home, feed, office, work, user, personFeed, paused, slips] = await Promise.all([
+  const [home, feed, office, work, user, personFeed, paused, slips, money] = await Promise.all([
     safe("hq-home", () => hqHome(db)),
     safe("hq-room", () => roomFeed(db, now, { limit: 40 })),
     safe("hq-office", () => hqOffice(db, now)),
@@ -48,7 +48,15 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
     head?.role ? safe("hq-private", () => privateFeed(db, head.role!)) : Promise.resolve(null),
     safe("hq-pauses", () => pauseState(db)),
     head?.role ? safe("hq-slips", () => slipsThisMonth(db, now)) : Promise.resolve(null),
+    head?.role ? safe("hq-spend", async () => ({ caps: await budgets(db), spent: await spendThisMonth(db, now) })) : Promise.resolve(null),
   ]);
+  // Over budget: this month's spend (used and held) has reached the cap the owner set. Carrying on doesn't refill it.
+  const overBudget = (role: HqRole): boolean => {
+    if (!money || !money.ok) return false;
+    const cap = money.data.caps[role];
+    const t = money.data.spent[role];
+    return cap != null && !!t && t.usedCents + t.heldCents >= cap;
+  };
   const pauses = paused.ok ? paused.data : null;
   const holdingOf = (role: HqRole | null): "agent" | "company" | null =>
     !pauses || !role ? null : pauses.company ? "company" : pauses.agents[role] ? "agent" : null;
@@ -156,6 +164,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
                     holding: holdingOf(head.role),
                     slips: slips && slips.ok ? (slips.data[head.role] ?? null) : null,
                     notice: sp.ruled ?? null,
+                    overBudget: overBudget(head.role),
                     pauseAction,
                     resumeAction,
                   }

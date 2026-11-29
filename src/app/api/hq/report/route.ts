@@ -104,13 +104,13 @@ export async function POST(req: Request) {
     }
     const actor: HqActor = { kind: "agent", keyName: key.name, sessionId };
     const db = getDb();
-    // Pause (RULEBOOK 9): the head is the key's, or for a shared key the owner's mapping of the chat it names (a pause only
-    // ever restricts, so a chat naming itself can't widen anything). Held: refused before anything is written.
+    // Pause (RULEBOOK 9): the key's head, or for a shared key any held head (it names its chat itself, so it could leave
+    // the chat out to slip past one). Held: refused before anything is written.
     if (!allowedWhilePaused(b)) {
-      const { head, pause: held } = await pauseForKey(db, key, sessionId);
+      const { head, pause: held, shared } = await pauseForKey(db, key, sessionId);
       if (held) {
         await recordBreach(db, { role: head, rule: "paused", severity: "minor", detail: RULES.detail.paused, warnOnly: true, onceSince: held.createdAt });
-        return NextResponse.json({ error: pausedMessage(held), paused: true }, { status: 423 });
+        return NextResponse.json({ error: pausedMessage(held, shared), paused: true }, { status: 423 });
       }
     }
     try {

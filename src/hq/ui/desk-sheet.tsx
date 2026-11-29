@@ -41,6 +41,7 @@ export function DeskSheet({
     holding: "agent" | "company" | null;
     slips: Slips | null;
     notice?: string | null;
+    overBudget?: boolean;
     pauseAction: (fd: FormData) => Promise<void>;
     resumeAction: (fd: FormData) => Promise<void>;
   };
@@ -132,6 +133,7 @@ function RulesRow({
   holding,
   slips,
   notice,
+  overBudget,
   pauseAction,
   resumeAction,
   at,
@@ -141,6 +143,7 @@ function RulesRow({
   holding: "agent" | "company" | null;
   slips: Slips | null;
   notice?: string | null;
+  overBudget?: boolean;
   pauseAction: (fd: FormData) => Promise<void>;
   resumeAction: (fd: FormData) => Promise<void>;
   at: (iso: string) => string;
@@ -158,6 +161,11 @@ function RulesRow({
         {slips?.latest && (
           <p className="hq-small">
             {slips.latest.detail} {at(slips.latest.at.toISOString())}
+          </p>
+        )}
+        {overBudget && (
+          <p className="hq-small font-medium" data-testid="person-over-budget">
+            {RULES.overBudgetLine}
           </p>
         )}
         {notice && (

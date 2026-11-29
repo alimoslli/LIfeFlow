@@ -83,23 +83,37 @@ export async function pauseFor(db: Db, role: HqRole | null): Promise<Pause | nul
 }
 
 /**
- * The pause that holds an HQ key's caller: the key's head, or for a shared key the owner's mapping of the chat it names. A
- * pause only ever restricts, so a chat naming itself can't widen anything; a shared key naming no chat is held only by a
- * company pause.
+ * The pause that holds an HQ key's caller. A key tied to a head: that head's pause (or the company's). A shared key (no
+ * role) names its chat itself, so it could leave the chat out or name someone else's to slip past a head's pause. So while
+ * any head is held, a shared key is held too (`shared: true`): it may still read its inbox and check in, and its writes
+ * wait until every pause is lifted or it uses its own head's key. With nothing held, a shared key is free as before.
+ * `head` is the owner's mapping of the chat it names, used only to file the warning.
  */
-export async function pauseForKey(db: Database, key: { role: HqRole | null }, sessionId: string | null): Promise<{ head: HqRole | null; pause: Pause | null }> {
+export async function pauseForKey(
+  db: Database,
+  key: { role: HqRole | null },
+  sessionId: string | null,
+): Promise<{ head: HqRole | null; pause: Pause | null; shared: boolean }> {
   return timed(db, async (tx) => {
-    let head = key.role;
-    if (!head && sessionId) {
+    if (key.role) return { head: key.role, pause: await pauseFor(tx, key.role), shared: false };
+    let head: HqRole | null = null;
+    if (sessionId) {
       const [c] = await tx.select({ role: hqChats.role }).from(hqChats).where(eq(hqChats.id, sessionId));
       head = c?.role && isHqRole(c.role) ? c.role : null;
     }
-    return { head, pause: await pauseFor(tx, head) };
+    const open = await tx.select().from(hqPauses).where(isNull(hqPauses.resumedAt));
+    const company = open.find((r) => r.scope === "company");
+    if (company) return { head, pause: toPause(company), shared: false };
+    const own = head ? open.find((r) => r.scope === "agent" && r.role === head) : undefined;
+    if (own) return { head, pause: toPause(own), shared: false };
+    const any = open.find((r) => r.scope === "agent");
+    return { head, pause: any ? toPause(any) : null, shared: !!any };
   });
 }
 
 /** The words an agent is told when a pause refuses it. */
-export const pausedMessage = (p: Pause) => (p.scope === "company" ? RULES.pausedCompany : p.byKind === "auto" ? RULES.pausedAuto : RULES.pausedAgent);
+export const pausedMessage = (p: Pause, shared = false) =>
+  shared ? RULES.pausedShared : p.scope === "company" ? RULES.pausedCompany : p.byKind === "auto" ? RULES.pausedAuto : RULES.pausedAgent;
 
 export type PauseBy = { kind: "owner"; email: string } | { kind: "auto" };
 export type PauseTarget = { scope: "company" } | { scope: "agent"; role: HqRole };
@@ -204,6 +218,15 @@ const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.ge
  * inside a caller's transaction for a warning; a pause needs the database itself (`db`), so it runs after.
  */
 export async function recordBreach(db: Db, b: Breach, now = new Date()): Promise<Consequence | null> {
+  // One breach at a time per head (or for the role-less ones): the once-check, the month's count and the insert read and
+  // write together, so two at once can't both count 0 slips and both land as a warning.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`hq_breach:${b.role ?? "-"}`}))`);
+    return writeBreach(tx, b, now);
+  });
+}
+
+async function writeBreach(db: Tx, b: Breach, now: Date): Promise<Consequence | null> {
   const detail = cleanLine(b.detail).slice(0, 300);
   if (b.onceSince) {
     const [seen] = await db
@@ -422,7 +445,7 @@ export async function settleSpend(db: Database, role: HqRole, input: { key: stri
   return { key, state: r.row.state, cents: r.row.cents, budgetCents: r.budget, replayed: r.replayed, ...t };
 }
 
-/** Gives a hold back uncounted (the paid step never ran). A settled one stays settled. */
+/** Gives a hold back uncounted (the paid step never ran). A settled one stays settled; one that ran out stays used. */
 export async function releaseSpend(db: Database, role: HqRole, input: { key: string }, now = new Date()): Promise<SpendResult> {
   const key = checkKey(input.key);
   const r = await db.transaction(async (tx) => {
@@ -434,6 +457,8 @@ export async function releaseSpend(db: Database, role: HqRole, input: { key: str
       .where(and(eq(hqSpend.role, role), eq(hqSpend.key, key)));
     if (!had) throw new HqError(RULES.noReserve);
     if (had.state !== "held") return { row: had, budget, replayed: true };
+    // A hold that ran out already counts as used: giving it back now would free money that was never accounted for.
+    if (had.expiresAt <= now) throw new HqError(RULES.holdExpired);
     const [row] = await tx.update(hqSpend).set({ state: "released", settledAt: now }).where(eq(hqSpend.id, had.id)).returning();
     return { row, budget, replayed: false };
   });

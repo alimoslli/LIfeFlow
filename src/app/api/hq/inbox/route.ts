@@ -56,9 +56,9 @@ export async function GET(req: Request) {
           }))
         : undefined;
     // Reading always works while paused (RULEBOOK 9.3: the state is kept); the inbox says so first.
-    const { pause } = await pauseForKey(getDb(), key, session);
+    const { pause, shared } = await pauseForKey(getDb(), key, session);
     return NextResponse.json({
-      paused: pause ? { scope: pause.scope, since: pause.createdAt, note: pausedMessage(pause) } : null,
+      paused: pause ? { scope: pause.scope, since: pause.createdAt, note: pausedMessage(pause, shared) } : null,
       missions: r.missions,
       decisions: r.decisions,
       revisions: r.revisions,

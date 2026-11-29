@@ -144,6 +144,32 @@ describe("pause (RULEBOOK 9)", () => {
     expect((await (await inbox(shared, `?session=${MAPPED}`)).json()).paused).toMatchObject({ scope: "agent" });
   });
 
+  it("while any head is held, a shared key can't slip past it by leaving its chat out or naming an unmapped one", async () => {
+    await saveChat(db(), admin, { id: MAPPED, role: "designer", title: "Design", isPrimary: true });
+    const shared = await keyFor(null);
+    await pause(db(), { kind: "owner", ...owner }, { scope: "agent", role: "marketing" }, "Held");
+    for (const body of [
+      mission,
+      { ...mission, sessionId: "session_01RulesUnmappedChatAbcdef" },
+      { ...mission, sessionId: MAPPED },
+      { type: "activity", role: "marketing", text: "Posted the video." },
+    ]) {
+      const r = await post(body, shared);
+      expect(r.status).toBe(423);
+      expect((await r.json()).error).toBe(RULES.pausedShared);
+    }
+    expect(await db().select().from(hqMissions)).toHaveLength(0);
+    // Check-ins, the hourly sync and reading still work, and the inbox says why.
+    expect((await post({ type: "checkin", sessionId: "session_01RulesUnmappedChatAbcdef", status: "idle" }, shared)).status).toBe(200);
+    expect((await post({ type: "sessions", sessions: [] }, shared)).status).toBe(200);
+    expect((await (await inbox(shared)).json()).paused).toMatchObject({ scope: "agent", note: RULES.pausedShared });
+    // A key tied to another head isn't held; once nobody is held, the shared key is free again.
+    expect((await post({ ...mission, role: "developer" }, await keyFor("developer"))).status).toBe(200);
+    await resume(db(), owner, { scope: "agent", role: "marketing" });
+    expect((await post(mission, shared)).status).toBe(200);
+    expect((await (await inbox(shared)).json()).paused).toBeNull();
+  });
+
   it("refused calls while paused write one warning per pause, never a ladder climb", async () => {
     const mk = await keyFor("marketing");
     const p = await pause(db(), { kind: "owner", ...owner }, { scope: "agent", role: "marketing" }, "Held");
@@ -213,6 +239,17 @@ describe("budgets and spend (RULEBOOK 1)", () => {
     expect(await pauseFor(db(), "ailab")).not.toBeNull();
   });
 
+  it("a hold that ran out can't be given back: it stays counted as used", async () => {
+    await setBudget(db(), owner, "developer", 1000);
+    await reserveSpend(db(), "developer", { key: "lapse", cents: 900, ttlSeconds: 60 }, now);
+    const later = new Date(now.getTime() + 120_000);
+    await expect(releaseSpend(db(), "developer", { key: "lapse" }, later)).rejects.toThrow(RULES.holdExpired);
+    expect((await spendThisMonth(db(), later)).developer).toEqual({ usedCents: 900, heldCents: 0 });
+    await expect(reserveSpend(db(), "developer", { key: "more", cents: 200 }, later)).rejects.toBeInstanceOf(HqOverBudget);
+    // Settling it with what it really cost still works.
+    expect(await settleSpend(db(), "developer", { key: "lapse", cents: 900 }, later)).toMatchObject({ state: "settled", usedCents: 900 });
+  });
+
   it("settling or releasing a key that was never set aside is refused", async () => {
     await expect(settleSpend(db(), "marketing", { key: "never", cents: 10 }, now)).rejects.toThrow(RULES.noReserve);
     await expect(releaseSpend(db(), "marketing", { key: "never" }, now)).rejects.toThrow(RULES.noReserve);
@@ -221,6 +258,7 @@ describe("budgets and spend (RULEBOOK 1)", () => {
   it("over the API: the head comes from the key; over budget answers 402 and pauses; a shared key can't spend", async () => {
     await setBudget(db(), owner, "marketing", 500);
     const mk = await keyFor("marketing");
+    expect((await post({ type: "spend", action: "reserve", key: "z", cents: 1 }, await keyFor(null, "Shared spend"))).status).toBe(403);
     const ok = await post({ type: "spend", action: "reserve", key: "post-1", cents: 400, note: "Higgsfield video" }, mk);
     expect(ok.status).toBe(200);
     expect(await ok.json()).toMatchObject({ ok: true, state: "held", heldCents: 400, budgetCents: 500 });
@@ -229,8 +267,8 @@ describe("budgets and spend (RULEBOOK 1)", () => {
     expect(await over.json()).toMatchObject({ error: RULES.overBudget, overBudget: true, paused: true });
     // Now paused: even settling waits for the owner.
     expect((await post({ type: "spend", action: "settle", key: "post-1", cents: 400 }, mk)).status).toBe(423);
-    const shared = await post({ type: "spend", action: "reserve", key: "z", cents: 1 }, await keyFor(null));
-    expect(shared.status).toBe(403);
+    // A shared key held by marketing's pause can't spend either (423 now; 403 before anyone was held, above).
+    expect((await post({ type: "spend", action: "reserve", key: "z", cents: 1 }, await keyFor(null))).status).toBe(423);
     expect((await post({ type: "spend", action: "reserve", key: "z", cents: -5 }, await keyFor("developer"))).status).toBe(400);
   });
 });
@@ -261,6 +299,16 @@ describe("the consequence log", () => {
     expect(r.held).toBe(true);
     expect(await consequences()).toMatchObject([{ role: "marketing", rule: "voice", step: "warning", detail: RULES.detail.voice }]);
     expect(await pauseFor(db(), "marketing")).toBeNull();
+  });
+
+  it("breaches at the same moment take turns: the second minor slip climbs to pause, and a once-rule writes once", async () => {
+    const minor = { role: "qa" as const, rule: "voice", severity: "minor" as const, detail: RULES.detail.voice };
+    const steps = await Promise.all([recordBreach(db(), minor), recordBreach(db(), minor)]);
+    expect(steps.map((r) => r!.step).sort()).toEqual(["pause", "warning"]);
+    const since = new Date(Date.now() - 60_000);
+    const once = { role: "designer" as const, rule: "paused", severity: "minor" as const, detail: RULES.detail.paused, warnOnly: true, onceSince: since };
+    await Promise.all(Array.from({ length: 5 }, () => recordBreach(db(), once)));
+    expect((await consequences()).filter((r) => r.role === "designer")).toHaveLength(1);
   });
 
   it("slips this month, per head, newest first", async () => {

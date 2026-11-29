@@ -97,6 +97,12 @@ export const RULES = {
   pausedAuto: "Paused because this month's budget ran out, so nothing was saved. You can still read your inbox and check in. The owner decides what's next.",
   /** To an agent whose spend would pass its budget (nothing set aside, and it is paused). */
   overBudget: "That's over your budget for this month, so nothing was set aside and you're paused. The owner decides what's next.",
+  /** To a shared key (no head of its own) while someone on the team is held: it can't prove whose work it is. */
+  pausedShared:
+    "Someone on the team is paused and this key isn't tied to one person, so nothing was saved. You can still read your inbox and check in. Use your own key, or wait until he says carry on.",
+  holdExpired: "That hold ran out, so it already counts as used and can't be given back. Settle it with what it really cost.",
+  /** On a head's sheet when this month's budget is spent: carrying on doesn't refill it. */
+  overBudgetLine: "Over this month's budget. Carrying on won't refill it: they'll stop at the next paid step unless you raise it in Settings.",
   noReserve: "Set it aside first with spend reserve, then settle it with what it really cost.",
   /** What he sees after a tap. */
   holding: (title: string) => `Holding the ${title}. They stop at their next check.`,

@@ -114,5 +114,14 @@ test.describe("on a laptop", () => {
     await page.waitForURL(/\/admin\/hq\/settings\?done=/);
     await expect(page.getByText("has $25 a month now.")).toBeVisible();
     expect((await pool.query("select role, monthly_cents from hq_budgets")).rows).toEqual([{ role: "developer", monthly_cents: 2500 }]);
+    // Spent to the cap: the CTO's sheet says so beside Carry on (carrying on won't refill it).
+    await page.goto("/hq?desk=cto");
+    await expect(page.getByTestId("person-over-budget")).toHaveCount(0);
+    await pool.query(
+      "insert into hq_spend (role, month, key, cents, state, expires_at, settled_at) values ('developer', $1, 'run-1', 2500, 'settled', now(), now())",
+      [new Date().toISOString().slice(0, 7)],
+    );
+    await page.goto("/hq?desk=cto");
+    await expect(page.getByTestId("person-over-budget")).toContainText("Over this month's budget.");
   });
 });
