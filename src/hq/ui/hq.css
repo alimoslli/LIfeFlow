@@ -1255,3 +1255,33 @@ html:has(.hq-sheet-layer) {
     transition: none;
   }
 }
+
+/* the rulebook on a head's sheet (step 5): the slips line, and Hold on / Carry on in one tap */
+.hq-person-rules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1.25rem;
+  padding: 0.75rem 0.875rem;
+  background: var(--surface);
+}
+.hq-person-rules > div {
+  flex: 1 1 12rem;
+}
+.hq-person-rules .hq-btn-ghost,
+.hq-person-rules .hq-btn-main {
+  max-width: 100%;
+  text-align: center;
+}
+/* everyone is paused: one calm line above the screen, with the way back */
+.hq-holding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.875rem;
+  padding: 0.75rem 1rem;
+}

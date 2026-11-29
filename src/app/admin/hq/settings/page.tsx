@@ -8,7 +8,9 @@ import { ControlsForm, DelegationsForm } from "@/components/hq/marketing";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
 import { EMPLOYEES, employee, USAGE_PLAN } from "@/server/hq/team";
-import { KEY_ROLE } from "@/server/hq/wording";
+import { CONTROLS, KEY_ROLE, RULES } from "@/server/hq/wording";
+import { budgets, listConsequences, pauseState, spendThisMonth, type SpendTotals } from "@/server/services/hq-rules";
+import { budgetAction, pauseAction, resumeAction } from "@/app/hq/actions";
 import type { Chat } from "@/server/hq/types";
 import { listChats, listHqKeys } from "@/server/services/hq";
 import { getControls } from "@/server/services/hq-marketing";
@@ -64,15 +66,24 @@ function ChatForm({ chat }: { chat: Chat }) {
   );
 }
 
+const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+/** A head's month in one line: what it spent (and set aside), against its budget if it has one. */
+const spendLine = (spent: SpendTotals | undefined, cap: number | undefined) =>
+  `${spent ? `${dollars(spent.usedCents + spent.heldCents)} this month` : "Nothing spent this month"}${cap != null ? ` of ${dollars(cap)}` : " · no limit"}`;
+
 /** Chats, HQ keys, the weekly usage plan and what isn't connected yet. */
-export default async function HqSettings({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+export default async function HqSettings({ searchParams }: { searchParams: Promise<{ done?: string; error?: string; ruled?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const db = getDb();
-  const [chats, keys, controls] = await Promise.all([
+  const [chats, keys, controls, rules] = await Promise.all([
     safe("hq-chats", () => listChats(db)),
     safe("hq-keys", () => listHqKeys(db)),
     safe("hq-controls", () => getControls(db)),
+    safe("hq-rules", async () => {
+      const [p, b, s, log] = await Promise.all([pauseState(db), budgets(db), spendThisMonth(db), listConsequences(db, { limit: 10 })]);
+      return { pauses: p, budgets: b, spend: s, log };
+    }),
   ]);
   const tz = await adminTz();
   const newKey = (await cookies()).get(NEW_KEY_COOKIE)?.value ?? null;
@@ -80,7 +91,73 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
   return (
     <div className="flex flex-col gap-5">
       <AdminTitle title="HQ settings" sub="How the team runs, chats, keys and the weekly plan." />
-      <Notice done={sp.done} error={sp.error} />
+      <Notice done={sp.done ?? sp.ruled} error={sp.error} />
+
+      <Section title="Pause and budgets" sub="The rulebook, kept by the server. A paused head can still read and check in; nothing it has is lost.">
+        {!rules.ok ? (
+          <Empty>{Failed()}</Empty>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <form action={rules.data.pauses.company ? resumeAction : pauseAction} className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-text-2">{rules.data.pauses.company ? RULES.everyoneHoldingLine : "Everyone can work."}</p>
+              <input type="hidden" name="who" value="everyone" />
+              <input type="hidden" name="back" value="settings" />
+              <SubmitButton variant={rules.data.pauses.company ? "primary" : "secondary"} size="sm" pendingText="Saving…">
+                {rules.data.pauses.company ? CONTROLS.everyoneCarryOn : CONTROLS.pauseAll}
+              </SubmitButton>
+            </form>
+            <ul className="lf-tiles grid gap-2">
+              {EMPLOYEES.map((e) => {
+                const spent = rules.data.spend[e.role];
+                const cap = rules.data.budgets[e.role];
+                return (
+                  <li key={e.role} className="rounded-2xl bg-surface-2 p-3">
+                    <form action={budgetAction} className="flex flex-wrap items-end gap-3">
+                      <input type="hidden" name="role" value={e.role} />
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="text-sm font-medium text-text">
+                          {e.title} {rules.data.pauses.agents[e.role] && <Badge tone="danger">{RULES.holdingLine}</Badge>}
+                        </p>
+                        <p className="text-xs text-muted">{spendLine(spent, cap)}</p>
+                      </div>
+                      <Field label="A month, in dollars" htmlFor={`b-${e.role}`} className="basis-36">
+                        <Input
+                          id={`b-${e.role}`}
+                          name="dollars"
+                          inputMode="numeric"
+                          defaultValue={cap != null ? String(cap / 100) : ""}
+                          placeholder="No limit"
+                          maxLength={8}
+                        />
+                      </Field>
+                      <SubmitButton variant="secondary" size="sm" pendingText="Saving…">
+                        Save
+                      </SubmitButton>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+            <div>
+              <p className="text-sm font-medium text-text">Slips, newest first</p>
+              {rules.data.log.length ? (
+                <ul className="lf-tiles mt-2 grid gap-2" data-testid="hq-slips-log">
+                  {rules.data.log.map((c) => (
+                    <li key={c.id} className="rounded-2xl bg-surface-2 px-3 py-2 text-sm">
+                      <span className="font-medium">{c.role ? employee(c.role).title : "A shared key"}</span>: {c.detail}{" "}
+                      <span className="text-xs text-muted">
+                        {c.step} · {fmt(c.createdAt, tz)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>No slips yet.</Empty>
+              )}
+            </div>
+          </div>
+        )}
+      </Section>
 
       <Section title="How the team runs" sub="Read by every round before it starts.">
         {controls.ok ? <ControlsForm c={controls.data} tz={tz} /> : <Empty>{Failed()}</Empty>}

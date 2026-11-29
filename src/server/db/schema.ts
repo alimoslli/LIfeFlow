@@ -2278,3 +2278,90 @@ export const hqRoomMessages = pgTable(
       .where(sql`held`),
   ],
 );
+
+/**
+ * Headquarters rulebook core (owner, 2026-11-29; RULEBOOK.md 1, 9 and the ladder; migration 0080). Owner operations data
+ * like the other hq_* tables, reached only through services/hq-rules.ts.
+ */
+export const HQ_PAUSE_SCOPES = ["company", "agent"] as const;
+export type HqPauseScope = (typeof HQ_PAUSE_SCOPES)[number];
+
+/** A pause and its resume: the row is the log. One open row per scope (company, or one head). */
+export const hqPauses = pgTable(
+  "hq_pauses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scope: text("scope").$type<HqPauseScope>().notNull(),
+    /** The head, for an agent pause; null for the company. */
+    role: text("role").$type<HqRole>(),
+    reason: text("reason").notNull(),
+    byKind: text("by_kind").$type<"owner" | "auto">().notNull(),
+    byEmail: text("by_email"),
+    resumedAt: tstz("resumed_at"),
+    resumedByEmail: text("resumed_by_email"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("hq_pauses_open_uq")
+      .on(t.scope, sql`coalesce(${t.role}, '')`)
+      .where(sql`resumed_at IS NULL`),
+    index("hq_pauses_created_idx").on(t.createdAt),
+  ],
+);
+
+/** Each head's monthly budget in cents, set by the owner. No row or null: off (spend is still recorded). */
+export const hqBudgets = pgTable("hq_budgets", {
+  role: text("role").$type<HqRole>().primaryKey(),
+  monthlyCents: integer("monthly_cents"),
+  updatedByEmail: text("updated_by_email"),
+  updatedAt: updatedAt(),
+});
+
+export const HQ_SPEND_STATES = ["held", "settled", "released"] as const;
+export type HqSpendState = (typeof HQ_SPEND_STATES)[number];
+
+/** A head's spend: set aside before a paid step, then settled with what it cost or released (the ai-gate pattern). */
+export const hqSpend = pgTable(
+  "hq_spend",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    role: text("role").$type<HqRole>().notNull(),
+    /** The UTC month it counts in, "2026-11". */
+    month: text("month").notNull(),
+    /** The head's own key for this paid step, so a retry never counts twice. */
+    key: text("key").notNull(),
+    cents: integer("cents").notNull(),
+    state: text("state").$type<HqSpendState>().notNull(),
+    note: text("note"),
+    /** A hold nobody settles counts as used from here on. */
+    expiresAt: tstz("expires_at").notNull(),
+    settledAt: tstz("settled_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("hq_spend_key_uq").on(t.role, t.key), index("hq_spend_month_idx").on(t.role, t.month)],
+);
+
+export const HQ_LADDER = ["warning", "pause", "revoke", "retire"] as const;
+export type HqLadderStep = (typeof HQ_LADDER)[number];
+export const HQ_SEVERITIES = ["minor", "serious", "critical"] as const;
+export type HqSeverity = (typeof HQ_SEVERITIES)[number];
+
+/** The consequence log: append only (the database refuses an update or a delete). */
+export const hqConsequences = pgTable(
+  "hq_consequences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The head it is about; null when no head could be told (a shared key). */
+    role: text("role").$type<HqRole>(),
+    /** Which rule, as a short code (budget, paused, voice, no_head). */
+    rule: text("rule").notNull(),
+    step: text("step").$type<HqLadderStep>().notNull(),
+    severity: text("severity").$type<HqSeverity>().notNull(),
+    /** Plain words from HQ's own wording, never an app user's content. */
+    detail: text("detail").notNull(),
+    decidedBy: text("decided_by").$type<"auto" | "owner" | "coo">().notNull(),
+    byEmail: text("by_email"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("hq_consequences_role_idx").on(t.role, t.createdAt)],
+);

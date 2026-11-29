@@ -88,3 +88,40 @@ describe("hq cli: the room", () => {
     expect(lines[2]).toContain("SAY IT SIMPLER");
   });
 });
+
+describe("hq cli: the rulebook (step 5)", () => {
+  it("spend reserve, settle and release name a key and cents, never a head", () => {
+    expect(buildRequest("spend reserve", parseArgs(["spend", "reserve", "--key", "video-1", "--cents", "1250", "--note", "Higgsfield"]), S).body).toEqual({
+      type: "spend",
+      action: "reserve",
+      key: "video-1",
+      cents: 1250,
+      note: "Higgsfield",
+      ...S,
+    });
+    expect(buildRequest("spend settle", parseArgs(["spend", "settle", "--key", "video-1", "--cents", "1100"])).body).toEqual({
+      type: "spend",
+      action: "settle",
+      key: "video-1",
+      cents: 1100,
+    });
+    const rel = buildRequest("spend release", parseArgs(["spend", "release", "--key", "video-1"])).body;
+    expect(rel).toEqual({ type: "spend", action: "release", key: "video-1" });
+    expect(rel).not.toHaveProperty("role");
+  });
+
+  it("refuses spend without a key or with cents that aren't a whole number", () => {
+    expect(() => buildRequest("spend reserve", parseArgs(["spend", "reserve", "--cents", "5"]))).toThrow(/Missing --key/);
+    expect(() => buildRequest("spend reserve", parseArgs(["spend", "reserve", "--key", "a", "--cents", "1.5"]))).toThrow(/Usage: spend reserve/);
+    expect(() => buildRequest("spend settle", parseArgs(["spend", "settle", "--key", "a"]))).toThrow(/Usage: spend settle/);
+  });
+
+  it("a paused inbox says so before anything else", () => {
+    const lines = inboxSummary({
+      paused: { scope: "agent", note: "Paused by the owner." },
+      messages: [{ id: ID, type: "room", chat: "room", body: "Hi", answerWith: "say ..." }],
+    });
+    expect(lines[0]).toMatch(/^PAUSED: Paused by the owner\. Stop work now\./);
+    expect(lines[1]).toContain("THE OWNER SAID");
+  });
+});

@@ -1,12 +1,13 @@
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { HQ_ROLES, hqApprovals, hqChats, hqMissions, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomKind } from "../db/schema";
+import { HQ_ROLES, hqApprovals, hqMissions, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomKind } from "../db/schema";
 import { employee, isHqRole } from "../hq/team";
 import { checkVoice, VOICE_FIX, VOICE_REASON_CODES, type VoiceReason, type VoiceReasonCode } from "../hq/voice-check";
 import { cleanLine, cleanText, HqError, logActivity, parse, timed, type Tx } from "../hq/validate";
-import { ROOM } from "../hq/wording";
+import { ROOM, RULES } from "../hq/wording";
 import { scrubHqText } from "./hq";
+import { recordBreach } from "./hq-rules";
 
 /**
  * The Headquarters room (owner, 2026-11-29; Track 1 step 1): the group chat ("room") and each head's private line (the
@@ -143,15 +144,11 @@ const toMessage = (r: Row): RoomMessage => {
 /** Room text as stored: one plain line, without links, emails, keys or long numbers (scrubbed after the check). */
 const stored = (text: string, max: number) => scrubHqText(cleanText(text)).slice(0, max);
 
-/**
- * Who an agent is in the room, from its key only: the head the key is tied to, or, for a shared team key, the head the
- * owner mapped its chat to. A shared key is never the COO (the COO speaks only with its own key). Null: it can't post.
- */
-export async function roomSender(db: Database, key: { name: string; role: HqRole | null }, sessionId: string | null): Promise<HqRole | null> {
-  if (key.role) return key.role;
-  if (!sessionId) return null;
-  const [c] = await db.select({ role: hqChats.role }).from(hqChats).where(eq(hqChats.id, sessionId));
-  return c?.role && c.role !== "assistant" ? c.role : null;
+/** Who an agent is in the room, from its key only: the head the key is tied to. Null (a shared key): it can't say anything. */
+export async function roomSender(_db: Database, key: { name: string; role: HqRole | null }, _sessionId: string | null): Promise<HqRole | null> {
+  // Only a key tied to a head speaks (rulebook step 5, a fix from step 1's review). A shared key's chat id is something
+  // the caller says about itself, so it never picks the sender: a shared key can't say anything.
+  return key.role;
 }
 
 /** One post at a time per chat, so the count of bubbles in a row and the replay check are exact. */
@@ -244,6 +241,8 @@ export async function postAgentMessage(
         text: `Held a message from ${employee(sender.role).title} for the COO to say simpler`,
         sessionId: sender.sessionId ?? null,
       });
+    // The consequence log's record (always a warning: the COO saying it simpler is the fix, not a punishment).
+    if (held) await recordBreach(tx, { role: sender.role, rule: "voice", severity: "minor", detail: RULES.detail.voice, warnOnly: true }, now);
     return { message: toMessage(row), held, reasons: v.reasons, replayed: false };
   });
 }

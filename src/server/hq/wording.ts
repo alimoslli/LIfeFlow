@@ -13,6 +13,9 @@ export const CONTROLS = {
   holdOne: (title: string) => `Hold on, ${title}`,
   stopTonight: "Stop for tonight",
   pauseAll: "Pause everything",
+  /** Letting one head, or everyone, start again. One tap, like the pause. */
+  carryOn: "Carry on",
+  everyoneCarryOn: "Everyone carry on",
 } as const;
 
 /** The team's answers to an instruction, a pause and a finish. */
@@ -40,7 +43,7 @@ export const ROOM = {
   rewritten: "Said simpler and out in the room now.",
   heldByHand: "Taken out of the room for now.",
   /** A key that isn't tied to anyone on the team can't speak in the room. */
-  noSender: "This key isn't tied to anyone on the team, so it can't post in the room. The owner ties a key to a head in Headquarters settings.",
+  noSender: "This key isn't tied to anyone on the team, so it can't say anything. The owner ties a key to a head in Headquarters settings.",
   senderFromKey: "Who sent it comes from your key, never from the message. Leave out from, role and author.",
   notYourLine: "That's another head's private line. Post in the room, or in your own line.",
   onlyCoo: "Only the COO can do that.",
@@ -82,3 +85,39 @@ export const TALK = {
 
 /** What a key can be tied to on the settings page. */
 export const KEY_ROLE = { any: "Anyone on the team (can't post in the room)", label: "Who uses it" } as const;
+
+/**
+ * The rulebook's words (RULEBOOK.md 1, 9 and the ladder; Track 1 step 5): what a paused or over-budget agent is told, what
+ * the owner sees after a tap, the slips line on a head's sheet, and each consequence's plain detail.
+ */
+export const RULES = {
+  /** To an agent whose call was refused while it is paused (the route answers 423). */
+  pausedAgent: "Paused by the owner, so nothing was saved. You can still read your inbox and check in. Wait until he says carry on.",
+  pausedCompany: "Everyone is paused by the owner, so nothing was saved. You can still read your inbox and check in. Wait until he says carry on.",
+  pausedAuto: "Paused because this month's budget ran out, so nothing was saved. You can still read your inbox and check in. The owner decides what's next.",
+  /** To an agent whose spend would pass its budget (nothing set aside, and it is paused). */
+  overBudget: "That's over your budget for this month, so nothing was set aside and you're paused. The owner decides what's next.",
+  noReserve: "Set it aside first with spend reserve, then settle it with what it really cost.",
+  /** What he sees after a tap. */
+  holding: (title: string) => `Holding the ${title}. They stop at their next check.`,
+  alreadyHolding: (title: string) => `The ${title} is already holding.`,
+  carriesOn: (title: string) => `The ${title} carries on.`,
+  everyoneHolding: "Everyone's holding. They stop at their next check.",
+  alreadyEveryone: "Everyone's already holding.",
+  everyoneCarriesOn: "Everyone carries on.",
+  notHolding: "Nobody was holding, so nothing changed.",
+  budgetSaved: (title: string, dollars: string | null) => (dollars ? `The ${title} has ${dollars} a month now.` : `The ${title} has no budget limit now.`),
+  /** The slips line on a head's sheet (this month, from the consequence log only). */
+  slips: (n: number) => (n === 0 ? "No slips this month" : n === 1 ? "1 slip this month" : `${n} slips this month`),
+  /** The line on a desk and a sheet while they hold. */
+  holdingLine: "Holding",
+  everyoneHoldingLine: "Everyone's holding",
+  /** Each consequence's detail, fixed words only. */
+  detail: {
+    budget: "Went over this month's budget, so it was paused.",
+    budgetSettled: "Spent past this month's budget, so it was paused.",
+    voice: "Wrote something like a report, so it was held for the COO.",
+    paused: "Tried to work while paused.",
+    noHead: (keyName: string) => `A key with no head ("${keyName}") tried to say something.`,
+  },
+} as const;

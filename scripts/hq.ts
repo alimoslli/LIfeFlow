@@ -167,8 +167,11 @@ export function inboxSummary(j: {
   approvedWithoutMission?: { id: string; title: string }[];
   held?: { id: string; from: string; body: string; reasons?: { fix: string }[]; note?: string | null }[];
   messages?: { id: string; type: string; chat: string; body: string; replyTo?: { from: string; body: string } | null; answerWith: string }[];
+  paused?: { scope: string; note: string } | null;
 }): string[] {
   const out: string[] = [];
+  // Held by the owner (rulebook step 5): stop at this safe point. Reading and checking in still work.
+  if (j.paused) out.push(`PAUSED: ${j.paused.note} Stop work now. Only say "Sure, holding." in the room if you haven't yet.`);
   // The owner's own words, first: answer each in one to three short sentences, like a person (VOICE.md).
   for (const m of j.messages ?? [])
     out.push(
@@ -493,6 +496,32 @@ export function buildRequest(
         },
       };
     }
+    case "spend reserve":
+    case "spend settle":
+    case "spend release": {
+      // A paid step (rulebook step 5): set aside before it starts, settle with what it cost, or release if it never ran.
+      // The budget is the key's head's, never one named here. --key is this step's own id, so a retry never counts twice.
+      const action = cmd.slice("spend ".length);
+      const key = need("key");
+      const centsRaw = one(p, "cents");
+      const cents = centsRaw == null ? undefined : Number(centsRaw);
+      if (action !== "release" && (cents == null || !Number.isInteger(cents) || cents < 0))
+        throw new Error(`Usage: spend ${action} --key <id> --cents <whole number>${action === "reserve" ? " [--note TEXT] [--ttl SECONDS]" : ""}`);
+      const ttl = one(p, "ttl");
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "spend",
+          action,
+          key,
+          ...(action !== "release" ? { cents } : {}),
+          ...(action === "reserve" && one(p, "note") ? { note: one(p, "note") } : {}),
+          ...(action === "reserve" && ttl ? { ttlSeconds: Number(ttl) } : {}),
+          ...(extra.sessionId ? { sessionId: extra.sessionId } : {}),
+        },
+      };
+    }
     case "inbox": {
       const q = new URLSearchParams();
       if (one(p, "role")) q.set("role", one(p, "role")!);
@@ -503,7 +532,7 @@ export function buildRequest(
     }
     default:
       throw new Error(
-        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, inbox, import.`,
+        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, spend reserve|settle|release, inbox, import.`,
       );
   }
 }
@@ -520,7 +549,7 @@ async function main() {
   const argv = process.argv.slice(2);
   const p = parseArgs(argv);
   const [a, b] = p.positional;
-  const cmd = a === "mission" || a === "content" || a === "room" ? `${a} ${b ?? ""}`.trim() : a;
+  const cmd = a === "mission" || a === "content" || a === "room" || a === "spend" ? `${a} ${b ?? ""}`.trim() : a;
   const quiet = !!p.flags.quiet;
   const rawBase = process.env.HQ_URL?.trim();
   const base = safeHqBase(rawBase);
@@ -575,8 +604,10 @@ async function main() {
     });
     const text = await res.text();
     if (!res.ok) {
-      if (!quiet) console.error(`HQ said ${res.status}: ${text.slice(0, 200)}`);
-      process.exit(quiet ? 0 : 1);
+      // Paused (423) or over budget (402) always stops the caller, even with --quiet: the work must not go on.
+      const stop = res.status === 423 || res.status === 402;
+      if (!quiet || stop) console.error(`HQ said ${res.status}: ${text.slice(0, 200)}`);
+      process.exit(quiet && !stop ? 0 : 1);
     }
     if (!quiet) {
       // Error text is posted by anyone through the public error endpoint, so the agent reading it is told it is data.

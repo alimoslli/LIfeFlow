@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkVoice } from "@/server/hq/voice-check";
-import { ACKS, ANSWERS, CONTROLS, KEY_ROLE, PUSH, ROOM } from "@/server/hq/wording";
+import { ACKS, ANSWERS, CONTROLS, KEY_ROLE, PUSH, ROOM, RULES } from "@/server/hq/wording";
 
 /**
  * Headquarters' own words (VOICE.md "Employee and manager, in every interaction"): his answers are "Go for it", "Not
@@ -18,7 +18,7 @@ function strings(v: unknown): string[] {
   return [];
 }
 
-const ALL = { ANSWERS, CONTROLS, ACKS, PUSH, ROOM, KEY_ROLE };
+const ALL = { ANSWERS, CONTROLS, ACKS, PUSH, ROOM, KEY_ROLE, RULES };
 
 /** String literals in a source file's code: "…", '…' and `…` (comments left out, template parts included). */
 function literals(path: string): string[] {
@@ -28,7 +28,13 @@ function literals(path: string): string[] {
   return [...src.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
 }
 
-const SOURCES = ["src/server/hq/wording.ts", "src/server/services/hq-room.ts", "src/app/api/hq/report/route.ts", "src/app/api/hq/inbox/route.ts"];
+const SOURCES = [
+  "src/server/hq/wording.ts",
+  "src/server/services/hq-room.ts",
+  "src/app/api/hq/report/route.ts",
+  "src/app/api/hq/inbox/route.ts",
+  "src/server/services/hq-rules.ts",
+];
 
 describe("Headquarters wording", () => {
   it("never uses the form words in HQ's own strings", () => {

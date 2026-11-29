@@ -21,7 +21,8 @@ import {
 } from "@/server/services/hq";
 import { createContent, recordMetrics, updateContent } from "@/server/services/hq-marketing";
 import { holdRoomMessage, postAgentMessage, releaseRoomMessage, RoomForbidden, roomSender } from "@/server/services/hq-room";
-import { ROOM } from "@/server/hq/wording";
+import { ACKS, ROOM, RULES } from "@/server/hq/wording";
+import { HqOverBudget, pauseForKey, pausedMessage, recordBreach, releaseSpend, reserveSpend, settleSpend } from "@/server/services/hq-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,23 @@ const body = z.discriminatedUnion("type", [
   // Headquarters room messages (Track 1 step 1): the sender comes from the key, never from the body.
   z.object({ type: z.literal("say") }).passthrough(),
   z.object({ type: z.literal("room"), action: z.enum(["hold", "release"]), id: z.string().max(64), reason: z.string().max(400).optional() }),
+  // A head's spend (rulebook step 5): set aside before a paid step, then settled with what it cost or released.
+  z.object({
+    type: z.literal("spend"),
+    action: z.enum(["reserve", "settle", "release"]),
+    key: z.string().max(80),
+    cents: z.number().int().min(0).max(10_000_000).optional(),
+    note: z.string().max(200).nullish(),
+    ttlSeconds: z.number().int().min(60).max(86_400).optional(),
+    sessionId: z.string().nullish(),
+  }),
 ]);
+
+/** What a paused head may still send: a check-in (live pings too), the hourly chat sync, and "Sure, holding." in the room. */
+function allowedWhilePaused(b: Record<string, unknown> & { type: string }) {
+  if (b.type === "checkin" || b.type === "sessions") return true;
+  return b.type === "say" && typeof b.text === "string" && b.text.trim() === ACKS.holding && !b.rewrite && (b.chat == null || b.chat === "room");
+}
 
 /** Body fields that would name a sender. Refused: who sent a room message comes from the key. */
 const SENDER_FIELDS = ["from", "fromRole", "role", "author", "authorKind"];
@@ -75,7 +92,7 @@ export async function POST(req: Request) {
     if (bad) throw new HttpError(400, "Body must be JSON");
     const parsed = body.safeParse(json);
     if (!parsed.success)
-      throw new HttpError(400, "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, say, room, import).");
+      throw new HttpError(400, "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, say, room, spend, import).");
     const b = parsed.data as Record<string, unknown> & { type: string };
     let sessionId: string | null = null;
     if (typeof b.sessionId === "string" && b.sessionId) {
@@ -87,6 +104,15 @@ export async function POST(req: Request) {
     }
     const actor: HqActor = { kind: "agent", keyName: key.name, sessionId };
     const db = getDb();
+    // Pause (RULEBOOK 9): the head is the key's, or for a shared key the owner's mapping of the chat it names (a pause only
+    // ever restricts, so a chat naming itself can't widen anything). Held: refused before anything is written.
+    if (!allowedWhilePaused(b)) {
+      const { head, pause: held } = await pauseForKey(db, key, sessionId);
+      if (held) {
+        await recordBreach(db, { role: head, rule: "paused", severity: "minor", detail: RULES.detail.paused, warnOnly: true, onceSince: held.createdAt });
+        return NextResponse.json({ error: pausedMessage(held), paused: true }, { status: 423 });
+      }
+    }
     try {
       switch (b.type) {
         case "sessions": {
@@ -145,7 +171,17 @@ export async function POST(req: Request) {
           const { type: _t, sessionId: _s, rewrite, ...say } = b;
           if (SENDER_FIELDS.some((f) => f in say)) throw new HttpError(400, ROOM.senderFromKey);
           const sender = await roomSender(db, key, sessionId);
-          if (!sender) throw new HttpError(403, ROOM.noSender);
+          if (!sender) {
+            await recordBreach(db, {
+              role: null,
+              rule: "no_head",
+              severity: "minor",
+              detail: RULES.detail.noHead(key.name),
+              warnOnly: true,
+              onceSince: new Date(Date.now() - 3_600_000),
+            });
+            throw new HttpError(403, ROOM.noSender);
+          }
           const who = { role: sender, keyName: key.name, sessionId };
           // The COO saying a held message simpler (`rewrite`: the held message's id).
           if (typeof rewrite === "string" && rewrite) {
@@ -166,11 +202,29 @@ export async function POST(req: Request) {
               : await releaseRoomMessage(db, by, b.id as string);
           return NextResponse.json({ ok: true, id: m.id, held: m.held, note: m.held ? ROOM.heldByHand : ROOM.released });
         }
+        case "spend": {
+          // Only a key tied to a head spends: the budget is that head's, never one a body names.
+          if (!key.role) throw new HttpError(403, ROOM.noSender);
+          const k = b.key as string;
+          const r =
+            b.action === "reserve"
+              ? await reserveSpend(db, key.role, {
+                  key: k,
+                  cents: (b.cents as number | undefined) ?? Number.NaN,
+                  note: (b.note as string | null | undefined) ?? null,
+                  ttlSeconds: b.ttlSeconds as number | undefined,
+                })
+              : b.action === "settle"
+                ? await settleSpend(db, key.role, { key: k, cents: (b.cents as number | undefined) ?? Number.NaN })
+                : await releaseSpend(db, key.role, { key: k });
+          return NextResponse.json({ ok: true, ...r });
+        }
         default:
           return NextResponse.json({ ok: true, ...(await importSeed(db, actor, b.seed)) });
       }
     } catch (e) {
       if (e instanceof RoomForbidden) throw new HttpError(403, e.message);
+      if (e instanceof HqOverBudget) return NextResponse.json({ error: e.message, overBudget: true, paused: true }, { status: 402 });
       if (e instanceof HqError) throw new HttpError(400, e.message);
       throw e;
     }

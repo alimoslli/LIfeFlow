@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
 import { isHqRole } from "@/server/hq/team";
-import { ANSWERS, SENT } from "@/server/hq/wording";
+import { ANSWERS, RULES, SENT } from "@/server/hq/wording";
 import { ROOM_TITLE } from "@/hq/ui/people";
 import { headOf } from "@/hq/ui/roster";
 import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
+import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
 
 /*
  * Headquarters' own actions (owner, 2026-11-29; Track 1 step 2). Each one checks the owner first (a layout is never
@@ -20,10 +21,10 @@ const text = (fd: FormData, name: string, max = 200) =>
   String(fd.get(name) ?? "")
     .trim()
     .slice(0, max);
-async function done(back: string, fn: () => Promise<string>, hash = "") {
+async function done(back: string, fn: () => Promise<string>, hash = "", param = "done") {
   let q: string;
   try {
-    q = `done=${enc(await fn())}`;
+    q = `${param}=${enc(await fn())}`;
   } catch (e) {
     if (!(e instanceof HqError)) throw e;
     q = `error=${enc(e.message)}`;
@@ -70,4 +71,67 @@ export async function sayAction(fd: FormData) {
     },
     chat === "room" ? "#latest" : "",
   );
+}
+
+/** Who a pause or resume is for: "everyone", or one head's role. Anything else is refused. */
+function targetOf(fd: FormData): PauseTarget | null {
+  const who = text(fd, "who", 20);
+  if (who === "everyone") return { scope: "company" };
+  return isHqRole(who) ? { scope: "agent", role: who } : null;
+}
+/** Only HQ's own pages to come back to. */
+const backTo = (fd: FormData, t: PauseTarget | null) => {
+  if (t?.scope === "agent") return `/hq?desk=${headOf(t.role).key}`;
+  return text(fd, "back", 40) === "settings" ? "/admin/hq/settings" : "/hq";
+};
+
+/**
+ * "Hold on, <title>" or "Pause everything" (RULEBOOK 9): one tap, recorded with who and when. That head's writes to HQ
+ * are refused from its next call; it can still read its inbox and check in, so nothing it has is lost.
+ */
+export async function pauseAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const t = targetOf(fd);
+  await done(
+    backTo(fd, t),
+    async () => {
+      if (!t) throw new HqError("Pick someone on the team, or everyone.");
+      const r = await pause(getDb(), { kind: "owner", email: admin.email }, t, t.scope === "company" ? "Paused everything" : "Held by the owner");
+      if (t.scope === "company") return r.already ? RULES.alreadyEveryone : RULES.everyoneHolding;
+      return r.already ? RULES.alreadyHolding(ROOM_TITLE[t.role]) : RULES.holding(ROOM_TITLE[t.role]);
+    },
+    "",
+    "ruled",
+  );
+}
+
+/** "Carry on" for one head, or "Everyone carry on": one tap, recorded. */
+export async function resumeAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const t = targetOf(fd);
+  await done(
+    backTo(fd, t),
+    async () => {
+      if (!t) throw new HqError("Pick someone on the team, or everyone.");
+      const ok = await resume(getDb(), { email: admin.email }, t);
+      if (!ok) return RULES.notHolding;
+      return t.scope === "company" ? RULES.everyoneCarriesOn : RULES.carriesOn(ROOM_TITLE[t.role]);
+    },
+    "",
+    "ruled",
+  );
+}
+
+/** A head's monthly budget in whole dollars; empty turns it off. Set only by the owner. */
+export async function budgetAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const role = text(fd, "role", 20);
+  const raw = text(fd, "dollars", 12).replace(/[$,\s]/g, "");
+  await done("/admin/hq/settings", async () => {
+    if (!isHqRole(role)) throw new HqError("Pick someone on the team.");
+    if (raw && !/^\d{1,7}$/.test(raw)) throw new HqError("A budget is a whole number of dollars, or empty for no limit.");
+    const cents = raw ? Number(raw) * 100 : null;
+    await setBudget(getDb(), { email: admin.email }, role, cents);
+    return RULES.budgetSaved(ROOM_TITLE[role], raw ? `$${Number(raw).toLocaleString("en-US")}` : null);
+  });
 }

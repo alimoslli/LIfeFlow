@@ -6,6 +6,7 @@ import { authenticateHq } from "@/server/hq/request";
 import { agentInbox, getMission, normalizeSessionId } from "@/server/services/hq";
 import { listHeldMessages, ownerMessagesFor } from "@/server/services/hq-room";
 import { ROOM } from "@/server/hq/wording";
+import { pauseForKey, pausedMessage } from "@/server/services/hq-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +30,10 @@ export async function GET(req: Request) {
     if (since && Number.isNaN(since.getTime())) throw new HttpError(400, "since must be a date.");
     // Which chat is asking (the CLI sends its own). Checked for shape only: it never picks whose private line is read.
     const sessionRaw = params.get("session");
+    let session: string | null = null;
     if (sessionRaw) {
       try {
-        normalizeSessionId(sessionRaw);
+        session = normalizeSessionId(sessionRaw);
       } catch {
         throw new HttpError(400, "session must be a chat id (it looks like session_01ABC...).");
       }
@@ -53,7 +55,10 @@ export async function GET(req: Request) {
             createdAt: m.createdAt,
           }))
         : undefined;
+    // Reading always works while paused (RULEBOOK 9.3: the state is kept); the inbox says so first.
+    const { pause } = await pauseForKey(getDb(), key, session);
     return NextResponse.json({
+      paused: pause ? { scope: pause.scope, since: pause.createdAt, note: pausedMessage(pause) } : null,
       missions: r.missions,
       decisions: r.decisions,
       revisions: r.revisions,

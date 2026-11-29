@@ -2,6 +2,8 @@ import Image from "next/image";
 import { formatIn, localDateOf } from "@/lib/dates";
 import type { Desk } from "@/server/services/hq-office";
 import type { FeedItem } from "@/server/services/hq-room-feed";
+import type { Slips } from "@/server/services/hq-rules";
+import { CONTROLS, RULES } from "@/server/hq/wording";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { TeamDots, TypedLine } from "./office";
 import { deskPic } from "./people";
@@ -26,6 +28,7 @@ export function DeskSheet({
   tz,
   now,
   action,
+  rules,
 }: {
   head: TeamHead;
   desk: Desk | null;
@@ -33,9 +36,17 @@ export function DeskSheet({
   tz: string;
   now: Date;
   action: (fd: FormData) => Promise<void>;
+  /** Pause and slips (rulebook step 5), from HQ's records. Absent for an open seat. */
+  rules?: {
+    holding: "agent" | "company" | null;
+    slips: Slips | null;
+    notice?: string | null;
+    pauseAction: (fd: FormData) => Promise<void>;
+    resumeAction: (fd: FormData) => Promise<void>;
+  };
 }) {
   const working = desk?.working ?? false;
-  const line = desk?.line ?? "Seat open";
+  const line = rules?.holding === "company" ? RULES.everyoneHoldingLine : rules?.holding === "agent" ? RULES.holdingLine : (desk?.line ?? "Seat open");
   return (
     <div className="hq-person" data-working={working ? "" : undefined}>
       <div className="hq-person-top">
@@ -72,6 +83,8 @@ export function DeskSheet({
         )}
       </section>
 
+      {head.role && rules && <RulesRow role={head.role} title={head.title} at={(iso) => at(iso, tz, now)} {...rules} />}
+
       {head.team.length > 0 && (
         <section className="hq-person-team" aria-labelledby="person-team">
           <h3 id="person-team" className="hq-h2">
@@ -106,5 +119,59 @@ export function DeskSheet({
         <p className="hq-quiet">This seat is open. Hiring someone for it is a card you say yes to.</p>
       )}
     </div>
+  );
+}
+
+/**
+ * The rulebook on a head's sheet: "Hold on, <title>" or "Carry on" in one tap, and the slips line (this month, from the
+ * consequence log only). While everyone is paused, the one way back is "Everyone carry on".
+ */
+function RulesRow({
+  role,
+  title,
+  holding,
+  slips,
+  notice,
+  pauseAction,
+  resumeAction,
+  at,
+}: {
+  role: string;
+  title: string;
+  holding: "agent" | "company" | null;
+  slips: Slips | null;
+  notice?: string | null;
+  pauseAction: (fd: FormData) => Promise<void>;
+  resumeAction: (fd: FormData) => Promise<void>;
+  at: (iso: string) => string;
+}) {
+  const n = slips?.count ?? 0;
+  return (
+    <section className="hq-person-rules" aria-labelledby="person-rules" data-testid="person-rules">
+      <h3 id="person-rules" className="sr-only">
+        Pause and slips
+      </h3>
+      <div className="min-w-0">
+        <p className="hq-body font-medium" data-testid="person-slips">
+          {RULES.slips(n)}
+        </p>
+        {slips?.latest && (
+          <p className="hq-small">
+            {slips.latest.detail} {at(slips.latest.at.toISOString())}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="hq-small font-medium">
+            {notice.slice(0, 200)}
+          </p>
+        )}
+      </div>
+      <form action={holding ? resumeAction : pauseAction}>
+        <input type="hidden" name="who" value={holding === "company" ? "everyone" : role} />
+        <button className={holding ? "hq-btn-main" : "hq-btn-ghost"} data-testid="person-pause">
+          {holding === "company" ? CONTROLS.everyoneCarryOn : holding ? CONTROLS.carryOn : CONTROLS.holdOne(title)}
+        </button>
+      </form>
+    </section>
   );
 }

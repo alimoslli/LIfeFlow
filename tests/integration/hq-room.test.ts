@@ -188,11 +188,11 @@ describe("room messages (service)", () => {
     expect((await listRoomMessages(db(), "room")).map((m) => m.id)).toEqual([later.message.id, h.message.id]);
   });
 
-  it("who is in the room comes from the key, then the owner's mapping, and a shared key is never the COO", async () => {
+  it("who is in the room comes from the key only: a shared key is nobody, whatever chat it names", async () => {
     await saveChat(db(), admin, { id: MAPPED, role: "designer", title: "Design", isPrimary: true });
     await saveChat(db(), admin, { id: COO_CHAT, role: "assistant", title: "LF COO", isPrimary: true });
     expect(await roomSender(db(), { name: "k", role: "marketing" }, MAPPED)).toBe("marketing");
-    expect(await roomSender(db(), { name: "k", role: null }, MAPPED)).toBe("designer");
+    expect(await roomSender(db(), { name: "k", role: null }, MAPPED)).toBeNull();
     expect(await roomSender(db(), { name: "k", role: null }, COO_CHAT)).toBeNull();
     expect(await roomSender(db(), { name: "k", role: null }, null)).toBeNull();
     expect(await roomSender(db(), { name: "k", role: "assistant" }, null)).toBe("assistant");
@@ -248,16 +248,16 @@ describe("room messages (API)", () => {
     expect(await listRoomMessages(db(), "room")).toEqual([]);
   });
 
-  it("a shared key speaks only for a chat the owner mapped, and never as the COO", async () => {
+  it("a shared key never speaks, not even for a chat the owner mapped (rulebook step 5)", async () => {
     const { token } = await createHqKey(db(), admin, "Shared");
     const none = await post({ type: "say", text: GOOD }, token);
     expect(none.status).toBe(403);
     expect((await none.json()).error).toBe(ROOM.noSender);
     await saveChat(db(), admin, { id: MAPPED, role: "designer", title: "Design", isPrimary: true });
     await saveChat(db(), admin, { id: COO_CHAT, role: "assistant", title: "LF COO", isPrimary: true });
-    expect((await post({ type: "say", text: GOOD, sessionId: MAPPED }, token)).status).toBe(200);
-    expect((await listRoomMessages(db(), "room"))[0].from).toBe("designer");
+    expect((await post({ type: "say", text: GOOD, sessionId: MAPPED }, token)).status).toBe(403);
     expect((await post({ type: "say", text: GOOD, sessionId: COO_CHAT }, token)).status).toBe(403);
+    expect(await listRoomMessages(db(), "room")).toEqual([]);
   });
 
   it("only the COO's own key sees held messages and says them simpler", async () => {
