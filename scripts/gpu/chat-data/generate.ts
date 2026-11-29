@@ -42,6 +42,10 @@ const OFFERED_WHEN_OFF = new Set(["behind", "plan", "breakdown"]);
 // the same table the bank builder uses): an offer gets a yes or a no, a saved block gets "make it an hour later" or "undo it",
 // a question gets an answer, and now and then the person moves on to something else from the bank, or says thanks.
 const LONG_SHARE = Number(arg("long-share", "0.33"));
+// Re-answer earlier chats (owner, 2026-11-29: "based on what I graded ... you should know how to retrain those other ones"):
+// a JSONL of {life, said: [the person's messages in order], skill?, family?, from}. Each is asked again, word for word, of the
+// same made-up life (make_lives.py rebuilds the same lives from its seed), under today's rules, before any new chat.
+const REDO = arg("redo");
 const AFTER = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "messages", "after.json"), "utf8")) as Record<string, string[] | string>;
 const lines = (kind: string) => (Array.isArray(AFTER[kind]) ? (AFTER[kind] as string[]) : []);
 const WRITES = /^(create|make|save|update|set|add|log|resolve|delete|remove|contribute|shift|schedule|complete|mark|import|cancel)_/;
@@ -101,6 +105,12 @@ async function main() {
   ]);
 
   const questions = JSON.parse(readFileSync(QUESTIONS, "utf8")) as Q[];
+  const redo = REDO
+    ? (readFileSync(REDO, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l)) as { life: string; said: string[]; skill?: string; family?: string; from: string }[])
+    : [];
   const allLives = readdirSync(LIVES)
     .filter((d) => !d.startsWith("."))
     .sort();
@@ -136,24 +146,45 @@ async function main() {
     ]);
     const hour = Number(loaded.nowLocal.slice(11, 13));
     mode = MODES ? (allLives.indexOf(life) % 3 === 2 ? "off" : "on") : "";
+    // the app writes the "Acting on your own" line from the person's own setting (prompt.ts, actingMode): set it to match
+    if (mode)
+      await withUser(loaded.session.id, (s) =>
+        s.tx.execute(
+          sql`update users set preferences = coalesce(preferences, '{}'::jsonb) || jsonb_build_object('jarvis', coalesce(preferences->'jarvis', '{}'::jsonb) || jsonb_build_object('autonomy', ${JSON.stringify(mode === "on" ? { tasks: true, calendar: true } : {})}::jsonb)) where id = ${loaded.session.id}`,
+        ),
+      );
+    if (mode)
+      loaded.session.preferences = {
+        ...loaded.session.preferences,
+        jarvis: { ...loaded.session.preferences?.jarvis, autonomy: mode === "on" ? { tasks: true, calendar: true } : {} },
+      };
     const used = new Set<number>();
-    for (let k = 0; k < PER_LIFE; k++) {
+    const redoHere = redo.filter((r) => r.life === life);
+    for (let j = 0; j < redoHere.length + PER_LIFE; j++) {
+      const again = j < redoHere.length ? redoHere[j] : null;
+      // a chat asked again is numbered from 1000, so it never shares a name with a new one
+      const k = again ? 1000 + j : j - redoHere.length;
       // from this life's own starting point, the first message that fits the life and the hour and that it has not had yet
       let at = ((base + k + OFFSET) * 7919) % questions.length;
-      for (let tries = 0; tries < questions.length && (used.has(at) || !fits(questions[at], traits, hour)); tries++) at = (at + 1) % questions.length;
-      used.add(at);
-      let q = questions[at];
+      if (!again) {
+        for (let tries = 0; tries < questions.length && (used.has(at) || !fits(questions[at], traits, hour)); tries++) at = (at + 1) % questions.length;
+        used.add(at);
+      }
+      let q: Q = again
+        ? { text: again.said[0], source: "redo", skill: again.skill, family: again.family, ...(again.said[1] && { followUp: again.said[1] }) }
+        : questions[at];
       // With acting on its own off, a good first answer to "I'm so behind" is an offer, so most of these chats go on with a
       // yes or a no: that second turn is where the booking (or the stopping) is learned.
-      if (mode === "off" && OFFERED_WHEN_OFF.has(q.family ?? "") && (base + k) % 5 < 3) q = { ...q, followUp: OFFER_NEXT[(base + k) % OFFER_NEXT.length] };
+      if (!again && mode === "off" && OFFERED_WHEN_OFF.has(q.family ?? "") && (base + k) % 5 < 3)
+        q = { ...q, followUp: OFFER_NEXT[(base + k) % OFFER_NEXT.length] };
       // The testing allowance (30 messages a day, ADR 0035) would end a long run; this is a throwaway test database.
       await withUser(loaded.session.id, (s) => s.tx.execute(sql`delete from ai_budgets where key like ${`u:${loaded.session.id}:%`}`));
       let conversationId: string | null = null;
       const turns: { text: string; answer: string; outcome: string; ms: number; did?: string; nextFrom?: string; error?: string }[] = [];
       // the same pick every run for the same life and slot, so a rerun asks the same chats
       const pick = (xs: string[], salt: number) => xs[(((base + k + OFFSET) * 31 + salt * 17) >>> 0) % xs.length];
-      const long = LONG_SHARE > 0 && (((base + k + OFFSET) * 2654435761) >>> 0) % 1000 < LONG_SHARE * 1000;
-      const length = long ? 3 + ((base + k + OFFSET) % 3) : q.followUp ? 2 : 1;
+      const long = !again && LONG_SHARE > 0 && (((base + k + OFFSET) * 2654435761) >>> 0) % 1000 < LONG_SHARE * 1000;
+      const length = again ? again.said.length : long ? 3 + ((base + k + OFFSET) % 3) : q.followUp ? 2 : 1;
       let text = q.text;
       for (let t = 0; t < length; t++) {
         convId = `${life}~${k}~${t}`;
@@ -183,8 +214,8 @@ async function main() {
         if (error || t === length - 1) break;
         // What they say next. A short chat keeps the line its author wrote (or the yes/no above). A long one follows what
         // really happened: the last message is often a thanks, the third now and then moves on to another thing from the bank.
-        let next = !long ? q.followUp : undefined;
-        let why = "written";
+        let next = again ? again.said[t + 1] : !long ? q.followUp : undefined;
+        let why = again ? "asked again" : "written";
         if (long) {
           const lastOne = t === length - 2;
           if (lastOne && (base + k) % 3 === 0) [next, why] = [pick(lines("closer"), t), "closer"];
@@ -215,6 +246,7 @@ async function main() {
           traits: [...traits],
           ...(mode && { mode }),
           ...(long && { long: true }),
+          ...(again && { redoOf: again.from }),
           turns,
         }) + "\n",
       );

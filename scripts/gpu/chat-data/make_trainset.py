@@ -8,11 +8,11 @@ the flagged answer.
 import argparse, collections, json
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--kept", required=True)
-ap.add_argument("--drop", required=True)
+ap.add_argument("--kept", required=True, help="the kept examples of ONE recording (chat names repeat between recordings: build each set on its own, then join the files)")
+ap.add_argument("--drop", required=True, nargs="+")
 ap.add_argument("--out", required=True)
 a = ap.parse_args()
-drop = {l.split()[0] for l in open(a.drop) if l.strip() and not l.startswith("#")}
+drop = {l.split()[0] for f in a.drop for l in open(f) if l.strip() and not l.startswith("#")}
 rows = [json.loads(l) for l in open(a.kept)]
 first_bad = {}
 for c in drop:

@@ -549,7 +549,12 @@ def call_upstream(body, mode=None):
     if mode in MODE_LINES:   # into the recorded prompt too: it is part of what the app will send, not one of our teacher's rules
         for m in original:
             if m.get("role") in ("system", "developer") and isinstance(m.get("content"), str):
-                m["content"] = m["content"].rstrip() + "\n\n" + MODE_HEAD + "\n" + MODE_LINES[mode]
+                # Since 2026-11-26 the app writes this line itself from the person's own setting (prompt.ts, MODE_LINES): the
+                # one there is replaced, never doubled. Older app code had none, so it is added.
+                if MODE_HEAD + "\n" in m["content"]:
+                    m["content"] = re.sub(re.escape(MODE_HEAD) + r"\n[^\n]*", lambda _: MODE_HEAD + "\n" + MODE_LINES[mode], m["content"], count=1)
+                else:
+                    m["content"] = m["content"].rstrip() + "\n\n" + MODE_HEAD + "\n" + MODE_LINES[mode]
                 break
     sent = [dict(m) for m in original]
     remind(sent)

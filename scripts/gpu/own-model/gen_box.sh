@@ -130,6 +130,29 @@ LIVES=$(ls $L/lives | wc -l)
 python3 scripts/gpu/chat-data/build_questions.py --teacher /workspace/router/out/train.json --out $L/questions.json > $D/questions.log 2>&1 || fail "question bank"
 python3 scripts/gpu/chat-data/build_alive_questions.py --base $L/questions.json --out $L/questions-alive.json --share 0.6 --total $(( LIVES * PER + 200 )) > $D/alive-q.log 2>&1 || fail "alive questions"
 cat $D/alive-q.log
+# Ask the earlier chats again under today's rules (owner, 2026-11-29): every chat of an earlier recording (REDO_FROM, default
+# the first generation's meta), word for word, to the same made-up life, before any new chat. REDO_FROM=none leaves it out.
+REDO_FROM="${REDO_FROM:-/workspace/ownmodel/gen1/meta.jsonl}"
+REDO_ARG=""
+if [ "$REDO_FROM" != none ] && [ -s "$REDO_FROM" ]; then
+  python3 - "$REDO_FROM" "$L/lives" > $L/redo.jsonl <<'PY'
+import json, os, sys
+src, lives = sys.argv[1], sys.argv[2]
+seen = set()
+for line in open(src):
+    r = json.loads(line)
+    turns = r.get("turns") or []
+    said = [t["text"] for t in turns if t.get("outcome") == "ok"]
+    if not said or "life" not in r or not os.path.isdir(os.path.join(lives, r["life"])) or (r["life"], said[0]) in seen:
+        continue
+    seen.add((r["life"], said[0]))
+    q = r.get("question") or {}
+    print(json.dumps({"life": r["life"], "said": said, "skill": q.get("skill"), "family": q.get("family"), "from": r.get("conv")}))
+PY
+  REDO_N=$(wc -l < $L/redo.jsonl)
+  note "asking $REDO_N earlier chats again under today's rules, before the new ones"
+  [ "$REDO_N" -gt 0 ] && REDO_ARG="--redo $L/redo.jsonl"
+fi
 
 # ---- generate for a fixed time
 step "generate: $LIVES lives x $PER messages, $AT_ONCE at a time, up to $GEN_MIN minutes"
@@ -139,7 +162,7 @@ G0=$(date +%s)
 for i in $(seq 0 $(( AT_ONCE - 1 ))); do
   TEST_DATABASE_URL=postgresql://budgetflow:budgetflow_dev@localhost:5432/budgetflow_gen_test \
     node --conditions=react-server --import tsx scripts/gpu/chat-data/generate.ts --lives $L/lives --questions $L/questions-alive.json \
-    --per-life $PER --worker $i --workers $AT_ONCE --model qwen38-27b --modes --out $H/meta-$i.jsonl > $H/gen-$i.log 2>&1 &
+    --per-life $PER --worker $i --workers $AT_ONCE --model qwen38-27b --modes $REDO_ARG --out $H/meta-$i.jsonl > $H/gen-$i.log 2>&1 &
 done
 while pgrep -f "[g]enerate.ts" > /dev/null && [ $(( $(date +%s) - G0 )) -lt $(( GEN_MIN * 60 )) ]; do
   kill -0 $VPID 2> /dev/null || { note "NOTE: the teacher server stopped during generation"; break; }

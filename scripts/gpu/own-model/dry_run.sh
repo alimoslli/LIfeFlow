@@ -47,15 +47,17 @@ python3 scripts/gpu/chat-eval/responses_shim.py --upstream http://127.0.0.1:8090
   --remind scripts/gpu/own-model/skyling-reminders-alive2.txt --situations scripts/gpu/own-model/skyling-situations.txt \
   --log "$W/shim.jsonl" --dump "$W/dump.jsonl" > "$W/shim.out" 2>&1 &
 sleep 2
+# two earlier chats to ask again, word for word (gen_box.sh builds this list from the first generation's records)
+ls "$W/lives" | head -2 | python3 -c "import json,sys; [print(json.dumps({'life': l.strip(), 'said': ['what is due this week?', 'ok thanks'], 'skill': 'study-coach', 'family': 'plan', 'from': l.strip() + '~0'})) for l in sys.stdin]" > "$W/redo.jsonl"
 for i in 0 1 2; do
   TEST_DATABASE_URL=$DB node --conditions=react-server --import tsx scripts/gpu/chat-data/generate.ts --lives "$W/lives" --questions "$W/bank.json" \
-    --per-life 3 --worker $i --workers 3 --model fake --base-url http://127.0.0.1:8190/v1 --modes --out "$W/meta-$i.jsonl" > "$W/gen-$i.log" 2>&1 &
+    --per-life 3 --worker $i --workers 3 --model fake --base-url http://127.0.0.1:8190/v1 --modes --redo "$W/redo.jsonl" --out "$W/meta-$i.jsonl" > "$W/gen-$i.log" 2>&1 &
 done
 wait $(pgrep -f "[g]enerate.ts --lives $W/lives" | tr '\n' ' ') 2> /dev/null
 while pgrep -f "[g]enerate.ts --lives $W/lives" > /dev/null; do sleep 2; done
 TURNS=$(cat "$W"/meta-*.jsonl 2> /dev/null | wc -l)
 ERRS=$(cat "$W"/meta-*.jsonl 2> /dev/null | grep -c '"outcome":"error"\|"error":"load')
-[ "$TURNS" -ge $((LIVES * 3 - 3)) ] && ok "$TURNS chats ran through the app's real loop ($ERRS with an error)" || bad "only $TURNS chats ran (see $W/gen-0.log)"
+[ "$TURNS" -ge $((LIVES * 3 - 1)) ] && ok "$TURNS chats ran through the app's real loop ($ERRS with an error)" || bad "only $TURNS chats ran (see $W/gen-0.log)"
 [ "$ERRS" -le $((TURNS / 10)) ] || bad "$ERRS of $TURNS chats ended in an error (see $W/meta-0.jsonl)"
 python3 - "$W" <<'PY' && ok "every message fitted its life and its hour" || bad "a message was asked of a life or at an hour it does not fit"
 import glob, json, sys
@@ -86,6 +88,26 @@ for line in open(sys.argv[1] + "/dump.jsonl"):
 sys.exit(1 if ids else 0)
 PY
 
+python3 - "$W" <<'PY' && ok "earlier chats asked again: $(cat "$W/redo.txt")" || bad "earlier chats were not asked again: $(cat "$W/redo.txt" 2> /dev/null)"
+import glob, json, sys
+W = sys.argv[1]
+want = [json.loads(l) for l in open(W + "/redo.jsonl")]
+got = [json.loads(l) for f in glob.glob(W + "/meta-*.jsonl") for l in open(f)]
+redone = [r for r in got if r.get("redoOf")]
+ok = len(redone) == len(want) and all(r["k"] >= 1000 and [t["text"] for t in r["turns"]] == w["said"] for r, w in zip(sorted(redone, key=lambda r: r["life"]), sorted(want, key=lambda w: w["life"])))
+open(W + "/redo.txt", "w").write(f"{len(redone)} of {len(want)}, word for word, numbered from 1000: {ok}")
+sys.exit(0 if ok else 1)
+PY
+# the app writes the mode line itself now; the recorded prompt must carry it once, never twice
+python3 - "$W" <<'PY' && ok "the mode line is in each prompt once" || bad "a prompt has the mode line twice or not at all"
+import json, sys
+bad = 0
+for l in open(sys.argv[1] + "/dump.jsonl"):
+    r = json.loads(l)
+    sysm = " ".join(m["content"] for m in r["messages"] if m["role"] in ("system", "developer") and isinstance(m["content"], str))
+    bad += len(__import__("re").findall(r"# Acting on your own\nActing on your own: (on|off)\.", sysm)) != 1
+sys.exit(1 if bad else 0)
+PY
 ON=$(grep -c "Acting on your own: on" "$W/dump.jsonl"); OFF=$(grep -c "Acting on your own: off" "$W/dump.jsonl")
 [ "$ON" -gt 0 ] && [ "$OFF" -gt 0 ] && ok "both modes are in the recorded prompts ($ON on, $OFF off)" || bad "the mode line is missing from the recording ($ON on, $OFF off)"
 
