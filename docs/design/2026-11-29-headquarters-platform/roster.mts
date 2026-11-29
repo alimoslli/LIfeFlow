@@ -13,37 +13,37 @@ type Group = { head: Agent; team: Agent[] };
 
 const LEADS: Group[] = [
   { head: { name: "Maya Lin", title: "COO", reportsTo: "You (CEO)", job: "Runs the company day to day and brings you only what needs you." }, team: [] },
-  { head: { name: "Victor Hale", title: "SFO", reportsTo: "COO", job: "Spend against the caps, pricing proposals and money decisions." },
-    team: [{ name: "Ruth Kim", title: "Finance and Pricing Analyst", reportsTo: "SFO", job: "Checks prices, caps and the numbers behind a pricing proposal." }] },
-  { head: { name: "Owen Park", title: "CPO", reportsTo: "COO", job: "What LifeFlow does and in what order: plan, roadmap, design." },
+  { head: { name: "Victor Hale", title: "CFO", reportsTo: "COO", job: "Spend against the caps, pricing proposals and money decisions." },
+    team: [{ name: "Ruth Kim", title: "Finance and Pricing Analyst", reportsTo: "CFO", job: "Checks prices, caps and the numbers behind a pricing proposal." }] },
+  { head: { name: "Owen Park", title: "Product Lead", reportsTo: "COO", job: "What LifeFlow does and in what order: plan, roadmap, design." },
     team: [
-      { name: "Nina Brooks", title: "Product Designer", reportsTo: "CPO", job: "Draws the screens and pictures you approve." },
-      { name: "Ethan Ross", title: "UX Research Lead", reportsTo: "CPO", job: "Watches how students use the app and reports what's hard." } ] },
+      { name: "Nina Brooks", title: "Product Designer", reportsTo: "Product Lead", job: "Draws the screens and pictures you approve." },
+      { name: "Ethan Ross", title: "UX Research Lead", reportsTo: "Product Lead", job: "Watches how students use the app and reports what's hard." } ] },
   { head: { name: "Priya Shah", title: "CTO", reportsTo: "COO", job: "The app's code, its releases and its quality bar." },
     team: [
       { name: "Sam Ortiz", title: "Code Reviewer", reportsTo: "CTO", job: "Reads every change before it can merge." },
       { name: "Leo Chen", title: "Site Reliability Engineer", reportsTo: "CTO", job: "Keeps the app up and fast." },
       { name: "Ava Kim", title: "Data Engineer", reportsTo: "CTO", job: "Keeps the data pipes and the reports correct." },
       { name: "Ben Carter", title: "Release Manager", reportsTo: "CTO", job: "Ships only what you approved, with a way back." } ] },
-  { head: { name: "Grace Moreno", title: "CQSO", reportsTo: "COO", job: "Tests every screen, keeps accounts and personal data safe, and watches the rules for minors." },
+  { head: { name: "Grace Moreno", title: "Quality and Security Lead", reportsTo: "COO", job: "Tests every screen, keeps accounts and personal data safe, and watches the rules for minors." },
     team: [
-      { name: "Tara Nguyen", title: "QA Tester", reportsTo: "CQSO", job: "Runs the phone and web checks on every screen." },
-      { name: "Daniel Ross", title: "Security and Privacy Lead", reportsTo: "CQSO", job: "Reviews money, sign-in and data changes." },
-      { name: "Hannah Wolfe", title: "Compliance Tracker", reportsTo: "CQSO", job: "Tracks the legal duties and the answers they need." } ] },
-  { head: { name: "Kenji Mori", title: "CAIO", reportsTo: "COO", job: "Our own model, the skyling's answers, and the tests that check them." },
+      { name: "Tara Nguyen", title: "QA Tester", reportsTo: "Quality and Security Lead", job: "Runs the phone and web checks on every screen." },
+      { name: "Daniel Ross", title: "Security and Privacy Lead", reportsTo: "Quality and Security Lead", job: "Reviews money, sign-in and data changes." },
+      { name: "Hannah Wolfe", title: "Compliance Tracker", reportsTo: "Quality and Security Lead", job: "Tracks the legal duties and the answers they need." } ] },
+  { head: { name: "Kenji Mori", title: "Chief AI Officer", reportsTo: "COO", job: "Our own model, the skyling's answers, and the tests that check them." },
     team: [
-      { name: "Sofia Alvarez", title: "Situation Writer", reportsTo: "CAIO", job: "Writes the real-life cases the skyling must handle." },
-      { name: "Ezra Lane", title: "Skyling Quality Lead", reportsTo: "CAIO", job: "Checks the skyling's answers and its tone." },
-      { name: "Mina Patel", title: "Answer Grader", reportsTo: "CAIO", job: "Scores each answer against the expected one." } ] },
+      { name: "Sofia Alvarez", title: "Situation Writer", reportsTo: "Chief AI Officer", job: "Writes the real-life cases the skyling must handle." },
+      { name: "Ezra Lane", title: "Skyling Quality Lead", reportsTo: "Chief AI Officer", job: "Checks the skyling's answers and its tone." },
+      { name: "Mina Patel", title: "Answer Grader", reportsTo: "Chief AI Officer", job: "Scores each answer against the expected one." } ] },
   { head: { name: "Chloe Dubois", title: "CMO", reportsTo: "COO", job: "What we say, where, and how people find us." },
     team: [
       { name: "Marcus Hill", title: "Video Producer", reportsTo: "CMO", job: "Makes the short videos and sends them for your yes." },
       { name: "Zoe Adams", title: "Community Manager", reportsTo: "CMO", job: "Answers the people who talk about LifeFlow." },
       { name: "Jade Morgan", title: "Campus Partnerships Lead", reportsTo: "CMO", job: "Works with schools and student groups." },
       { name: "Liam Foster", title: "Growth Analyst", reportsTo: "CMO", job: "Reads which posts and campaigns bring people back." } ] },
-  { head: { name: "Rosa Delgado", title: "CCO", reportsTo: "COO", job: "Turns real complaints and errors into fixes." },
-    team: [ { name: "Noah Price", title: "Support Agent", reportsTo: "CCO", job: "Answers what people report and passes on the real errors." } ] },
-  { head: { name: "Aaron Blake", title: "CRO", reportsTo: "COO", job: "What students need, what competitors do, and what to build next." }, team: [] },
+  { head: { name: "Rosa Delgado", title: "Customer Success Lead", reportsTo: "COO", job: "Turns real complaints and errors into fixes." },
+    team: [ { name: "Noah Price", title: "Support Agent", reportsTo: "Customer Success Lead", job: "Answers what people report and passes on the real errors." } ] },
+  { head: { name: "Aaron Blake", title: "Head of Research", reportsTo: "COO", job: "What students need, what competitors do, and what to build next." }, team: [] },
 ];
 
 const ALL = LEADS.flatMap((g) => [g.head, ...g.team]);
