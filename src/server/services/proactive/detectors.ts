@@ -29,13 +29,15 @@ import { flowTotals } from "../finance/totals";
 import { merchantKey } from "../finance/recurring-detect";
 import { listAssignments } from "../school";
 import { listShifts } from "../work";
-import { getAgenda, freeSlots } from "../calendar";
+import { busyAgenda, freeSlots } from "../calendar";
 import { subscriptionsOverview } from "../finance/subscriptions";
 import { scanTransactions } from "../finance/findings";
 import { transactionsToReview } from "../finance/categorize";
 import { lifeLoad } from "../life-load";
 import { billsToReview, findSavings, listSavings } from "../finance/savings-finder";
 import { webSearchClient } from "../../integrations/web-search";
+import { examEveReview, examStudy, paperPackOffer, startEarlier } from "./study";
+import { sundayLearned } from "./sunday";
 import { eveningWrap, goalForecast, habitCoach, monthlyReview, morningBrief, weeklyLearned, weeklyReview } from "./reviews";
 
 /** "09:00" -> "9 AM", "15:30" -> "3:30 PM". */
@@ -204,7 +206,7 @@ const deadlineConflicts: Detector = async ({ scope, tz, today, now, fresh }) => 
     // Free time the day before the shift (or today), at least 2 hours.
     let block: { date: string; start: string; end: string } | null = null;
     for (let d = addDaysStr(shift.date, -1); d >= today && !block; d = addDaysStr(d, -1)) {
-      const items = await getAgenda(scope, tz, d, d, { now });
+      const items = await busyAgenda(scope, tz, d, d, { now });
       // from now on: a free day's one long stretch starts at 9 AM, so "starts after now" alone dropped it once the day began
       const slot = freeSlots(items, d, tz, "09:00", "21:00", 120, now).find((x) => x.minutes >= 120);
       if (slot) block = { date: d, start: localTimeOf(slot.startsAt, tz), end: addMinutes(localTimeOf(slot.startsAt, tz), 120) };
@@ -221,7 +223,12 @@ const deadlineConflicts: Detector = async ({ scope, tz, today, now, fresh }) => 
           shiftWhen: `${formatDateStr(shift.date, "EEEE")} ${Number(shift.startTime.slice(0, 2)) >= 16 ? "night" : `at ${clockTime(shift.startTime)}`}`,
           noFreeBlock: true,
         },
-        action: { type: "open", label: "See my week", href: "/plan" },
+        // gamechanger 3 (owner, 2026-11-26): with no time to fix it, a ready swap text is the real way out; the tap fills the bar
+        action: {
+          type: "ask",
+          label: "Write a swap text",
+          prompt: `Write a text asking to swap my ${formatDateStr(shift.date, "EEEE")} shift so I can get ${a.title} done`,
+        },
         priority: 75,
       });
       continue;
@@ -660,8 +667,25 @@ const subscriptionWatch: Detector = async ({ scope, today }) => {
         urgent: f.daysLeft <= 2,
       });
   }
+  const report = await subscriptionReport(scope, today);
+  // What they add up to (owner, 2026-11-12: "subscriptions that add up"), once a month, never pushed (priority 40).
+  const subs = report.items.filter((i) => i.kind === "subscription");
+  if (subs.length >= 2)
+    out.push({
+      kind: "subscription_total",
+      topic: "money",
+      dedupeKey: `sub_total:${today.slice(0, 7)}`,
+      facts: {
+        count: subs.length,
+        monthlyCents: Math.round(report.subscriptionsYearlyCents / 12),
+        yearlyCents: report.subscriptionsYearlyCents,
+        top: subs[0].name,
+      },
+      action: { type: "open", label: "See them", href: "/finances/bills" },
+      priority: 40,
+    });
   // Two paid services doing the same job (Netflix and Hulu): said once for that set, not only on the Subscriptions page.
-  for (const g of (await subscriptionReport(scope, today)).overlaps.slice(0, 1))
+  for (const g of report.overlaps.slice(0, 1))
     out.push({
       kind: "subscription_overlap",
       topic: "money",
@@ -741,6 +765,11 @@ export const DETECTORS = {
   moneyFinds,
   reviewTransactions,
   weekAhead,
+  examStudy,
+  startEarlier,
+  paperPackOffer,
+  examEveReview,
+  sundayLearned,
 };
 export type DetectorName = keyof typeof DETECTORS;
 
@@ -748,21 +777,35 @@ export type DetectorName = keyof typeof DETECTORS;
 export const RUNS: Record<string, DetectorName[]> = {
   // The monthly cheaper-bill web search (`savingsCheck`) is off (owner, 2026-11-15: "Turn it off for now"): it is a paid search,
   // and no page shows what it finds. It stays in DETECTORS for when Bills lists the results; putting it back is one name here.
-  morning: ["emailBrief", "morningBrief", "monthlyReview", "billsDue", "paydaySplit", "deadlineConflicts", "goalMilestones", "savedMore"],
+  morning: [
+    "emailBrief",
+    "morningBrief",
+    "monthlyReview",
+    "billsDue",
+    "paydaySplit",
+    "deadlineConflicts",
+    "examStudy",
+    "startEarlier",
+    "paperPackOffer",
+    "goalMilestones",
+    "savedMore",
+  ],
   midday: ["spendingPace", "unusualSpend", "billsDue", "overdueTasks", "subscriptionWatch", "moneyFinds", "reviewTransactions"],
   // The evening wrap-up offers to move what's left, so late to-dos are raised at midday.
   evening: [
     "goalCheckin",
     "eveningWrap",
-    "weeklyReview",
-    "weekAhead",
     "weeklyLearned",
     "goalForecast",
     "habitCoach",
     "taskStreak",
     "goalMilestones",
     "deadlineConflicts",
+    "examStudy",
+    "examEveReview",
   ],
+  // Sundays from 6 PM, once (owner, 2026-11-12): the look back at the week and the look ahead at the next one.
+  sunday: ["weeklyReview", "weekAhead", "sundayLearned"],
   transaction: ["spendingPace", "unusualSpend", "billsDue", "goalMilestones", "moneyFinds"],
   shift: ["deadlineConflicts"],
   goal: ["goalMilestones"],

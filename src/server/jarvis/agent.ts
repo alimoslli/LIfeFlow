@@ -3,15 +3,16 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { todayIn } from "@/lib/dates";
 import { truncate } from "@/lib/utils";
 import { assistantProfile, nameAtStart, UNNAMED_ASSISTANT } from "@/lib/assistant";
-import { attachments, conversations, messages, type JarvisModule, type JarvisRunOutcome, type ToolResultRecord } from "../db/schema";
+import { attachments, conversations, messages, pendingActions, type JarvisModule, type JarvisRunOutcome, type ToolResultRecord } from "../db/schema";
 import { withUser } from "../db/with-user";
 import type { SessionUser } from "../auth/sessions";
 import { listActiveMemories, touchMemories } from "../services/memory";
 import { createConversation, getConversation, loadHistory } from "./conversations";
+import { confirmCallIds, keepRecentToolSteps, type ConfirmOutcome } from "./history-trim";
 import { stopRequested } from "./stop";
 import { claimContinuation, turnStateOf, TURN_DEADLINE_MS } from "./turn-state";
-import { executeToolCall, serializeResult } from "./executor";
-import { selectMemories } from "./memory-retrieval";
+import { executeToolCall, serializeResult, type ExecOutcome } from "./executor";
+import { memoriesForTurn } from "./memory-retrieval";
 import { addUsage, errorKindOf, recordRun, type ModelPrices } from "./metrics";
 import { pickPrices, priceTokens } from "../services/ai-prices";
 import { AiRefusedError, providerRefusedBeforeWork, subjectFor, reserveAi, type AiHold } from "../services/ai-gate";
@@ -22,13 +23,19 @@ import { routeSkills } from "./skills";
 import { buildSystemPrompt, PROMPT_VERSION } from "./prompt";
 import type { ModelProvider, TokenUsage } from "./providers/types";
 import { toolSpecsFor, type ToolSpec } from "./registry";
-import { chooseEffort } from "./effort";
-import { TOOL_GROUPS, type ToolGroup } from "./tool-groups";
+import { chooseEffort, chooseVerbosity } from "./effort";
+import { MONEY_RESULT_TOOLS, TOOL_GROUPS, type ToolGroup } from "./tool-groups";
 import { selectToolGroups } from "./tool-select";
 import type { ToolContext } from "./tool";
 import { describeToolCall, describeToolResult, memoryProposalOf } from "./labels";
 import { looksLikeGradedWork } from "@/lib/integrity";
 import { openQuestions } from "../services/proactive/questions";
+import { recordError } from "../services/error-reports";
+import { getDb } from "../db/client";
+import { turnFailureReport } from "./turn-error";
+import { env } from "../env";
+import { looksLikeDistress } from "@/lib/distress";
+import { checkAnswer, fixNote, flaggedCalls, QUICK_WORDS, type AnswerChecksMode, type CheckContext } from "./answer-checks";
 
 export type JarvisEvent =
   | { type: "conversation"; id: string; title: string }
@@ -85,6 +92,8 @@ export type TurnInput = {
   door?: AiDoor;
   /** Replaces the per-person limits for this turn. For tests only; the app always uses the configured limits. */
   aiLimits?: PersonLimits;
+  /** The answer checks for this turn (answer-checks.ts). Omitted: the server's setting, which is off unless the owner turned it on. */
+  answerChecks?: AnswerChecksMode;
 };
 
 export function makeToolContext(user: SessionUser, conversationId: string, now = new Date(), userText = "", moneyLocked = false): ToolContext {
@@ -187,14 +196,36 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
     if (again.conversationId) return alreadyHandled(again.state === "finished" ? "finished" : "running", again.conversationId);
     throw e;
   }
-  const { conversation, history, approved, curious } = opened;
+  const { conversation, history: fullHistory, approved, curious } = opened;
+  // only the last two turns keep their tool steps (cost; history-trim.ts)
+  // a confirm card from an earlier turn says what really became of it (pending_actions), so "send it again" sees it
+  const cards = confirmCallIds(fullHistory);
+  const confirmed: Record<string, ConfirmOutcome> = {};
+  if (cards.length) {
+    const rows = await run((s) =>
+      s.tx
+        .select({ callId: pendingActions.toolCallId, status: pendingActions.status, expiresAt: pendingActions.expiresAt })
+        .from(pendingActions)
+        .where(and(eq(pendingActions.conversationId, conversation.id), inArray(pendingActions.toolCallId, cards))),
+    );
+    for (const r of rows)
+      confirmed[r.callId] = r.status === "pending" && r.expiresAt < now ? "expired" : r.status === "running" ? "pending" : (r.status as ConfirmOutcome);
+  }
+  const history = keepRecentToolSteps(fullHistory, { confirmed });
   emit({ type: "conversation", id: conversation.id, title: conversation.title });
   const openedFrom = input.module ?? conversation.contextModule;
   // Only memories relevant to this request (and earlier messages in this chat) reach the model.
   const earlier = history.flatMap((h) => (h.type === "user" ? [h.text] : [])).slice(0, -1);
-  const memories = selectMemories(approved, { text: input.text, recent: earlier, module: openedFrom });
   const skills = routeSkills(input.text, openedFrom);
   const coachMode = looksLikeGradedWork(input.text);
+  // Only the tool groups this request needs (load_tools adds more), and a thinking level that fits the request.
+  const last = history[history.length - 1];
+  const hasFiles = last?.type === "user" && !!(last.images?.length || last.files?.length);
+  const groups = new Set<ToolGroup>(selectToolGroups({ text: input.text, module: openedFrom, skills, history }));
+  const effort = chooseEffort({ text: input.text, skills, hasFiles, coachMode, moneyTools: groups.has("money") || groups.has("money_edit") });
+  // Memory (owner, 2026-11-26): instructions and the small core always; a plain lookup gets nothing more (cheap), anything
+  // else gets the memories relevant to it too; recall_memories fetches more when an answer needs it (memory-retrieval.ts).
+  const memories = memoriesForTurn(approved, { text: input.text, recent: earlier, module: openedFrom }, { lean: effort === "low", now });
   const system = buildSystemPrompt({
     skills,
     coachMode,
@@ -219,12 +250,8 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
 
   // 3. Model/tool loop. Only the tool groups this request needs (load_tools adds more), a per-user cache key,
   // and a thinking level that fits the request.
-  const last = history[history.length - 1];
-  const hasFiles = last?.type === "user" && !!(last.images?.length || last.files?.length);
-  const groups = new Set<ToolGroup>(selectToolGroups({ text: input.text, module: openedFrom, skills, history }));
-  const effort = chooseEffort({ text: input.text, skills, hasFiles, coachMode });
   // Short by default (owner, 2026-11-09); "detailed" tone gets medium, never an essay.
-  const verbosity = user.preferences?.jarvisTone === "detailed" ? "medium" : "low";
+  const verbosity = chooseVerbosity(input.text, user.preferences?.jarvisTone);
   const turn = provider.startTurn({
     system,
     history,
@@ -236,6 +263,11 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
     maxOutputTokens: STEP_OUTPUT_TOKEN_CAP,
   });
   let nextTools: ToolSpec[] | undefined;
+  // a result with money in it is worded by the main model, never the small one (COO review 2)
+  let moneySeen = false;
+  const stepCosts: (number | null)[] = [];
+  /** Whose prices the steps used; a turn that moved between models names both ("gpt-5.4-mini+gpt-5.5"). */
+  const stepKeys = new Set<string>();
   let toolResults: { callId: string; output: string }[] | undefined;
   let finalMessageId: string | null = null;
   const tally = { steps: 0, toolCalls: 0, toolErrors: 0, confirmations: 0, toolNames: [] as string[], usage: null as TokenUsage | null };
@@ -244,6 +276,41 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
   let refused: AiRefusal | null = null;
   let hold: AiHold | null = null;
   let extraChars = 0;
+  // The answer checks (answer-checks.ts; off unless the owner's setting says otherwise). "watch" only counts what it finds.
+  // "fix" holds each step's words until they are checked; a final answer that fails goes back to the model once, as one
+  // more step of this turn (so it is set aside and settled through the AI gate like any other step), and a save for a time
+  // already gone or with a made-up figure is not run the first time it is asked for.
+  // Never for someone who may be in real distress, this message or one of their last three (COO review, 2026-11-27): their
+  // reply is not judged, held back or sent back, and streams as it comes, whatever it says.
+  const inDistress = [input.text, ...earlier.slice(-3)].some(looksLikeDistress);
+  const checksMode: AnswerChecksMode = inDistress ? "off" : (input.answerChecks ?? env().SKYLING_ANSWER_CHECKS ?? "off");
+  const checksFound: string[] = [];
+  let checksLeft: string[] | null = null;
+  let sentBack = false;
+  /** The answer that was held back, kept so a failed second try never costs the person their answer. */
+  let fallback: string | null = null;
+  let note: string | undefined;
+  const refusedOnce = new Set<string>();
+  const turnOutputs: string[] = [];
+  const pastSources = [
+    system,
+    ...history.flatMap((h) => (h.type === "user" || h.type === "assistant" ? [h.text] : h.type === "tool_result" ? [h.output] : [])),
+  ];
+  const checkCtx = (): CheckContext => ({
+    now,
+    tz: user.timezone,
+    asked: input.text,
+    sources: [...pastSources, ...turnOutputs],
+    used: tally.toolNames,
+    quickLimit: user.preferences?.jarvisTone === "detailed" ? QUICK_WORDS * 2 : QUICK_WORDS,
+    hasFiles,
+  });
+  const saveAnswer = async (content: string) => {
+    const [m] = await run((s) =>
+      s.tx.insert(messages).values({ userId: s.userId, conversationId: conversation.id, role: "assistant", content }).returning({ id: messages.id }),
+    );
+    finalMessageId = m.id;
+  };
   const subject = await subjectFor(user.id, {
     id: user.id,
     timezone: user.timezone,
@@ -272,7 +339,9 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
       let text = "";
       let calls: { callId: string; name: string; arguments: string }[] = [];
       // Set the step's estimated cost aside (and, on the first step, the message itself) before the model is called; refused work never reaches it.
-      const stepModel = turn.model ?? provider.model;
+      // a step that moves to the main model (money seen or loaded) is held at the main model's price (COO review 3)
+      const toMain = moneySeen || groups.has("money") || groups.has("money_edit");
+      const stepModel = toMain ? provider.model : (turn.model ?? provider.model);
       const { chars, attachments } = inputChars(system, history, extraChars);
       hold = await reserveAi(
         subject,
@@ -287,11 +356,16 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
       let sawEvent = false;
       let stepUsage: TokenUsage | undefined;
       let cutOff = false;
+      // in "fix" the words wait for the check; once an answer has been sent back, the second one is shown as it comes
+      const holding = checksMode === "fix" && !sentBack;
+      const stepNote = note;
+      note = undefined;
       try {
-        for await (const ev of turn.step(toolResults, nextTools)) {
+        for await (const ev of turn.step(toolResults, nextTools, { mainModel: toMain, note: stepNote })) {
           sawEvent = true;
-          if (ev.type === "text_delta") emit({ type: "text", delta: ev.delta });
-          else {
+          if (ev.type === "text_delta") {
+            if (!holding) emit({ type: "text", delta: ev.delta });
+          } else {
             text = ev.text;
             calls = ev.toolCalls;
             stepUsage = ev.usage;
@@ -302,13 +376,41 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
       } catch (e) {
         // A provider that refused before doing any work billed nothing: give the hold back. Anything else may have been billed: its estimate counts.
         if (!sawEvent && providerRefusedBeforeWork(e)) await hold.release();
-        else await hold.settle({ micros: null });
+        else {
+          await hold.settle({ micros: null });
+          // it may have been billed and its cost is unknown, so the turn's cost is unknown too, never a sum without it (COO review 5)
+          stepCosts.push(null);
+        }
         hold = null;
         throw e;
       }
-      await hold.settle({ micros: priceTokens(turn.model ?? provider.model, stepUsage ?? null, input.prices, input.smallPrices, provider.model).costMicros });
+      // priced by the model that really ran this step (COO review 4); the turn's cost is the sum of its steps
+      const step$ = priceTokens(turn.model ?? provider.model, stepUsage ?? null, input.prices, input.smallPrices, provider.model);
+      const stepCost = step$.costMicros;
+      stepCosts.push(stepCost);
+      if (step$.priceKey) stepKeys.add(step$.priceKey);
+      await hold.settle({ micros: stepCost });
       hold = null;
       extraChars += text.length;
+      if (checksMode !== "off" && !cutOff && !calls.length && text.trim()) {
+        const notes = checkAnswer(checkCtx(), text);
+        if (sentBack) checksLeft = notes.map((n) => n.code);
+        else checksFound.push(...notes.map((n) => n.code));
+        // one more try, only with room for it: a step left, and enough of the turn's time that the person still gets an answer
+        if (checksMode === "fix" && notes.length && !sentBack && step < MAX_STEPS - 1 && deadline - Date.now() > deadlineMs * 0.4) {
+          sentBack = true;
+          fallback = text;
+          note = fixNote(notes);
+          extraChars += note.length;
+          toolResults = undefined;
+          continue;
+        }
+      }
+      // a second try that came back empty: the person gets the first answer
+      const cameBackEmpty = fallback != null && !calls.length && !text.trim();
+      if (cameBackEmpty && fallback != null) text = fallback;
+      if ((holding || cameBackEmpty) && text) emit({ type: "text", delta: text });
+      if (!calls.length) fallback = null;
       if (cutOff) {
         // The model ran out of room mid-answer (or mid tool call). Keep what it wrote, say so plainly, and record the turn honestly (not "ok").
         if (text.trim()) {
@@ -341,10 +443,36 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
       nextTools = undefined;
       for (const call of calls) {
         await stopIfAsked();
+        // only the tools this turn was given run (COO review 3): a name the model made up, or one from a group it hasn't
+        // loaded, never runs, money included. The user sees nothing of it (review 4): the refusal goes only to the model.
+        const given = toolSpecsFor(groups).some((t) => t.name === call.name);
+        if (!given) {
+          tally.toolErrors++;
+          toolResults.push({ callId: call.callId, output: serializeResult(notLoaded(call.name).result) });
+          continue;
+        }
+        // a save for a time already gone, or with a figure nobody gave: counted, and in "fix" not run the first time. The
+        // model is told why; the very same call asked for again goes through (the person may really have meant it).
+        const flagged = checksMode === "off" ? undefined : flaggedCalls(checkCtx(), [call]).get(call);
+        if (flagged) {
+          checksFound.push(flagged.code);
+          const key = `${call.name} ${call.arguments}`;
+          if (checksMode === "fix" && !refusedOnce.has(key)) {
+            refusedOnce.add(key);
+            const refusal = serializeResult({
+              ok: false,
+              error: `Not run. ${flagged.note} If they really did ask for exactly this, call it again unchanged and it will run.`,
+            });
+            toolResults.push({ callId: call.callId, output: refusal });
+            extraChars += refusal.length;
+            continue;
+          }
+        }
         emit({ type: "tool_start", callId: call.callId, name: call.name, label: describeToolCall(call.name) });
         const outcome = await beforeDeadline(executeToolCall(call.name, call.arguments, ctx, call.callId));
         tally.toolCalls++;
         tally.toolNames.push(call.name);
+        if (MONEY_RESULT_TOOLS.has(call.name)) moneySeen = true;
         if (outcome.kind === "confirmation") tally.confirmations++;
         else if (!outcome.result.ok) tally.toolErrors++;
         let args: Record<string, unknown> = {};
@@ -373,6 +501,7 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
         }
         toolResults.push({ callId: call.callId, output: serializeResult(outcome.result) });
         extraChars += toolResults[toolResults.length - 1].output.length;
+        if (checksMode !== "off") turnOutputs.push(toolResults[toolResults.length - 1].output);
         if (call.name === "load_tools" && outcome.kind === "result" && outcome.result.ok) {
           const loaded = ((outcome.result.data as { loaded?: string[] } | undefined)?.loaded ?? []).filter((g): g is ToolGroup =>
             (TOOL_GROUPS as readonly string[]).includes(g),
@@ -389,7 +518,15 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
       }
     }
   } catch (e) {
-    if (e instanceof StoppedError) {
+    if (fallback != null && !(e instanceof StoppedError)) {
+      // The second try failed (a limit, the provider, the clock). The person still gets the answer that was held back:
+      // a check must never cost them their answer. It stays counted as found and not fixed.
+      if (!(e instanceof AiRefusedError)) console.error("[jarvis] the second try of a checked answer failed", e instanceof Error ? e.name : typeof e);
+      emit({ type: "text", delta: fallback });
+      await saveAnswer(fallback);
+      checksLeft = [...checksFound];
+      fallback = null;
+    } else if (e instanceof StoppedError) {
       // The user pressed Stop: nothing more runs, what was already saved stays, and no error is shown.
       outcome = "cancelled";
       errorKind = "cancelled";
@@ -407,6 +544,9 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
       const timedOut = e instanceof TimedOutError || Date.now() >= deadline;
       outcome = "error";
       errorKind = timedOut ? "timeout" : errorKindOf(e, false);
+      // HQ's error feed: the user only reads "Something went wrong", and a thrown error used to reach only the server log.
+      // Class, scrubbed message and the first frame in our code; never the user's words or a tool's arguments.
+      await recordError(getDb(), { source: "server", ...turnFailureReport(e, errorKind) }).catch(() => undefined);
       const message = timedOut ? TOOK_TOO_LONG : friendlyProviderError(e, assistantProfile(user.preferences, user.timezone).name);
       await run((s) =>
         s.tx.insert(messages).values({ userId: s.userId, conversationId: conversation.id, role: "assistant", content: message, status: "error" }),
@@ -419,7 +559,10 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
   }
   let runId: string | null = null;
   const usedModel = turn.model ?? provider.model;
-  const priced = priceTokens(usedModel, tally.usage, input.prices, input.smallPrices, provider.model);
+  const whole = priceTokens(usedModel, tally.usage, input.prices, input.smallPrices, provider.model);
+  // A turn that moved between models is the sum of its own steps, each at its model's price; one unpriced step makes it unknown.
+  const stepTotal = stepCosts.length && stepCosts.every((c) => c != null) ? stepCosts.reduce<number>((a, c) => a + (c ?? 0), 0) : null;
+  const priced = stepCosts.length ? { costMicros: stepTotal, priceKey: stepTotal == null ? null : [...stepKeys].join("+") || null } : whole;
   try {
     runId = await run((s) =>
       recordRun(s, {
@@ -436,6 +579,8 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
         costMicros: priced.costMicros,
         memoryIds: memories.map((x) => x.id),
         skills: skills.map((k) => k.name),
+        answerChecks: checksFound,
+        answerFixed: sentBack ? (checksLeft ?? []).length === 0 : null,
       }),
     );
   } catch (e) {
@@ -481,6 +626,12 @@ export function friendlyProviderError(e: unknown, name: string = UNNAMED_ASSISTA
 
 /** Said when a step ran out of room before it could finish (the person is asked for less, in the skyling's voice). */
 export const TOO_BIG = "That was more than {name} could fit in one answer, so it stopped part way. Try asking for a smaller piece, or one thing at a time.";
+
+/** A tool call outside the turn's groups: refused before anything runs, and the model is told how to get it. */
+const notLoaded = (name: string): ExecOutcome => ({
+  kind: "result",
+  result: { ok: false, error: `The tool "${name}" isn't loaded for this answer. Call load_tools with its group first, or answer with the tools you have.` },
+});
 
 /** Saved and shown when a turn runs out of time (its deadline is a little before the platform's own limit). */
 export const TOOK_TOO_LONG = "That took too long, so I stopped. Try again.";

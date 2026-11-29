@@ -7,6 +7,7 @@ import {
   financialAccounts,
   holdings,
   integrations,
+  paychecks,
   syncJobs,
   transactions,
   users,
@@ -276,12 +277,23 @@ type PlaidTxn = {
   iso_currency_code: string | null;
   date: string;
   authorized_date: string | null;
+  /** When it happened, to the minute (ISO 8601), only from banks that say; often null. */
+  authorized_datetime?: string | null;
+  datetime?: string | null;
   name: string;
   merchant_name: string | null;
   pending: boolean;
   pending_transaction_id: string | null;
   personal_finance_category?: { primary: string; detailed: string } | null;
 };
+
+/** When the purchase happened, from the bank's own time (authorized first, then posted); null when it doesn't say. Never guessed. */
+export function purchaseTime(t: Pick<PlaidTxn, "authorized_datetime" | "datetime">): Date | null {
+  const raw = t.authorized_datetime ?? t.datetime;
+  if (!raw) return null;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
 /** Plaid's categories → LifeFlow's default category names and transaction kinds. */
 /** Money coming in that's really income: payroll and peer payments, which banks often report as transfers. */
@@ -415,10 +427,6 @@ export async function syncItem(scope: UserScope, integrationId: string, tz: stri
   return result.stats;
 }
 
-/** A person-app row we settled as their own transfer: the bank still calls it money in or out, and keeps sending that. */
-const keepsOwnTransfer = (existing: { kind: string; merchantName: string | null }, values: { kind: string; description: string }) =>
-  existing.kind === "transfer" && values.kind !== "transfer" && !!personPaymentApp(existing.merchantName, values.description);
-
 /**
  * Syncs in its own transaction. If it fails, the failure is recorded in a
  * separate transaction (the sync's own writes roll back), so the user sees
@@ -521,6 +529,7 @@ async function runSync(scope: UserScope, integrationId: string, creds: Creds, f?
 
   // 2. Transactions (cursor-based: only what changed since last time)
   let cursor = restart ? null : creds.cursor;
+  const removedIds = new Set<string>();
   for (let page = 0; page < 50; page++) {
     const r = await call<{ added: PlaidTxn[]; modified: PlaidTxn[]; removed: { transaction_id: string }[]; next_cursor: string; has_more: boolean }>(
       "/transactions/sync",
@@ -530,6 +539,7 @@ async function runSync(scope: UserScope, integrationId: string, creds: Creds, f?
     for (const t of [...r.added, ...r.modified]) {
       const accountId = idByPlaid.get(t.account_id);
       if (!accountId) continue;
+      removedIds.delete(t.transaction_id); // removed, then sent again later in this sync: it stays
       const amountCents = -Math.round(t.amount * 100); // Plaid: positive = money out
       const description = t.name.slice(0, 300);
       const rawMerchant = t.merchant_name?.slice(0, 200) ?? null;
@@ -544,6 +554,7 @@ async function runSync(scope: UserScope, integrationId: string, creds: Creds, f?
         accountId,
         date: t.date,
         authorizedDate: t.authorized_date,
+        authorizedAt: purchaseTime(t),
         description,
         merchantName,
         amountCents,
@@ -558,8 +569,10 @@ async function runSync(scope: UserScope, integrationId: string, creds: Creds, f?
           id: transactions.id,
           categoryId: transactions.categoryId,
           kind: transactions.kind,
+          amountCents: transactions.amountCents,
           notes: transactions.notes,
           merchantName: transactions.merchantName,
+          authorizedAt: transactions.authorizedAt,
         })
         .from(transactions)
         .where(and(eq(transactions.userId, scope.userId), eq(transactions.providerTransactionId, t.transaction_id)));
@@ -571,37 +584,73 @@ async function runSync(scope: UserScope, integrationId: string, creds: Creds, f?
             ...values,
             // Keep a name the user (or a tidy-up) already chose; refresh the rest from the bank.
             merchantName: existing.merchantName ?? values.merchantName,
+            // a time the bank gave once stays, if a later update leaves it out
+            authorizedAt: values.authorizedAt ?? existing.authorizedAt,
             categoryId: existing.categoryId ?? values.categoryId,
-            // and a move between their own accounts that `settleOwnMoves` made a transfer stays one (QA, 2026-11-18)
-            kind: existing.categoryId || keepsOwnTransfer(existing, values) ? existing.kind : values.kind,
+            // a kind the person set (or `settleOwnMoves` made, QA 2026-11-18) stays: nothing marks who set it, so a saved kind is kept
+            // while the amount keeps its sign, and a saved transfer is kept always; if the bank flips the sign, the kind comes from the new sign
+            kind: Math.sign(existing.amountCents) === Math.sign(amountCents) || existing.kind === "transfer" ? existing.kind : values.kind,
           })
           .where(eq(transactions.id, existing.id));
         stats.modified++;
       } else {
-        await scope.tx.insert(transactions).values({ ...values, userId: scope.userId, source: "plaid", providerTransactionId: t.transaction_id });
+        // The pending version of this charge, if the bank says this posted row replaces one: what the person did to it
+        // (category, note, excluded, a name) comes with it, or the charge would come back into spent (audit 2026-11-24).
+        const [pending] = t.pending_transaction_id
+          ? await scope.tx
+              .select({
+                id: transactions.id,
+                categoryId: transactions.categoryId,
+                kind: transactions.kind,
+                notes: transactions.notes,
+                excluded: transactions.excluded,
+                merchantName: transactions.merchantName,
+                authorizedAt: transactions.authorizedAt,
+              })
+              .from(transactions)
+              .where(and(eq(transactions.userId, scope.userId), eq(transactions.providerTransactionId, t.pending_transaction_id)))
+          : [];
+        const [created] = await scope.tx
+          .insert(transactions)
+          .values({
+            ...values,
+            userId: scope.userId,
+            source: "plaid",
+            providerTransactionId: t.transaction_id,
+            ...(pending && {
+              merchantName: pending.merchantName ?? values.merchantName,
+              authorizedAt: values.authorizedAt ?? pending.authorizedAt,
+              categoryId: pending.categoryId ?? values.categoryId,
+              notes: pending.notes,
+              excluded: pending.excluded,
+              kind: pending.kind, // same rule as a modified row: a saved kind is kept, even with no category
+            }),
+          })
+          .returning({ id: transactions.id });
+        // Anything that pointed at the pending row now points at the posted one (the delete would only blank it).
+        if (pending)
+          await scope.tx
+            .update(paychecks)
+            .set({ transactionId: created.id })
+            .where(and(eq(paychecks.userId, scope.userId), eq(paychecks.transactionId, pending.id)));
         stats.added++;
       }
       // A posted transaction replaces its pending version.
       if (t.pending_transaction_id)
         await scope.tx.delete(transactions).where(and(eq(transactions.userId, scope.userId), eq(transactions.providerTransactionId, t.pending_transaction_id)));
     }
-    if (r.removed.length) {
-      const del = await scope.tx
-        .delete(transactions)
-        .where(
-          and(
-            eq(transactions.userId, scope.userId),
-            inArray(
-              transactions.providerTransactionId,
-              r.removed.map((x) => x.transaction_id),
-            ),
-          ),
-        )
-        .returning({ id: transactions.id });
-      stats.removed += del.length;
-    }
+    // Removals wait until every page is read: a pending row removed on an earlier page than the posted row that
+    // replaces it must still be there for that row to take the person's edits from it.
+    for (const x of r.removed) removedIds.add(x.transaction_id);
     cursor = r.next_cursor;
     if (!r.has_more) break;
+  }
+  if (removedIds.size) {
+    const del = await scope.tx
+      .delete(transactions)
+      .where(and(eq(transactions.userId, scope.userId), inArray(transactions.providerTransactionId, [...removedIds])))
+      .returning({ id: transactions.id });
+    stats.removed += del.length;
   }
 
   // 3 and 4 are optional products. Only asked for when the bank has those accounts (asking can add a paid
@@ -761,10 +810,59 @@ export async function removeItem(scope: UserScope, integrationId: string, f?: Fe
 // ------------------------------------------------------------ webhooks
 
 const keyCache = new Map<string, { key: JsonWebKey; at: number }>();
+/** Key ids Plaid had no key for (or we couldn't fetch): not asked again for a few minutes, so forged ids can't make us call Plaid each time. */
+const keyMisses = new Map<string, number>();
+/** When a cached key was last fetched again after a failed check, at most once a minute per key id. */
+const keyRefetched = new Map<string, number>();
+export const KEY_MISS_MS = 5 * 60_000;
+const KEY_REFETCH_MS = 60_000;
+const KEY_UNKNOWN = new Set(["INVALID_FIELD", "INVALID_INPUT", "INVALID_REQUEST"]);
+const KEY_TTL_MS = 24 * 3600_000;
+const KEY_MAPS_MAX = 500;
+
+/** Test hook: forget every cached key and miss. */
+export function resetWebhookKeyCache() {
+  keyCache.clear();
+  keyMisses.clear();
+  keyRefetched.clear();
+}
+
+async function fetchKey(kid: string, f: Fetch | undefined, now: number) {
+  try {
+    const r = await call<{ key: JsonWebKey }>("/webhook_verification_key/get", { key_id: kid }, f);
+    const entry = { key: r.key, at: now };
+    if (keyCache.size >= KEY_MAPS_MAX) keyCache.clear();
+    keyCache.set(kid, entry);
+    keyMisses.delete(kid);
+    return entry;
+  } catch (e) {
+    // Only Plaid saying "no such key" is remembered; a network or server problem is tried again on the next webhook.
+    if (e instanceof PlaidError && e.code && KEY_UNKNOWN.has(e.code)) {
+      if (keyMisses.size >= KEY_MAPS_MAX) keyMisses.clear();
+      keyMisses.set(kid, now);
+    }
+    return null;
+  }
+}
+
+const signatureOk = (parts: string[], key: JsonWebKey) => {
+  try {
+    return verifySig(
+      "sha256",
+      Buffer.from(`${parts[0]}.${parts[1]}`),
+      { key: createPublicKey({ key, format: "jwk" }), dsaEncoding: "ieee-p1363" },
+      Buffer.from(parts[2], "base64url"),
+    );
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Verifies the Plaid-Verification JWT: ES256 signature with Plaid's published
  * key, issued within 5 minutes, and a SHA-256 of the exact body we received.
+ * A key id Plaid doesn't know is remembered for a few minutes (no call to Plaid per forged request); a signature that
+ * fails against a cached key gets one fresh copy of the key (at most once a minute), so a rotation doesn't stall webhooks.
  */
 export async function verifyWebhook(rawBody: string, jwt: string | null, f?: Fetch, now = Date.now()): Promise<boolean> {
   if (!jwt) return false;
@@ -779,22 +877,23 @@ export async function verifyWebhook(rawBody: string, jwt: string | null, f?: Fet
     return false;
   }
   if (header.alg !== "ES256" || !header.kid) return false;
-  let cached = keyCache.get(header.kid);
-  if (!cached || now - cached.at > 24 * 3600_000) {
-    try {
-      const r = await call<{ key: JsonWebKey }>("/webhook_verification_key/get", { key_id: header.kid }, f);
-      cached = { key: r.key, at: now };
-      keyCache.set(header.kid, cached);
-    } catch {
-      return false;
-    }
+  const kid = header.kid;
+  const missedAt = keyMisses.get(kid);
+  if (missedAt !== undefined && now - missedAt < KEY_MISS_MS) return false;
+  let cached = keyCache.get(kid);
+  let fresh = false;
+  if (!cached || now - cached.at > KEY_TTL_MS) {
+    cached = (await fetchKey(kid, f, now)) ?? undefined;
+    if (!cached) return false;
+    fresh = true;
   }
-  const ok = verifySig(
-    "sha256",
-    Buffer.from(`${parts[0]}.${parts[1]}`),
-    { key: createPublicKey({ key: cached.key, format: "jwk" }), dsaEncoding: "ieee-p1363" },
-    Buffer.from(parts[2], "base64url"),
-  );
+  let ok = signatureOk(parts, cached.key);
+  if (!ok && !fresh && now - (keyRefetched.get(kid) ?? 0) >= KEY_REFETCH_MS) {
+    if (keyRefetched.size >= KEY_MAPS_MAX) keyRefetched.clear();
+    keyRefetched.set(kid, now);
+    const again = await fetchKey(kid, f, now);
+    if (again) ok = signatureOk(parts, again.key);
+  }
   if (!ok) return false;
   if (!payload.iat || Math.abs(now / 1000 - payload.iat) > 300) return false;
   return createHash("sha256").update(rawBody).digest("hex") === payload.request_body_sha256;

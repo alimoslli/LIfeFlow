@@ -91,3 +91,19 @@
     }
   }
 }
+
+/* the birthday picks on the night (owner, 2026-11-21): the app's selects, in the page's glass */
+.wl-birthday select {
+  background-color: rgb(255 255 255 / 0.1);
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.22);
+  /* three picks side by side in a phone's card: room for "Day" and "Year" beside the chevron */
+  padding-inline: 0.625rem 1.5rem;
+}
+/* the day pick gets a little more of the row, so "Day" is never cut on a phone */
+.wl-birthday [role="group"] {
+  grid-template-columns: 1.25fr 1fr 1.1fr;
+}
+.wl-birthday select option {
+  color: #152643;
+}

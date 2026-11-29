@@ -71,7 +71,8 @@ describe("Jarvis tool loop", () => {
     expect(sent[1]).toContain("log_health");
     expect(starts[0].cacheKey).toMatch(/^lf-[0-9a-f]{24}$/);
     expect(starts[0].cacheKey).not.toContain(session.id);
-    expect(starts[0].effort).toBe("low");
+    // a money question is never "low", so it never reaches the small model (COO, 2026-11-12)
+    expect(starts[0].effort).toBe("medium");
 
     // The next message in the same chat keeps what it loaded; advice thinks harder.
     await runJarvisTurn({
@@ -167,11 +168,12 @@ describe("Jarvis tool loop", () => {
       mallory.session,
       "x",
       callThenSummarize([
+        { name: "load_tools", args: { groups: ["tasks_more"] } },
         { name: "get_task", args: { id: task.id } },
         { name: "update_task", args: { id: task.id, title: "pwned" } },
       ]),
     );
-    const ends = r.events.filter((e) => e.type === "tool_end") as Extract<JarvisEvent, { type: "tool_end" }>[];
+    const ends = (r.events.filter((e) => e.type === "tool_end") as Extract<JarvisEvent, { type: "tool_end" }>[]).filter((e) => e.name !== "load_tools");
     expect(ends.map((e) => [e.ok, e.summary])).toEqual([
       [false, "Task not found"],
       [false, "Task not found"],
@@ -206,7 +208,7 @@ describe("Jarvis tool loop", () => {
     expect(mems.map((m) => m.content)).toEqual(["Prefers studying in the morning."]);
   });
 
-  it("puts only relevant approved memories into the prompt, after a cacheable static prefix", async () => {
+  it("puts the core and the relevant approved memories into the prompt, after a cacheable static prefix", async () => {
     const { session, run } = await jarvisUser();
     await turn(
       session,
@@ -227,8 +229,9 @@ describe("Jarvis tool loop", () => {
     await runJarvisTurn({ user: session, text: "hi", provider: spy, emit: () => {}, now: NOW });
     expect(seen[0]).toContain("Works at the campus library on Thursday evenings.");
     expect(seen[0]).toContain("Today is 2026-10-26");
-    expect(seen[1]).not.toContain("campus library");
-    expect(seen[1]).toContain("1 other saved memory wasn't relevant");
+    // smart memory (owner, 2026-11-26): a routine is part of the small core, so it goes with every turn, even "hi"
+    expect(seen[1]).toContain("campus library");
+    expect(seen[1]).not.toContain("wasn't relevant");
     for (const sys of seen) expect(sys).not.toContain("Spanish"); // unapproved suggestions never reach the model
 
     // The instructions before "# Right now" are identical for every user and time.

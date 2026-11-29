@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/server/db/client";
 import { connectionRegistry, financialAccounts, holdings, integrations, syncJobs, transactions, users } from "@/server/db/schema";
 import {
@@ -14,6 +14,8 @@ import {
   setPlaidAccountIncluded,
   syncConnection,
   verifyWebhook,
+  resetWebhookKeyCache,
+  KEY_MISS_MS,
 } from "@/server/integrations/plaid";
 import { moneyOverview } from "@/server/services/finance/overview";
 import { archiveAccount, listAccounts, listTurnedOffAccounts } from "@/server/services/finance/accounts";
@@ -257,6 +259,77 @@ describe("Plaid", () => {
     expect(syncCalls.map((c) => c.body.cursor)).toEqual([undefined, "c1", "c2"]);
   });
 
+  it("a posted charge keeps what the person did to its pending version: category, note, excluded (audit 2026-11-24)", async () => {
+    const pages = [
+      { added: [txn("pend-1", 42, { pending: true })], modified: [], removed: [], next_cursor: "c1", has_more: false },
+      { added: [txn("post-1", 42, { pending_transaction_id: "pend-1" })], modified: [], removed: [], next_cursor: "c2", has_more: false },
+    ];
+    const fake = fakePlaid({ pages, noInvestments: true });
+    const { user, run, item } = await connected(fake);
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    const clothing = (await run((s) => getCategoryByName(s, "Clothing")))!;
+    await run((s) =>
+      s.tx
+        .update(transactions)
+        .set({ categoryId: clothing.id, notes: "split with Sam", excluded: true, merchantName: "Sam's dinner" })
+        .where(and(eq(transactions.userId, user.id), eq(transactions.providerTransactionId, "pend-1"))),
+    );
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    const tx = await run((s) => s.tx.select().from(transactions).where(eq(transactions.userId, user.id)));
+    expect(tx.map((t) => t.providerTransactionId)).toEqual(["post-1"]);
+    expect(tx[0]).toMatchObject({ categoryId: clothing.id, notes: "split with Sam", excluded: true, merchantName: "Sam's dinner", pending: false });
+    const o = await run((s) => moneyOverview(s, "2026-10-28"));
+    expect(o.month.netSpendingCents).toBe(0); // the excluded $42 is not in spent
+  });
+
+  it("a pending charge the person set to Transfer (no category) is still a transfer when it posts or is modified (review 2026-11-24)", async () => {
+    const pages = [
+      { added: [txn("pend-t", 42, { pending: true })], modified: [], removed: [], next_cursor: "c1", has_more: false },
+      { added: [txn("post-t", 42, { pending_transaction_id: "pend-t" })], modified: [], removed: [], next_cursor: "c2", has_more: false },
+      { added: [], modified: [txn("post-t", 42, { name: "Changed line" })], removed: [], next_cursor: "c3", has_more: false },
+    ];
+    const fake = fakePlaid({ pages, noInvestments: true });
+    const { user, run, item } = await connected(fake);
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    await run((s) =>
+      s.tx
+        .update(transactions)
+        .set({ kind: "transfer", categoryId: null })
+        .where(and(eq(transactions.userId, user.id), eq(transactions.providerTransactionId, "pend-t"))),
+    );
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    let tx = await run((s) => s.tx.select().from(transactions).where(eq(transactions.userId, user.id)));
+    expect(tx).toHaveLength(1);
+    expect(tx[0]).toMatchObject({ providerTransactionId: "post-t", kind: "transfer" });
+    expect((await run((s) => moneyOverview(s, "2026-10-28"))).month.netSpendingCents).toBe(0);
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    tx = await run((s) => s.tx.select().from(transactions).where(eq(transactions.userId, user.id)));
+    expect(tx[0]).toMatchObject({ kind: "transfer", description: "Changed line" });
+    expect((await run((s) => moneyOverview(s, "2026-10-28"))).month.netSpendingCents).toBe(0);
+  });
+
+  it("edits survive when the pending row's removal comes on an earlier page than the posted row (review 2026-11-24)", async () => {
+    const pages = [
+      { added: [txn("pend-2", 42, { pending: true })], modified: [], removed: [], next_cursor: "c1", has_more: false },
+      { added: [], modified: [], removed: [{ transaction_id: "pend-2" }], next_cursor: "c2", has_more: true },
+      { added: [], modified: [], removed: [], next_cursor: "c3", has_more: true },
+      { added: [txn("post-2", 42, { pending_transaction_id: "pend-2" })], modified: [], removed: [], next_cursor: "c4", has_more: false },
+    ];
+    const fake = fakePlaid({ pages, noInvestments: true });
+    const { user, run, item } = await connected(fake);
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    await run((s) =>
+      s.tx
+        .update(transactions)
+        .set({ notes: "split with Sam", excluded: true })
+        .where(and(eq(transactions.userId, user.id), eq(transactions.providerTransactionId, "pend-2"))),
+    );
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    const tx = await run((s) => s.tx.select().from(transactions).where(eq(transactions.userId, user.id)));
+    expect(tx.map((t) => t.providerTransactionId)).toEqual(["post-2"]);
+    expect(tx[0]).toMatchObject({ notes: "split with Sam", excluded: true });
+  });
+
   it("a move between their own accounts stays a transfer when the bank sends it again (QA, 2026-11-18)", async () => {
     const zIn = txn("z-in", -400, {
       account_id: "acc-card",
@@ -280,6 +353,57 @@ describe("Plaid", () => {
     expect(await kindOf()).toBe("transfer");
     await syncConnection(user.id, item.id, TZ, fake.f);
     expect(await kindOf()).toBe("transfer");
+  });
+
+  it("a modified row whose amount flips sign gets its kind from the new sign; a person's transfer stays (night 2026-11-26)", async () => {
+    const pages = [
+      { added: [txn("flip-1", 42), txn("flip-2", 30)], modified: [], removed: [], next_cursor: "c1", has_more: false },
+      { added: [], modified: [txn("flip-1", -42), txn("flip-2", -30)], removed: [], next_cursor: "c2", has_more: false },
+    ];
+    const fake = fakePlaid({ pages, noInvestments: true });
+    const { user, run, item } = await connected(fake);
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    await run((s) =>
+      s.tx
+        .update(transactions)
+        .set({ kind: "transfer" })
+        .where(and(eq(transactions.userId, user.id), eq(transactions.providerTransactionId, "flip-2"))),
+    );
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    const tx = await run((s) => s.tx.select().from(transactions).where(eq(transactions.userId, user.id)));
+    expect(tx.find((t) => t.providerTransactionId === "flip-1")).toMatchObject({ amountCents: 4_200, kind: "refund" });
+    expect(tx.find((t) => t.providerTransactionId === "flip-2")).toMatchObject({ amountCents: 3_000, kind: "transfer" });
+  });
+
+  // owner, 2026-11-12 (docs/backlog/2026-11-12-useful-sky.md): a purchase sits on the timeline at its real time, only when the bank says
+  it("saves the bank's own time of a purchase, keeps it when a later update leaves it out, and never makes one up", async () => {
+    const pages = [
+      {
+        added: [
+          txn("timed", 6.5, { authorized_datetime: "2026-10-20T13:42:00Z", datetime: "2026-10-21T08:00:00Z" }),
+          txn("posted-only", 12, { datetime: "2026-10-20T18:05:00Z" }),
+          txn("untimed", 30),
+        ],
+        modified: [],
+        removed: [],
+        next_cursor: "c1",
+        has_more: false,
+      },
+      { added: [], modified: [txn("timed", 6.5)], removed: [], next_cursor: "c2", has_more: false },
+    ];
+    const fake = fakePlaid({ pages, noInvestments: true });
+    const { user, run, item } = await connected(fake);
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    const at = async () =>
+      Object.fromEntries(
+        (await run((s) => s.tx.select().from(transactions).where(eq(transactions.userId, user.id)))).map((t) => [
+          t.providerTransactionId,
+          t.authorizedAt?.toISOString() ?? null,
+        ]),
+      );
+    expect(await at()).toEqual({ timed: "2026-10-20T13:42:00.000Z", "posted-only": "2026-10-20T18:05:00.000Z", untimed: null });
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    expect((await at()).timed).toBe("2026-10-20T13:42:00.000Z");
   });
 
   it("marks a connection that needs the user to sign in again, and keeps that status", async () => {
@@ -549,5 +673,60 @@ describe("Plaid webhook verification", () => {
     const forged = token(body, now / 1000).split(".");
     forged[2] = Buffer.from("x".repeat(64)).toString("base64url");
     expect(await verifyWebhook(body, forged.join("."), keyFetch, now)).toBe(false);
+  });
+
+  it("remembers a key id Plaid doesn't know for a few minutes, so forged ids don't call Plaid each time", async () => {
+    resetWebhookKeyCache();
+    let calls = 0;
+    const unknown = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ error_code: "INVALID_FIELD" }), { status: 400 });
+    }) as unknown as typeof fetch;
+    const t = token(body, now / 1000, "forged-kid");
+    expect(await verifyWebhook(body, t, unknown, now)).toBe(false);
+    expect(await verifyWebhook(body, t, unknown, now + 1000)).toBe(false);
+    expect(await verifyWebhook(body, token(body, now / 1000 + 2, "forged-kid"), unknown, now + 60_000)).toBe(false);
+    expect(calls).toBe(1);
+    expect(await verifyWebhook(body, t, unknown, now + KEY_MISS_MS + 1)).toBe(false); // asked again after the wait
+    expect(calls).toBe(2);
+  });
+
+  it("a failed key fetch (network or server trouble) is not remembered as a missing key, so real webhooks still work", async () => {
+    resetWebhookKeyCache();
+    let down = true;
+    const flaky = (async () => {
+      if (down) return new Response(JSON.stringify({ error_code: "INTERNAL_SERVER_ERROR" }), { status: 500 });
+      return new Response(JSON.stringify({ key: jwk }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const t = token(body, now / 1000, "k-flaky");
+    expect(await verifyWebhook(body, t, flaky, now)).toBe(false);
+    down = false;
+    expect(await verifyWebhook(body, t, flaky, now + 1000)).toBe(true); // not blocked for 5 minutes
+  });
+
+  it("fetches the key again once when a cached key fails, so a rotation doesn't stall webhooks", async () => {
+    resetWebhookKeyCache();
+    const old = generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey.export({ format: "jwk" });
+    let calls = 0;
+    let served: unknown = old;
+    const rotating = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ key: served }), { status: 200 });
+    }) as unknown as typeof fetch;
+    // first the old key is cached (a forged-signature check against it fails)
+    expect(await verifyWebhook(body, token(body, now / 1000, "rot"), rotating, now)).toBe(false);
+    expect(calls).toBe(1);
+    // Plaid rotates: the same key id now serves the key that signs real webhooks
+    served = jwk;
+    expect(await verifyWebhook(body, token(body, now / 1000, "rot"), rotating, now + 120_000)).toBe(true);
+    expect(calls).toBe(2);
+    // a bad signature against a cached key does not make us call Plaid every time
+    const bad = token(body, now / 1000, "rot").split(".");
+    bad[2] = Buffer.from("x".repeat(64)).toString("base64url");
+    expect(await verifyWebhook(body, bad.join("."), rotating, now + 130_000)).toBe(false);
+    expect(await verifyWebhook(body, bad.join("."), rotating, now + 131_000)).toBe(false);
+    expect(calls).toBe(2); // within a minute of the last fetch: no second call
+    expect(await verifyWebhook(body, bad.join("."), rotating, now + 200_000)).toBe(false);
+    expect(calls).toBe(3); // a minute later it may look once more
   });
 });

@@ -414,7 +414,7 @@ describe("Sunday week ahead", () => {
     const { run } = await makeUser();
     // A Sunday evening; the week ahead is Mon Nov 9 to Sun Nov 15.
     const sunday = new Date("2026-11-08T23:00:00Z");
-    const quiet = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "evening", now: sunday }));
+    const quiet = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "sunday", now: sunday }));
     expect(quiet.find((m) => m.kind === "week_ahead")).toBeUndefined();
 
     await run(async (s) => {
@@ -424,10 +424,10 @@ describe("Sunday week ahead", () => {
       const course = await createCourse(s, { name: "Biology", code: "BIO 101" });
       await createAssignment(s, TZ, { courseId: course.id, title: "Quiz 4", kind: "quiz", dueDate: "2026-11-12", dueTime: "09:00" });
     });
-    const mon = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "evening", now: new Date("2026-11-09T23:00:00Z") }));
+    const mon = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "sunday", now: new Date("2026-11-09T23:00:00Z") }));
     expect(mon.find((m) => m.kind === "week_ahead")).toBeUndefined(); // only on Sundays
 
-    const out = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "evening", now: new Date(sunday.getTime() + 60_000) }));
+    const out = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "sunday", now: new Date(sunday.getTime() + 60_000) }));
     const msg = out.find((m) => m.kind === "week_ahead")!;
     expect(msg.title).toBe("Wednesday is your big day this week");
     expect(msg.body).toContain("Wednesday has about 11 hours on it: Work at Target 10:00 AM–7:00 PM and a to-do (Pay phone bill).");
@@ -485,10 +485,12 @@ describe("reviews and coaching", () => {
     expect(wrap.body).toContain("You finished 1 to-do today. 1 is still open.");
     expect(wrap.action).toMatchObject({ type: "move_tasks" });
 
-    // A Sunday evening: the weekly review. On a Sunday, use next Sunday (tonight already had its evening message).
-    const daysToSunday = (7 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7 || 7;
+    // A Sunday evening: the weekly review, on the coming Sunday (today when the suite runs on a Sunday). Never the Sunday
+    // after: the to-do finished today would be over a week old there, so the review had nothing to say and the test failed
+    // every Sunday (2026-11-22).
+    const daysToSunday = (7 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7;
     const sunday = new Date(`${addDaysStr(today, daysToSunday)}T23:30:00Z`);
-    const week = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "evening", now: sunday }));
+    const week = await run((s) => runProactive({ scope: s, tz: TZ, prefs: {}, trigger: "sunday", now: sunday }));
     const review = week.find((m) => m.kind === "weekly_review")!;
     expect(review.body).toMatch(/to-do.* done, \d+ still open, \$\d+ spent/);
     expect((review.facts.sections as { heading: string }[]).map((x) => x.heading)).toEqual(expect.arrayContaining(["Wins", "Still open", "Spending"]));
@@ -716,13 +718,13 @@ describe("deadline warnings only when the shift really takes the evening (notici
     expect(next.map((c) => c.facts.assignment)).toEqual(["Lab report"]);
   });
 
-  it("warns about a long shift even with no free 2 hours left before it, pointing at the week", async () => {
+  it("warns about a long shift even with no free 2 hours left before it, offering a ready swap text", async () => {
     const out = await check(await setUp("09:00", "17:00"), "20:00");
     expect(out).toEqual([
       expect.objectContaining({
         kind: "deadline_conflict",
         facts: expect.objectContaining({ assignment: "Essay draft", noFreeBlock: true }),
-        action: { type: "open", label: "See my week", href: "/plan" },
+        action: expect.objectContaining({ type: "ask", label: "Write a swap text", prompt: expect.stringContaining("so I can get Essay draft done") }),
       }),
     ]);
     expect(pushText("deadline_conflict", out[0].facts)?.body).toMatch(/no free 2-hour stretch before then/);

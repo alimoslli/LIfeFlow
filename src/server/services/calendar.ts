@@ -9,6 +9,7 @@ import { getTask, listTasks, updateTask } from "./tasks";
 import { listShifts } from "./work";
 import { mergeCrossSource, sourceLabel } from "./calendar-merge";
 import { isDueEvent } from "@/lib/next-up";
+import { courseLabel } from "@/lib/course-label";
 
 export const EVENT_KINDS = ["personal", "class", "exam", "work", "study", "appointment", "reminder", "other"] as const;
 
@@ -390,9 +391,10 @@ export async function getAgenda(
         allDay: a.dueAllDay,
         kind: a.kind === "exam" ? "exam" : "deadline",
         color: a.course.color,
-        subtitle: a.course.code ?? a.course.name,
+        subtitle: courseLabel(a.course) ?? a.course.name,
         href: `/school/courses/${a.course.id}`,
         blocksTime: false,
+        ...(a.source === "email" ? { sources: ["email"] } : {}),
       });
     }
   }
@@ -430,7 +432,9 @@ export async function coursesOnCalendar(scope: UserScope) {
 }
 
 export function findConflicts(items: AgendaItem[]) {
-  const timed = items.filter((i) => i.blocksTime && i.endsAt).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const timed = withExamsBusy(items)
+    .filter((i) => i.blocksTime && i.endsAt)
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const conflicts: { a: AgendaItem; b: AgendaItem }[] = [];
   for (let i = 0; i < timed.length; i++) {
     for (let j = i + 1; j < timed.length && timed[j].startsAt < timed[i].endsAt!; j++) {
@@ -460,6 +464,36 @@ function restAfterNightShifts<T extends Pick<AgendaItem, "blocksTime" | "startsA
 
 /** Open blocks on a day between busy items (minutes >= minMinutes, between dayStart and dayEnd, HH:mm). With `notBefore`
  * (now), nothing earlier is offered; it starts on the next quarter hour. The rest after an overnight shift counts as busy. */
+/**
+ * How long a timed exam from School holds the person's time (COO, 2026-11-22: the AI Lab found the skyling could book a
+ * study block on top of an exam). An assignment only has its start, so this is a safe stand-in for the sitting itself.
+ */
+export const EXAM_BUSY_MINUTES = 120;
+
+/**
+ * The fixed commitments that make time busy, for anything that looks for free time or a clash: timed events, shifts, and
+ * timed exams from School (busy from their start for `EXAM_BUSY_MINUTES`). Deadlines, quizzes, to-dos and all-day items
+ * never block time.
+ */
+export async function busyAgenda(scope: UserScope, tz: string, from: string, to: string, opts: { now?: Date } = {}): Promise<AgendaItem[]> {
+  const items = await getAgenda(scope, tz, from, to, { include: ["event", "shift", "assignment"], now: opts.now });
+  return items.flatMap((i) => (i.origin === "assignment" && !isTimedExam(i) ? [] : [examAsBusy(i)]));
+}
+
+const isTimedExam = (i: Pick<AgendaItem, "origin" | "kind" | "allDay">) => i.origin === "assignment" && i.kind === "exam" && !i.allDay;
+
+/** A timed exam as a busy block (its start plus `EXAM_BUSY_MINUTES`); every other item as it is. */
+function examAsBusy(i: AgendaItem): AgendaItem {
+  if (!isTimedExam(i)) return i;
+  return { ...i, endsAt: new Date(i.startsAt.getTime() + EXAM_BUSY_MINUTES * 60_000), blocksTime: true };
+}
+
+/**
+ * A full agenda (to-dos, deadlines and all) with its timed exams made busy, for callers that already hold the whole list
+ * and need free time or clashes from it. Quizzes, deadlines, to-dos and all-day items stay as they are.
+ */
+export const withExamsBusy = (items: AgendaItem[]): AgendaItem[] => items.map(examAsBusy);
+
 export function freeSlots(
   items: (Pick<AgendaItem, "blocksTime" | "startsAt" | "endsAt"> & { origin?: AgendaItem["origin"] })[],
   date: string,

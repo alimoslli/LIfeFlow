@@ -722,7 +722,7 @@ export const syncJobs = pgTable(
 // ---------------------------------------------------------------------------
 // finance
 
-export type DataSource = "manual" | "jarvis" | "import" | "demo" | "plaid" | "canvas" | "ukg" | "google" | "outlook" | "apple_health" | "schedule";
+export type DataSource = "manual" | "jarvis" | "import" | "demo" | "plaid" | "canvas" | "ukg" | "google" | "outlook" | "apple_health" | "schedule" | "email";
 
 /** Regular hours for a job (e.g. full-time Mon–Fri 08:00–17:00). Days are 0 = Sunday … 6 = Saturday. */
 export type WorkSchedule = { days: number[]; start: string; end: string; breakMinutes?: number; breakRules?: BreakRule[] };
@@ -811,6 +811,8 @@ export const transactions = pgTable(
       .references(() => financialAccounts.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
     authorizedDate: date("authorized_date", { mode: "string" }),
+    /** When the purchase happened, to the minute, when the bank says (Plaid's authorized_datetime or datetime). Never guessed. */
+    authorizedAt: tstz("authorized_at"),
     description: text("description").notNull(),
     merchantName: text("merchant_name"),
     amountCents: cents("amount_cents").notNull(),
@@ -1457,6 +1459,49 @@ export const skyRewards = pgTable(
   (t) => [uniqueIndex("sky_rewards_user_key_uq").on(t.userId, t.key), index("sky_rewards_user_kind_idx").on(t.userId, t.kind, t.earnedAt), ownerPolicy()],
 );
 
+/**
+ * A paper pack (owner, 2026-11-26, gamechanger 1): for a paper, essay or report, the sources the skyling found (each cited
+ * by its page) and open questions to research. Never the paper, a thesis, an outline or an argument (ADR 0016). One per
+ * piece of work; making it again replaces it.
+ */
+export type PaperSource = { title: string; url: string; why: string };
+export const paperPacks = pgTable(
+  "paper_packs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userRef(),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    sources: jsonb("sources").$type<PaperSource[]>().notNull().default([]),
+    questions: jsonb("questions").$type<string[]>().notNull().default([]),
+    searchedAt: tstz("searched_at").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("paper_packs_user_assignment_uq").on(t.userId, t.assignmentId), ownerPolicy()],
+);
+
+/**
+ * Exam practice (owner, 2026-11-26, gamechanger 2): the practice questions the skyling asked before an exam and whether the
+ * student got each one, so the night before it quizzes only what they missed. Practice from their own material, never a
+ * graded question (ADR 0016).
+ */
+export const practiceQuestions = pgTable(
+  "practice_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userRef(),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    question: text("question").notNull(),
+    gotIt: boolean("got_it").notNull(),
+    askedAt: tstz("asked_at").notNull().defaultNow(),
+  },
+  (t) => [index("practice_questions_user_assignment_idx").on(t.userId, t.assignmentId, t.askedAt), ownerPolicy()],
+);
+
 // ---------------------------------------------------------------------------
 // Proactive Jarvis: everything he says on his own, and how the user responded
 
@@ -1730,6 +1775,15 @@ export const jarvisRuns = pgTable(
       .default(sql`'{}'::text[]`),
     /** The user's 👍 (1) or 👎 (-1) on the answer. */
     rating: integer("rating"),
+    /** Why a 👎: one of the fixed reasons in lib/answer-rating.ts (a tap, never typed words). */
+    ratingReason: text("rating_reason"),
+    /** What the answer checks found on the first answer: codes only (jarvis/answer-checks.ts), never words of the answer. */
+    answerChecks: text("answer_checks")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** The answer was sent back to the model once: true = the second one was clean. Null = nothing was sent back. */
+    answerFixed: boolean("answer_fixed"),
     /** Memories that were put in front of the model for this turn. */
     memoryIds: uuid("memory_ids")
       .array()
@@ -1808,7 +1862,9 @@ export const aiHolds = pgTable(
   "ai_holds",
   {
     holdId: uuid("hold_id").notNull(),
-    key: text("key").notNull(),
+    key: text("key")
+      .notNull()
+      .references(() => aiBudgets.key, { onDelete: "cascade" }),
     amount: bigint("amount", { mode: "number" }).notNull(),
     kind: text("kind").notNull(),
     expiresAt: tstz("expires_at").notNull(),
@@ -1887,8 +1943,8 @@ export const pendingActions = pgTable(
 // requireAdmin() (pages and actions) or an HQ key (the /api/hq routes). Never put app users' content here.
 
 /** The five HQ employees. The founder is the owner, not a row. */
-/** The six departments plus the COO ("assistant", the head manager the CEO talks to; company.md). */
-export const HQ_ROLES = ["developer", "designer", "researcher", "marketing", "qa", "support", "assistant"] as const;
+/** The seven departments (AI Lab added 2026-11-21) plus the COO ("assistant", the head manager the CEO talks to; company.md). */
+export const HQ_ROLES = ["developer", "designer", "researcher", "marketing", "qa", "support", "assistant", "ailab"] as const;
 export type HqRole = (typeof HQ_ROLES)[number];
 export type HqLink = { label: string; url: string };
 export type HqSource = "owner" | "agent" | "import";

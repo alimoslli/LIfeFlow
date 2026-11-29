@@ -48,6 +48,11 @@ export const GROUP_TOOLS: Record<ToolGroup, string[]> = {
     "update_assignment",
     "delete_assignment",
     "course_materials",
+    "make_paper_pack",
+    "draft_extension_email",
+    "record_practice",
+    "missed_practice",
+    "find_school_dates",
   ],
   calendar: ["life_load", "get_agenda", "find_free_time", "create_events", "update_event", "delete_event", "set_up_schedule"],
   // Looking things up. Changes are in money_edit, sent only when the user asks to change something.
@@ -64,6 +69,7 @@ export const GROUP_TOOLS: Record<ToolGroup, string[]> = {
     "money_findings",
     "recurring_payments",
     "find_subscriptions",
+    "draft_bill_date_move",
     "check_affordability",
     "cash_forecast",
     "monthly_money_report",
@@ -106,6 +112,7 @@ export const GROUP_TOOLS: Record<ToolGroup, string[]> = {
     "remove_job",
     "set_regular_hours",
     "list_shifts",
+    "draft_shift_swap",
     "add_shifts",
     "record_shift_hours",
     "update_shift",
@@ -133,7 +140,7 @@ export const GROUP_TOOLS: Record<ToolGroup, string[]> = {
     "log_goal_checkin",
   ],
   projects: ["list_projects", "create_project", "update_project", "delete_project"],
-  memory: ["list_memories", "forget_memory", "update_memory"],
+  memory: ["recall_memories", "list_memories", "forget_memory", "update_memory"],
   tasks_more: ["get_task", "delete_task"],
   promises: ["list_promises", "resolve_promise", "cancel_promise"],
   connect: ["integration_status"],
@@ -160,6 +167,39 @@ const GROUP_INFO: Record<LoadableGroup, string> = {
   web: "search the web (prices, places, opening hours, how to cancel something)",
   files: "read a file or photo the user attached earlier",
 };
+
+/**
+ * Tools whose results carry money (balances, bills, pay, prices, money goals). Money is never worded by the small model
+ * (COO review 2, 2026-11-12): once one of these has run, the main model answers the rest of the turn. A guard test
+ * (tool-groups.test.ts) fails when a tool that handles money is missing here.
+ */
+export const MONEY_RESULT_TOOLS: ReadonlySet<string> = new Set([
+  ...GROUP_TOOLS.money,
+  ...GROUP_TOOLS.money_edit,
+  ...GROUP_TOOLS.savings,
+  "get_daily_briefing",
+  "tonight",
+  "life_load",
+  "set_up_schedule",
+  "list_jobs",
+  "add_job",
+  "update_job",
+  "add_paycheck",
+  "work_earnings",
+  "list_habits",
+  "create_habit",
+  "list_personal_goals",
+  "goals_today",
+  "log_goal_checkin",
+  "list_milestones",
+  // text from mail, notes, the web and files can carry money too (COO review 4)
+  "search_email",
+  "read_email",
+  "read_attachment",
+  "web_search",
+  "search_notes",
+  "get_note",
+]);
 
 const groupOfTool = new Map(Object.entries(GROUP_TOOLS).flatMap(([g, names]) => names.map((n) => [n, g as ToolGroup] as const)));
 export const groupOf = (tool: string): ToolGroup | undefined => groupOfTool.get(tool);
