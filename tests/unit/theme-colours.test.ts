@@ -12,6 +12,7 @@ const APP = path.resolve(__dirname, "../../src/app");
 const ALLOWED: Record<string, string> = {
   "manifest.ts": "the installed app's theme and background colour must be literal values",
   "layout.tsx": "the browser chrome colour (theme-color meta) must be a literal value",
+  "hq/layout.tsx": "Headquarters' browser chrome colour (theme-color meta) must be a literal value",
   "(app)/settings/security/page.tsx": "Google's sign-in button colours are fixed by Google's brand rules",
 };
 

@@ -1,0 +1,204 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
+import type { FeedItem } from "@/server/services/hq-room-feed";
+import { iconOf, ROOM_SEEN_COOKIE, titleOf } from "./people";
+import { lengthOf, PlayButton, usePlay, Waveform } from "./play";
+import { readMode, saveMode, type ShowMode } from "./speech";
+
+/** Bubbles from one person within this long form one group (one title, one picture). */
+const GROUP_MS = 10 * 60_000;
+/** A quiet time line goes between messages further apart than this. */
+const GAP_MS = 30 * 60_000;
+
+const ANSWER_WORDS: Record<string, string> = { approved: "You said: Go for it.", declined: "You said: Not yet.", changes: "You said: Change something." };
+
+const timeOf = (iso: string, tz: string) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(iso));
+
+// The mode lives in localStorage; this store lets every part of the page read the same pick without a flash on hydration.
+const listeners = new Set<() => void>();
+function useMode(chat: string): [ShowMode, (m: ShowMode) => void] {
+  const mode = useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => readMode(chat),
+    () => "text" as ShowMode,
+  );
+  const set = (m: ShowMode) => {
+    saveMode(chat, m);
+    listeners.forEach((fn) => fn());
+  };
+  return [mode, set];
+}
+
+/** Text or Voice, one tap, remembered on this device (VOICE.md 11b). Each option is a 44 px target. */
+export function ModeSwitch({ chat = "room" }: { chat?: string }) {
+  const [mode, setMode] = useMode(chat);
+  return (
+    <div className="hq-mode" role="radiogroup" aria-label="Show messages as">
+      {(["text", "voice"] as const).map((m) => (
+        <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className="hq-mode-opt">
+          {m === "text" ? "Text" : "Voice"}
+          <PixelIcon name="today" className="hq-mode-sun h-4 w-4" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type Row = { kind: "time"; key: string; label: string } | { kind: "item"; key: string; item: FeedItem; first: boolean; last: boolean };
+
+function rows(items: FeedItem[], tz: string): Row[] {
+  const out: Row[] = [];
+  let prev: FeedItem | null = null;
+  items.forEach((it, i) => {
+    const t = Date.parse(it.at);
+    if (!prev || t - Date.parse(prev.at) > GAP_MS) out.push({ kind: "time", key: `t-${it.id}`, label: timeOf(it.at, tz) });
+    const next = items[i + 1];
+    const sameAsPrev = !!prev && prev.type === "message" && it.type === "message" && prev.from === it.from && t - Date.parse(prev.at) <= GROUP_MS;
+    const sameAsNext =
+      !!next &&
+      next.type === "message" &&
+      it.type === "message" &&
+      next.from === it.from &&
+      Date.parse(next.at) - t <= GROUP_MS &&
+      Date.parse(next.at) - t <= GAP_MS;
+    out.push({ kind: "item", key: it.id, item: it, first: !sameAsPrev, last: !sameAsNext });
+    prev = it;
+  });
+  return out;
+}
+
+/** The meeting room: the same conversation in Text or Voice. Nothing ever plays without a tap. */
+export function RoomFeed({ items, tz, markSeen = false, compact = false }: { items: FeedItem[]; tz: string; markSeen?: boolean; compact?: boolean }) {
+  const [mode] = useMode("room");
+  useEffect(() => {
+    if (!markSeen) return;
+    try {
+      document.cookie = `${ROOM_SEEN_COOKIE}=${Date.now()}; path=/hq; max-age=${60 * 60 * 24 * 30}; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
+    } catch {
+      // cookies blocked: the dot just stays
+    }
+    // The newest words sit just above the Type / Talk bar (the page's own bottom room keeps them clear of it).
+    if (!compact) window.scrollTo(0, document.documentElement.scrollHeight);
+  }, [markSeen, compact]);
+  if (items.length === 0)
+    return (
+      <p className="hq-quiet" data-testid="room-empty">
+        Nobody&apos;s said anything yet. The team posts here as they work.
+      </p>
+    );
+  return (
+    <ol className="hq-feed" data-mode={mode} aria-label="Meeting room">
+      {rows(items, tz).map((r) =>
+        r.kind === "time" ? (
+          <li key={r.key} className="hq-time">
+            {r.label}
+          </li>
+        ) : (
+          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} />
+        ),
+      )}
+      <li id="latest" aria-hidden className="hq-latest" />
+    </ol>
+  );
+}
+
+function Avatar({ from }: { from: FeedItem["from"] }) {
+  return (
+    <span className="hq-avatar" aria-hidden>
+      <PixelIcon name={iconOf(from)} className="h-8 w-8" />
+    </span>
+  );
+}
+
+function FeedRow({ item, first, last, mode }: { item: FeedItem; first: boolean; last: boolean; mode: ShowMode }) {
+  if (item.type === "checkin" && !item.body)
+    return (
+      <li className="hq-note" data-testid="room-checkin">
+        <PixelIcon name={iconOf(item.from)} className="h-4 w-4" />
+        {titleOf(item.from)} checked in.
+      </li>
+    );
+  if (item.type === "card")
+    return (
+      <li className="hq-row" data-from={item.from} data-testid="room-card">
+        <Avatar from={item.from} />
+        <div className="hq-group">
+          <span className="hq-who">{titleOf(item.from)}</span>
+          <div className="hq-bubble hq-card-bubble">
+            <p className="font-medium">{item.ask}</p>
+            {item.status === "pending" ? (
+              <Link href="/hq#needs-you" className="hq-link-btn">
+                Answer it
+              </Link>
+            ) : (
+              <p className="hq-small">{ANSWER_WORDS[item.status]}</p>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  const mine = item.from === "owner";
+  const body = item.body ?? "";
+  const quote = item.type === "message" ? item.quote : null;
+  return (
+    <li className="hq-row" data-mine={mine ? "" : undefined} data-from={item.from} data-testid={mine ? "room-mine" : "room-message"}>
+      {!mine && (last ? <Avatar from={item.from} /> : <span className="hq-avatar-gap" aria-hidden />)}
+      <div className="hq-group">
+        {!mine && first && <span className="hq-who">{titleOf(item.from)}</span>}
+        {mine || mode === "text" ? <TextBubble id={item.id} body={body} quote={quote} mine={mine} /> : <VoiceBubble id={item.id} body={body} quote={quote} />}
+      </div>
+    </li>
+  );
+}
+
+function Quote({ quote }: { quote: { from: FeedItem["from"]; body: string } }) {
+  return (
+    <span className="hq-quote">
+      <span className="hq-quote-who">{titleOf(quote.from)}</span>
+      <span>{quote.body}</span>
+    </span>
+  );
+}
+
+function TextBubble({ id, body, quote, mine }: { id: string; body: string; quote: { from: FeedItem["from"]; body: string } | null; mine: boolean }) {
+  const { playing, toggle } = usePlay(body);
+  return (
+    <div className="hq-bubble" data-id={id}>
+      {quote && <Quote quote={quote} />}
+      <div className="hq-text-row">
+        <p className="hq-body">{body}</p>
+        {/* His own words never get a speaker; the team's do, in their own 44 px slot at the bubble's end. */}
+        {!mine && (
+          <button type="button" className="hq-speaker" onClick={toggle} aria-pressed={playing} aria-label={playing ? "Stop reading it" : "Listen"}>
+            <PixelIcon name={playing ? "pause" : "voice"} className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VoiceBubble({ id, body, quote }: { id: string; body: string; quote: { from: FeedItem["from"]; body: string } | null }) {
+  const { playing, progress, toggle } = usePlay(body);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="hq-bubble hq-voice" data-id={id}>
+      {quote && <Quote quote={quote} />}
+      <div className="hq-voice-row">
+        <PlayButton playing={playing} onClick={toggle} label="voice note" />
+        <Waveform seed={id} progress={progress} />
+        <span className="hq-len">{lengthOf(body)}</span>
+      </div>
+      <button type="button" className="hq-readit" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <PixelIcon name="note" className="h-4 w-4" />
+        {open ? "Hide it" : "Read it"}
+      </button>
+      {open && <p className="hq-body">{body}</p>}
+    </div>
+  );
+}
