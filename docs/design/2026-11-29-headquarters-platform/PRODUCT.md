@@ -30,14 +30,19 @@ Headquarters is a way to run a company with AI agents, and it has to work for an
 - **Connector rules**: read-only first; each write needs a card.
 - **Legal and privacy review** before selling: data handling, AI disclosure, and any minors.
 
+## Focus: LifeFlow only
+No first outside business. For now Headquarters runs LifeFlow alone. A new business or idea is added from inside the app later, by the owner, not as a separate product.
+
+## Hiring a new agent
+When a new idea needs work that none of the existing agents or subagents already do, the owner says so in the room. The COO then proposes a new role (its title, its contract, its boss, its shift, its tools, its budget), and the owner approves it as a card, like any other change. Once approved, the new agent joins the roster tree, gets its own chat, and appears in the group room, like a new hire for that business. Work that an existing agent already covers goes to that agent, not to a new hire.
+
 ## Milestones (proposed, each needs the owner's yes)
 1. Separate the HQ app from LifeFlow's data (its own app and database), still for LifeFlow only.
-2. A second, made-up business in the same app, to prove the roles and approvals are generic.
+2. Hiring a new agent from inside the app (the approval card above), tested on one real LifeFlow idea.
 3. An always-on runner: work continues on schedules and triggers with the owner offline, with spend caps.
 4. One real connector beyond LifeFlow, read-only.
-5. Only then: a second real business, and a decision on selling.
+5. Only later, and only if the owner decides: adding another business, and any decision on selling.
 
 ## Open decisions for the owner
-- The product name, and whether it is a separate repository from LifeFlow now or after milestone 1.
-- Whether the first outside business is a real one or a made-up one.
-- Pricing and who pays the AI costs for a business (the owner's own budget or the business's).
+- The name, and whether Headquarters is a separate repository from LifeFlow now or after milestone 1.
+- None for now. AI costs stay on the owner's own Claude usage, the same as Claude Code today; the brief will need a cost decision only if the product is ever sold.
