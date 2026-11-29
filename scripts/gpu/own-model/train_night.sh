@@ -54,8 +54,25 @@ if [ ! -d $REPO/.git ]; then
 else
   cd $REPO && git fetch -q --depth 3 origin claude/skill-router-pilot && git reset -q --hard FETCH_HEAD
   pkill -f "[v]llm serve"; sleep 2; pkill -f "[V]LLM::EngineCore"
-  $L/venv/bin/pip install -q peft accelerate > $N/pip.log 2>&1 || fail "peft did not install (see $N/pip.log)"
-  echo ok > $L/app.ready
+  # A box another stage set up may be half set up (2026-11-29: its setup was stopped midway; vLLM and the database were
+  # missing and every test failed). Check each part and finish what is missing; never assume.
+  if [ -x $L/venv/bin/vllm ]; then
+    $L/venv/bin/pip install -q peft accelerate > $N/pip.log 2>&1 || fail "peft did not install (see $N/pip.log)"
+  else
+    $L/venv/bin/pip install -q vllm peft accelerate > $N/pip.log 2>&1 || fail "vllm did not install (see $N/pip.log)"
+  fi
+  service postgresql start > /dev/null 2>&1; sleep 2
+  if PGPASSWORD=budgetflow_dev psql -h localhost -U budgetflow -d budgetflow_test_d -tAc "select 1 from information_schema.tables where table_name='users'" 2>/dev/null | grep -q 1; then
+    echo ok > $L/app.ready
+  else
+    rm -f $L/app.ready
+    (su postgres -c "psql -c \"create role budgetflow login superuser password 'budgetflow_dev'\"" ; su postgres -c "psql -c \"alter role budgetflow superuser\""
+     su postgres -c "createdb -O budgetflow budgetflow_test_d"
+     [ -d $L/node-v22.23.5-linux-x64 ] || curl -fsSL https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz | tar -xz -C $L
+     cd $REPO && PATH=$L/node-v22.23.5-linux-x64/bin:$PATH npm ci --ignore-scripts --no-audit --no-fund > $N/npm.log 2>&1 \
+       && TEST_DATABASE_URL=postgresql://budgetflow:budgetflow_dev@localhost:5432/budgetflow_test_d PATH=$L/node-v22.23.5-linux-x64/bin:$PATH npm run db:migrate:test > $N/migrate.log 2>&1 \
+       && su postgres -c "psql -c \"alter role budgetflow nosuperuser nobypassrls\"" && echo ok > $L/app.ready) > $N/app-setup.log 2>&1 &
+  fi
 fi
 cd $REPO && git log --oneline -1
 $L/venv/bin/python -c "import torch, transformers, peft; print('torch', torch.__version__, 'transformers', transformers.__version__, 'peft', peft.__version__)" || fail "the training libraries do not load"

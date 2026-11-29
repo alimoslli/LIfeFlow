@@ -19,6 +19,21 @@ One H100 costs 120 credits an hour: 2 credits a minute.
    the box. Give that clock time to the script. Set a safety reminder for it.
 6. **A box whose GPU is idle is taken away** (5 or 10 minutes). Never leave a gap between stages. The scripts do real work
    while they wait.
+7. **One script per box, start to finish** (2026-11-29). Setup, training, merging, scoring and shutdown run as one script
+   on the box with its own hard stop. The box never waits on the chat between steps: a chat session can restart and lose
+   ten minutes, and an idle box is taken away. The chat's checks only watch and stop.
+8. **Never stop a script halfway to reuse its box for another job** (2026-11-29: stopping example-making mid-setup left the
+   box without its test server and database; every test then failed in seconds and the next box would have skipped them).
+   Start the next job on a fresh box, or let the scripts finish. `train_night.sh` now checks a half-set-up box and
+   finishes what is missing.
+9. **A failed test is recorded as FAILED, never as a RESULT** (a RESULT line marks a test done and a rerun skips it), and
+   `runplan.sh` refuses to start tests without the test database. It also keeps the GPU busy while the model server
+   loads (a freshly installed server took over 10 minutes, the GPU sat idle, and the box was taken away mid-test).
+10. **Stopping processes:** one command to stop, a separate command to start again. A stop pattern that also appears in the
+    same command line kills that command itself (it happened again on 2026-11-29).
+11. **The training speed is now known:** with the fast kernels (fla-core) the 27B trains at about 6 seconds an example,
+    against 35 the plain way, with the same losses. Watch the held-back loss at every 25 steps: on 2026-11-29 it fell from
+    0.222 to 0.156 in the first pass and rose to 0.173 in the second, so one pass is the default for a set this size.
 
 ## The owner's own grades (2026-11-26)
 

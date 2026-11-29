@@ -46,6 +46,13 @@ while not os.path.exists('$L/busy.stop'):
 fi
 touch $L/busy.stop
 step "ready $NAME"
+# Before any test: the app side must be there (2026-11-29: a box whose setup was cut short had no database tables and every
+# test failed in seconds). Stop at once and say why, instead of recording empty results.
+if ! PGPASSWORD=budgetflow_dev psql -h localhost -U budgetflow -d budgetflow_test_d -tAc "select 1 from information_schema.tables where table_name='users'" 2>/dev/null | grep -q 1; then
+  echo "FAILED plan $PLAN $(date -u +%H:%M): the test database budgetflow_test_d has no tables (the app side was not set up)" >> $T/board.txt
+  shutdown_all; exit 1
+fi
+
 while IFS='|' read -r KIND LABEL A B; do
   [ -z "$KIND" ] && continue
   have "$LABEL" && continue
@@ -53,8 +60,14 @@ while IFS='|' read -r KIND LABEL A B; do
   if [ "$KIND" = eval ]; then
     # shellcheck disable=SC2086
     HARNESS_ARGS="$A" timeout 2400 sh scripts/gpu/chat-eval/run.sh "$NAME" $T/$LABEL $B > $T/eval-$LABEL.log 2>&1
-    python3 scripts/gpu/chat-eval/summarize.py $T/$LABEL/raw-local.json > $T/summary-$LABEL.txt 2>&1
-    echo "RESULT $LABEL $(head -3 $T/summary-$LABEL.txt | tr '\n' ' ')" >> $T/board.txt
+    # A test that did not produce answers is recorded as FAILED, never as a RESULT: a RESULT line marks the test done and a
+    # rerun skips it (2026-11-29: eight tests failed in seconds on a box without its database, were recorded, and would
+    # have been skipped on the next box).
+    if python3 scripts/gpu/chat-eval/summarize.py $T/$LABEL/raw-local.json > $T/summary-$LABEL.txt 2>&1; then
+      echo "RESULT $LABEL $(head -3 $T/summary-$LABEL.txt | tr '\n' ' ')" >> $T/board.txt
+    else
+      echo "FAILED eval $LABEL $(date -u +%H:%M): $(grep -E 'Error|error' $T/eval-$LABEL.log | tail -1 | cut -c1-160)" >> $T/board.txt
+    fi
   elif [ "$KIND" = holdout ]; then
     # shellcheck disable=SC2086
     sh scripts/gpu/own-model/holdout.sh "$NAME" "$LABEL" "$A" $B > $T/holdout-$LABEL.log 2>&1
