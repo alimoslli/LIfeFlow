@@ -458,18 +458,18 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 
 /* the thumb zone above the dock (Home, Team) and the chat composer: Type + the yellow Talk, one row */
 .talkrow{position:absolute;left:12px;right:12px;display:flex;gap:10px;align-items:center;z-index:6}
-.typebtn{height:64px;padding:0 20px 0 16px;border-radius:999px;display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;color:var(--tx2)}
-.holdtalk{flex:1;height:64px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font:700 19px Geist}
+.typebtn{height:60px;padding:0 20px 0 16px;border-radius:999px;display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;color:var(--tx2)}
+.holdtalk{flex:1;height:60px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font:700 19px Geist}
 /* the composer's glass runs down under the home indicator, with a soft fade on top instead of a line */
 .dockglass{position:absolute;left:0;right:0;bottom:0;z-index:4;pointer-events:none;
  background:linear-gradient(180deg,rgb(21 38 67 / 0) 0,rgb(21 38 67 / .62) 24px,rgb(18 32 58 / .78) 100%)}
 
 /* ------------- the group chat */
-.chat{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:0 14px;overflow:hidden;z-index:2}
+.chat{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;padding:0 14px;overflow:hidden;z-index:2}
 .chat>*,.stack>*{flex-shrink:0}
 .run{display:flex;align-items:flex-end;gap:8px}
 .run .stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:316px}
-.run .who{font-size:13px;font-weight:650;margin:0 0 1px 14px;letter-spacing:.02em}
+.run .who{font-size:13px;font-weight:650;margin:0 0 0 14px;letter-spacing:.02em;line-height:1.2}
 .run.wide .stack{max-width:none;flex:1}.run.wide .stack>.cloud{align-self:stretch}.run.wide .who{margin-left:14px}
 /* bubbles are solid: no star ever shows through words */
 .b{position:relative;padding:10px 14px 11px;border-radius:22px;font-size:17px;line-height:1.36;background:var(--bubble);color:var(--tx);box-shadow:inset 0 1px 0 rgb(255 255 255 / .1)}
@@ -488,7 +488,7 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 .voice{padding:7px 14px 8px 7px;min-width:236px}
 .voice .q{margin:0 -6px 8px 0}
 .voice .vrow{display:flex;align-items:center;gap:9px}
-.voice .play{width:38px;height:38px}
+.voice .play{width:36px;height:36px}
 .voice .len{font-size:14px;color:var(--tx2);font-variant-numeric:tabular-nums;font-weight:500}
 .voice .readit{margin-left:auto;padding-left:8px;font-size:14px;font-weight:650;color:#a9cdf5;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px;white-space:nowrap}
 .voice .vt{font-size:15.5px;line-height:1.3;color:var(--tx);margin:3px 0 0 6px}
@@ -531,16 +531,16 @@ const page = (title: string, body: string, extra = "", phone = true) =>
 // ---------------------------------------------------------------- the app's star field
 // Dots, small white crosses and a few gold sparkles, like Today's night sky. Placed after layout, so a star never
 // lands on or right beside words, a card or a button (the app's rule: nothing lies over anything).
-const AVOID = ".b,.who,.stamp,.seen,.newpill,.cloud,header,.talkrow,.typing,.chips,h1,.catch,.dock,.lead,.hrow,.opened,.status,.sample,.sub,img,.avoid,.rec>*,.badge,.mode,.dockglass,section,.rail";
-const stars = (seed: number, maxY: number, tries: number, gold = 0.08, minY = 0) => `<svg id="stars" width="100%" height="100%" aria-hidden="true"></svg>
+const AVOID = ".b,.who,.stamp,.seen,.newpill,.cloud,header,.talkrow,.typing,.chips,h1,.catch,.dock,.lead,.hrow,.opened,.status,.sample,.sub,img,.avoid,.rec>*,.badge,.mode,.dockglass,section,.rail,.px";
+const stars = (seed: number, maxY: number, tries: number, gold = 0.08, minY = 12) => `<svg id="stars" width="100%" height="100%" aria-hidden="true"></svg>
 <script>(function(){let s=${seed};const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
 document.fonts.ready.then(()=>requestAnimationFrame(()=>{
  const W=innerWidth,H=${maxY},A=[...document.querySelectorAll(${JSON.stringify(AVOID)})].map(e=>e.getBoundingClientRect());
  const free=(x,y,m)=>x>14&&x<W-14&&y>${minY}&&!A.some(a=>x>a.left-m&&x<a.right+m&&y>a.top-m&&y<a.bottom+m);
  let o="";const P=[];const near=(x,y)=>P.some(([a,b])=>Math.abs(a-x)<18&&Math.abs(b-y)<18);
  for(let i=0;i<${tries};i++){const x=Math.round(r()*W),y=Math.round(r()*H),k=r(),op=(.35+r()*.5).toFixed(2);if(near(x,y))continue;P.push([x,y]);
-  if(k<${gold}){if(!free(x,y,16))continue;o+='<g transform="translate('+(x-6)+' '+(y-6)+')" fill="#f7b955"><rect x="5" y="0" width="2" height="12"/><rect x="0" y="5" width="12" height="2"/><rect x="4" y="3" width="4" height="6"/><rect x="3" y="4" width="6" height="4"/><rect x="5" y="4" width="1" height="1" fill="#fff1d2"/></g>';}
-  else if(k<.24){if(!free(x,y,12))continue;o+='<g fill="#fff" opacity="'+Math.min(.9,+op+.2)+'"><rect x="'+(x-3)+'" y="'+y+'" width="8" height="2"/><rect x="'+x+'" y="'+(y-3)+'" width="2" height="8"/></g>';}
+  if(k<${gold}){if(!free(x,y,20))continue;o+='<g transform="translate('+(x-6)+' '+(y-6)+')" fill="#f7b955"><rect x="5" y="0" width="2" height="12"/><rect x="0" y="5" width="12" height="2"/><rect x="4" y="3" width="4" height="6"/><rect x="3" y="4" width="6" height="4"/><rect x="5" y="4" width="1" height="1" fill="#fff1d2"/></g>';}
+  else if(k<.24){if(!free(x,y,20))continue;o+='<g fill="#fff" opacity="'+Math.min(.9,+op+.2)+'"><rect x="'+(x-3)+'" y="'+y+'" width="8" height="2"/><rect x="'+x+'" y="'+(y-3)+'" width="2" height="8"/></g>';}
   else{if(!free(x,y,8))continue;const z=k>.9?3:2;o+='<rect x="'+x+'" y="'+y+'" width="'+z+'" height="'+z+'" fill="#fff" opacity="'+op+'"/>';}}
  document.getElementById("stars").innerHTML=o;document.body.dataset.stars="1";}));})();</script>`;
 
@@ -603,12 +603,12 @@ function decision(o: { cls: string; q: number; th: [number, number, number]; h: 
     ${thumb(...o.th)}
    </div>
    ${answers}
-   <div class="sayit">${icon("voice", 16)}Or just say it${icon("down", 16)}</div>
+   <div class="sayit">${icon("voice", 16)}Or just say it</div>
   </div></div></div>`;
 }
 
 /** The chat's sky: the app's stars up top, a low soft horizon and the water behind the composer, like Today. */
-const HZ_CHAT = 742;
+const HZ_CHAT = 780;
 const chatSky = (seed = 13) => `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#132241 0%,#1b3160 42%,#2b4878 ${HZ_CHAT}px,#1f3459 ${HZ_CHAT}px,#152643 100%)"></div>
  ${stars(seed, HZ_CHAT - 16, 260, 0.06)}
  <div style="position:absolute;left:0;right:0;top:${HZ_CHAT}px;height:1px;background:rgb(255 255 255 / .34);box-shadow:0 0 12px 1px rgb(255 255 255 / .22)"></div>
@@ -633,9 +633,9 @@ const composer = `<div class="dockglass" style="top:${HZ_CHAT - 26}px"></div>
   <span class="typebtn glass">${icon("edit", 16)}Type</span>
   <span class="holdtalk yellow">${icon("voice", 32)}Hold to talk</span>
 </div>`;
-const CHAT_BOTTOM = 120; // the chat ends 16 pt above the composer
+const CHAT_BOTTOM = 112; // the chat ends 16 pt above the composer
 
-const CHATCLOUD = cloudCss(".chatcloud", 2, 14) + `.chatcloud .in{padding:6px 0 2px}.chatcloud .btn{padding:0 14px}.chatcloud .sayit{margin-top:8px;font-size:15px}`;
+const CHATCLOUD = cloudCss(".chatcloud", 2, 14) + `.chatcloud .in{padding:4px 0 0}.chatcloud .btn{padding:0 14px}.chatcloud .sayit{margin-top:6px;font-size:15px}`;
 const files: Record<string, { html: string; w: number; h: number; dpr: number }> = {};
 
 // ---------------------------------------------------------------- the room tonight (VOICE.md: people texting their boss)
@@ -643,22 +643,27 @@ const files: Record<string, { html: string; w: number; h: number; dpr: number }>
 // the sync fix (done, being checked), training (on track, done around 6), the one ask, and "nothing else".
 const NIGHT = {
   sync: [{ t: "Sync fix is done 👍 Sam's checking it now. Nothing for you." }],
-  training: [{ t: "Training's going well. Should be done around 6 in the morning." }],
-  coo: [{ t: "That's it. Nothing else tonight.", react: myReact("thumbup") }],
+  training: [{ t: "Training's going well. Done by 6 am." }],
+  coo: [{ t: "That's it. Nothing else tonight." }],
   blip: [{ t: "Chat blipped for 10 min.", q: ["You", "What happened to the chat earlier?"] as [string, string] }, { t: "My fault, it's fixed now." }],
 };
 const NEW_SECS = [...NIGHT.sync, ...NIGHT.training, ...NIGHT.coo].reduce((a, m) => a + secs(m.t), 0) + secs(`${ASK_TITLE} ${ASK}`);
 const NEW_COUNT = NIGHT.sync.length + NIGHT.training.length + 1 + NIGHT.coo.length;
 const newPill = `<div class="newpill"><span class="play">${icon("play", 16)}</span><b>Tonight</b>· ${NEW_COUNT} new · ${len(NEW_SECS)}</div>`;
 const cmoAsk = (mode: Mode) =>
-  run(P("cmo"), [{ html: decision({ cls: "chatcloud", q: 16, th: [60, 64, 46], h: 44, f: 15.5 }) }], mode, true).replace('<div class="stack">', '<div class="stack" style="flex:1">');
+  run(P("cmo"), [{ html: decision({ cls: "chatcloud", q: 16, th: [60, 64, 46], h: 42, f: 15.5 }) }], mode, true).replace('<div class="stack">', '<div class="stack" style="flex:1">');
 const roomNew = (mode: Mode) => [newPill, run(P("cto"), NIGHT.sync, mode), run(P("ai"), NIGHT.training, mode), cmoAsk(mode), run(COO, NIGHT.coo, mode)];
+// Later the same night, after he answered the CMO by voice (phone-recording): the CMO takes it like an employee
+// ("Got it, on it"), the CTO answers his question with a quote, and his goodnight is seen.
+const MY_REPLY = "Yes, post it Monday. But cut the first two seconds, it starts kind of slow";
 const roomLater = (mode: Mode) => [
-  mine([{ t: "What happened to the chat earlier?" }]),
+  `<div class="stamp">10:02 PM</div>`,
   run(P("cto"), NIGHT.blip, mode),
-  mine([{ t: "Thanks all, night", react: undefined }]),
+  mine([{ t: MY_REPLY, voice: true, q: ["CMO", ASK] }]),
+  run(P("cmo"), [{ t: "Got it, on it." }, { t: "I'll cut the start and post it Monday at 7:30." }], mode),
+  mine([{ t: "Thanks all, night" }]),
   `<div class="seen">Seen by everyone</div>`,
-  `<div class="typing">${badge(P("ai"), 38, 32)}<span class="dots"><i></i><i style="opacity:.7"></i><i style="opacity:.4"></i></span>Chief AI Officer is recording…</div>`,
+  `<div class="typing">${badge(P("ai"), 38, 32)}<span class="dots"><i></i><i style="opacity:.7"></i><i style="opacity:.4"></i></span>Chief AI Officer is typing…</div>`,
 ];
 
 // ---------------------------------------------------------------- phone: meeting room (Voice, the default)
@@ -669,7 +674,7 @@ files["phone-meeting-room"] = {
   html: page(
     "HQ Meeting room",
     `${chatSky()}
-<div class="chat" style="bottom:${CHAT_BOTTOM}px;justify-content:flex-start;top:120px">
+<div class="chat" style="bottom:${CHAT_BOTTOM}px;justify-content:flex-start;top:114px">
  ${roomNew("voice").join("\n ")}
 </div>
 ${roomHeader("voice")}
@@ -686,7 +691,7 @@ files["phone-meeting-room-text"] = {
     "HQ Meeting room, text",
     `${chatSky(17)}
 <div class="chat" style="bottom:${CHAT_BOTTOM}px">
- ${[run(P("ai"), NIGHT.training, "text"), cmoAsk("text"), run(COO, NIGHT.coo, "text"), ...roomLater("text")].join("\n ")}
+ ${roomLater("text").join("\n ")}
 </div>
 ${roomHeader("text")}
 ${composer}`,
@@ -704,7 +709,7 @@ files["phone-recording"] = {
   html: page(
     "HQ Recording",
     `${chatSky()}
-<div class="chat" style="bottom:${CHAT_BOTTOM}px;top:120px;justify-content:flex-start;filter:blur(3px);opacity:.28">
+<div class="chat" style="bottom:${CHAT_BOTTOM}px;top:116px;justify-content:flex-start;filter:blur(3px);opacity:.28">
  ${roomNew("voice").join("\n ")}
 </div>
 ${roomHeader("voice")}
@@ -712,7 +717,7 @@ ${roomHeader("voice")}
 <section class="rec">
  <div class="row" style="justify-content:center;gap:8px;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums"><span class="live"></span>0:07</div>
  <div class="row" style="margin-top:14px;padding:8px 14px 8px 8px;border-radius:18px;gap:10px;background:#22375c;box-shadow:inset 0 1px 0 var(--edge);border-left:3px solid #f9b45c">${badge(P("cmo"), 32, 16)}<div class="col" style="gap:1px;min-width:0"><b style="font-size:13px;color:#f9b45c">Replying to CMO</b><span style="font-size:15px;color:var(--tx2)">${ASK}</span></div></div>
- <p class="words">Yes, post it Monday. But cut the first two seconds, <span>it starts kind of slow</span></p>
+ <p class="words">${MY_REPLY.replace("it starts kind of slow", "<span>it starts kind of slow</span>")}</p>
  <div class="livewave">${Array.from({ length: 34 }, (_, i) => `<i style="height:${[10, 18, 30, 22, 40, 26, 14, 34, 46, 30, 18, 24, 38, 50, 28, 16, 36, 44, 22, 12, 30, 40, 26, 18, 10, 22, 34, 16, 8, 12, 6, 8, 5, 4][i]}px;opacity:${i > 27 ? 0.35 : 1}"></i>`).join("")}</div>
  <div class="hold">
   <span class="cancel" aria-label="Cancel">${icon("close", 16)}</span>
@@ -734,7 +739,7 @@ ${roomHeader("voice")}
 .bigtalk{left:${TALK_X - 66}px;top:${262 - 66 - 112}px;width:132px;height:132px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 #fffb,0 14px 40px -6px rgb(247 181 69 / .9);z-index:2}
 .ring{border-radius:50%;transform:translate(-50%,-50%);left:${TALK_X}px;top:${262 - 112}px;background:rgb(247 185 85 / .14);box-shadow:inset 0 0 0 2px rgb(247 185 85 / .3)}
 .ring.r1{width:166px;height:166px}.ring.r2{width:196px;height:196px;background:rgb(247 185 85 / .07);box-shadow:inset 0 0 0 1.5px rgb(247 185 85 / .16)}
-.lockhint{left:${TALK_X - 22}px;top:0;width:44px;height:64px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--tx2);
+.lockhint{left:${TALK_X - 22}px;top:-4px;width:44px;height:52px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--tx2);
  background:#22375c;box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
 .cancel{left:30px;top:${262 - 112 - 24}px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--tx2);opacity:.55;
  background:#22375c;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .14)}
@@ -812,7 +817,7 @@ const CATCH_LINE = "Sync fix is done, Sam's checking it. Training's on track. Th
   <span class="sample">Sample data</span>${me(44)}
  </div>
  <div style="position:absolute;left:20px;right:16px;top:${SAFE_TOP + 48}px">
-  <div class="row" style="gap:10px">${icon("bell", 32)}<h1 class="serif" style="font-size:36px;line-height:1.1">1 thing needs you</h1></div>
+  <div class="row avoid" style="gap:10px">${icon("bell", 32)}<h1 class="serif" style="font-size:36px;line-height:1.1">1 thing needs you</h1></div>
   <div class="avoid" style="font-size:18px;color:var(--tx2);margin:6px 0 0 2px;width:max-content">The rest can wait till morning.</div>
  </div>
  <div class="glass catch" style="position:absolute;left:14px;right:14px;top:${SAFE_TOP + 124}px">
@@ -867,8 +872,8 @@ ${stars(41, 104, 70, 0.1, 58)}
 <div class="row" style="position:absolute;left:16px;top:${SAFE_TOP}px;height:44px;gap:10px">${icon("team", 32)}<h1 class="serif" style="font-size:30px">Team</h1></div>
 <div style="position:absolute;left:12px;right:12px;top:${SAFE_TOP + 48}px;z-index:2" class="col">
  <div class="lead you" style="align-self:flex-start">${me(38, "#f7b955", 3)}<div class="col"><b>You</b><span>CEO</span></div></div>
- <div class="lead coo" style="align-self:flex-start;margin-top:8px">${initials(COO.name, 38, COO.hue, "rgb(255 255 255 / .45)")}<div class="col"><b>${COO.name}</b><span class="row" style="gap:6px">${icon(COO.icon, 16)}COO</span></div></div>
- <div class="col tree" style="gap:4px;margin-top:8px">${HEADS.map(head).join("")}</div>
+ <div class="lead coo" style="align-self:flex-start;margin-top:16px">${initials(COO.name, 38, COO.hue, "rgb(255 255 255 / .45)")}<div class="col"><b>${COO.name}</b><span class="row" style="gap:6px">${icon(COO.icon, 16)}COO</span></div></div>
+ <div class="col tree" style="gap:3px;margin-top:8px">${HEADS.map(head).join("")}</div>
 </div>
 <script>document.fonts.ready.then(()=>requestAnimationFrame(()=>{
  const c=e=>{const r=e.getBoundingClientRect();return{x:r.left+r.width/2,top:r.top,bottom:r.bottom,y:r.top+r.height/2}};
@@ -880,7 +885,7 @@ ${stars(41, 104, 70, 0.1, 58)}
  d+='<path '+st+' d="M'+X+' '+(coo.bottom+3)+' V'+last+'"/>';
  for(const h of heads){const y=Math.round(h.ini.y);d+='<path '+st+' d="M'+X+' '+y+' H'+(h.row.left)+'"/>';}
  document.getElementById("lines").innerHTML=d;document.body.dataset.lines="1";}))</script>
-<div style="position:absolute;left:0;right:0;bottom:0;height:${DOCK_TOP_FROM_BOTTOM + 86}px;background:linear-gradient(180deg,rgb(30 48 85 / 0),rgb(30 48 85 / .96) 14px);z-index:5"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:${DOCK_TOP_FROM_BOTTOM + 8 + 60 + 12}px;background:linear-gradient(180deg,rgb(30 48 85 / 0),rgb(30 48 85 / .96) 12px);z-index:5"></div>
 <div class="talkrow" style="bottom:${DOCK_TOP_FROM_BOTTOM + 8}px">
   <span class="holdtalk yellow">${icon("voice", 32)}Talk to Priya</span>
   <span class="typebtn glass" style="padding:0 20px 0 14px;color:var(--tx)">${icon("chat", 24)}Message</span>
@@ -914,7 +919,7 @@ ${dock("Team")}`,
     html: page(
       "HQ Home",
       `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#14234a 0%,#1d3466 55%,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 100%)">
- ${stars(11, HZ - 14, 520, 0.05)}
+ ${stars(11, HZ - 14, 420, 0.025)}
  <div class="avoid" style="position:absolute;left:${CX - 120}px;top:${HZ - 110}px;width:240px;height:110px"></div>
  <div style="position:absolute;left:0;right:0;top:${HZ}px;height:2px;background:rgb(255 255 255 / .55);box-shadow:0 0 14px rgb(255 255 255 / .35)"></div>
  ${sunOnHorizon(CX - 13 * 7, HZ, 7)}

@@ -177,55 +177,56 @@ const sparkle = (x: number, y: number, size = 18, op = 1) =>
   `<svg class="px" style="position:absolute;left:${x}px;top:${y}px;opacity:${op}" width="${size}" height="${size}" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><g fill="#f7b955"><rect x="4" y="0" width="1" height="9"/><rect x="0" y="4" width="9" height="1"/><rect x="3" y="2" width="3" height="5"/><rect x="2" y="3" width="5" height="3"/></g><rect x="4" y="3" width="1" height="1" fill="#fff1d2"/></svg>`;
 
 // ---------------------------------------------------------------- people (sample data)
-type Member = { name: string; job: string };
-type Head = { key: string; title: string; name: string; icon: string; fill: string; job: string; team: Member[]; working?: boolean; deg?: number; pron?: string };
+type Member = { name: string; job: string; working?: boolean };
+type Head = { key: string; title: string; name: string; icon: string; fill: string; job: string; team: Member[]; working?: boolean; pron?: string };
 const COO: Head = { key: "coo", title: "COO", name: "Maya Lin", icon: "flag", fill: "#fff1d2", job: "Runs the team day to day and tells you what needs you.", team: [], working: true };
-// clockwise from the top right; deg is where the head sits round the two of you (0 = straight up)
+// four above you, left to right, then four below, right to left. Eight clearly different hues (no green),
+// each well over 3:1 on the night sky.
 const HEADS: Head[] = [
+  { key: "cfo", title: "CFO", name: "Victor Hale", pron: "His", icon: "money", fill: "#f59c8b", job: "Watches the money and the spend limits.", team: [{ name: "Ruth Kim", job: "Checks prices and spending" }] },
   {
-    key: "cto", deg: 22.5, title: "CTO", name: "Priya Shah", pron: "Her", icon: "code", fill: "#ffc98a", job: "Builds the app and keeps it working.", working: true,
+    key: "design", title: "Chief Design Officer", name: "Owen Park", pron: "His", icon: "palette", fill: "#ffdb6a", job: "Decides what the app does and how it looks.",
     team: [
-      { name: "Sam Ortiz", job: "Checks every code change" },
-      { name: "Leo Chen", job: "Keeps the app up and fast" },
+      { name: "Nina Brooks", job: "Draws the screens" },
+      { name: "Ethan Ross", job: "Watches how students use the app" },
+    ],
+  },
+  {
+    key: "cto", title: "CTO", name: "Priya Shah", pron: "Her", icon: "code", fill: "#b6b2f7", job: "Builds the app and keeps it working.", working: true,
+    team: [
+      { name: "Sam Ortiz", job: "Checks every code change", working: true },
+      { name: "Leo Chen", job: "Keeps the app up and fast", working: true },
       { name: "Ava Kim", job: "Keeps the data correct" },
       { name: "Ben Carter", job: "Puts updates live" },
     ],
   },
   {
-    key: "ai", deg: 67.5, title: "Chief AI Officer", name: "Kenji Mori", pron: "His", icon: "chip", fill: "#a9c8f2", job: "Trains our own AI and checks its answers.", working: true,
-    team: [
-      { name: "Sofia Alvarez", job: "Writes real-life tests for the skyling" },
-      { name: "Ezra Lane", job: "Checks the skyling's answers" },
-      { name: "Mina Patel", job: "Scores the answers" },
-    ],
-  },
-  {
-    key: "qa", deg: 112.5, title: "Quality & Security", name: "Grace Moreno", pron: "Her", icon: "shield", fill: "#f7c1b0", job: "Tests everything and keeps data safe.",
+    key: "qa", title: "Quality & Security", name: "Grace Moreno", pron: "Her", icon: "shield", fill: "#ffc58e", job: "Tests everything and keeps data safe.",
     team: [
       { name: "Tara Nguyen", job: "Tests every screen" },
       { name: "Daniel Ross", job: "Keeps accounts and data safe" },
       { name: "Hannah Wolfe", job: "Tracks the legal rules" },
     ],
   },
-  { key: "fb", deg: 157.5, title: "Customer Feedback", name: "Rosa Delgado", pron: "Her", icon: "feedback", fill: "#c9d6ec", job: "Turns what users say into fixes.", team: [{ name: "Noah Price", job: "Answers people's reports" }] },
-  { key: "res", deg: 202.5, title: "Head of Research", name: "Aaron Blake", pron: "His", icon: "find", fill: "#ffe9b8", job: "Finds out what students need next.", team: [] },
   {
-    key: "cmo", deg: 247.5, title: "CMO", name: "Chloe Dubois", pron: "Her", icon: "megaphone", fill: "#cfc6f5", job: "Makes the videos and gets people to find us.", working: true,
+    key: "ai", title: "Chief AI Officer", name: "Kenji Mori", pron: "His", icon: "chip", fill: "#94c8f2", job: "Trains our own AI and checks its answers.", working: true,
     team: [
-      { name: "Marcus Hill", job: "Makes the videos" },
+      { name: "Sofia Alvarez", job: "Writes real-life tests for the skyling" },
+      { name: "Ezra Lane", job: "Checks the skyling's answers", working: true },
+      { name: "Mina Patel", job: "Scores the answers" },
+    ],
+  },
+  { key: "fb", title: "Customer Feedback", name: "Rosa Delgado", pron: "Her", icon: "feedback", fill: "#f6aacb", job: "Turns what users say into fixes.", team: [{ name: "Noah Price", job: "Answers people's reports" }] },
+  {
+    key: "cmo", title: "CMO", name: "Chloe Dubois", pron: "Her", icon: "megaphone", fill: "#d6b4f2", job: "Makes the videos and gets people to find us.", working: true,
+    team: [
+      { name: "Marcus Hill", job: "Makes the videos", working: true },
       { name: "Zoe Adams", job: "Talks with our followers" },
       { name: "Jade Morgan", job: "Works with schools" },
       { name: "Liam Foster", job: "Sees what brings people in" },
     ],
   },
-  { key: "cfo", deg: 292.5, title: "CFO", name: "Victor Hale", pron: "His", icon: "money", fill: "#f7a08f", job: "Watches the money and the spend limits.", team: [{ name: "Ruth Kim", job: "Checks prices and spending" }] },
-  {
-    key: "design", deg: 337.5, title: "Chief Design Officer", name: "Owen Park", pron: "His", icon: "palette", fill: "#ffd66b", job: "Decides what the app does and how it looks.",
-    team: [
-      { name: "Nina Brooks", job: "Draws the screens" },
-      { name: "Ethan Ross", job: "Watches how students use the app" },
-    ],
-  },
+  { key: "res", title: "Head of Research", name: "Aaron Blake", pron: "His", icon: "find", fill: "#7fd3da", job: "Finds out what students need next.", team: [] },
 ];
 const initialsOf = (name: string) =>
   name
@@ -234,83 +235,140 @@ const initialsOf = (name: string) =>
     .join("");
 
 // ---------------------------------------------------------------- the map's geometry
-// You in the middle, the COO beside you; the eight heads ring round the two of you like a constellation.
-const CORE = { x: 196, y: 414 };
-const YOU = { x: 150, y: CORE.y, d: 104 };
-const COOP = { x: 266, y: CORE.y, d: 68 };
-const US = { rx: 128, ry: 80 }; // the soft ring round the two of you: "us", where the heads' lines land
-const RING = { rx: 140, ry: 248 }; // where the heads sit
+// You in the middle, the COO right beside you, inside one soft sun-lit ring ("us") that hugs the two of you.
+// The eight heads sit the same step out from that ring, four in an arc above and four below, evenly spaced, so every
+// spoke is the same length. (A phone is too narrow for heads at your sides: their spokes would be stubs.)
+const TOP_FREE = 92 + 16, BOTTOM_FREE = 738 - 16; // under the Sample data pill, above the dock
+const CX = 195;
+const YOU_D = 98, COO_D = 64, GAP = 22; // the pair, side by side
+const HALF = (YOU_D + GAP + COO_D) / 2;
+const US = { rx: HALF + 18, ry: YOU_D / 2 + 20 }; // the ring round the two of you
+const STEP = 104; // ring to head centre, the same for every head
+const SIDE = 142; // the outer heads' centres stay this close to the middle (stars fan up or down there)
 const NODE = 56;
-const STAR_AT = 44; // a team star's distance from its head's centre
-const at = (x: number, y: number, deg: number, dist: number) => ({ x: x + Math.sin((deg * Math.PI) / 180) * dist, y: y - Math.cos((deg * Math.PI) / 180) * dist });
-const spot = (h: Head) => ({ x: CORE.x + Math.sin(((h.deg ?? 0) * Math.PI) / 180) * RING.rx, y: CORE.y - Math.cos(((h.deg ?? 0) * Math.PI) / 180) * RING.ry });
-// a head's team fans out on its outer side, 36 degrees apart
-const fan = (h: Head) => h.team.map((_, i) => (h.deg ?? 0) + (i - (h.team.length - 1) / 2) * 36);
+const STAR_AT = 42, FAN = 34; // a team star's distance from its head's centre; degrees between stars
+const EDGE = 18; // every star stays this far inside the screen
+type P = { x: number; y: number };
 const f1 = (n: number) => n.toFixed(1);
+const rad = (d: number) => (d * Math.PI) / 180;
+const at = (p: P, deg: number, dist: number): P => ({ x: p.x + Math.sin(rad(deg)) * dist, y: p.y - Math.cos(rad(deg)) * dist });
 
-// only: draw just that head's line and team, to lift them above the dimmed map when it's tapped
+function headCurve(t: number) {
+  const hx = US.rx * Math.sin(t), hy = -US.ry * Math.cos(t);
+  let nx = Math.sin(t) / US.rx, ny = -Math.cos(t) / US.ry;
+  const l = Math.hypot(nx, ny);
+  nx /= l;
+  ny /= l;
+  return { ring: { x: hx, y: hy }, head: { x: hx + nx * STEP, y: hy + ny * STEP }, n: { x: nx, y: ny } };
+}
+// the top arc, from the left limit to the right limit, split into four even lengths; the bottom arc mirrors it
+const SAMPLES = 4000;
+const arc = Array.from({ length: SAMPLES + 1 }, (_, i) => headCurve(-Math.PI / 2 + (i / SAMPLES) * Math.PI)).filter((c) => Math.abs(c.head.x) <= SIDE);
+const cum: number[] = [0];
+for (let i = 1; i < arc.length; i++) cum.push(cum[i - 1] + Math.hypot(arc[i].head.x - arc[i - 1].head.x, arc[i].head.y - arc[i - 1].head.y));
+const topArc = [0, 1, 2, 3].map((i) => arc[cum.findIndex((c) => c >= (i / 3) * cum[cum.length - 1] - 1e-6)]);
+const flip = (c: ReturnType<typeof headCurve>) => ({ ring: { x: -c.ring.x, y: -c.ring.y }, head: { x: -c.head.x, y: -c.head.y }, n: { x: -c.n.x, y: -c.n.y } });
+const placed = [...topArc, ...topArc.map(flip)]; // the bottom four run right to left
+
+// the whole constellation, centred between the Sample data pill and the dock
+let CY = 0;
+const geo = new Map<string, { p: P; ring: P; n: P; stars: P[] }>();
+function layout(cy: number) {
+  geo.clear();
+  HEADS.forEach((h, i) => {
+    const c = placed[i];
+    const p = { x: CX + c.head.x, y: cy + c.head.y };
+    const ring = { x: CX + c.ring.x, y: cy + c.ring.y };
+    const out = (Math.atan2(c.n.x, -c.n.y) * 180) / Math.PI;
+    // fan the team outward; turn the fan toward up or down (away from the middle) until every star is on screen
+    const away = p.y < cy ? -1 : 1;
+    let stars: P[] = [];
+    for (let k = 0; k <= 30; k++) {
+      const target = away < 0 ? 0 : out > 0 ? 180 : -180;
+      const centre = out + k * 3 * Math.sign(target - out);
+      stars = h.team.map((_, m) => at(p, centre + (m - (h.team.length - 1) / 2) * FAN, STAR_AT));
+      if (stars.every((q) => q.x > EDGE + 4 && q.x < W - EDGE - 4)) break;
+    }
+    geo.set(h.key, { p, ring, n: c.n, stars });
+  });
+}
+layout(0);
+{
+  let top = Infinity, bottom = -Infinity;
+  for (const g of geo.values()) {
+    top = Math.min(top, g.p.y - NODE / 2, ...g.stars.map((q) => q.y - 4));
+    bottom = Math.max(bottom, g.p.y + NODE / 2, ...g.stars.map((q) => q.y + 4));
+  }
+  CY = Math.round((TOP_FREE + BOTTOM_FREE) / 2 - (top + bottom) / 2);
+  layout(CY);
+}
+const YOU = { x: CX - HALF + YOU_D / 2, y: CY, d: YOU_D };
+const COOP = { x: CX + HALF - COO_D / 2, y: CY, d: COO_D };
+const spot = (h: Head) => geo.get(h.key)!.p;
+
+// only: draw just that head's spoke and team, to lift them above the dimmed map when it's tapped
 function lines(picked: string | null, only = false) {
   let s = "";
   for (const h of HEADS) {
     if (only && h.key !== picked) continue;
-    const p = spot(h);
-    const dx = p.x - CORE.x,
-      dy = p.y - CORE.y,
-      len = Math.hypot(dx, dy);
-    const t = 1 / Math.sqrt((dx / US.rx) ** 2 + (dy / US.ry) ** 2);
-    const a = { x: CORE.x + dx * t, y: CORE.y + dy * t };
-    const b = { x: p.x - (dx / len) * (NODE / 2 + 6), y: p.y - (dy / len) * (NODE / 2 + 6) };
+    const g = geo.get(h.key)!;
     const on = picked === h.key;
-    s += `<line x1="${f1(a.x)}" y1="${f1(a.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}" stroke="${on ? "#ffe49a" : "rgb(214 228 255 / .38)"}" stroke-width="${on ? 2 : 1.3}" stroke-linecap="round"/>`;
-    s += `<circle cx="${f1(a.x)}" cy="${f1(a.y)}" r="2.2" fill="${on ? "#ffe49a" : "rgb(226 236 255 / .62)"}"/>`;
-    // the head's team: tiny stars on hair-thin lines, no words
-    for (const deg of fan(h)) {
-      const q = at(p.x, p.y, deg, STAR_AT);
-      const e = at(p.x, p.y, deg, NODE / 2 + 4);
-      const e2 = at(p.x, p.y, deg, STAR_AT - 6);
+    // the spoke: from the ring straight out to the head
+    const b = { x: g.p.x - g.n.x * (NODE / 2 + 5), y: g.p.y - g.n.y * (NODE / 2 + 5) };
+    s += `<g data-k="${h.key}">`;
+    if (on) s += `<line x1="${f1(g.ring.x)}" y1="${f1(g.ring.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}" stroke="#ffd25e" stroke-width="8" opacity=".22" stroke-linecap="round"/>`;
+    s += `<line x1="${f1(g.ring.x)}" y1="${f1(g.ring.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}" stroke="${on ? "#ffe49a" : "rgb(255 226 160 / .5)"}" stroke-width="${on ? 2.4 : 1.4}" stroke-linecap="round"/>`;
+    // the head's team: tiny stars on hair-thin lines, no words; a soft glow only for who's working now
+    h.team.forEach((m, i) => {
+      const q = g.stars[i];
+      const dx = q.x - g.p.x, dy = q.y - g.p.y, l = Math.hypot(dx, dy);
+      const e = { x: g.p.x + (dx / l) * (NODE / 2 + 4), y: g.p.y + (dy / l) * (NODE / 2 + 4) };
+      const e2 = { x: q.x - (dx / l) * 6, y: q.y - (dy / l) * 6 };
       s += `<line x1="${f1(e.x)}" y1="${f1(e.y)}" x2="${f1(e2.x)}" y2="${f1(e2.y)}" stroke="rgb(214 228 255 / ${on ? 0.7 : 0.34})" stroke-width=".9"/>`;
-      s += `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="10" fill="url(#glow-${h.key})"/>`;
-      s += `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="3.6" fill="${h.fill}"/><circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="1.5" fill="#fff"/>`;
-    }
+      if (m.working) s += `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="11" fill="url(#glow-${h.key})"/>`;
+      s += `<circle class="tstar" cx="${f1(q.x)}" cy="${f1(q.y)}" r="${m.working ? 3.8 : 3.2}" fill="${h.fill}" opacity="${m.working ? 1 : 0.85}"/>`;
+      if (m.working) s += `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="1.5" fill="#fff"/>`;
+    });
+    s += `</g>`;
   }
   const defs = HEADS.map(
-    (h) => `<radialGradient id="glow-${h.key}"><stop offset="0" stop-color="${h.fill}" stop-opacity=".5"/><stop offset="1" stop-color="${h.fill}" stop-opacity="0"/></radialGradient>`,
+    (h) => `<radialGradient id="glow-${h.key}"><stop offset="0" stop-color="${h.fill}" stop-opacity=".6"/><stop offset="1" stop-color="${h.fill}" stop-opacity="0"/></radialGradient>`,
   ).join("");
-  const ring = `<ellipse cx="${CORE.x}" cy="${CORE.y}" rx="${US.rx}" ry="${US.ry}" fill="url(#core)" stroke="rgb(255 214 120 / .36)" stroke-width="1.5" stroke-dasharray="0.1 7" stroke-linecap="round"/>`;
-  const x1 = YOU.x + YOU.d / 2 + 3,
-    x2 = COOP.x - COOP.d / 2 - 3;
+  // "us": one soft solid ring round the two of you, where every head's line lands
+  const ring = `<ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="url(#core)"/>
+   <ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="none" stroke="rgb(255 214 120 / .14)" stroke-width="7"/>
+   <ellipse cx="${CX}" cy="${CY}" rx="${US.rx}" ry="${US.ry}" fill="none" stroke="rgb(255 222 150 / .55)" stroke-width="1.5"/>`;
+  const x1 = YOU.x + YOU.d / 2 + 4,
+    x2 = COOP.x - COOP.d / 2 - 4;
   const bond = `<line x1="${x1}" y1="${YOU.y}" x2="${x2}" y2="${COOP.y}" stroke="#ffd25e" stroke-width="10" opacity=".22" stroke-linecap="round"/>
    <line x1="${x1}" y1="${YOU.y}" x2="${x2}" y2="${COOP.y}" stroke="#ffe49a" stroke-width="3" stroke-linecap="round"/>`;
   return `<svg class="lines" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}
-   <radialGradient id="core"><stop offset="0" stop-color="#ffd25e" stop-opacity=".14"/><stop offset=".75" stop-color="#ffd25e" stop-opacity=".05"/><stop offset="1" stop-color="#ffd25e" stop-opacity="0"/></radialGradient></defs>
+   <radialGradient id="core"><stop offset="0" stop-color="#ffd25e" stop-opacity=".16"/><stop offset=".7" stop-color="#ffd25e" stop-opacity=".07"/><stop offset="1" stop-color="#ffd25e" stop-opacity=".03"/></radialGradient></defs>
    ${only ? s : ring + s + bond}</svg>`;
 }
 
 // a head on the map: a round node in its colour with only its pixel department icon (no words: owner, 2026-11-29)
 const node = (h: Head, picked = false) => {
   const p = spot(h);
-  return `<button class="node${h.working ? " live" : ""}${picked ? " picked" : ""}" style="left:${f1(p.x)}px;top:${f1(p.y)}px;--f:${h.fill}" aria-label="${h.title}, ${h.name}">
+  return `<button class="node${h.working ? " live" : ""}${picked ? " picked" : ""}" data-k="${h.key}" style="left:${f1(p.x)}px;top:${f1(p.y)}px;--f:${h.fill}" aria-label="${h.title}, ${h.name}">
   <span class="disc" style="width:${NODE}px;height:${NODE}px">${icon(h.icon, 32)}</span></button>`;
 };
 
 function keepOut(): [number, number, number, number][] {
   const k: [number, number, number, number][] = [[0, 0, 200, 104]];
-  for (const h of HEADS) {
-    const p = spot(h);
-    k.push([p.x - 40, p.y - 40, p.x + 40, p.y + 40]);
-    for (const deg of fan(h)) {
-      const q = at(p.x, p.y, deg, STAR_AT);
-      k.push([q.x - 12, q.y - 12, q.x + 12, q.y + 12]);
-    }
+  for (const g of geo.values()) {
+    k.push([g.p.x - 40, g.p.y - 40, g.p.x + 40, g.p.y + 40]);
+    for (const q of g.stars) k.push([q.x - 12, q.y - 12, q.x + 12, q.y + 12]);
   }
-  k.push([CORE.x - US.rx - 6, CORE.y - US.ry - 6, CORE.x + US.rx + 6, CORE.y + US.ry + 6]);
+  k.push([CX - US.rx - 8, CY - US.ry - 8, CX + US.rx + 8, CY + US.ry + 8]);
   return k;
 }
 
 const map = (picked: string | null) => `
 <div class="sky"></div>
+<div class="field">
 <svg class="stars" width="${W}" height="${H}" aria-hidden="true">${skyStars(keepOut())}</svg>
-${sparkle(326, 116, 18, 0.9)}${sparkle(30, 196, 14, 0.7)}${sparkle(344, 676, 14, 0.6)}
+${sparkle(330, 118, 18, 0.9)}${sparkle(26, 214, 14, 0.7)}${sparkle(348, 664, 14, 0.6)}
 ${lines(picked)}
 <div class="core-glow" style="left:${YOU.x}px;top:${YOU.y}px"></div>
 <button class="you" style="left:${YOU.x}px;top:${YOU.y}px" aria-label="You">
@@ -320,6 +378,7 @@ ${lines(picked)}
   <span class="disc" style="width:${COOP.d}px;height:${COOP.d}px">${icon("flag", 32)}</span>
 </button>
 ${HEADS.map((h) => node(h, picked === h.key)).join("")}
+</div>
 <span class="sample" style="position:absolute;left:20px;top:calc(var(--safe-top) + 12px);z-index:3">Sample data</span>`;
 
 // ---------------------------------------------------------------- the dock (the app's)
@@ -338,16 +397,16 @@ function sheet(h: Head) {
   return `<div class="scrim"></div>
 <section class="sheet" aria-label="${h.title}, ${h.name}">
   <i class="grab"></i>
-  <div class="row" style="gap:14px;align-items:center">
-    <span style="position:relative;flex:none">
-      <span class="ini" style="width:62px;height:62px;background:${h.fill}">${initialsOf(h.name)}</span>
+  <div class="row" style="gap:16px;align-items:center">
+    <span class="avatar">
+      <span class="ini" style="background:${h.fill}">${initialsOf(h.name)}</span>
       <span class="badge">${icon(h.icon, 16)}</span>
     </span>
     <div class="col" style="flex:1;min-width:0;gap:3px">
       <h2 class="serif">${h.name}</h2>
       <span class="row" style="gap:10px;font-size:16px;color:var(--tx2);font-weight:600">${h.title}${h.working ? `<span class="row" style="gap:7px;font-weight:500;font-size:15px;color:var(--mu)"><i class="livedot"></i>Working now</span>` : ""}</span>
     </div>
-    <span class="round x" aria-label="Close">${icon("close", 16)}</span>
+    <span class="round x" aria-label="Close">${icon("close", 32)}</span>
   </div>
   <p class="job">${h.job}</p>
   <div class="row" style="gap:10px;margin-top:16px">
@@ -359,12 +418,13 @@ function sheet(h: Head) {
     ${h.team
       .map(
         (m) => `<div class="mem">
-      <span class="star" style="--h:${h.fill}"></span>
+      <span class="star${m.working ? " on" : ""}" style="--h:${h.fill}"></span>
       <div class="col" style="min-width:0;gap:2px"><b>${m.name}</b><span>${m.job}</span></div>
     </div>`,
       )
       .join("")}
   </div>
+  <i class="homebar"></i>
 </section>`;
 }
 
@@ -388,7 +448,7 @@ button{all:unset}
 
 /* the night sky, a little lighter round the middle where you are */
 .sky{position:absolute;inset:0;background:
-  radial-gradient(ellipse 250px 330px at ${CORE.x}px ${CORE.y}px,rgb(46 78 134 / .9) 0%,rgb(46 78 134 / 0) 100%),
+  radial-gradient(ellipse 250px 330px at ${CX}px ${CY}px,rgb(46 78 134 / .9) 0%,rgb(46 78 134 / 0) 100%),
   linear-gradient(180deg,#152643 0%,#1a3060 42%,#1c3361 68%,#16294b 100%)}
 .stars,.lines{position:absolute;left:0;top:0}
 
@@ -415,26 +475,30 @@ button{all:unset}
 .dot{position:absolute;top:2px;left:calc(50% + 8px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#f08a78;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #0f1a2e}
 
 /* the tapped state: the map dims a little, the head stays bright, a sheet comes up from below */
-.scrim{position:absolute;inset:0;background:rgb(9 17 34 / .44);z-index:7}
+.scrim{position:absolute;inset:0;background:rgb(16 30 60 / .26);z-index:7}
+.under{opacity:0}
 .picked-copy{position:absolute;inset:0;z-index:8;pointer-events:none}
-.sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:10px 18px calc(var(--safe-bottom) + 6px);border-radius:30px 30px 0 0;
-  background:linear-gradient(180deg,#25416f 0%,#1d3359 100%);box-shadow:inset 0 1px 0 rgb(255 255 255 / .16),0 -20px 50px -10px #000a}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:10px 18px calc(var(--safe-bottom) + 8px);border-radius:30px 30px 0 0;
+  background:linear-gradient(180deg,#25416f 0%,#1d3359 100%);box-shadow:inset 0 1px 0 rgb(255 255 255 / .16),0 -14px 34px -12px #0007}
 .grab{display:block;width:40px;height:5px;border-radius:3px;background:rgb(255 255 255 / .3);margin:0 auto 14px}
 .sheet h2{font-size:26px;line-height:1.15}
-.ini{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#152643;font-weight:700;font-size:21px;letter-spacing:.03em;
+.avatar{position:relative;flex:none;margin-left:3px}
+.ini{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#152643;font-weight:700;font-size:21px;letter-spacing:.03em;
   box-shadow:0 0 0 3px rgb(255 228 154 / .9),0 0 22px rgb(255 210 94 / .45)}
-.badge{position:absolute;right:-6px;bottom:-4px;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#24385d;box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #25416f}
-.sheet .x{background:rgb(255 255 255 / .08);color:var(--tx2);align-self:flex-start;margin-top:-2px}
+.badge{position:absolute;right:-13px;bottom:-9px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#24385d;box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px #25416f}
+.sheet .x{width:48px;height:48px;background:rgb(255 255 255 / .08);box-shadow:inset 0 1px 0 var(--edge);color:var(--tx2);align-self:flex-start;margin-top:-4px}
 .livedot{display:block;width:10px;height:10px;border-radius:50%;background:#ffd25e;box-shadow:0 0 0 3px rgb(255 210 94 / .22),0 0 10px 2px rgb(255 210 94 / .55)}
 .job{font-size:18px;line-height:1.4;color:var(--tx);margin-top:14px}
 .act{flex:1;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font:700 18px Geist}
 .act.msg{color:var(--tx);background:rgb(255 255 255 / .09);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px rgb(255 255 255 / .14)}
 .teamhead{margin:22px 4px 8px;font-size:15px;font-weight:600;color:var(--mu)}
-.members{gap:6px}
-.mem{display:flex;align-items:center;gap:14px;min-height:56px;padding:7px 14px 7px 18px;border-radius:18px;background:rgb(255 255 255 / .05)}
+.members{gap:14px;padding:0 4px}
+.mem{display:flex;align-items:center;gap:16px;min-height:44px}
 .mem b{font-size:17px;font-weight:650;line-height:1.25}
-.mem span{font-size:15.5px;color:var(--tx2);line-height:1.3}
-.mem .star{flex:none;width:10px;height:10px;border-radius:50%;background:var(--h);box-shadow:0 0 0 3px rgb(255 255 255 / .08),0 0 12px 3px color-mix(in srgb,var(--h) 55%,transparent)}
+.mem div span{font-size:15.5px;color:var(--tx2);line-height:1.3}
+.mem .star{flex:none;width:8px;height:8px;margin:0 5px;border-radius:50%;background:var(--h);opacity:.85}
+.mem .star.on{width:10px;height:10px;margin:0 4px;opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--h) 28%,transparent),0 0 14px 4px color-mix(in srgb,var(--h) 55%,transparent)}
+.homebar{display:block;position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:rgb(238 243 251 / .85)}
 `;
 const statusBar = `<div class="status" aria-hidden="true"><span>9:41</span><span class="row" style="gap:6px">
  <svg width="18" height="12" viewBox="0 0 18 12"><g fill="#eef3fb"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></g></svg>
@@ -442,14 +506,23 @@ const statusBar = `<div class="status" aria-hidden="true"><span>9:41</span><span
 const page = (title: string, body: string) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title}</title><style>${CSS}</style></head><body>${body}${statusBar}</body></html>`;
 
+// a head the sheet would cut in half fades out with its team, so nothing pokes out above the sheet's edge
+const FADE = `<script>{const top=document.querySelector(".sheet").getBoundingClientRect().top;
+for(const n of document.querySelectorAll(".field .node[data-k]")){const r=n.getBoundingClientRect();
+if(r.bottom>top-14){n.classList.add("under");document.querySelector('.field g[data-k="'+n.dataset.k+'"]')?.classList.add("under")}}}</script>`;
 // ---------------------------------------------------------------- the two states
 const cto = HEADS.find((h) => h.key === "cto")!;
 const files: Record<string, string> = {
   "team-map": page("HQ Team", `${map(null)}${dock("Team")}`),
-  "team-tapped": page("HQ Team, CTO", `${map("cto")}${dock("Team")}${sheet(cto)}<div class="picked-copy">${lines("cto", true)}${node(cto, true)}</div>`),
+  "team-tapped": page("HQ Team, CTO", `${map("cto")}${dock("Team")}${sheet(cto)}<div class="picked-copy">${lines("cto", true)}${node(cto, true)}</div>${FADE}`),
 };
 
 // ---------------------------------------------------------------- render + checks
+console.log("CY", CY, "you", YOU, "coo", COOP);
+for (const h of HEADS) {
+  const g = geo.get(h.key)!;
+  console.log(h.key.padEnd(7), "head", f1(g.p.x), f1(g.p.y), "spoke", f1(Math.hypot(g.p.x - g.ring.x, g.p.y - g.ring.y) - NODE / 2 - 5), "stars", g.stars.map((q) => `${q.x.toFixed(0)},${q.y.toFixed(0)}`).join(" "));
+}
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 for (const [name, html] of Object.entries(files)) {
   const file = resolve(OUT, name + ".html");
@@ -461,7 +534,7 @@ for (const [name, html] of Object.entries(files)) {
   await p.waitForLoadState("networkidle");
   const report = await p.evaluate(() => {
     const out: string[] = [];
-    const boxes = [...document.querySelectorAll("body > .node .disc,.you img,.sample")].map((e) => ({ t: e.closest("[aria-label]")?.getAttribute("aria-label") ?? e.className, r: e.getBoundingClientRect() }));
+    const boxes = [...document.querySelectorAll(".field .node:not(.under) .disc,.you img,.sample")].map((e) => ({ t: e.closest("[aria-label]")?.getAttribute("aria-label") ?? e.className, r: e.getBoundingClientRect() }));
     for (let i = 0; i < boxes.length; i++) {
       const a = boxes[i].r;
       if (a.left < 8 || a.right > innerWidth - 8) out.push(`near edge: ${boxes[i].t}`);
@@ -472,15 +545,16 @@ for (const [name, html] of Object.entries(files)) {
     }
     const dock = document.querySelector(".dock")!.getBoundingClientRect();
     for (const b of boxes) if (b.r.bottom > dock.top - 12) out.push(`over dock: ${b.t}`);
-    for (const c of document.querySelectorAll(".lines circle[r='3.6']")) {
+    for (const c of document.querySelectorAll(".tstar")) {
       const r = c.getBoundingClientRect();
-      if (r.left < 10 || r.right > innerWidth - 10 || r.bottom > dock.top - 8) out.push(`star near edge ${Math.round(r.left)},${Math.round(r.top)}`);
+      if (r.left < 16 || r.right > innerWidth - 16 || r.bottom > dock.top - 12 || r.top < 104) out.push(`star near edge ${Math.round(r.left)},${Math.round(r.top)}`);
     }
+    for (const n of document.querySelectorAll(".field .node.under")) out.push(`faded ${n.getAttribute("aria-label")}`);
     const sheet = document.querySelector(".sheet")?.getBoundingClientRect();
     if (sheet) out.push(`sheet top ${Math.round(sheet.top)}`);
-    for (const e of document.querySelectorAll(".act,.round,.dock a,body > .node")) {
+    for (const e of document.querySelectorAll(".act,.round,.dock a,.field .node")) {
       const r = e.getBoundingClientRect();
-      if (r.height < 44) out.push(`small target ${Math.round(r.height)}`);
+      if (r.height < 44) out.push(`small target ${e.className} ${r.height}`);
     }
     return out;
   });
