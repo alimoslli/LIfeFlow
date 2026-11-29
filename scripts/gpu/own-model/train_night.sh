@@ -101,7 +101,9 @@ run_train() {
 }
 # never train into the hard stop
 ROOM=$(( $(left) - RESERVE - 4 )); [ "$TRAIN_MIN" -gt "$ROOM" ] && TRAIN_MIN=$ROOM
-[ "$TRAIN_MIN" -ge 10 ] || fail "only $ROOM minutes left for training"
+# SCORE_ONLY=1 (with EPOCHS reached by what is saved): no training, only merge what is saved and score it
+[ -n "$SCORE_ONLY" ] && TRAIN_MIN=1
+[ "$TRAIN_MIN" -ge 10 ] || [ -n "$SCORE_ONLY" ] || fail "only $ROOM minutes left for training"
 step "load, try, then train up to $TRAIN_MIN minutes"
 run_train "$TRAIN_MIN" || fail "training stopped (see $N/train.log): $(grep -v "^step \|Warning\|warn" $N/train.log | tail -3 | tr '\n' ' ' | cut -c1-300)"
 note "TRAIN: $(grep "^train [0-9]\|^RESUMED" $N/train.log | tr '\n' ' ' | cut -c1-200); $(grep "holdout loss before" $N/train.log); $(grep "^TRAIN DONE" $N/train.log | cut -c1-300)"

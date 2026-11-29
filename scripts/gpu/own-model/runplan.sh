@@ -13,6 +13,7 @@ export PATH=$L/node-v22.23.5-linux-x64/bin:$PATH
 step() { echo "STEP $1 $(date -u +%H:%M:%S)" | tee -a $T/steps.log; }
 have() { grep -q "^RESULT $1 \|^HOLDOUT $1:" $T/board.txt 2>/dev/null; }
 shutdown_all() {
+  touch $L/busy.stop
   pkill -f "[v]llm serve"; pkill -f "[V]LLM::EngineCore"; pkill -f "[r]esponses_shim.py"; pkill -f "[c]ompare-models.ts"; pkill -f "[g]enerate.ts"
   service postgresql stop
   echo "STEP shutdown $(date -u +%H:%M:%S)" >> $T/steps.log
@@ -27,12 +28,23 @@ if ! curl -sf http://127.0.0.1:8000/v1/models | grep -q "\"$NAME\""; then
   # shellcheck disable=SC2086
   nohup $L/venv/bin/vllm serve $L/models/$NAME --served-model-name "$NAME" --port 8000 --gpu-memory-utilization 0.92 --max-num-seqs 32 --enable-auto-tool-choice $VLLM_ARGS > $T/vllm-plan-$NAME.log 2>&1 &
   VPID=$!
+  # Keep the GPU busy while the server loads (2026-11-29: a freshly installed server took over 10 minutes to start, the GPU sat
+  # idle, and the box was taken away mid-test). A small matrix loop, about 1 GB, stopped as soon as the server answers.
+  rm -f $L/busy.stop
+  $L/venv/bin/python -c "
+import torch, os, time
+x = torch.randn(4096, 4096, device='cuda')
+while not os.path.exists('$L/busy.stop'):
+    for _ in range(100): x = (x @ x).clamp_(-1, 1)
+    torch.cuda.synchronize(); time.sleep(0.05)
+" > $T/busy.log 2>&1 &
   until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do
     # the server died while loading: say why, shut down, leave the box idle
     kill -0 $VPID 2>/dev/null || { echo "FAILED serve $NAME: $(grep -E 'Error|error' $T/vllm-plan-$NAME.log | tail -1 | cut -c1-200)" >> $T/board.txt; shutdown_all; exit 1; }
     sleep 5
   done
 fi
+touch $L/busy.stop
 step "ready $NAME"
 while IFS='|' read -r KIND LABEL A B; do
   [ -z "$KIND" ] && continue
