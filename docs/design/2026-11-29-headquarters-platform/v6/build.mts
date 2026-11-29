@@ -91,18 +91,21 @@ const NEW: Record<string, string[]> = {
       for (let y = 10; y <= 13; y++) for (let x = 5; x <= 6; x++) s(x, y, x === 6 ? "N" : "n");
     },
   ]),
+  // the team, as an org chart (no pixel people): one node on top, a line, three nodes under it
   team: drawIcon([
     (s) => {
-      for (const cx of [3, 12]) {
-        for (let y = 2; y <= 5; y++) for (let x = cx - 1; x <= cx + 2; x++) s(x, y, x === cx + 2 ? "P" : "p");
-        for (let y = 7; y <= 11; y++) for (let x = cx - 2; x <= cx + 3; x++) if (!(y === 7 && (x === cx - 2 || x === cx + 3))) s(x, y, "B");
-      }
+      for (let y = 1; y <= 4; y++) for (let x = 6; x <= 9; x++) s(x, y, x === 9 || y === 4 ? "Y" : "y");
+      s(6, 1, "c");
+      for (const [x0, base, shade] of [[1, "b", "B"], [6, "v", "V"], [11, "r", "R"]] as [number, string, string][])
+        for (let y = 10; y <= 13; y++) for (let x = x0; x <= x0 + 3; x++) s(x, y, x === x0 + 3 || y === 13 ? shade : base);
+      s(1, 10, "w");
+      s(6, 10, "w");
+      s(11, 10, "w");
     },
     (s) => {
-      for (let y = 4; y <= 8; y++) for (let x = 6; x <= 9; x++) if (!((y === 4 || y === 8) && (x === 6 || x === 9))) s(x, y, x === 9 ? "P" : "p");
-      s(7, 5, "w");
-      for (let y = 10; y <= 14; y++) for (let x = 4; x <= 11; x++) if (!(y === 10 && (x === 4 || x === 11))) s(x, y, x >= 10 || y === 14 ? "B" : "b");
-      s(5, 11, "w");
+      for (const y of [6, 7]) s(7, y, "k"), s(8, y, "k");
+      for (let x = 2; x <= 13; x++) s(x, 7, "k");
+      for (const x of [2, 3, 7, 8, 12, 13]) s(x, 8, "k");
     },
   ]),
   feedback: drawIcon([
@@ -122,8 +125,12 @@ const NEW: Record<string, string[]> = {
     },
   ]),
 };
+/** Plain carets (mono, like the art's glyphs) for "open this" and "slide up". */
+const CARET_DOWN = ["................", "................", "................", "................", "................", "..xx........xx..", "..xxx......xxx..", "...xxx....xxx...", "....xxx..xxx....", ".....xxxxxx.....", "......xxxx......", ".......xx.......", "................", "................", "................", "................"];
+const MONO_NEW: Record<string, string[]> = { caretDown: CARET_DOWN, caretUp: [...CARET_DOWN].reverse() };
 function icon(name: string, px = 32, cls = "", style = "") {
   if (name in NEW) return rowsSvg([{ rows: NEW[name] }], px, cls, style);
+  if (name in MONO_NEW) return rowsSvg([{ rows: MONO_NEW[name], mono: true }], px, cls, style);
   if (name in MONO) return rowsSvg([{ rows: (MONO as any)[name], mono: true }], px, cls, style);
   const layers: { rows: Rows }[] = [{ rows: (COLOR as any)[name] }];
   if ((SOFT as any)[name]) layers.push({ rows: (SOFT as any)[name] });
@@ -182,17 +189,18 @@ function sunOnHorizon(left: number, hz: number, s: number) {
 function rng(seed: number) {
   return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
-function skyDeco(w: number, h: number, horizon: number, seed = 7, keepOut: [number, number, number, number][] = [], stars = 90) {
+function skyDeco(w: number, h: number, horizon: number, seed = 7, keepOut: [number, number, number, number][] = [], stars = 90, crosses = true) {
   const r = rng(seed);
   let s = "";
-  const free = (x: number, y: number) => !keepOut.some(([a, b, c, d]) => x > a && x < c && y > b && y < d);
+  // a star never sits on words: not in a kept-out box and never cut by the screen's edge
+  const free = (x: number, y: number) => x > 14 && x < w - 14 && !keepOut.some(([a, b, c, d]) => x > a - 8 && x < c + 8 && y > b - 8 && y < d + 8);
   for (let i = 0; i < stars; i++) {
     const x = r() * w, y = r() * (horizon - 20);
     if (!free(x, y)) continue;
     const big = r() > 0.86;
     s += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${big ? 3 : 2}" height="${big ? 3 : 2}" fill="#fff" opacity="${(0.3 + r() * 0.5).toFixed(2)}"/>`;
   }
-  for (let i = 0; i < Math.round(stars / 10); i++) {
+  for (let i = 0; i < (crosses ? Math.round(stars / 10) : 0); i++) {
     const x = Math.round(r() * w), y = Math.round(r() * (horizon - 60));
     if (!free(x, y)) continue;
     s += `<g fill="#fff" opacity=".8"><rect x="${x - 4}" y="${y}" width="10" height="2"/><rect x="${x}" y="${y - 4}" width="2" height="10"/></g>`;
