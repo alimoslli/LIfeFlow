@@ -1,7 +1,7 @@
 /* Headquarters on his phone (owner, 2026-11-29; v6 pictures). The app's look: the sky for this hour behind frosted glass,
-   Fraunces titles, Geist words, pixel icons. Colours follow the theme tokens, so it reads in light and dark. Phone first:
-   a bottom dock and the Type / Talk bar; a laptop gets a frosted rail and the room beside Home. Only transform and
-   opacity move. */
+   Fraunces titles, Geist words, pixel icons. Colours follow the theme tokens, so it reads in light and dark. One screen
+   (ONE-SCREEN.md): what needs him, the office and the meeting room, with the Type / Talk bar docked at the bottom; no
+   dock, no tabs. A laptop puts the room beside the office. Only transform and opacity move. */
 
 .hq-app {
   --hq-ink: #13213d;
@@ -10,7 +10,6 @@
   --hq-talk-a: #ffe08a;
   --hq-talk-b: #f7b955;
   --hq-badge: #c93c37;
-  --hq-dock-h: 4.75rem;
   --hq-bar-h: 4.25rem;
   min-height: 100dvh;
   color: var(--text);
@@ -18,14 +17,11 @@
 }
 .hq-main {
   min-width: 0;
-  padding: calc(env(safe-area-inset-top) + 1.25rem) 1rem calc(var(--hq-dock-h) + var(--hq-bar-h) + env(safe-area-inset-bottom) + 2rem);
+  padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 2.5rem);
 }
 /* a focused or scrolled-to control never ends up under the Type / Talk bar */
 .hq-main :is(button, a, textarea, input) {
-  scroll-margin-bottom: calc(var(--hq-dock-h) + var(--hq-bar-h) + 1.5rem);
-}
-.hq-app:has(.hq-dock[data-room]) .hq-main {
-  padding-bottom: calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 2.75rem);
+  scroll-margin-bottom: calc(var(--hq-bar-h) + 1.5rem);
 }
 
 /* words */
@@ -82,28 +78,6 @@
   box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
-}
-.hq-hello {
-  margin-bottom: 1rem;
-}
-.hq-catchup-top {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-}
-.hq-horizon {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  margin: 1.5rem 0 0.5rem;
-  padding-bottom: 0.75rem;
-}
-.hq-horizon::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0.75rem;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--border-strong, var(--border)), transparent);
 }
 .hq-ask {
   background: var(--hq-ask);
@@ -223,66 +197,11 @@
   color: var(--muted);
 }
 
-/* the dock (phone) and the rail (laptop) */
-.hq-dock {
-  position: fixed;
-  inset: auto 0.75rem calc(env(safe-area-inset-bottom) + 0.5rem);
-  z-index: 30;
-  border-radius: 1.75rem;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  box-shadow: var(--shadow-lift, var(--shadow));
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-}
-.hq-dock[data-room] {
-  display: none;
-}
-.hq-dock ul {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding: 0.375rem;
-}
-.hq-dock-item {
-  display: flex;
-  min-height: 3.75rem;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.125rem;
-  border-radius: 1.25rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-.hq-dock-item[aria-current="page"] {
-  background: var(--accent-soft, rgb(36 104 196 / 0.12));
-  color: var(--text);
-}
-.hq-badge {
-  position: absolute;
-  top: -0.375rem;
-  right: -0.75rem;
-  min-width: 1.25rem;
-  border-radius: 999px;
-  padding: 0 0.3rem;
-  background: var(--hq-badge);
-  color: #fff;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-  text-align: center;
-}
-.hq-rail-mark {
-  display: none;
-}
-
 /* Type and Talk */
 .hq-talkbar {
   position: fixed;
-  inset: auto 0.75rem calc(var(--hq-dock-h) + env(safe-area-inset-bottom) + 1rem);
+  inset: auto 0.75rem calc(env(safe-area-inset-bottom) + 0.75rem);
   z-index: 29;
-}
-.hq-app:has(.hq-dock[data-room]) .hq-talkbar {
-  bottom: calc(env(safe-area-inset-bottom) + 0.75rem);
 }
 .hq-talkbar::before {
   content: "";
@@ -341,33 +260,20 @@
   opacity: 0.45;
 }
 
-/* Home */
-.hq-home-room {
-  display: none;
-}
-.hq-home-main > * + * {
-  margin-top: 0.875rem;
-}
-.hq-home-main > .hq-horizon {
-  margin-top: 1.5rem;
-}
-
 /* the meeting room */
+/* The room's heading scrolls with the room: it never sits over a message, and the first message is never cut off
+   under it (ONE-SCREEN.md polish). */
 .hq-room-head {
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin: calc(-1 * (env(safe-area-inset-top) + 1.25rem)) -1rem 0.5rem;
-  padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem 0.5rem;
-  background: linear-gradient(180deg, var(--bg) calc(100% - 0.75rem), transparent);
+  margin-bottom: 0.5rem;
 }
 .hq-room-title {
   min-width: 0;
   flex: 1 1 auto;
-  font-size: 1.625rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -550,105 +456,6 @@
   height: 1px;
 }
 
-/* More */
-.hq-doors {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-.hq-door {
-  display: flex;
-  min-height: 4rem;
-  align-items: center;
-  gap: 0.875rem;
-}
-
-/* a laptop: the rail, and Home beside the room */
-@media (min-width: 1024px) {
-  .hq-app {
-    display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr);
-  }
-  .hq-main {
-    padding: 2.5rem 3rem 2rem;
-  }
-  .hq-app:has(.hq-dock[data-room]) .hq-main {
-    padding-bottom: 2rem;
-  }
-  .hq-dock,
-  .hq-dock[data-room] {
-    position: sticky;
-    top: 0;
-    inset: auto;
-    display: flex;
-    height: 100dvh;
-    flex-direction: column;
-    gap: 1rem;
-    border-radius: 0;
-    padding: 1.5rem 0.75rem;
-  }
-  .hq-rail-mark {
-    display: flex;
-    min-height: 2.75rem;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0 0.75rem;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 600;
-  }
-  .hq-dock ul {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0;
-  }
-  .hq-dock-item {
-    min-height: 3rem;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 0.75rem;
-    padding: 0 0.75rem;
-    font-size: 1rem;
-  }
-  .hq-talkbar,
-  .hq-app:has(.hq-dock[data-room]) .hq-talkbar {
-    position: sticky;
-    inset: auto;
-    bottom: 1.5rem;
-    margin-top: 1.5rem;
-  }
-  .hq-home {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
-    column-gap: 2.5rem;
-    max-width: 72rem;
-  }
-  .hq-home-room {
-    display: block;
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-  .hq-home-room .hq-feed {
-    margin-top: 0.75rem;
-  }
-  .hq-home .hq-talkbar {
-    position: static;
-    grid-column: 1;
-    align-self: start;
-  }
-  .hq-talkbar::before {
-    display: none;
-  }
-  .hq-room-page {
-    max-width: 48rem;
-  }
-  .hq-room-head {
-    margin: 0 0 0.75rem;
-    padding: 0.5rem 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hq-btn-main,
   .hq-btn-ghost,
@@ -658,24 +465,6 @@
   .hq-mode-sun,
   .hq-bar {
     transition: none;
-  }
-}
-
-/* a phone browser's short window (390 x 664): the answer buttons come up sooner */
-@media (max-height: 720px) and (max-width: 1023px) {
-  .hq-h1 {
-    font-size: 1.875rem;
-  }
-  .hq-home-main > .hq-horizon {
-    margin-top: 0.5rem;
-    padding-bottom: 0.25rem;
-  }
-  .hq-horizon::after {
-    bottom: 0.25rem;
-  }
-  .hq-horizon svg {
-    height: 3rem;
-    width: 3rem;
   }
 }
 
@@ -886,9 +675,6 @@
 .hq-talkbar[data-rec] {
   z-index: 31;
 }
-.hq-app:not(:has(.hq-dock[data-room])) .hq-talkbar[data-rec="hold"] .hq-recording {
-  padding-bottom: calc(var(--hq-dock-h) + var(--hq-bar-h) + env(safe-area-inset-bottom) + 2.75rem);
-}
 .hq-dm-title {
   flex: 1 1 auto;
 }
@@ -899,4 +685,573 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   HQ is one screen (owner, 2026-11-29; ONE-SCREEN.md, Track 1 step 4): Needs you, What's moving, the office and the
+   meeting room, top to bottom, with Talk docked; a desk or the work list opens as a sheet. No decoration. */
+.hq-catchup-top {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+.hq-top {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.hq-top-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.hq-needs > * + * {
+  margin-top: 0.875rem;
+}
+.hq-needs .hq-h1 {
+  font-size: 2rem;
+}
+.hq-needs .hq-lead {
+  margin-top: 0.25rem;
+}
+.hq-answers {
+  display: flex;
+  gap: 0.375rem;
+}
+.hq-answers > * {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .hq-answers > * {
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+.hq-moving {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.875rem;
+  padding: 0.5rem 1rem;
+  color: inherit;
+}
+.hq-section-h {
+  margin: 1.5rem 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+
+/* the office: the owner and the COO at the head, the eight heads below in two columns */
+.hq-office-head,
+.hq-office-floor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.hq-office-floor {
+  margin-top: 0.75rem;
+}
+.hq-desk {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 1.5rem;
+  padding: 0.5rem 0.625rem 0.75rem;
+  text-align: center;
+  color: inherit;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: transform 0.12s ease;
+}
+a.hq-desk:active {
+  transform: scale(0.97);
+}
+.hq-desk[data-you] {
+  background: color-mix(in srgb, var(--hq-talk-a) 16%, color-mix(in srgb, var(--surface) 70%, transparent));
+}
+.hq-desk-pic {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 11rem;
+  aspect-ratio: 1;
+}
+.hq-desk-img {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+.hq-desk:not([data-working]) .hq-desk-img,
+.hq-person:not([data-working]) .hq-desk-img {
+  opacity: 0.62;
+  filter: saturate(0.7);
+}
+/* a working desk breathes a soft warm glow, and its screen light flickers gently */
+.hq-desk-glow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 196 110 / 0.6), rgb(255 196 110 / 0) 100%);
+  opacity: 0;
+}
+.hq-desk-pic::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 35%;
+  top: 22%;
+  height: 22%;
+  width: 30%;
+  border-radius: 40%;
+  background: radial-gradient(closest-side, rgb(200 228 255 / 0.45), rgb(200 228 255 / 0));
+  opacity: 0;
+  pointer-events: none;
+}
+[data-working] > .hq-desk-pic .hq-desk-glow,
+[data-working] .hq-person-pic .hq-desk-glow {
+  opacity: 0.85;
+  animation: hq-breathe 3.6s ease-in-out infinite alternate;
+}
+[data-working] > .hq-desk-pic::after {
+  animation: hq-flicker 2.6s steps(6, end) infinite;
+}
+@keyframes hq-breathe {
+  from {
+    opacity: 0.5;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+@keyframes hq-flicker {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  55% {
+    opacity: 0.4;
+  }
+  80% {
+    opacity: 0.55;
+  }
+}
+.hq-desk-title {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.hq-desk-line {
+  display: -webkit-box;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+[data-working] > .hq-desk-line {
+  color: var(--text);
+}
+.hq-typed > span {
+  animation: hq-letter 0.18s ease-out backwards;
+}
+@keyframes hq-letter {
+  from {
+    opacity: 0;
+  }
+}
+.hq-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 0.375rem;
+}
+.hq-dot {
+  height: 7px;
+  width: 7px;
+  border-radius: 999px;
+  background: var(--border-strong, var(--border));
+}
+.hq-dot[data-on] {
+  box-shadow: 0 0 6px currentColor;
+}
+
+/* the meeting room under the office */
+.hq-room {
+  margin-top: 2rem;
+}
+.hq-room > .hq-room-head .hq-room-title {
+  font-size: 1.5rem;
+}
+/* a send comes back to the feed's end, which then sits just above Talk, never under it */
+.hq-latest {
+  scroll-margin-top: calc(100dvh - var(--hq-bar-h) - env(safe-area-inset-bottom) - 3rem);
+}
+.hq-app:has(.hq-room .hq-talkbar[data-open]) .hq-main {
+  padding-bottom: calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 12rem);
+}
+.hq-face {
+  display: block;
+  border-radius: 999px;
+  object-fit: cover;
+}
+.hq-avatar {
+  overflow: hidden;
+}
+.hq-avatar .hq-face {
+  height: 100%;
+  width: 100%;
+}
+.hq-mine-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.hq-sent-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.hq-sent-faces {
+  display: inline-flex;
+}
+.hq-sent-faces .hq-face {
+  height: 1.25rem;
+  width: 1.25rem;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.hq-sent-faces .hq-face + .hq-face {
+  margin-left: -0.375rem;
+}
+
+/* the To: row above the text box: Everyone, or the heads he picks */
+.hq-to {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+  overflow-x: auto;
+  border-radius: 1.5rem;
+  padding: 0.25rem 0.5rem;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  box-shadow: var(--shadow);
+  scrollbar-width: none;
+}
+.hq-to-label {
+  flex: none;
+  padding-right: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.hq-to-chip {
+  display: inline-flex;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
+}
+.hq-to-chip .hq-face {
+  height: 2rem;
+  width: 2rem;
+}
+.hq-to-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  opacity: 1;
+}
+.hq-to-all {
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* a sheet over the screen: a person, or the work list */
+html:has(.hq-sheet-layer) {
+  overflow: hidden;
+}
+.hq-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.hq-sheet-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(8 18 38 / 0.5);
+  animation: hq-fade-in 0.2s ease-out backwards;
+}
+.hq-sheet {
+  position: relative;
+  display: flex;
+  height: calc(100dvh - env(safe-area-inset-top) - 1rem);
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 1.75rem 1.75rem 0 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-lift, var(--shadow));
+  transform-origin: 50% 100%;
+  animation: hq-zoom-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.hq-sheet-layer[data-closing] .hq-sheet {
+  animation: hq-zoom-out 0.18s ease-in forwards;
+}
+.hq-sheet-layer[data-closing] .hq-sheet-dim {
+  animation: hq-fade-out 0.18s ease-in forwards;
+}
+@keyframes hq-zoom-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.94);
+  }
+}
+@keyframes hq-zoom-out {
+  to {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.94);
+  }
+}
+@keyframes hq-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hq-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.hq-sheet-top {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: 0.75rem 0.75rem 0;
+}
+.hq-sheet-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1rem calc(env(safe-area-inset-bottom) + 1rem);
+}
+.hq-sheet-h {
+  font-size: 1.75rem;
+}
+.hq-sheet .hq-talkbar {
+  position: sticky;
+  inset: auto;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 1rem;
+  padding: 0.75rem 0 0.25rem;
+  background: var(--bg);
+}
+.hq-sheet .hq-talkbar::before {
+  display: none;
+}
+.hq-person-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.hq-person-pic {
+  width: 8.5rem;
+  flex: none;
+}
+.hq-person-name {
+  margin-top: 0.125rem;
+  font-weight: 600;
+}
+.hq-person > section {
+  margin-top: 1.25rem;
+}
+.hq-person > section > .hq-body,
+.hq-person > section > .hq-small {
+  margin-top: 0.25rem;
+}
+.hq-steps,
+.hq-team-list {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+}
+.hq-steps > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+.hq-steps > li > .hq-small {
+  flex: none;
+}
+.hq-team-list > li {
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+}
+.hq-person-team .hq-dots {
+  justify-content: flex-start;
+}
+.hq-person-chat .hq-room-head {
+  margin-bottom: 0.25rem;
+}
+
+/* the work list */
+.hq-work-section {
+  margin-top: 1.25rem;
+}
+.hq-work-list {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.625rem;
+}
+.hq-work-item {
+  display: flex;
+  min-height: 4rem;
+  align-items: center;
+  gap: 0.875rem;
+}
+.hq-work-item .hq-h2 {
+  overflow-wrap: anywhere;
+}
+.hq-work-face {
+  height: 2.5rem;
+  width: 2.5rem;
+  flex: none;
+}
+.hq-work-more {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-top: 1.25rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* a laptop: the room beside the office, the sheet as a card in the middle */
+@media (min-width: 1024px) {
+  .hq-main {
+    padding: 1.5rem 2.5rem 2rem;
+  }
+  .hq-one {
+    display: grid;
+    max-width: 80rem;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
+    column-gap: 2.5rem;
+    margin: 0 auto;
+  }
+  .hq-top {
+    grid-column: 1 / -1;
+  }
+  .hq-one-main {
+    grid-column: 1;
+  }
+  .hq-room {
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    max-height: calc(100dvh - 2rem);
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: column;
+    align-self: start;
+    margin-top: 0;
+  }
+  .hq-room > .hq-feed,
+  .hq-room > .hq-quiet {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 0 0.25rem 0.5rem;
+  }
+  .hq-room .hq-talkbar {
+    position: relative;
+    inset: auto;
+    margin-top: 0.75rem;
+  }
+  .hq-talkbar::before {
+    display: none;
+  }
+  .hq-app:has(.hq-room .hq-talkbar[data-open]) .hq-main {
+    padding-bottom: 2rem;
+  }
+  .hq-latest {
+    scroll-margin-top: 0;
+  }
+  .hq-sheet-layer {
+    align-items: center;
+  }
+  .hq-sheet {
+    height: auto;
+    max-height: 88dvh;
+    width: min(40rem, 92vw);
+    border-radius: 1.75rem;
+    transform-origin: 50% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-working] > .hq-desk-pic .hq-desk-glow,
+  [data-working] .hq-person-pic .hq-desk-glow,
+  [data-working] > .hq-desk-pic::after,
+  .hq-typed > span,
+  .hq-sheet,
+  .hq-sheet-dim,
+  .hq-sheet-layer[data-closing] .hq-sheet,
+  .hq-sheet-layer[data-closing] .hq-sheet-dim {
+    animation: none;
+  }
+  a.hq-desk,
+  .hq-to-chip {
+    transition: none;
+  }
 }

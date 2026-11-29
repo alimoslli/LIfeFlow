@@ -2260,6 +2260,8 @@ export const hqRoomMessages = pgTable(
     rewrittenFrom: text("rewritten_from"),
     /** When an agent's inbox first carried this owner message (his bubble's "Seen"). Never set on the team's own words. */
     pickedUpAt: tstz("picked_up_at"),
+    /** His room message's To: row (Track 1 step 4): the heads it is for. Null is everyone; the COO always gets a copy. */
+    recipients: text("recipients").array().$type<HqRole[]>(),
     createdAt: createdAt(),
   },
   (t) => [

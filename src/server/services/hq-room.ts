@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { hqApprovals, hqChats, hqMissions, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomKind } from "../db/schema";
+import { HQ_ROLES, hqApprovals, hqChats, hqMissions, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomKind } from "../db/schema";
 import { employee, isHqRole } from "../hq/team";
 import { checkVoice, VOICE_FIX, VOICE_REASON_CODES, type VoiceReason, type VoiceReasonCode } from "../hq/voice-check";
 import { cleanLine, cleanText, HqError, logActivity, parse, timed, type Tx } from "../hq/validate";
@@ -39,6 +39,8 @@ export type RoomMessage = {
   rewritten: boolean;
   /** When an agent's inbox first carried it (only ever set on the owner's words). */
   pickedUpAt: Date | null;
+  /** His room message's To: row: the heads it is for, or null for everyone (the COO always gets a copy). */
+  recipients: HqRole[] | null;
   createdAt: Date;
   /** When it reached the room: released or first sent. */
   shownAt: Date;
@@ -86,9 +88,21 @@ const ownerSay = z
       .transform(cleanText)
       .pipe(z.string().min(1, "is required").max(OWNER_MESSAGE_MAX, `is too long (max ${OWNER_MESSAGE_MAX})`)),
     replyTo: idField.nullish(),
+    /** The To: row (the room only): the heads he picked. Empty or missing is everyone. */
+    to: z.array(z.string().refine(isHqRole, "must be a head's role")).max(HQ_ROLES.length).nullish(),
     clientId: clientIdField,
   })
   .strict();
+
+/**
+ * Who one of his room messages is for, as stored: null for everyone (nobody picked, or every head picked), otherwise the
+ * picked heads once each in the roster's order. The COO's copy is implied, never stored as a pick he didn't make.
+ */
+export function recipientsOf(to: readonly string[] | null | undefined): HqRole[] | null {
+  const picked = new Set((to ?? []).filter(isHqRole));
+  if (picked.size === 0 || picked.size === HQ_ROLES.length) return null;
+  return HQ_ROLES.filter((r) => picked.has(r));
+}
 
 type Row = typeof hqRoomMessages.$inferSelect;
 
@@ -120,6 +134,7 @@ const toMessage = (r: Row): RoomMessage => {
     releasedBy: r.releasedBy,
     rewritten: r.rewrittenFrom !== null,
     pickedUpAt: r.pickedUpAt,
+    recipients: r.recipients ?? null,
     createdAt: r.createdAt,
     shownAt: r.releasedAt ?? r.createdAt,
   };
@@ -242,6 +257,9 @@ export async function postOwnerMessage(
 ): Promise<{ message: RoomMessage; replayed: boolean }> {
   const d = parse(ownerSay, input);
   const chat: HqRoomChat = (d.chat as HqRoomChat | undefined) ?? "room";
+  // A private line already reaches only its head: a To: row there would be a second, conflicting answer.
+  if (chat !== "room" && d.to?.length) throw new HqError(ROOM.toInRoomOnly);
+  const recipients = chat === "room" ? recipientsOf(d.to) : null;
   return db.transaction(async (tx) => {
     await lockChat(tx, chat);
     const replay = await replayOf(tx, chat, d.clientId, "owner");
@@ -256,6 +274,7 @@ export async function postOwnerMessage(
         body: d.text,
         replyTo: d.replyTo ?? null,
         clientId: d.clientId ?? null,
+        recipients,
         createdAt: now,
       })
       .returning();
@@ -423,6 +442,14 @@ export type InboxMessage = {
  */
 export async function ownerMessagesFor(db: Database, role: HqRole | null, now: Date = new Date()): Promise<InboxMessage[]> {
   const chats: HqRoomChat[] = role ? ["room", role] : ["room"];
+  // The To: row (Track 1 step 4): a room message for picked heads reaches only them, plus the COO for the record. A
+  // shared key (no head) gets only what is for everyone.
+  const forMe =
+    role === "assistant"
+      ? sql`true`
+      : role
+        ? sql`(${hqRoomMessages.chat} <> 'room' or ${hqRoomMessages.recipients} is null or ${role} = any(${hqRoomMessages.recipients}))`
+        : sql`${hqRoomMessages.recipients} is null`;
   const since = new Date(now.getTime() - INBOX_WINDOW_MS);
   return timed(db, async (tx) => {
     const rows = await tx
@@ -433,6 +460,7 @@ export async function ownerMessagesFor(db: Database, role: HqRole | null, now: D
           inArray(hqRoomMessages.chat, chats),
           eq(hqRoomMessages.fromRole, "owner"),
           gte(hqRoomMessages.createdAt, since),
+          forMe,
           // The inner table is aliased, so the bare table name is the outer row.
           sql`not exists (select 1 from hq_room_messages r where r.reply_to = ${hqRoomMessages.id} and r.from_role <> 'owner' and (r.held = false or r.created_at > ${new Date(now.getTime() - HELD_ANSWER_MS)}))`,
         ),

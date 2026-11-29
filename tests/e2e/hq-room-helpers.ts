@@ -113,7 +113,7 @@ export const noSideScroll = (page: Page) => page.evaluate(() => document.documen
 /** Every visible button and link in HQ's own screens is at least 44 by 44 px. */
 export async function bigTargets(page: Page) {
   const small = await page.evaluate(() =>
-    [...document.querySelectorAll(".hq-app main button, .hq-app main a, .hq-dock a")]
+    [...document.querySelectorAll(".hq-app main button, .hq-app main a")]
       .filter((el) => (el as HTMLElement).offsetParent !== null)
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
       .filter(({ r }) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
@@ -122,7 +122,7 @@ export async function bigTargets(page: Page) {
   expect(small, small.join("\n")).toEqual([]);
 }
 
-/** No two of the given boxes overlap (bubbles, the talk bar, the dock). */
+/** No two of the given boxes overlap (bubbles, the talk bar). */
 export async function noOverlap(page: Page, selector: string) {
   const hits = await page.evaluate((sel) => {
     const boxes = [...document.querySelectorAll(sel)]

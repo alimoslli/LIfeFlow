@@ -1,8 +1,11 @@
 "use client";
+import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { TALK } from "@/server/hq/wording";
-import { titleOf } from "./people";
+import type { HqRole } from "@/server/db/schema";
+import { faceOf, titleOf } from "./people";
+import { COO, HEADS } from "./roster";
 import { HOLD_MS, zoneOf, type Zone } from "./hold";
 import { setReply, useReply } from "./reply";
 
@@ -42,8 +45,12 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+/** Who the To: row offers: the COO, then every head with a department (the CFO's seat is still empty). */
+const PICKABLE: { role: HqRole; title: string }[] = [COO, ...HEADS].filter((h) => h.role).map((h) => ({ role: h.role!, title: h.title }));
+const isPickable = (from: string): from is HqRole => PICKABLE.some((p) => p.role === from);
+
 /**
- * Type or Talk, at the bottom of Home, the room and a private line. Talk uses the browser's own dictation
+ * Type or Talk, docked at the bottom of HQ's one screen and inside a head's sheet, the room and a private line. Talk uses the browser's own dictation
  * (webkitSpeechRecognition, on the device, free): his words appear as he speaks. On a phone he holds Talk and lets go to
  * send, slides left to drop it, or slides up to keep talking hands-free (v6 phone-recording). A tap opens the box and
  * listens hands-free; he sends with one tap. Where the browser has no dictation (often the installed iPhone app), Talk
@@ -53,14 +60,26 @@ export function TalkBar({
   action,
   chat = "room",
   to = "the room",
+  startOpen = false,
+  pickTo = false,
+  typeLabel = "Type",
+  fieldId = "hq-say",
 }: {
   action: (fd: FormData) => Promise<void>;
   /** "room" or the head's role for a private line. */
   chat?: string;
   /** Who hears it, in words: "the room" or a head's title. */
   to?: string;
+  /** Open with the box ready to type (he tapped Message on the Team card). */
+  startOpen?: boolean;
+  /** The room's To: row (ONE-SCREEN.md): Everyone, or the heads he picks. A reply pre-picks its sender. */
+  pickTo?: boolean;
+  /** The open-the-box button's word: "Type" in the room, "Message" in a head's sheet. */
+  typeLabel?: string;
+  /** The text box's id (one per bar on the screen). */
+  fieldId?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
   const [clientId, setClientId] = useState(newId);
@@ -73,11 +92,20 @@ export function TalkBar({
   const canHold = useCanHold();
   const reply = useReply();
   const showBox = open || !!reply;
+  /** The To: row's picks; none is everyone. */
+  const [picks, setPicks] = useState<HqRole[]>([]);
+  const [replyFor, setReplyFor] = useState<string | null>(null);
+  // Replying to a head's message pre-picks that head (he can still add others or pick Everyone).
+  if (pickTo && (reply?.id ?? null) !== replyFor) {
+    setReplyFor(reply?.id ?? null);
+    if (reply && isPickable(reply.from)) setPicks([reply.from]);
+  }
+  const togglePick = (role: HqRole) => setPicks((cur) => (cur.includes(role) ? cur.filter((r) => r !== role) : [...cur, role]));
   const recognizer = useRef<Recognition | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const textRef = useRef("");
-  const wantFocus = useRef(false);
+  const wantFocus = useRef(startOpen);
   const press = useRef<{ t: number; x: number; y: number; long: boolean } | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const afterEnd = useRef<null | "send" | "drop">(null);
@@ -240,6 +268,7 @@ export function TalkBar({
     setReply(null);
     setOpen(false);
     setMissed(false);
+    setPicks([]);
   };
 
   const talkLabel = listening && !rec ? TALK.done : canHold ? TALK.hold : TALK.tap;
@@ -251,6 +280,7 @@ export function TalkBar({
         <form ref={form} action={action} className="hq-compose-wrap" onSubmit={() => setTimeout(sent, 0)}>
           <input type="hidden" name="clientId" value={clientId} />
           <input type="hidden" name="chat" value={chat} />
+          {pickTo && picks.map((r) => <input key={r} type="hidden" name="to" value={r} />)}
           {reply && <input type="hidden" name="replyTo" value={reply.id} />}
           {reply && (
             <div className="hq-replying" data-testid="replying">
@@ -264,12 +294,35 @@ export function TalkBar({
               </button>
             </div>
           )}
+          {pickTo && (
+            <div className="hq-to" role="group" aria-label="Who hears it" data-testid="to-row">
+              <span className="hq-to-label" aria-hidden>
+                To:
+              </span>
+              <button type="button" className="hq-to-chip hq-to-all" aria-pressed={picks.length === 0} onClick={() => setPicks([])}>
+                Everyone
+              </button>
+              {PICKABLE.map((p) => (
+                <button
+                  key={p.role}
+                  type="button"
+                  className="hq-to-chip"
+                  aria-pressed={picks.includes(p.role)}
+                  aria-label={p.title}
+                  title={p.title}
+                  onClick={() => togglePick(p.role)}
+                >
+                  <Image src={faceOf(p.role)!} alt="" width={28} height={28} className="hq-face" />
+                </button>
+              ))}
+            </div>
+          )}
           <div className="hq-compose">
-            <label className="sr-only" htmlFor="hq-say">
+            <label className="sr-only" htmlFor={fieldId}>
               {chat === "room" ? "Your message to the room" : `Your message to ${to}`}
             </label>
             <textarea
-              id="hq-say"
+              id={fieldId}
               ref={box}
               name="text"
               rows={2}
@@ -304,7 +357,7 @@ export function TalkBar({
           aria-expanded={showBox}
         >
           <PixelIcon name={showBox ? "close" : "pencil"} className="h-4 w-4" />
-          {showBox ? "Close" : "Type"}
+          {showBox ? "Close" : typeLabel}
         </button>
         <button
           type="button"

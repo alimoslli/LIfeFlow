@@ -6,8 +6,9 @@ import { getDb } from "@/server/db/client";
 import { isHqRole } from "@/server/hq/team";
 import { ANSWERS, SENT } from "@/server/hq/wording";
 import { ROOM_TITLE } from "@/hq/ui/people";
+import { headOf } from "@/hq/ui/roster";
 import { HqError, decideApproval } from "@/server/services/hq";
-import { postOwnerMessage } from "@/server/services/hq-room";
+import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
 
 /*
  * Headquarters' own actions (owner, 2026-11-29; Track 1 step 2). Each one checks the owner first (a layout is never
@@ -19,9 +20,6 @@ const text = (fd: FormData, name: string, max = 200) =>
   String(fd.get(name) ?? "")
     .trim()
     .slice(0, max);
-/** Only HQ's own pages, never an address from the form. */
-const backTo = (fd: FormData) => (text(fd, "back", 40) === "/hq/room" ? "/hq/room" : "/hq");
-
 async function done(back: string, fn: () => Promise<string>, hash = "") {
   let q: string;
   try {
@@ -32,14 +30,14 @@ async function done(back: string, fn: () => Promise<string>, hash = "") {
   }
   revalidatePath("/hq", "layout");
   revalidatePath("/admin", "layout");
-  redirect(`${back}?${q}${hash}`);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}${q}${hash}`);
 }
 
 /** His answer to a card, in his words: "Go for it", "Not yet" or "Change something" (which needs what to change). */
 export async function answerCardAction(fd: FormData) {
   const admin = await requireAdmin();
   const answer = text(fd, "answer");
-  await done(backTo(fd), async () => {
+  await done("/hq", async () => {
     const decision = answer === "yes" ? "approved" : answer === "no" ? "declined" : answer === "change" ? "changes" : null;
     if (!decision) throw new HqError("Pick one of the three answers.");
     await decideApproval(getDb(), admin, text(fd, "id", 64), decision, text(fd, "note", 1000) || null);
@@ -49,23 +47,27 @@ export async function answerCardAction(fd: FormData) {
 
 /**
  * His own words, typed or dictated, to the room or one head's private line (Track 1 step 3), optionally answering one of
- * the team's messages. Saved as his message; the agents' inbox carries it from there (the room to everyone, a private
- * line only to its head). Nothing else is sent from here, and no AI is called.
+ * the team's messages. In the room the To: row picks who hears it (Track 1 step 4): only those heads' inboxes carry it,
+ * plus the COO's for the record; nobody picked is everyone. Saved as his message; nothing else is sent from here, and no
+ * AI is called.
  */
 export async function sayAction(fd: FormData) {
   const admin = await requireAdmin();
   const raw = text(fd, "chat", 20) || "room";
-  // Only the room or a real head, and only HQ's own pages to come back to.
+  // Only the room or a real head, and only HQ's own screen to come back to.
   const chat = raw === "room" || isHqRole(raw) ? raw : null;
+  const to = fd.getAll("to").map((v) => String(v).slice(0, 20));
   await done(
-    chat && chat !== "room" ? `/hq/chat/${chat}` : "/hq/room",
+    chat && chat !== "room" ? `/hq?desk=${headOf(chat).key}` : "/hq",
     async () => {
       if (!chat) throw new HqError("Pick the room or one of the team.");
       const clientId = text(fd, "clientId", 80) || null;
       const replyTo = text(fd, "replyTo", 64) || null;
-      await postOwnerMessage(getDb(), admin, { chat, text: String(fd.get("text") ?? ""), clientId, replyTo });
-      return chat === "room" ? SENT.room : SENT.privately(ROOM_TITLE[chat]);
+      const picked = chat === "room" ? recipientsOf(to) : null;
+      await postOwnerMessage(getDb(), admin, { chat, text: String(fd.get("text") ?? ""), clientId, replyTo, to: chat === "room" ? to : null });
+      if (chat !== "room") return SENT.privately(ROOM_TITLE[chat]);
+      return picked ? SENT.picked(picked.map((r) => ROOM_TITLE[r])) : SENT.room;
     },
-    "#latest",
+    chat === "room" ? "#latest" : "",
   );
 }

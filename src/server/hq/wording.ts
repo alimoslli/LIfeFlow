@@ -48,12 +48,18 @@ export const ROOM = {
   notHeld: "That message isn't held.",
   alreadyHeld: "That message is already held.",
   clientIdTaken: "That message id was already used by someone else. Pick a new one.",
+  toInRoomOnly: "Picking who hears it is for the room. A private line already reaches just that head.",
 } as const;
 
 /** What HQ tells him after he sends: true to the record (the team reads it on their next check), never "Got it". */
 export const SENT = {
   room: "Sent to the room. The team picks it up on their next check.",
   privately: (title: string) => `Sent to the ${title}, just you two. They pick it up on their next check.`,
+  /** The To: row picked some heads: they and the COO get it. */
+  picked: (titles: string[]) =>
+    `Sent to the ${titles.length === 1 ? titles[0] : `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]}`}. The COO gets a copy.`,
+  /** His bubble under a message for picked heads. */
+  sentTo: (n: number) => `Sent to ${n}`,
 } as const;
 
 /** His message's receipt, from records only (never a made-up "Got it"). */

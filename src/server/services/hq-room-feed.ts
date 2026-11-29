@@ -27,6 +27,8 @@ export type FeedMessage = {
    * the team is out in the chat). Null on the team's words. Never a made-up "Got it".
    */
   receipt: Receipt | null;
+  /** His room message's To: row: the heads it went to (the COO also has a copy), or null for everyone. */
+  to: HqRole[] | null;
 };
 export type Receipt = "sent" | "seen" | "answered";
 export type FeedCard = {
@@ -131,6 +133,7 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
       at: m.shownAt.toISOString(),
       quote: q ? { from: q.from, body: short(q.body, QUOTE_MAX) } : null,
       receipt: m.from !== "owner" ? null : answered.has(m.id) ? "answered" : m.pickedUpAt ? "seen" : "sent",
+      to: m.from === "owner" ? m.recipients : null,
     };
   });
 }

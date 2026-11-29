@@ -1,10 +1,11 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { RECEIPT } from "@/server/hq/wording";
-import type { FeedItem, Receipt } from "@/server/services/hq-room-feed";
-import { iconOf, ROOM_SEEN_COOKIE, titleOf } from "./people";
+import { RECEIPT, SENT } from "@/server/hq/wording";
+import type { FeedItem, FeedMessage, Receipt } from "@/server/services/hq-room-feed";
+import { faceOf, iconOf, ROOM_SEEN_COOKIE, titleOf } from "./people";
 import { lengthOf, PlayButton, usePlay, Waveform } from "./play";
 import { setReply, useReply } from "./reply";
 import { readMode, saveMode, type ShowMode } from "./speech";
@@ -82,6 +83,7 @@ export function RoomFeed({
   label = "Meeting room",
   markSeen = false,
   compact = false,
+  latestId = "latest",
 }: {
   items: FeedItem[];
   tz: string;
@@ -90,6 +92,8 @@ export function RoomFeed({
   label?: string;
   markSeen?: boolean;
   compact?: boolean;
+  /** The id of the feed's end, which a send comes back to (one per feed on the screen). */
+  latestId?: string;
 }) {
   const [mode] = useMode(chat);
   useEffect(() => {
@@ -99,9 +103,8 @@ export function RoomFeed({
     } catch {
       // cookies blocked: the dot just stays
     }
-    // The newest words sit just above the Type / Talk bar (the page's own bottom room keeps them clear of it).
-    if (!compact) window.scrollTo(0, document.documentElement.scrollHeight);
-  }, [markSeen, compact]);
+    // The screen opens at the top (what needs him first); the room is read from its heading, never cut off.
+  }, [markSeen]);
   if (items.length === 0)
     return (
       <p className="hq-quiet" data-testid="room-empty">
@@ -119,15 +122,31 @@ export function RoomFeed({
           <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} canReply={!compact} />
         ),
       )}
-      <li id="latest" aria-hidden className="hq-latest" />
+      <li id={latestId} aria-hidden className="hq-latest" />
     </ol>
   );
 }
 
+/** A small face (the owner's or the head's); HQ's own notes keep the pixel sun. */
 function Avatar({ from }: { from: FeedItem["from"] }) {
+  const face = faceOf(from);
   return (
     <span className="hq-avatar" aria-hidden>
-      <PixelIcon name={iconOf(from)} className="h-8 w-8" />
+      {face ? <Image src={face} alt="" width={44} height={44} className="hq-face" /> : <PixelIcon name={iconOf(from)} className="h-8 w-8" />}
+    </span>
+  );
+}
+
+/** His message for picked heads: their small faces and "Sent to 2" (the COO's copy for the record isn't a pick). */
+function SentTo({ to }: { to: NonNullable<FeedMessage["to"]> }) {
+  return (
+    <span className="hq-sent-to" aria-label={`${SENT.sentTo(to.length)}: ${to.map((r) => titleOf(r)).join(", ")}`} data-testid="sent-to">
+      <span className="hq-sent-faces" aria-hidden>
+        {to.map((r) => (
+          <Image key={r} src={faceOf(r)!} alt="" width={20} height={20} className="hq-face" />
+        ))}
+      </span>
+      <span aria-hidden>{SENT.sentTo(to.length)}</span>
     </span>
   );
 }
@@ -163,6 +182,7 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
   const body = item.body ?? "";
   const quote = item.type === "message" ? item.quote : null;
   const receipt = item.type === "message" ? item.receipt : null;
+  const to = item.type === "message" ? item.to : null;
   // He can answer one of the team's own messages (never HQ's notes); his answer quotes it.
   const reply = canReply && !mine && item.type === "message" && item.from !== "system" ? { id: item.id, from: item.from, body } : null;
   return (
@@ -175,7 +195,12 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
         ) : (
           <VoiceBubble id={item.id} body={body} quote={quote} reply={reply} />
         )}
-        {mine && receipt && <ReceiptLine receipt={receipt} />}
+        {mine && (receipt || to) && (
+          <span className="hq-mine-foot">
+            {to && <SentTo to={to} />}
+            {receipt && <ReceiptLine receipt={receipt} />}
+          </span>
+        )}
       </div>
     </li>
   );

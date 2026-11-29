@@ -6,9 +6,9 @@ import type { NeedsYou } from "@/server/services/hq-room-feed";
 import { iconOf, titleOf } from "./people";
 
 /**
- * The one card that needs him, inline on Home, answered in his words (VOICE.md): "Go for it", "Not yet", "Change
+ * The one card that needs him, inline at the top of HQ's one screen, answered in his words (VOICE.md): "Go for it", "Not yet", "Change
  * something" (which asks what to change, since the team needs to know). The answer is recorded through the decision-card
- * service; HQ never carries it out.
+ * service; HQ never carries it out. The three answers sit on one line (ONE-SCREEN.md polish).
  */
 export function NeedsYouCard({
   card,
@@ -30,7 +30,7 @@ export function NeedsYouCard({
         {card.ask}
       </h2>
       {card.why && <p className="hq-body mt-1">{card.why}</p>}
-      <form action={action} className="mt-4 grid gap-3">
+      <form action={action} className="mt-3 grid gap-3">
         <input type="hidden" name="id" value={card.id} />
         {changing ? (
           <>
@@ -48,20 +48,17 @@ export function NeedsYouCard({
             </div>
           </>
         ) : (
-          <>
+          <div className="hq-answers">
             <Answer value="yes" className="hq-btn-main">
-              <PixelIcon name="check" className="h-4 w-4" />
               {answers.yes}
             </Answer>
-            <div className="grid grid-cols-2 gap-3">
-              <Answer value="no" className="hq-btn-ghost">
-                {answers.no}
-              </Answer>
-              <button type="button" className="hq-btn-ghost" onClick={() => setChanging(true)}>
-                {answers.change}
-              </button>
-            </div>
-          </>
+            <Answer value="no" className="hq-btn-ghost">
+              {answers.no}
+            </Answer>
+            <button type="button" className="hq-btn-ghost" onClick={() => setChanging(true)}>
+              {answers.change}
+            </button>
+          </div>
         )}
       </form>
     </section>

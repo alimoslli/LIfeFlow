@@ -1,0 +1,284 @@
+import { createHash, randomBytes } from "node:crypto";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { pool, signUp } from "./helpers";
+import { ADMIN_EMAIL, ASK, bigTargets, CATCH_UP, noSideScroll, recStarts, seedRoom, signInOwner, spoken, stubDictation, stubSpeech } from "./hq-room-helpers";
+
+// HQ is one screen (owner, 2026-11-29; ONE-SCREEN.md, Track 1 step 4) on a phone browser's short window: what needs him,
+// What's moving, the office and the meeting room with Talk docked. A desk opens that person as a sheet with the private
+// chat; the To: row sends a room message only to the heads he picks (plus the COO). Speech and dictation are the
+// browser's own, stubbed here; nothing plays or listens without a tap.
+test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+
+const HEADS = ["coo", "cfo", "design", "cto", "qa", "ai", "fb", "cmo", "res"];
+
+/** An agent's HQ key tied to one head (the way HQ settings makes them), straight into the test database. */
+async function agentKey(role: string) {
+  const token = `lfq_${randomBytes(24).toString("base64url")}`;
+  await pool.query("insert into hq_keys (name, role, token_hash, created_by_email) values ($1, $2, $3, $4)", [
+    `${role} chat`,
+    role,
+    createHash("sha256").update(token).digest("hex"),
+    ADMIN_EMAIL,
+  ]);
+  return token;
+}
+async function inbox(request: APIRequestContext, token: string) {
+  const r = await request.get("/api/hq/inbox", { headers: { authorization: `Bearer ${token}` } });
+  expect(r.status()).toBe(200);
+  return ((await r.json()) as { messages: { id: string; type: string; chat: string; body: string }[] }).messages;
+}
+/** The CTO's own chat is busy right now: the only desk the office may show working. */
+async function ctoAtWork() {
+  await pool.query(
+    `insert into hq_chats (id, role, title, is_primary, status, live_state, live_line, live_at, last_checkin_at)
+     values ('session_01OneScreenCtoChat000000', 'developer', 'LF Main', true, 'working', 'busy', 'Fixing the sync', now(), now())`,
+  );
+  await pool.query(`insert into hq_activity (actor, role, kind, text) values ('agent', 'developer', 'note', 'Found why the sync stopped')`);
+}
+/** A real finger on Talk: press, wait, slide, let go (touch events, so the page sees a touch pointer). */
+async function holdTalk(page: Page, opts: { ms?: number; dx?: number } = {}) {
+  const b = (await page.locator(".hq-talk").boundingBox())!;
+  const x = b.x + b.width / 2;
+  const y = b.y + b.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await page.waitForTimeout(opts.ms ?? 900);
+  await expect(page.getByTestId("recording")).toBeVisible();
+  if (opts.dx) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + opts.dx / 2, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + opts.dx, y }] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
+test.beforeEach(async () => {
+  await pool.query("delete from hq_keys");
+  await pool.query("delete from rate_limit_buckets where key like 'hq%'");
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`one screen on a phone (${scheme}): needs you, the office and the room, and nothing plays without a tap`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: scheme });
+    await stubSpeech(page);
+    await signInOwner(page);
+    const { cardId } = await seedRoom();
+    await ctoAtWork();
+    await page.goto("/hq");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 thing needs you");
+    await expect(page.getByText(CATCH_UP)).toBeVisible();
+    const card = page.getByTestId("needs-you");
+    await expect(card.getByRole("heading", { name: ASK })).toBeVisible();
+    // The three answers on one line, "Change something" whole.
+    const tops = await Promise.all(["Go for it", "Not yet", "Change something"].map(async (a) => (await card.getByRole("button", { name: a }).boundingBox())!));
+    for (const b of tops) expect(Math.abs(b.y - tops[0].y)).toBeLessThan(2);
+    const change = card.getByRole("button", { name: "Change something" });
+    expect(await change.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height < 60)).toBe(true);
+    await expect(page.getByTestId("whats-moving")).toBeVisible();
+
+    // The office: everyone at a desk, the CTO working from its live chat, everyone else off. No dock, a gear.
+    const office = page.getByTestId("office");
+    for (const key of HEADS) await expect(office.getByTestId(`desk-${key}`)).toBeVisible();
+    await expect(office.getByTestId("desk-cto")).toHaveAttribute("data-working", "");
+    await expect(office.getByTestId("desk-cto")).toContainText("Fixing the sync");
+    for (const key of HEADS.filter((k) => k !== "cto")) await expect(office.getByTestId(`desk-${key}`)).not.toHaveAttribute("data-working", "");
+    await expect(office.getByTestId("desk-cfo")).toContainText("Seat open");
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
+
+    // The room under it: titles, faces, the card, never a held message; its first message is never under its heading.
+    const feed = page.getByRole("list", { name: "Meeting room" });
+    await page.getByRole("heading", { name: "Meeting room" }).scrollIntoViewIfNeeded();
+    const head = (await page.getByRole("heading", { name: "Meeting room" }).boundingBox())!;
+    const first = (await feed.locator("li").first().boundingBox())!;
+    expect(first.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
+    await expect(feed.locator(".hq-body", { hasText: "Fixed now. Nothing for you." })).toBeVisible();
+    await expect(page.getByTestId("room-card")).toContainText(ASK);
+    await expect(page.getByText(/suites green/)).toHaveCount(0);
+    // The last message sits above Talk at the bottom of the screen, never under it.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = (await feed.locator(".hq-row").last().boundingBox())!;
+    const bar = (await page.locator(".hq-talkbar").boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(bar.y + 1);
+    expect(await noSideScroll(page)).toBe(true);
+    await bigTargets(page);
+
+    // Nothing plays on its own; the catch-up plays on a tap.
+    await page.waitForTimeout(800);
+    expect(await spoken(page)).toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole("button", { name: "Play the catch-up" }).click();
+    expect(await spoken(page)).toEqual([CATCH_UP]);
+
+    // His answer is recorded through the decision card.
+    await card.getByRole("button", { name: "Go for it" }).click();
+    await page.waitForURL(/\/hq\?done=/);
+    await expect(page.getByRole("status")).toHaveText("You said: Go for it.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("All clear");
+    expect((await pool.query("select status from hq_approvals where id = $1", [cardId])).rows[0].status).toBe("approved");
+  });
+}
+
+test("a desk opens that person as a sheet with their private chat; Close comes back to the same place", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await stubSpeech(page);
+  await signInOwner(page);
+  await seedRoom();
+  await ctoAtWork();
+  const cto = await agentKey("developer");
+  const coo = await agentKey("assistant");
+  await page.goto("/hq");
+  const desk = page.getByTestId("desk-cto");
+  await desk.scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => window.scrollY);
+  await desk.click();
+  await page.waitForURL(/\/hq\?desk=cto$/);
+  const sheet = page.getByTestId("person-sheet");
+  await expect(sheet.getByRole("heading", { name: "CTO", exact: true })).toBeVisible();
+  await expect(sheet).toContainText("Priya Shah");
+  await expect(sheet.getByTestId("person-line")).toContainText("Fixing the sync");
+  await expect(sheet.getByRole("list", { name: "Their last steps" })).toContainText("Found why the sync stopped");
+  await expect(sheet.getByText("Their team")).toBeVisible();
+  await expect(sheet).toContainText("Sam Ortiz");
+  await expect(sheet.getByText("Just you two")).toBeVisible();
+  await expect(sheet.getByTestId("room-empty")).toBeVisible();
+  // The room's own Talk bar steps aside while the sheet is up: one bar, the sheet's.
+  await expect(page.locator(".hq-talkbar")).toHaveCount(1);
+  expect(await noSideScroll(page)).toBe(true);
+  // measured once the sheet has zoomed in (it opens a touch smaller)
+  await page.waitForTimeout(400);
+  await bigTargets(page);
+
+  // Message: his words reach only the CTO's private line, and the sheet comes back open.
+  await sheet.getByRole("button", { name: "Message" }).click();
+  await sheet.getByLabel("Your message to the CTO").fill("What broke earlier?");
+  await sheet.getByRole("button", { name: "Send" }).click();
+  await page.waitForURL(/\/hq\?desk=cto&done=/);
+  await expect(page.getByTestId("person-sheet").getByTestId("room-mine")).toContainText("What broke earlier?");
+  expect((await pool.query("select chat, recipients from hq_room_messages where body = 'What broke earlier?'")).rows).toEqual([
+    { chat: "developer", recipients: null },
+  ]);
+  expect((await inbox(request, cto)).map((m) => [m.body, m.type])).toContainEqual(["What broke earlier?", "private"]);
+  expect((await inbox(request, coo)).map((m) => m.body)).not.toContain("What broke earlier?");
+
+  // Close: back on the one screen where he was.
+  await page.goto("/hq");
+  await page.getByTestId("desk-cto").scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await page.getByTestId("desk-cto").click();
+  await expect(page.getByTestId("person-sheet")).toBeVisible();
+  await page.getByRole("button", { name: "Back to Headquarters" }).click();
+  await page.waitForURL(/\/hq$/);
+  await expect(page.getByTestId("person-sheet")).toHaveCount(0);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(40);
+  expect(y).toBeGreaterThan(0);
+  expect(await spoken(page)).toEqual([]);
+});
+
+test("the To: row: a room message to two heads lands only in their inboxes and the COO's", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await stubSpeech(page);
+  await signInOwner(page);
+  await seedRoom();
+  const keys = Object.fromEntries(
+    await Promise.all(["developer", "marketing", "assistant", "qa", "designer"].map(async (r) => [r, await agentKey(r)] as const)),
+  );
+  await page.goto("/hq");
+  // Replying to the CMO pre-picks the CMO.
+  await page.locator(".hq-bubble", { hasText: "I'll cut the slow start" }).getByRole("button", { name: "Reply to CMO" }).click();
+  const to = page.getByTestId("to-row");
+  await expect(to.getByRole("button", { name: "CMO" })).toHaveAttribute("aria-pressed", "true");
+  await expect(to.getByRole("button", { name: "Everyone" })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Not a reply" }).click();
+  // Pick the CTO too, and write to just the two of them.
+  await page.getByRole("button", { name: "Type" }).click();
+  await to.getByRole("button", { name: "CTO" }).click();
+  await expect(to.getByRole("button", { name: "CMO" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Your message to the room").fill("You two: the launch video first.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.waitForURL(/\/hq\?done=/);
+  await expect(page.getByRole("status")).toContainText("Sent to the CTO and CMO. The COO gets a copy.");
+  const mine = page.getByTestId("room-mine").last();
+  await expect(mine).toContainText("You two: the launch video first.");
+  await expect(mine.getByTestId("sent-to")).toContainText("Sent to 2");
+  const saved = await pool.query("select recipients from hq_room_messages where body = 'You two: the launch video first.'");
+  expect(saved.rows).toEqual([{ recipients: ["developer", "marketing"] }]);
+
+  for (const [role, key] of Object.entries(keys)) {
+    const got = (await inbox(request, key)).map((m) => m.body);
+    expect(got.includes("You two: the launch video first."), role).toBe(["developer", "marketing", "assistant"].includes(role));
+  }
+  expect(await spoken(page)).toEqual([]);
+});
+
+test("held Talk on the one screen: nothing listens until he touches it, slide left drops, let go sends to Everyone", async ({ page }) => {
+  test.setTimeout(120_000);
+  const SAID = "Nice work today, all of you.";
+  await stubSpeech(page);
+  await stubDictation(page, SAID);
+  await signInOwner(page);
+  await seedRoom();
+  await page.goto("/hq");
+  await page.waitForTimeout(600);
+  expect(await recStarts(page)).toBe(0);
+  expect(await spoken(page)).toEqual([]);
+  await holdTalk(page, { dx: -160 });
+  await expect(page.getByTestId("recording")).toHaveCount(0);
+  await page.waitForTimeout(400);
+  expect((await pool.query("select 1 from hq_room_messages where body = $1", [SAID])).rowCount).toBe(0);
+  await holdTalk(page, { ms: 1000 });
+  await page.waitForURL(/\/hq\?done=/);
+  await expect(page.getByRole("status")).toContainText("Sent to the room");
+  await expect(page.getByTestId("room-mine").last()).toContainText(SAID);
+  expect((await pool.query("select chat, recipients from hq_room_messages where body = $1", [SAID])).rows).toEqual([{ chat: "room", recipients: null }]);
+});
+
+test("What's moving opens the work list as a sheet", async ({ page }) => {
+  await signInOwner(page);
+  await seedRoom();
+  await pool.query(`insert into hq_missions (role, title, status, progress, source) values ('developer', 'Fix the sync', 'doing', 'Testing the fix', 'agent')`);
+  await page.goto("/hq");
+  await expect(page.getByTestId("whats-moving")).toContainText("1 moving");
+  await page.getByTestId("whats-moving").click();
+  const sheet = page.getByTestId("work-sheet");
+  await expect(sheet.getByRole("heading", { name: "What's moving" })).toBeVisible();
+  await expect(sheet).toContainText("Fix the sync");
+  await expect(sheet).toContainText("Testing the fix");
+  await page.keyboard.press("Escape");
+  await page.waitForURL(/\/hq$/);
+  await expect(page.getByTestId("work-sheet")).toHaveCount(0);
+});
+
+test("the old tabs land on the one screen, and HQ is the owner's only", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const OLD = ["/hq/room", "/hq/team", "/hq/work", "/hq/more", "/hq/chat/developer"];
+  for (const path of ["/hq", ...OLD]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+  await signUp(page, "Regular Rhea");
+  for (const path of ["/hq", ...OLD]) expect((await page.goto(path))?.status(), path).toBe(404);
+  await page.context().clearCookies();
+  await signInOwner(page);
+  for (const [from, to] of [
+    ["/hq/room", /\/hq$/],
+    ["/hq/team", /\/hq$/],
+    ["/hq/more", /\/hq$/],
+    ["/hq/work", /\/hq\?work=1$/],
+    ["/hq/chat/developer", /\/hq\?desk=cto$/],
+  ] as const) {
+    await page.goto(from);
+    await expect(page, from).toHaveURL(to);
+  }
+  await expect(page.getByTestId("person-sheet")).toBeVisible();
+  expect((await page.goto("/hq/chat/boss"))?.status()).toBe(404);
+});
+
+test("HQ installs as its own app", async ({ page, request }) => {
+  await signInOwner(page);
+  await page.goto("/hq");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/hq/manifest.webmanifest");
+  const res = await request.get("/hq/manifest.webmanifest");
+  expect(res.status()).toBe(200);
+  const m = await res.json();
+  expect(m).toMatchObject({ name: "LifeFlow HQ", short_name: "HQ", start_url: "/hq", scope: "/hq", display: "standalone" });
+  for (const icon of m.icons) expect((await request.get(icon.src)).headers()["content-type"]).toContain("image/png");
+});

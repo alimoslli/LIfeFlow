@@ -1,37 +1,91 @@
+import Link from "next/link";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getSessionUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
+import type { HqRole } from "@/server/db/schema";
 import { ANSWERS } from "@/server/hq/wording";
 import { safe } from "@/server/services/admin";
-import { hqHome, roomFeed } from "@/server/services/hq-room-feed";
+import { hqOffice, type Desk } from "@/server/services/hq-office";
+import { hqHome, privateFeed, roomFeed } from "@/server/services/hq-room-feed";
+import { hqWork } from "@/server/services/hq-work";
+import { LiveRefresh } from "@/components/hq/live-refresh";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { CatchUp } from "@/hq/ui/catch-up";
+import { DeskSheet } from "@/hq/ui/desk-sheet";
 import { NeedsYouCard } from "@/hq/ui/needs-you";
-import { RoomFeed } from "@/hq/ui/room-feed";
+import { Office, type DeskView } from "@/hq/ui/office";
+import { ModeSwitch, RoomFeed } from "@/hq/ui/room-feed";
+import { COO, headByKey, HEADS, type TeamHead } from "@/hq/ui/roster";
+import { Sheet } from "@/hq/ui/sheet";
 import { TalkBar } from "@/hq/ui/talk-bar";
+import { movingLine, WorkList } from "@/hq/ui/work-list";
 import { answerCardAction, sayAction } from "./actions";
 import { Notice } from "./notice";
 
-export const metadata = { title: "Home" };
+export const metadata = { title: "Headquarters" };
 
-/** Home (v6 phone-home): the one thing that needs him, the COO's catch-up on a tap, and Talk. A laptop adds the room. */
-export default async function HqHome({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+const needsLine = (n: number) => (n === 0 ? "All clear" : n === 1 ? "1 thing needs you" : `${n} things need you`);
+
+/**
+ * Headquarters is one screen (owner, 2026-11-29; ONE-SCREEN.md): what needs him, a small "What's moving" row, the office
+ * (everyone at their desk, from HQ's own records), and the meeting room with Talk docked at the bottom. A desk opens that
+ * person as a sheet with their private chat; the work list is a sheet too. Settings is the gear. Nothing plays on its own.
+ */
+export default async function Hq({ searchParams }: { searchParams: Promise<{ done?: string; error?: string; desk?: string; work?: string }> }) {
   await requireAdmin();
   const db = getDb();
-  const [home, feed, user, sp] = await Promise.all([
+  const now = new Date();
+  const sp = await searchParams;
+  const head = sp.desk ? headByKey(sp.desk) : null;
+  const showWork = sp.work === "1" && !head;
+  const [home, feed, office, work, user, personFeed] = await Promise.all([
     safe("hq-home", () => hqHome(db)),
-    safe("hq-room", () => roomFeed(db, new Date(), { limit: 6 })),
+    safe("hq-room", () => roomFeed(db, now, { limit: 40 })),
+    safe("hq-office", () => hqOffice(db, now)),
+    safe("hq-work", () => hqWork(db, now)),
     getSessionUser(),
-    searchParams,
+    head?.role ? safe("hq-private", () => privateFeed(db, head.role!)) : Promise.resolve(null),
   ]);
   const tz = user?.timezone || "UTC";
   const h = home.ok ? home.data : null;
   const n = h?.needsCount ?? 0;
+  const desks = office.ok ? office.data.desks : null;
+  const doneBy = new Map<HqRole, number>();
+  if (work.ok) for (const d of work.data.doneToday) doneBy.set(d.from, (doneBy.get(d.from) ?? 0) + 1);
+  const view = (t: TeamHead): DeskView => {
+    const d: Desk | null = t.role && desks ? desks[t.role] : null;
+    return {
+      key: t.key,
+      pic: t.pic,
+      title: t.title,
+      name: t.name,
+      fill: t.fill,
+      hired: !!t.role,
+      working: d?.working ?? false,
+      line: !t.role ? "Seat open" : (d?.line ?? "Off"),
+      team: t.team.length,
+      lit: Math.min(d?.busyChats ?? 0, t.team.length),
+      done: (t.role && doneBy.get(t.role)) || 0,
+    };
+  };
+  const sheetOpen = !!head || showWork;
   return (
-    <div className="hq-home">
-      <div className="hq-home-main">
-        <header className="hq-hello">
-          <h1 className="hq-h1">{!h ? "Headquarters" : n === 0 ? "All clear" : n === 1 ? "1 thing needs you" : `${n} things need you`}</h1>
+    <div className="hq-one" data-sheet={sheetOpen ? "" : undefined}>
+      <header className="hq-top">
+        <span className="hq-top-mark">
+          <PixelIcon name="today" className="h-8 w-8" />
+          Headquarters
+        </span>
+        <Link href="/admin/hq/settings" className="hq-back hq-gear" aria-label="Settings">
+          <PixelIcon name="cog" className="h-4 w-4" />
+        </Link>
+      </header>
+
+      <div className="hq-one-main">
+        <section className="hq-needs" aria-labelledby="needs-title">
+          <h1 id="needs-title" className="hq-h1">
+            {h ? needsLine(n) : "Headquarters"}
+          </h1>
           <p className="hq-lead">
             {!h
               ? "This part didn't load. Try again in a minute."
@@ -41,21 +95,57 @@ export default async function HqHome({ searchParams }: { searchParams: Promise<{
                   ? "The rest can wait."
                   : "Here's the oldest one first."}
           </p>
-        </header>
-        <Notice done={sp.done} error={sp.error} />
-        {h?.catchUp && <CatchUp body={h.catchUp.body} id={`brief-${h.catchUp.at}`} />}
-        <div className="hq-horizon" aria-hidden>
-          <PixelIcon name="today" className="h-16 w-16" />
-        </div>
-        {h?.needsYou && <NeedsYouCard card={h.needsYou} action={answerCardAction} answers={ANSWERS} />}
+          <Notice done={sp.done} error={sp.error} />
+          {h?.catchUp && <CatchUp body={h.catchUp.body} id={`brief-${h.catchUp.at}`} />}
+          {h?.needsYou && <NeedsYouCard card={h.needsYou} action={answerCardAction} answers={ANSWERS} />}
+        </section>
+
+        {work.ok && (
+          <Link href="/hq?work=1" scroll={false} className="hq-card hq-moving" data-testid="whats-moving">
+            <span className="hq-h2 shrink-0">What&apos;s moving</span>
+            <span className="hq-small min-w-0 truncate">{movingLine(work.data)}</span>
+            <PixelIcon name="arrow" className="ml-auto h-4 w-4 shrink-0" />
+          </Link>
+        )}
+
+        <section className="hq-office-wrap" aria-labelledby="office-title">
+          <h2 id="office-title" className="hq-h2 hq-section-h">
+            The office
+          </h2>
+          <Office you={{ line: h ? needsLine(n) : "Here" }} coo={view(COO)} heads={HEADS.map(view)} />
+          {!office.ok && <p className="hq-quiet">Who&apos;s working didn&apos;t load. Try again in a minute.</p>}
+        </section>
       </div>
-      <aside className="hq-home-room" aria-labelledby="tonight">
-        <h2 id="tonight" className="hq-h2">
-          Lately in the room
-        </h2>
-        {feed.ok ? <RoomFeed items={feed.data} tz={tz} compact /> : <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>}
-      </aside>
-      <TalkBar action={sayAction} />
+
+      <section className="hq-room" aria-labelledby="room-title">
+        <div className="hq-room-head">
+          <h2 id="room-title" className="hq-h2 hq-room-title">
+            Meeting room
+          </h2>
+          <ModeSwitch />
+        </div>
+        {feed.ok ? <RoomFeed items={feed.data} tz={tz} markSeen /> : <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>}
+        {!sheetOpen && <TalkBar action={sayAction} pickTo />}
+      </section>
+
+      {head && (
+        <Sheet labelledBy="person-title" testId="person-sheet" toEnd={!!sp.done || !!sp.error}>
+          <DeskSheet
+            head={head}
+            desk={head.role && desks ? desks[head.role] : null}
+            feed={personFeed && personFeed.ok ? personFeed.data : head.role ? [] : null}
+            tz={tz}
+            now={now}
+            action={sayAction}
+          />
+        </Sheet>
+      )}
+      {showWork && work.ok && (
+        <Sheet labelledBy="work-title" testId="work-sheet">
+          <WorkList work={work.data} now={now} />
+        </Sheet>
+      )}
+      <LiveRefresh />
     </div>
   );
 }
