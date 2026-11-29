@@ -1,6 +1,7 @@
 import { ipFromHeaders } from "../auth/current-user";
 import { getDb } from "../db/client";
 import { enforceRateLimit, HttpError } from "../http";
+import type { HqRole } from "../db/schema";
 import { isHqKeyFormat, resolveHqKey } from "../services/hq";
 
 /** The same plain answer for a missing, malformed, wrong or revoked key. */
@@ -14,7 +15,7 @@ export const HQ_LIMITS = { ip: 1200, key: 600, liveIp: 6000, liveKey: 4000 } as 
  * counted, so a caller can't make up values to dodge a limit or fill rate_limit_buckets. Then: by IP first, then by key.
  * `live`: a live-only check-in (ADR 0030), counted in its own buckets.
  */
-export async function authenticateHq(req: Request, opts: { live?: boolean } = {}): Promise<{ id: string; name: string }> {
+export async function authenticateHq(req: Request, opts: { live?: boolean } = {}): Promise<{ id: string; name: string; role: HqRole | null }> {
   const raw = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if (!isHqKeyFormat(raw)) throw new HttpError(401, NO_KEY);
   const ip = ipFromHeaders(req.headers);

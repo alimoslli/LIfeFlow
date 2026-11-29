@@ -20,6 +20,8 @@ import {
   type HqActor,
 } from "@/server/services/hq";
 import { createContent, recordMetrics, updateContent } from "@/server/services/hq-marketing";
+import { holdRoomMessage, postAgentMessage, releaseRoomMessage, RoomForbidden, roomSender } from "@/server/services/hq-room";
+import { ROOM } from "@/server/hq/wording";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +43,13 @@ const body = z.discriminatedUnion("type", [
   z.object({ type: z.literal("sessions"), sessions: z.array(z.unknown()).max(100, "Too many chats in one sync (max 100).") }),
   z.object({ type: z.literal("content"), id: z.string().optional() }).passthrough(),
   z.object({ type: z.literal("metrics"), rows: z.array(z.unknown()).max(200, "Too many readings in one call (max 200).") }),
+  // Headquarters room messages (Track 1 step 1): the sender comes from the key, never from the body.
+  z.object({ type: z.literal("say") }).passthrough(),
+  z.object({ type: z.literal("room"), action: z.enum(["hold", "release"]), id: z.string().max(64), reason: z.string().max(400).optional() }),
 ]);
+
+/** Body fields that would name a sender. Refused: who sent a room message comes from the key. */
+const SENDER_FIELDS = ["from", "fromRole", "role", "author", "authorKind"];
 
 /** Receives reports from the owner's chats (check-ins, missions, approvals, notes). Authenticated by an HQ key, so it is a public route in proxy.ts. */
 export async function POST(req: Request) {
@@ -57,7 +65,7 @@ export async function POST(req: Request) {
     }
     // Live pings (ADR 0030) count in their own limit; one over it is dropped quietly (the next one says the same).
     const live = !bad && isLiveOnly(json);
-    let key: { id: string; name: string };
+    let key: Awaited<ReturnType<typeof authenticateHq>>;
     try {
       key = await authenticateHq(req, { live });
     } catch (e) {
@@ -66,7 +74,8 @@ export async function POST(req: Request) {
     }
     if (bad) throw new HttpError(400, "Body must be JSON");
     const parsed = body.safeParse(json);
-    if (!parsed.success) throw new HttpError(400, "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, import).");
+    if (!parsed.success)
+      throw new HttpError(400, "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, say, room, import).");
     const b = parsed.data as Record<string, unknown> & { type: string };
     let sessionId: string | null = null;
     if (typeof b.sessionId === "string" && b.sessionId) {
@@ -132,10 +141,36 @@ export async function POST(req: Request) {
         }
         case "metrics":
           return NextResponse.json({ ok: true, ...(await recordMetrics(db, actor, b.rows as never)) });
+        case "say": {
+          const { type: _t, sessionId: _s, rewrite, ...say } = b;
+          if (SENDER_FIELDS.some((f) => f in say)) throw new HttpError(400, ROOM.senderFromKey);
+          const sender = await roomSender(db, key, sessionId);
+          if (!sender) throw new HttpError(403, ROOM.noSender);
+          const who = { role: sender, keyName: key.name, sessionId };
+          // The COO saying a held message simpler (`rewrite`: the held message's id).
+          if (typeof rewrite === "string" && rewrite) {
+            const m = await releaseRoomMessage(db, { kind: "agent", ...who }, rewrite, { text: typeof say.text === "string" ? say.text : "" });
+            return NextResponse.json({ ok: true, id: m.id, held: false, note: ROOM.rewritten });
+          }
+          const r = await postAgentMessage(db, who, say);
+          const note = r.replayed ? ROOM.replayed : r.held ? ROOM.heldForCoo : ROOM.shown;
+          return NextResponse.json({ ok: true, id: r.message.id, held: r.held, replayed: r.replayed, reasons: r.reasons, note });
+        }
+        case "room": {
+          const sender = await roomSender(db, key, sessionId);
+          if (!sender) throw new HttpError(403, ROOM.noSender);
+          const by = { kind: "agent" as const, role: sender, keyName: key.name, sessionId };
+          const m =
+            b.action === "hold"
+              ? await holdRoomMessage(db, by, b.id as string, (b.reason as string | undefined) ?? "")
+              : await releaseRoomMessage(db, by, b.id as string);
+          return NextResponse.json({ ok: true, id: m.id, held: m.held, note: m.held ? ROOM.heldByHand : ROOM.released });
+        }
         default:
           return NextResponse.json({ ok: true, ...(await importSeed(db, actor, b.seed)) });
       }
     } catch (e) {
+      if (e instanceof RoomForbidden) throw new HttpError(403, e.message);
       if (e instanceof HqError) throw new HttpError(400, e.message);
       throw e;
     }

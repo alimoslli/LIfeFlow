@@ -278,7 +278,7 @@ describe("keys", () => {
     expect(JSON.stringify(row)).not.toContain(token);
     expect(JSON.stringify(await texts())).not.toContain(token);
     expect(JSON.stringify(await db().select().from(adminActions))).not.toContain(token);
-    expect(await resolveHqKey(db(), token)).toEqual({ id, name: "LF V3" });
+    expect(await resolveHqKey(db(), token)).toEqual({ id, name: "LF V3", role: null });
     expect((await listHqKeys(db()))[0].lastUsedAt).not.toBeNull();
     expect(await resolveHqKey(db(), "lfq_wrong")).toBeNull();
     expect(await resolveHqKey(db(), "lfh_" + token.slice(4))).toBeNull();

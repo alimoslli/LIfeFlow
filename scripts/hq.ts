@@ -163,8 +163,14 @@ export function inboxSummary(j: {
   revisions?: { id: string; threadId: string | null; version: number; title: string; decisionNote: string | null }[];
   needsRewrite?: { id: string; title: string }[];
   approvedWithoutMission?: { id: string; title: string }[];
+  held?: { id: string; from: string; body: string; reasons?: { fix: string }[]; note?: string | null }[];
 }): string[] {
   const out: string[] = [];
+  // Room messages the voice check held (the COO's key only): say each again simpler, or let it out as it is.
+  for (const h of j.held ?? [])
+    out.push(
+      `SAY IT SIMPLER: ${h.from} wrote "${h.body}" (${h.id}). ${h.note ?? (h.reasons ?? []).map((r) => r.fix).join(" ")} Send it with: say --rewrite ${h.id} "..." (or room release ${h.id}).`,
+    );
   for (const r of j.revisions ?? [])
     out.push(
       `REVISION ASKED: "${r.title}" (v${r.version}, thread ${r.threadId ?? r.id}). The owner's note: ${r.decisionNote ?? "(none)"}. Send v${r.version + 1} with: approval --revise ${r.threadId ?? r.id} --changed "..." plus every card field.`,
@@ -436,6 +442,49 @@ export function buildRequest(
       if (!/^[0-9a-f]{16}$/.test(one(p, "pin") ?? "")) throw new Error("--pin is required: the 16 hex characters the start from HQ gave");
       return { method: "GET" as const, path: `/api/hq/inbox?mission=${id}`, body: undefined };
     }
+    case "say": {
+      // A room message (Track 1 step 1). Who sent it comes from the key on the server, never from here.
+      const words = one(p, "text") ?? p.positional.slice(1).join(" ");
+      if (!words.trim() || words === "true") throw new Error('Usage: say "what you want to say" [--chat room|<role>] [--reply <id>] [--client-id X]');
+      const rewrite = one(p, "rewrite");
+      if (rewrite)
+        return {
+          method: "POST" as const,
+          path: "/api/hq/report",
+          body: { type: "say", rewrite, text: words, ...(extra.sessionId ? { sessionId: extra.sessionId } : {}) },
+        };
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "say",
+          text: words,
+          ...(one(p, "chat") ? { chat: one(p, "chat") } : {}),
+          ...(one(p, "reply") ? { replyTo: one(p, "reply") } : {}),
+          ...(one(p, "approval") ? { approvalId: one(p, "approval") } : {}),
+          ...(one(p, "mission") ? { missionId: one(p, "mission") } : {}),
+          ...(one(p, "client-id") ? { clientId: one(p, "client-id") } : {}),
+          ...(extra.sessionId ? { sessionId: extra.sessionId } : {}),
+        },
+      };
+    }
+    case "room hold":
+    case "room release": {
+      const id = p.positional[2] ?? "";
+      if (!UUID_RE.test(id)) throw new Error("Usage: room hold <messageId> --reason TEXT | room release <messageId>");
+      const action = cmd === "room hold" ? "hold" : "release";
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "room",
+          action,
+          id,
+          ...(action === "hold" ? { reason: need("reason") } : {}),
+          ...(extra.sessionId ? { sessionId: extra.sessionId } : {}),
+        },
+      };
+    }
     case "inbox": {
       const q = new URLSearchParams();
       if (one(p, "role")) q.set("role", one(p, "role")!);
@@ -444,7 +493,7 @@ export function buildRequest(
     }
     default:
       throw new Error(
-        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, inbox, import.`,
+        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, inbox, import.`,
       );
   }
 }
@@ -461,7 +510,7 @@ async function main() {
   const argv = process.argv.slice(2);
   const p = parseArgs(argv);
   const [a, b] = p.positional;
-  const cmd = a === "mission" || a === "content" ? `${a} ${b ?? ""}`.trim() : a;
+  const cmd = a === "mission" || a === "content" || a === "room" ? `${a} ${b ?? ""}`.trim() : a;
   const quiet = !!p.flags.quiet;
   const rawBase = process.env.HQ_URL?.trim();
   const base = safeHqBase(rawBase);
@@ -525,6 +574,14 @@ async function main() {
       if (cmd === "desk") {
         console.log(deskTaskPrompt(JSON.parse(text), p.positional[1], one(p, "pin") ?? ""));
         return;
+      }
+      if (cmd === "say") {
+        try {
+          const r = JSON.parse(text) as { held?: boolean; reasons?: { fix: string }[] };
+          if (r.held) console.log(`HELD for the COO, not shown: ${(r.reasons ?? []).map((x) => x.fix).join(" ")}`);
+        } catch {
+          /* the raw JSON below is still printed */
+        }
       }
       if (cmd === "inbox") {
         try {

@@ -1,0 +1,389 @@
+import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "../db/client";
+import { hqApprovals, hqChats, hqMissions, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomKind } from "../db/schema";
+import { employee, isHqRole } from "../hq/team";
+import { checkVoice, VOICE_FIX, VOICE_REASON_CODES, type VoiceReason, type VoiceReasonCode } from "../hq/voice-check";
+import { cleanLine, cleanText, HqError, logActivity, parse, timed, type Tx } from "../hq/validate";
+import { ROOM } from "../hq/wording";
+import { scrubHqText } from "./hq";
+
+/**
+ * The Headquarters room (owner, 2026-11-29; Track 1 step 1): the group chat ("room") and each head's private line (the
+ * chat is that head's role). Agents post through /api/hq/report (`say`) with their HQ key; who sent it comes from the key,
+ * never from the message. Every agent message goes through the voice check (hq/voice-check.ts, VOICE.md): one that
+ * passes is shown at once; one that fails is saved `held`, never shown, and waits for the COO to say it simpler (or to
+ * let it out as it is). The owner's words come only from an owner-only action. No AI is called here. Owner operations
+ * data, never an app user's content.
+ */
+
+/** A refusal about who may do something (the route answers 403). */
+export class RoomForbidden extends HqError {}
+
+export type RoomMessage = {
+  id: string;
+  chat: HqRoomChat;
+  from: HqRoomFrom;
+  kind: HqRoomKind;
+  body: string;
+  replyTo: string | null;
+  approvalId: string | null;
+  missionId: string | null;
+  held: boolean;
+  /** Why it is held: the voice check's reasons, or the COO's or owner's note. */
+  heldReasons: VoiceReason[];
+  heldNote: string | null;
+  releasedAt: Date | null;
+  releasedBy: "owner" | "assistant" | null;
+  /** The COO said it simpler. The first words stay on the row for the scorecard, never in the feed. */
+  rewritten: boolean;
+  createdAt: Date;
+  /** When it reached the room: released or first sent. */
+  shownAt: Date;
+};
+
+/** A held message as the COO reads it: the words as sent (scrubbed) and why. */
+export type HeldMessage = RoomMessage & { sessionId: string | null };
+
+/** An agent in the room: its role comes from its key or the owner's mapping of its chat. */
+export type RoomSender = { role: HqRole; keyName: string; sessionId?: string | null };
+/** Who may hold or let out a message: the owner, or the COO with its own key. */
+export type RoomModerator = { kind: "owner"; email: string } | ({ kind: "agent" } & RoomSender);
+
+/** Bubbles in a row are counted over this window, so a quiet day doesn't silence a head for good. */
+export const IN_A_ROW_WINDOW_MS = 12 * 3_600_000;
+/** The owner's own message, at most. */
+export const OWNER_MESSAGE_MAX = 1000;
+/** A held message's words are kept up to this length for the COO. */
+const HELD_KEEP = 1000;
+const VOICE_PREFIX = "voice:";
+
+const chatField = z.string().refine((v) => v === "room" || isHqRole(v), "must be room or a head's role");
+const idField = z.uuid("must be an id");
+const clientIdField = z
+  .string()
+  .regex(/^[\w.:-]{1,80}$/, "must be 1 to 80 letters, digits, - _ . or :")
+  .nullish();
+
+const agentSay = z
+  .object({
+    chat: chatField.optional(),
+    text: z.string().max(4000, "is too long (max 4000)"),
+    replyTo: idField.nullish(),
+    approvalId: idField.nullish(),
+    missionId: idField.nullish(),
+    clientId: clientIdField,
+  })
+  .strict();
+
+const ownerSay = z
+  .object({
+    chat: chatField.optional(),
+    text: z
+      .string()
+      .transform(cleanText)
+      .pipe(z.string().min(1, "is required").max(OWNER_MESSAGE_MAX, `is too long (max ${OWNER_MESSAGE_MAX})`)),
+    replyTo: idField.nullish(),
+    clientId: clientIdField,
+  })
+  .strict();
+
+type Row = typeof hqRoomMessages.$inferSelect;
+
+function reasonsOf(heldReason: string | null): { reasons: VoiceReason[]; note: string | null } {
+  if (!heldReason) return { reasons: [], note: null };
+  if (!heldReason.startsWith(VOICE_PREFIX)) return { reasons: [], note: heldReason };
+  const codes = heldReason
+    .slice(VOICE_PREFIX.length)
+    .split(",")
+    .filter((c): c is VoiceReasonCode => (VOICE_REASON_CODES as readonly string[]).includes(c));
+  return { reasons: codes.map((code) => ({ code, fix: VOICE_FIX[code] })), note: null };
+}
+
+const toMessage = (r: Row): RoomMessage => {
+  const why = reasonsOf(r.heldReason);
+  return {
+    id: r.id,
+    chat: r.chat,
+    from: r.fromRole,
+    kind: r.kind,
+    body: r.body,
+    replyTo: r.replyTo,
+    approvalId: r.approvalId,
+    missionId: r.missionId,
+    held: r.held,
+    heldReasons: r.held ? why.reasons : [],
+    heldNote: r.held ? why.note : null,
+    releasedAt: r.releasedAt,
+    releasedBy: r.releasedBy,
+    rewritten: r.rewrittenFrom !== null,
+    createdAt: r.createdAt,
+    shownAt: r.releasedAt ?? r.createdAt,
+  };
+};
+
+/** Room text as stored: one plain line, without links, emails, keys or long numbers (scrubbed after the check). */
+const stored = (text: string, max: number) => scrubHqText(cleanText(text)).slice(0, max);
+
+/**
+ * Who an agent is in the room, from its key only: the head the key is tied to, or, for a shared team key, the head the
+ * owner mapped its chat to. A shared key is never the COO (the COO speaks only with its own key). Null: it can't post.
+ */
+export async function roomSender(db: Database, key: { name: string; role: HqRole | null }, sessionId: string | null): Promise<HqRole | null> {
+  if (key.role) return key.role;
+  if (!sessionId) return null;
+  const [c] = await db.select({ role: hqChats.role }).from(hqChats).where(eq(hqChats.id, sessionId));
+  return c?.role && c.role !== "assistant" ? c.role : null;
+}
+
+/** One post at a time per chat, so the count of bubbles in a row and the replay check are exact. */
+const lockChat = (tx: Tx, chat: HqRoomChat) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`hq_room:${chat}`}))`);
+
+async function replayOf(tx: Tx, chat: HqRoomChat, clientId: string | null | undefined, from: HqRoomFrom): Promise<RoomMessage | null> {
+  if (!clientId) return null;
+  const [row] = await tx
+    .select()
+    .from(hqRoomMessages)
+    .where(and(eq(hqRoomMessages.chat, chat), eq(hqRoomMessages.clientId, clientId)));
+  if (!row) return null;
+  if (row.fromRole !== from) throw new HqError(ROOM.clientIdTaken);
+  return toMessage(row);
+}
+
+async function checkLinks(tx: Tx, chat: HqRoomChat, d: { replyTo?: string | null; approvalId?: string | null; missionId?: string | null }) {
+  if (d.replyTo) {
+    const [r] = await tx.select({ chat: hqRoomMessages.chat, held: hqRoomMessages.held }).from(hqRoomMessages).where(eq(hqRoomMessages.id, d.replyTo));
+    if (!r || r.chat !== chat || r.held) throw new HqError("replyTo isn't a message in this chat.");
+  }
+  if (d.approvalId) {
+    const [a] = await tx.select({ id: hqApprovals.id }).from(hqApprovals).where(eq(hqApprovals.id, d.approvalId));
+    if (!a) throw new HqError("approvalId isn't a card in HQ.");
+  }
+  if (d.missionId) {
+    const [m] = await tx.select({ id: hqMissions.id }).from(hqMissions).where(eq(hqMissions.id, d.missionId));
+    if (!m) throw new HqError("missionId isn't a mission in HQ.");
+  }
+}
+
+/** How many bubbles this sender already sent in the chat since the owner last spoke (within the window). */
+async function inARow(tx: Tx, chat: HqRoomChat, from: HqRoomFrom, now: Date): Promise<number> {
+  const recent = await tx
+    .select({ from: hqRoomMessages.fromRole })
+    .from(hqRoomMessages)
+    .where(and(eq(hqRoomMessages.chat, chat), eq(hqRoomMessages.held, false), gte(hqRoomMessages.createdAt, new Date(now.getTime() - IN_A_ROW_WINDOW_MS))))
+    .orderBy(desc(sql`coalesce(${hqRoomMessages.releasedAt}, ${hqRoomMessages.createdAt})`))
+    .limit(50);
+  let n = 0;
+  for (const r of recent) {
+    if (r.from === "owner") break;
+    if (r.from === from) n++;
+  }
+  return n;
+}
+
+/**
+ * An agent's message. `input` is the report body without its type and chat id. Shown at once when it passes the voice
+ * check; otherwise saved held for the COO, with the reasons returned so the agent can say it again simpler.
+ */
+export async function postAgentMessage(
+  db: Database,
+  sender: RoomSender,
+  input: unknown,
+  now: Date = new Date(),
+): Promise<{ message: RoomMessage; held: boolean; reasons: VoiceReason[]; replayed: boolean }> {
+  const d = parse(agentSay, input);
+  const chat: HqRoomChat = (d.chat as HqRoomChat | undefined) ?? "room";
+  if (chat !== "room" && chat !== sender.role) throw new RoomForbidden(ROOM.notYourLine);
+  return db.transaction(async (tx) => {
+    await lockChat(tx, chat);
+    const replay = await replayOf(tx, chat, d.clientId, sender.role);
+    if (replay) return { message: replay, held: replay.held, reasons: replay.heldReasons, replayed: true };
+    await checkLinks(tx, chat, d);
+    const v = checkVoice(d.text, { inARow: await inARow(tx, chat, sender.role, now) });
+    const held = !v.ok;
+    const [row] = await tx
+      .insert(hqRoomMessages)
+      .values({
+        chat,
+        fromRole: sender.role,
+        kind: d.replyTo ? "reply" : "text",
+        body: stored(d.text, HELD_KEEP),
+        replyTo: d.replyTo ?? null,
+        approvalId: d.approvalId ?? null,
+        missionId: d.missionId ?? null,
+        sessionId: sender.sessionId ?? null,
+        clientId: d.clientId ?? null,
+        held,
+        heldReason: held ? VOICE_PREFIX + v.reasons.map((r) => r.code).join(",") : null,
+        createdAt: now,
+      })
+      .returning();
+    if (held)
+      await logActivity(tx, {
+        actor: "agent",
+        role: sender.role,
+        kind: "room_held",
+        text: `Held a message from ${employee(sender.role).title} for the COO to say simpler`,
+        sessionId: sender.sessionId ?? null,
+      });
+    return { message: toMessage(row), held, reasons: v.reasons, replayed: false };
+  });
+}
+
+/** The owner's own words, as typed or dictated. Only from an owner-only action (requireAdmin today); never from the agent API. */
+export async function postOwnerMessage(
+  db: Database,
+  _owner: { email: string },
+  input: unknown,
+  now: Date = new Date(),
+): Promise<{ message: RoomMessage; replayed: boolean }> {
+  const d = parse(ownerSay, input);
+  const chat: HqRoomChat = (d.chat as HqRoomChat | undefined) ?? "room";
+  return db.transaction(async (tx) => {
+    await lockChat(tx, chat);
+    const replay = await replayOf(tx, chat, d.clientId, "owner");
+    if (replay) return { message: replay, replayed: true };
+    await checkLinks(tx, chat, d);
+    const [row] = await tx
+      .insert(hqRoomMessages)
+      .values({
+        chat,
+        fromRole: "owner",
+        kind: d.replyTo ? "reply" : "text",
+        body: d.text,
+        replyTo: d.replyTo ?? null,
+        clientId: d.clientId ?? null,
+        createdAt: now,
+      })
+      .returning();
+    return { message: toMessage(row), replayed: false };
+  });
+}
+
+/**
+ * HQ's own bubble (a card or a note made from a record, from fixed wording). It must pass the voice check like the
+ * team's: a template that doesn't is a bug, so it throws.
+ */
+export async function postSystemMessage(
+  db: Database,
+  input: { chat?: HqRoomChat; kind: "system" | "card"; body: string; approvalId?: string | null; missionId?: string | null },
+  now: Date = new Date(),
+): Promise<RoomMessage> {
+  const chat = input.chat ?? "room";
+  if (chat !== "room" && !isHqRole(chat)) throw new HqError("chat must be room or a head's role");
+  const v = checkVoice(input.body);
+  if (!v.ok) throw new Error(`A Headquarters template fails the voice check: ${v.reasons.map((r) => r.code).join(", ")}`);
+  return db.transaction(async (tx) => {
+    await checkLinks(tx, chat, input);
+    const [row] = await tx
+      .insert(hqRoomMessages)
+      .values({
+        chat,
+        fromRole: "system",
+        kind: input.kind,
+        body: stored(input.body, 280),
+        approvalId: input.approvalId ?? null,
+        missionId: input.missionId ?? null,
+        createdAt: now,
+      })
+      .returning();
+    return toMessage(row);
+  });
+}
+
+/** What a chat shows, oldest first: only messages that are out in the room. A held one never appears. */
+export async function listRoomMessages(db: Database, chat: HqRoomChat, opts: { limit?: number } = {}): Promise<RoomMessage[]> {
+  if (chat !== "room" && !isHqRole(chat)) throw new HqError("chat must be room or a head's role");
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  const rows = await timed(db, (tx) =>
+    tx
+      .select()
+      .from(hqRoomMessages)
+      .where(and(eq(hqRoomMessages.chat, chat), eq(hqRoomMessages.held, false)))
+      .orderBy(desc(sql`coalesce(${hqRoomMessages.releasedAt}, ${hqRoomMessages.createdAt})`), desc(hqRoomMessages.id))
+      .limit(limit),
+  );
+  return rows.reverse().map(toMessage);
+}
+
+/** Held messages for the COO, oldest first, with the words as sent (scrubbed) and why. */
+export async function listHeldMessages(db: Database, opts: { limit?: number } = {}): Promise<HeldMessage[]> {
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  const rows = await timed(db, (tx) => tx.select().from(hqRoomMessages).where(eq(hqRoomMessages.held, true)).orderBy(hqRoomMessages.createdAt).limit(limit));
+  return rows.map((r) => ({ ...toMessage(r), sessionId: r.sessionId }));
+}
+
+function moderatorOf(by: RoomModerator): "owner" | "assistant" {
+  if (by.kind === "owner") return "owner";
+  if (by.role !== "assistant") throw new RoomForbidden(ROOM.onlyCoo);
+  return "assistant";
+}
+
+const holdNote = z.string().transform(cleanLine).pipe(z.string().min(1, "is required").max(200, "is too long (max 200)"));
+
+/** Takes a message out of the room (the owner's or the COO's call), with a short note. It stays on record. */
+export async function holdRoomMessage(db: Database, by: RoomModerator, id: string, note: string): Promise<RoomMessage> {
+  const who = moderatorOf(by);
+  const n = parse(holdNote, note);
+  if (!z.uuid().safeParse(id).success) throw new HqError(ROOM.notFound);
+  return db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(hqRoomMessages).where(eq(hqRoomMessages.id, id)).for("update");
+    if (!cur) throw new HqError(ROOM.notFound);
+    if (cur.held) throw new HqError(ROOM.alreadyHeld);
+    const [row] = await tx
+      .update(hqRoomMessages)
+      .set({ held: true, heldReason: n, releasedAt: null, releasedBy: null })
+      .where(eq(hqRoomMessages.id, id))
+      .returning();
+    await logActivity(tx, {
+      actor: who === "owner" ? "owner" : "agent",
+      role: who === "owner" ? "founder" : "assistant",
+      kind: "room_hold",
+      text: `Took a room message out of the room: ${n}`,
+    });
+    return toMessage(row);
+  });
+}
+
+/**
+ * Lets a held message out. With `text` it is the COO saying it simpler: the new words must pass the voice check, and the
+ * first words stay on the row. Without `text` it goes out as it was (the owner's or the COO's call).
+ */
+export async function releaseRoomMessage(
+  db: Database,
+  by: RoomModerator,
+  id: string,
+  opts: { text?: string | null } = {},
+  now: Date = new Date(),
+): Promise<RoomMessage> {
+  const who = moderatorOf(by);
+  if (!z.uuid().safeParse(id).success) throw new HqError(ROOM.notFound);
+  const text = typeof opts.text === "string" ? opts.text : null;
+  if (text !== null) {
+    const v = checkVoice(text);
+    if (!v.ok) throw new HqError(`Still reads like a report: ${v.reasons.map((r) => r.fix).join(" ")}`.slice(0, 600));
+  }
+  return db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(hqRoomMessages).where(eq(hqRoomMessages.id, id)).for("update");
+    if (!cur) throw new HqError(ROOM.notFound);
+    if (!cur.held) throw new HqError(ROOM.notHeld);
+    const [row] = await tx
+      .update(hqRoomMessages)
+      .set({
+        held: false,
+        releasedAt: now,
+        releasedBy: who,
+        ...(text !== null ? { body: stored(text, 280), rewrittenFrom: cur.rewrittenFrom ?? cur.body } : {}),
+      })
+      .where(eq(hqRoomMessages.id, id))
+      .returning();
+    const from = isHqRole(cur.fromRole) ? employee(cur.fromRole).title : "the team";
+    await logActivity(tx, {
+      actor: who === "owner" ? "owner" : "agent",
+      role: who === "owner" ? "founder" : "assistant",
+      kind: text !== null ? "room_rewritten" : "room_released",
+      text: text !== null ? `Said a message from ${from} simpler and let it into the room` : `Let a held message from ${from} into the room`,
+    });
+    return toMessage(row);
+  });
+}

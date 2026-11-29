@@ -7,7 +7,8 @@ import { ClearOnce } from "@/components/hq/copy-open";
 import { ControlsForm, DelegationsForm } from "@/components/hq/marketing";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
-import { EMPLOYEES, USAGE_PLAN } from "@/server/hq/team";
+import { EMPLOYEES, employee, USAGE_PLAN } from "@/server/hq/team";
+import { KEY_ROLE } from "@/server/hq/wording";
 import type { Chat } from "@/server/hq/types";
 import { listChats, listHqKeys } from "@/server/services/hq";
 import { getControls } from "@/server/services/hq-marketing";
@@ -161,6 +162,7 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
                   <p className="text-sm font-medium text-text">
                     {k.name} {k.revokedAt && <Badge tone="danger">Revoked</Badge>}
                   </p>
+                  <p className="text-xs text-muted">{k.role ? `Used by ${employee(k.role).title}` : KEY_ROLE.any}</p>
                   <p className="text-xs text-muted">
                     Created {fmt(k.createdAt, tz)} · {k.lastUsedAt ? `last used ${fmt(k.lastUsedAt, tz)}` : "never used"}
                   </p>
@@ -182,6 +184,16 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
         <form action={createKeyAction} className="mt-4 flex flex-wrap items-end gap-3 border-t border-border/60 pt-4">
           <Field label="Key name" htmlFor="k-name" className="min-w-0 flex-1 basis-48">
             <Input id="k-name" name="name" required minLength={2} maxLength={60} placeholder="Cloud environment" />
+          </Field>
+          <Field label={KEY_ROLE.label} htmlFor="k-role" className="min-w-0 flex-1 basis-48">
+            <Select id="k-role" name="role" defaultValue="">
+              <option value="">{KEY_ROLE.any}</option>
+              {EMPLOYEES.map((e) => (
+                <option key={e.role} value={e.role}>
+                  {e.title}
+                </option>
+              ))}
+            </Select>
           </Field>
           <SubmitButton pendingText="Creating…">Create key</SubmitButton>
         </form>

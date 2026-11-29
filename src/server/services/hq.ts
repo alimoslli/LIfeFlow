@@ -156,7 +156,8 @@ export type CheckinInput = {
   /** Live HQ (ADR 0030), from the chat's own hooks: busy with one short line on what it is doing, or idle (the line stays). */
   live?: { state: "busy" | "idle"; line?: string | null; /** When the hook saw it (ms since 1970). */ at?: number } | null;
 };
-export type HqKeyRow = { id: string; name: string; createdAt: Date; lastUsedAt: Date | null; revokedAt: Date | null };
+/** `role`: the head the key belongs to (room messages are sent as that head), or null for a shared team key. */
+export type HqKeyRow = { id: string; name: string; role: HqRole | null; createdAt: Date; lastUsedAt: Date | null; revokedAt: Date | null };
 
 // --- plumbing -------------------------------------------------------------------------------------------------------
 
@@ -965,7 +966,7 @@ export async function weeklySummary(db: Database, now: Date = new Date()): Promi
 export async function listHqKeys(db: Database): Promise<HqKeyRow[]> {
   return timed(db, (tx) =>
     tx
-      .select({ id: hqKeys.id, name: hqKeys.name, createdAt: hqKeys.createdAt, lastUsedAt: hqKeys.lastUsedAt, revokedAt: hqKeys.revokedAt })
+      .select({ id: hqKeys.id, name: hqKeys.name, role: hqKeys.role, createdAt: hqKeys.createdAt, lastUsedAt: hqKeys.lastUsedAt, revokedAt: hqKeys.revokedAt })
       .from(hqKeys)
       .orderBy(desc(hqKeys.createdAt))
       .limit(50),
@@ -1376,19 +1377,25 @@ const KEY_PREFIX = "lfq_";
 /** `lfq_` + 24 random bytes as base64url (32 characters). Anything else is never looked up or counted. */
 export const isHqKeyFormat = (raw: unknown): raw is string => typeof raw === "string" && /^lfq_[A-Za-z0-9_-]{32}$/.test(raw);
 
-/** The raw key is returned once and never stored. */
-export async function createHqKey(db: Database, admin: Admin, name: string): Promise<{ id: string; token: string }> {
+/** The raw key is returned once and never stored. `keyRole`: the head it belongs to, so its room messages are theirs. */
+export async function createHqKey(db: Database, admin: Admin, name: string, keyRole: HqRole | null = null): Promise<{ id: string; token: string }> {
   const n = parse(line(1, 60), name);
+  const r = parse(role.nullable(), keyRole);
   return db.transaction(async (tx) => {
     const [{ active }] = await tx.select({ active: count() }).from(hqKeys).where(isNull(hqKeys.revokedAt));
     if (active >= 5) throw new HqError("You already have 5 active keys. Revoke one first.");
     const token = KEY_PREFIX + randomBytes(24).toString("base64url");
     const [row] = await tx
       .insert(hqKeys)
-      .values({ name: n, tokenHash: sha256(token), createdByEmail: admin.email })
+      .values({ name: n, role: r, tokenHash: sha256(token), createdByEmail: admin.email })
       .returning({ id: hqKeys.id });
-    await logActivity(tx, { actor: "owner", role: "founder", kind: "key_created", text: `HQ key created: ${n}` });
-    await logAdmin(tx, admin, "hq.key_created", { keyId: row.id, name: n });
+    await logActivity(tx, {
+      actor: "owner",
+      role: "founder",
+      kind: "key_created",
+      text: r ? `HQ key created: ${n} (${employee(r).title})` : `HQ key created: ${n}`,
+    });
+    await logAdmin(tx, admin, "hq.key_created", { keyId: row.id, name: n, role: r });
     return { id: row.id, token };
   });
 }
@@ -1409,10 +1416,10 @@ export async function revokeHqKey(db: Database, admin: Admin, id: string): Promi
 
 // --- agent side (/api/hq, authenticated by an HQ key) ------------------------------------------------------------
 
-export async function resolveHqKey(db: Database, raw: string): Promise<{ id: string; name: string } | null> {
+export async function resolveHqKey(db: Database, raw: string): Promise<{ id: string; name: string; role: HqRole | null } | null> {
   if (!isHqKeyFormat(raw)) return null;
   const [row] = await db
-    .select({ id: hqKeys.id, name: hqKeys.name })
+    .select({ id: hqKeys.id, name: hqKeys.name, role: hqKeys.role })
     .from(hqKeys)
     .where(and(eq(hqKeys.tokenHash, sha256(raw)), isNull(hqKeys.revokedAt)));
   if (!row) return null;
@@ -1443,22 +1450,29 @@ const checkinSchema = z.object({
 
 /** A live line as the office shows it: one plain line, without emails, keys or tokens, at most 140 characters. */
 export function liveLineText(raw: string): string {
-  // Like scrub() in error-reports.ts, but short numbers stay ("Running 1092 tests", "0053_hq_live.sql").
-  const t = raw
-    .replace(/\bhttps?:\/\/\S+/gi, "[link]")
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
-    .replace(/\b(?:sk|pk|rk|ek|whsec|lfq|lfh)[-_][A-Za-z0-9_-]{8,}/g, "[secret]")
-    .replace(/\bBearer\s+(?=[A-Za-z0-9._~+/-]*\d)[A-Za-z0-9._~+/-]{8,}=*/g, "[secret]")
-    .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, "[secret]")
-    // Long key-like runs need a letter and a digit, so paths and words stay; 40 characters with "/" or "+" is a cloud secret.
-    .replace(/(?<![\w/+])(?=[A-Za-z0-9/+]*\d)(?=[A-Za-z0-9/+]*[A-Z])(?=[A-Za-z0-9/+]*[a-z])[A-Za-z0-9/+]{40}(?![\w/+])/g, "[token]")
-    .replace(/\b(?=[A-Za-z0-9_=-]*\d)(?=[A-Za-z0-9_=-]*[A-Za-z])[A-Za-z0-9_=-]{32,}/g, "[token]")
-    // Phone, card and account numbers (7+ digits); dates stay.
-    .replace(/\+?\d[\d\s().-]{5,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}$/.test(m) || m.replace(/\D/g, "").length < 7 ? m : "[n]"))
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const t = scrubHqText(raw);
   return t.length > 140 ? `${t.slice(0, 139).trimEnd()}…` : t;
+}
+
+/** One plain line without links, emails, keys, tokens or long numbers (live lines and room messages), any length. */
+export function scrubHqText(raw: string): string {
+  // Like scrub() in error-reports.ts, but short numbers stay ("Running 1092 tests", "0053_hq_live.sql").
+  return (
+    raw
+      .replace(/\bhttps?:\/\/\S+/gi, "[link]")
+      .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
+      .replace(/\b(?:sk|pk|rk|ek|whsec|lfq|lfh)[-_][A-Za-z0-9_-]{8,}/g, "[secret]")
+      .replace(/\bBearer\s+(?=[A-Za-z0-9._~+/-]*\d)[A-Za-z0-9._~+/-]{8,}=*/g, "[secret]")
+      .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, "[secret]")
+      // Long key-like runs need a letter and a digit, so paths and words stay; 40 characters with "/" or "+" is a cloud secret.
+      .replace(/(?<![\w/+])(?=[A-Za-z0-9/+]*\d)(?=[A-Za-z0-9/+]*[A-Z])(?=[A-Za-z0-9/+]*[a-z])[A-Za-z0-9/+]{40}(?![\w/+])/g, "[token]")
+      .replace(/\b(?=[A-Za-z0-9_=-]*\d)(?=[A-Za-z0-9_=-]*[A-Za-z])[A-Za-z0-9_=-]{32,}/g, "[token]")
+      // Phone, card and account numbers (7+ digits); dates stay.
+      .replace(/\+?\d[\d\s().-]{5,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}$/.test(m) || m.replace(/\D/g, "").length < 7 ? m : "[n]"))
+      .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 /** When the meter was read: the reported time if it is not in the future and under 6 h old, else now. */

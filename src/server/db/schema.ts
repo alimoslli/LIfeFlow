@@ -2109,6 +2109,11 @@ export const hqKeys = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
     tokenHash: text("token_hash").notNull(),
+    /**
+     * The head this key belongs to (migration 0077), so a room message's sender comes from the key, never from what the
+     * message says. Null: a shared team key (the sender is then the owner's mapping of the chat, never the COO).
+     */
+    role: text("role").$type<HqRole>(),
     createdByEmail: text("created_by_email").notNull(),
     lastUsedAt: tstz("last_used_at"),
     revokedAt: tstz("revoked_at"),
@@ -2219,4 +2224,47 @@ export const hqBriefs = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("hq_briefs_created_idx").on(t.createdAt)],
+);
+
+/**
+ * Headquarters room messages (owner, 2026-11-29; migration 0077): the group chat ("room") and each head's private line
+ * (chat = that head's role). The team's and the owner's own words only, never an app user's content. A message from an
+ * agent that fails the voice check (hq/voice-check.ts) is kept `held` for the COO and never shown. Reached only through
+ * services/hq-room.ts.
+ */
+export type HqRoomChat = "room" | HqRole;
+export type HqRoomFrom = HqRole | "owner" | "system";
+export const HQ_ROOM_KINDS = ["text", "card", "reply", "system"] as const;
+export type HqRoomKind = (typeof HQ_ROOM_KINDS)[number];
+export const hqRoomMessages = pgTable(
+  "hq_room_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    chat: text("chat").$type<HqRoomChat>().notNull(),
+    /** Who said it: set by the server from the key (or the owner's session), never from a message body. */
+    fromRole: text("from_role").$type<HqRoomFrom>().notNull(),
+    kind: text("kind").$type<HqRoomKind>().notNull(),
+    body: text("body").notNull(),
+    replyTo: uuid("reply_to").references((): AnyPgColumn => hqRoomMessages.id, { onDelete: "set null" }),
+    approvalId: uuid("approval_id").references(() => hqApprovals.id, { onDelete: "set null" }),
+    missionId: uuid("mission_id").references(() => hqMissions.id, { onDelete: "set null" }),
+    sessionId: text("session_id"),
+    /** The sender's own id for this message, so a retry stores one row (unique per chat). */
+    clientId: text("client_id"),
+    held: boolean("held").notNull().default(false),
+    /** The voice check's reasons (codes, comma separated) or the COO's or owner's note. */
+    heldReason: text("held_reason"),
+    releasedAt: tstz("released_at"),
+    releasedBy: text("released_by").$type<"owner" | "assistant">(),
+    /** The words as first sent, kept when the COO says it simpler. */
+    rewrittenFrom: text("rewritten_from"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("hq_room_messages_client_uq").on(t.chat, t.clientId),
+    index("hq_room_messages_chat_idx").on(t.chat, t.createdAt),
+    index("hq_room_messages_held_idx")
+      .on(t.createdAt)
+      .where(sql`held`),
+  ],
 );

@@ -160,7 +160,9 @@ export async function createKeyAction(fd: FormData) {
   await run(to("/admin/hq/settings"), async () => {
     const name = text(fd, "name", 60);
     if (name.length < 2) throw new HqError("Give the key a name, like “cloud environment”.");
-    const { token } = await createHqKey(getDb(), admin, name);
+    // Optional: the head this key belongs to, so its room messages are theirs (the sender comes from the key).
+    const role = text(fd, "role");
+    const { token } = await createHqKey(getDb(), admin, name, isHqRole(role) ? role : null);
     (await cookies()).set(NEW_KEY_COOKIE, token, {
       httpOnly: true,
       sameSite: "strict",
