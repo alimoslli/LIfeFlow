@@ -183,6 +183,23 @@ const SPEAKER = (() => {
   return g.map((r) => r.join(""));
 })();
 const MONO_NEW: Record<string, string[]> = { caretDown: CARET_DOWN, caretUp: [...CARET_DOWN].reverse(), speaker: SPEAKER };
+/** Small glyphs drawn on a coarse grid and shown at 2 or 3 screen px a cell, so the staircase always shows: at small
+ * sizes the 16-grid glyphs land on one screen px a cell and read as smooth vector shapes (critics, round 3). */
+const CHUNKY: Record<string, string[]> = {
+  play: ["x.....", "xxx...", "xxxxx.", "xxxxxx", "xxxxx.", "xxx...", "x....."],
+  check: ["........x", ".......xx", "x.....xx.", "xx...xx..", ".xx.xx...", "..xxx....", "...x....."],
+  lock: [".xxxxx.", ".x...x.", ".x...x.", "xxxxxxx", "xxx.xxx", "xxx.xxx", "xxxxxxx"],
+  speaker: ["...x.....", "..xx...x.", "xxxx.x..x", "xxxx..x.x", "xxxx..x.x", "xxxx.x..x", "..xx...x.", "...x....."],
+  close: ["xx...xx", ".xx.xx.", "..xxx..", ".xx.xx.", "xx...xx"],
+};
+function glyph(name: string, cell = 2, style = "") {
+  const rows = CHUNKY[name],
+    w = rows[0].length,
+    h = rows.length;
+  let d = "";
+  rows.forEach((row, y) => [...row].forEach((ch, x) => ch === "x" && (d += `<rect x="${x}" y="${y}" width="1" height="1"/>`)));
+  return `<svg class="px g-${name}" style="${style}" width="${w * cell}" height="${h * cell}" viewBox="0 0 ${w} ${h}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${d}</svg>`;
+}
 function icon(name: string, px = 32, cls = "", style = "") {
   if (name in NEW) return rowsSvg([{ rows: NEW[name] }], px, cls, style);
   if (name in MONO_NEW) return rowsSvg([{ rows: MONO_NEW[name], mono: true }], px, cls, style);
@@ -437,7 +454,7 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 18px;border-radius:999px;font:600 17px Geist;letter-spacing:.01em;
  border:2px solid ${CT.buttonOutline};color:${CT.text};background:transparent;white-space:nowrap}
 .btn.go{background:${CT.buttonBg};border-color:${CT.buttonBg};color:${CT.buttonText}}
-.sayit{display:flex;align-items:center;justify-content:center;gap:7px;font-size:15.5px;font-weight:600;color:${CT.muted};margin-top:10px}
+.sayit{display:flex;align-items:center;justify-content:center;gap:7px;height:44px;font-size:15.5px;font-weight:600;color:${CT.muted};margin:-4px 0 -14px}
 .thumb{position:relative;flex:none;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#2f6fc4,#8fc0ee);box-shadow:0 0 0 2px ${CT.buttonOutline}}
 .thumb .watch{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:14px 12px 6px;white-space:nowrap;
  font-size:13px;font-weight:700;color:#fff;background:linear-gradient(180deg,transparent,rgb(10 22 48 / .82) 55%)}
@@ -473,29 +490,33 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 .run .b{border-radius:8px 22px 22px 8px}
 .run .first .b,.run .b.first{border-top-left-radius:22px}
 .run .b.last{border-bottom-left-radius:6px}
-/* his own: right-aligned, capped at about 78% of the screen, his small photo by the run (as the badges sit by theirs) */
-.run.me{justify-content:flex-end}.run.me .stack{align-items:flex-end;max-width:282px}
-.run.me .b{background:var(--mine);color:var(--mine-tx);box-shadow:none;border-radius:22px 8px 8px 22px}
+/* his own: right-aligned, only as wide as the words, capped at 256 px (about two thirds of the screen), with a tail by his
+   small photo; one rule for every bubble of his, text or voice, on every screen */
+.run .stack>.b,.run .bw>.b{max-width:280px}
+.run.me{justify-content:flex-end}.run.me .stack{align-items:flex-end;max-width:256px}
+.run.me .b{width:fit-content;max-width:256px;background:var(--mine);color:var(--mine-tx);box-shadow:none;border-radius:22px 8px 8px 22px}
 .run.me .b.first{border-top-right-radius:22px}.run.me .b.last{border-bottom-right-radius:6px}
-/* Text mode: one quiet 44 pt speaker per person, on their newest bubble, always in the same column at the right gutter */
-.run.tm .stack{flex:1;max-width:none}.run.tm .stack>.b{max-width:262px}
-.brow{display:flex;align-items:flex-end;gap:8px;width:100%}.brow .b{max-width:262px}
-.spk{width:44px;height:44px;margin-left:auto;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:var(--tx2);
- background:rgb(15 26 46 / .4);box-shadow:inset 0 0 0 1.5px rgb(255 255 255 / .12)}
-.q{display:block;margin:-2px -6px 8px;padding:6px 10px;border-radius:12px;font-size:14px;line-height:1.3;background:#3a5384;border-left:3px solid var(--ac)}
+/* Text mode (VOICE.md 11b): every text bubble carries its own small speaker, right after its last word, inside the
+   bubble (no second column of circles). The drawn glyph is small; its tap area is 44 x 44 pt. */
+
+.sp{position:relative;display:inline-block;width:18px;height:16px;margin-left:9px;vertical-align:-2px;color:rgb(238 243 251 / .6)}
+.sp:after,.hit:after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+.run.me .sp{color:rgb(15 29 56 / .55)}
+.q{display:block;margin:-2px -6px 6px;padding:5px 10px;border-radius:12px;font-size:14px;line-height:1.3;background:#3a5384;border-left:3px solid var(--ac)}
 .q b{display:block;font-size:12.5px;font-weight:650;color:#a9cdf5}
 .q span{color:var(--tx2);display:block}
 .run.me .q{background:#c3d6f1;border-left-color:#2468c4}.run.me .q b{color:#1d4f97}.run.me .q span{color:#34425c}
-.voice{padding:7px 14px 8px 7px;min-width:236px}
-.voice .q{margin:0 -6px 8px 0}
+.voice{padding:6px 14px 7px 6px;width:fit-content}
+.voice .q{margin:0 -6px 6px 0}
 .voice .vrow{display:flex;align-items:center;gap:9px}
-.voice .play{width:36px;height:36px}
+.voice .play{position:relative;width:36px;height:36px}
 .voice .len{font-size:14px;color:var(--tx2);font-variant-numeric:tabular-nums;font-weight:500}
-.voice .vt{font-size:15.5px;line-height:1.3;color:var(--tx);margin:2px 0 0 6px}
-.b.reacted{margin-bottom:12px;padding-bottom:16px}
+.voice .vt{font-size:15.5px;line-height:1.26;color:var(--tx);margin:1px 0 0 6px}
 .run.me .voice .play{background:#1b3a73;color:#fff}.run.me .voice .wave i{background:rgb(15 29 56 / .28)}.run.me .voice .wave i.on{background:#1b3a73}
 .run.me .voice .len,.run.me .voice .vt{color:#34425c}
-.react{position:absolute;right:10px;bottom:-14px;display:flex;align-items:center;gap:4px;height:26px;padding:0 4px 0 6px;border-radius:13px;background:#2c4672;box-shadow:0 0 0 2px var(--page)}
+/* a reaction sits under its bubble, never on it: one pattern everywhere, the pixel thumb and the face of who reacted */
+.bw{display:flex;flex-direction:column;align-items:flex-end;max-width:100%}
+.react{position:relative;display:flex;align-items:center;gap:5px;height:28px;margin:4px 10px 0 0;padding:0 4px 0 8px;border-radius:14px;background:#2c4672;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .12);color:var(--tx)}
 .stamp{align-self:center;font-size:13px;color:rgb(238 243 251 / .62);font-weight:550;letter-spacing:.03em}
 .seen{align-self:flex-end;font-size:12.5px;color:rgb(238 243 251 / .6);font-weight:500;margin:-5px 8px 0 0}
 /* "Tonight": the day divider, which also plays everything new (a real chat's unread line) */
@@ -503,11 +524,10 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
  background:rgb(15 26 46 / .72);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .1)}
 .newpill .play{width:32px;height:32px}
 .newpill b{color:var(--tx);font-weight:650}
+/* someone writing: nobody records anything (VOICE.md 11a), so it is the chat's own typing line, three pixel dots */
 .typing{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tx2);font-weight:500}
-.typing .dots{display:flex;gap:4px;padding:12px 14px;border-radius:20px;background:var(--bubble)}
-.typing .dots i{width:7px;height:7px;border-radius:50%;background:#c8d3e4}
-.typing .recording{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 12px;border-radius:20px;background:var(--bubble);color:#f7a08f}
-.typing .recording:before{content:"";width:9px;height:9px;border-radius:50%;background:#f08a78;box-shadow:0 0 0 4px rgb(240 138 120 / .22)}
+.typing .writing{display:flex;align-items:center;gap:10px;height:38px;padding:0 16px 0 14px;border-radius:20px;background:var(--bubble);color:var(--tx2)}
+.pdots{display:flex;gap:4px}.pdots i{display:block;width:6px;height:6px;background:#c8d3e4}.pdots i:nth-child(2){opacity:.7}.pdots i:nth-child(3){opacity:.45}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{height:48px;padding:0 20px;border-radius:999px;display:flex;align-items:center;font-size:17px;font-weight:600;color:var(--tx);background:#1d335a;box-shadow:inset 0 0 0 2px #7db3f2}
 
@@ -517,26 +537,30 @@ body{font-family:Geist,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothi
 .top:after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(180deg,rgb(21 38 67 / .9),rgb(21 38 67 / 0));pointer-events:none}
 .top h1{font-size:22px;line-height:1.15;white-space:nowrap}
 .top .sub{font-size:13.5px;color:var(--tx2);font-weight:500;margin-top:3px;display:flex;align-items:center;gap:6px}
-/* Text / Voice: one tap, remembered on this phone (VOICE.md 11b) */
-.mode{display:flex;padding:3px;border-radius:999px;background:rgb(12 22 42 / .7);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .12)}
-.mode span{height:38px;padding:0 13px;display:flex;align-items:center;border-radius:999px;font-size:15px;font-weight:600;color:var(--mu)}
-.mode span.on{background:#2b4c7e;color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255 / .16)}
+/* Text / Voice: the app's horizon tabs (plain words on a line, a little pixel sun rises under the one you're on), one
+   tap, remembered on this phone (VOICE.md 11b). Never a sliding pill. Each word is a 52 pt tall target. */
+.hz{display:flex;box-shadow:inset 0 -2px 0 rgb(238 243 251 / .16)}
+.hz span{position:relative;display:flex;align-items:flex-start;justify-content:center;min-width:56px;height:52px;padding:12px 12px 0;font-size:15px;font-weight:500;color:var(--tx2)}
+.hz span[aria-checked="true"]{font-weight:650;color:var(--tx)}
+.hz span[aria-checked="true"]:after{content:"";position:absolute;bottom:0;left:50%;width:32px;height:16px;margin-left:-16px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 8' width='16' height='8' shape-rendering='crispEdges'><rect x='7' y='0' width='2' height='1' fill='%23f9a63a'/><rect x='2' y='1' width='1' height='1' fill='%23f9a63a'/><rect x='7' y='1' width='2' height='1' fill='%23f9a63a'/><rect x='13' y='1' width='1' height='1' fill='%23f9a63a'/><rect x='3' y='2' width='1' height='1' fill='%23f9a63a'/><rect x='5' y='2' width='6' height='1' fill='%23262320'/><rect x='12' y='2' width='1' height='1' fill='%23f9a63a'/><rect x='4' y='3' width='1' height='1' fill='%23262320'/><rect x='5' y='3' width='6' height='1' fill='%23ffdc6e'/><rect x='11' y='3' width='1' height='1' fill='%23262320'/><rect x='3' y='4' width='1' height='1' fill='%23262320'/><rect x='4' y='4' width='1' height='1' fill='%23ffdc6e'/><rect x='5' y='4' width='1' height='1' fill='%23ffffff'/><rect x='6' y='4' width='6' height='1' fill='%23ffdc6e'/><rect x='12' y='4' width='1' height='1' fill='%23262320'/><rect x='0' y='5' width='2' height='1' fill='%23f9a63a'/><rect x='3' y='5' width='1' height='1' fill='%23262320'/><rect x='4' y='5' width='1' height='1' fill='%23ffdc6e'/><rect x='5' y='5' width='1' height='1' fill='%23ffffff'/><rect x='6' y='5' width='5' height='1' fill='%23ffdc6e'/><rect x='11' y='5' width='1' height='1' fill='%23dcae35'/><rect x='12' y='5' width='1' height='1' fill='%23262320'/><rect x='14' y='5' width='2' height='1' fill='%23f9a63a'/><rect x='3' y='6' width='1' height='1' fill='%23262320'/><rect x='4' y='6' width='7' height='1' fill='%23ffdc6e'/><rect x='11' y='6' width='1' height='1' fill='%23dcae35'/><rect x='12' y='6' width='1' height='1' fill='%23262320'/><rect x='3' y='7' width='1' height='1' fill='%23262320'/><rect x='4' y='7' width='6' height='1' fill='%23ffdc6e'/><rect x='10' y='7' width='2' height='1' fill='%23dcae35'/><rect x='12' y='7' width='1' height='1' fill='%23262320'/></svg>") center/contain no-repeat;image-rendering:pixelated}
 `;
 /** The phone's own status bar, drawn only so the safe area reads as the phone's (not part of HQ). */
-const statusBar = `<div class="status" aria-hidden="true"><span>9:41</span><span class="row" style="gap:6px">
+const statusBar = (time: string) => `<div class="status" aria-hidden="true"><span>${time}</span><span class="row" style="gap:6px">
  <svg width="18" height="12" viewBox="0 0 18 12"><g fill="#eef3fb"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></g></svg>
  <svg width="26" height="13" viewBox="0 0 26 13"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="#eef3fb" opacity=".5"/><rect x="2.5" y="2.5" width="15" height="8" rx="2" fill="#eef3fb"/><rect x="24" y="4.5" width="1.6" height="4" rx=".8" fill="#eef3fb" opacity=".5"/></svg></span></div>`;
-const page = (title: string, body: string, extra = "", phone = true) =>
+/** Each phone screen is one moment of the same night, so the clocks run in order: Home at 10:00 (the ask still open),
+ * holding Talk at 10:02, the room right after at 10:03, the private chat with the CTO at 10:15. */
+const page = (title: string, body: string, extra = "", phone: string | false = "10:00") =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title}</title><style>${CSS}${extra}
-.status{position:absolute;left:0;right:0;top:0;height:54px;padding:18px 34px 0 46px;display:flex;justify-content:space-between;align-items:flex-start;font:600 17px Geist;color:#eef3fb;z-index:20;pointer-events:none}</style></head><body>${body}${phone ? statusBar : ""}</body></html>`;
+.status{position:absolute;left:0;right:0;top:0;height:54px;padding:18px 34px 0 46px;display:flex;justify-content:space-between;align-items:flex-start;font:600 17px Geist;color:#eef3fb;z-index:20;pointer-events:none}</style></head><body>${body}${phone ? statusBar(phone) : ""}</body></html>`;
 
 // ---------------------------------------------------------------- the app's star field
 // Dots, small white crosses and a few gold sparkles, like Today's night sky. Placed after layout, so a star never
 // lands on or right beside words, a card or a button (the app's rule: nothing lies over anything).
-const AVOID = ".b,.who,.stamp,.seen,.newpill,.cloud,header,.talkrow,.typing,.chips,h1,.catch,.dock,.lead,.hrow,.opened,.status,.sample,.sub,img,.avoid,.rec>*,.badge,.mode,.dockglass,section,.rail,.px";
+const AVOID = ".b,.who,.stamp,.seen,.newpill,.cloud,header,.talkrow,.typing,.chips,h1,.catch,.dock,.lead,.hrow,.opened,.status,.sample,.sub,img,.avoid,.rec>*,.badge,.hz,.dockglass,section,.rail,.px";
 const stars = (seed: number, maxY: number, tries: number, gold = 0.08, minY = 12) => `<svg id="stars" width="100%" height="100%" aria-hidden="true"></svg>
 <script>(function(){let s=${seed};const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
-document.fonts.ready.then(()=>requestAnimationFrame(()=>{
+Promise.all([document.fonts.load("600 20px Fraunces"),document.fonts.load("500 16px Geist")]).then(()=>document.fonts.ready).then(()=>requestAnimationFrame(()=>{
  const W=innerWidth,H=${maxY},A=[...document.querySelectorAll(${JSON.stringify(AVOID)})].map(e=>e.getBoundingClientRect());
  const free=(x,y,m)=>x>14&&x<W-14&&y>${minY}&&!A.some(a=>x>a.left-m&&x<a.right+m&&y>a.top-m&&y<a.bottom+m);
  let o="";const P=[];const near=(x,y)=>P.some(([a,b])=>Math.abs(a-x)<18&&Math.abs(b-y)<18);
@@ -559,47 +583,50 @@ const secs = (t: string) => Math.max(2, Math.round(t.split(/\s+/).filter((w) => 
 const len = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 type Mode = "voice" | "text";
-type Msg = { t: string; q?: [string, string]; react?: string; voice?: boolean } | { html: string };
-/** One message. Team messages follow the chat's Text / Voice switch; his own show as he sent them. In Voice mode the
- * words sit under the waveform (VOICE.md 10), so there is no separate "Read it". In Text mode only a person's newest
- * bubble carries the speaker, in one column at the right gutter. */
+type Msg = { t: string; q?: [string, string]; react?: string } | { html: string };
+/** One message. Every bubble, his own included, follows the chat's Text / Voice switch (VOICE.md 11b). Voice: the play
+ * button, waveform and length, with the words under the waveform (VOICE.md 10, so no separate "Read it"). Text: the
+ * words, with a small speaker tucked in the bubble's corner on every bubble. A reaction sits under the bubble. */
+/** The words with the small speaker held to the last word, so it never wraps onto a line of its own. */
+const withSpeaker = (t: string) => {
+  const at = t.lastIndexOf(" ");
+  return `${t.slice(0, at + 1)}<span style="white-space:nowrap">${t.slice(at + 1)}<span class="sp" aria-label="Listen">${glyph("speaker", 2)}</span></span>`;
+};
 function bubble(m: Msg, i: number, n: number, mode: Mode, mineSide: boolean) {
   if ("html" in m) return m.html;
   const quote = m.q ? `<span class="q"><b>${m.q[0]}</b><span>${m.q[1]}</span></span>` : "";
-  const react = m.react ? `<span class="react">${m.react}</span>` : "";
-  const cls = `b${i === 0 ? " first" : ""}${i === n - 1 ? " last" : ""}${m.react ? " reacted" : ""}`;
-  const asVoice = mineSide ? !!m.voice : mode === "voice";
-  if (!asVoice) {
-    const b = `<div class="${cls}">${quote}${m.t}${react}</div>`;
-    return mineSide || i !== n - 1 ? b : `<div class="brow">${b}<span class="spk" aria-label="Listen">${icon("speaker", 32)}</span></div>`;
+  const cls = `b${i === 0 ? " first" : ""}${i === n - 1 ? " last" : ""}`;
+  let b: string;
+  if (mode === "text") b = `<div class="${cls} tx">${quote}${withSpeaker(m.t)}</div>`;
+  else {
+    const s = secs(m.t);
+    const bars = Math.min(20, 10 + s * 2);
+    b = `<div class="${cls} voice">${quote}<div class="vrow"><span class="play hit" aria-label="Play">${glyph("play", 2, "margin-left:3px")}</span>${wave(bars, mineSide ? bars : 0)}<span class="len">${len(s)}</span></div><div class="vt">${m.t}</div></div>`;
   }
-  const s = secs(m.t);
-  const bars = Math.min(20, 10 + s * 2);
-  return `<div class="${cls} voice">${quote}<div class="vrow"><span class="play">${icon("play", 16)}</span>${wave(bars, mineSide ? bars : 0)}<span class="len">${len(s)}</span></div><div class="vt">${m.t}</div>${react}</div>`;
+  return m.react ? `<div class="bw">${b}<span class="react hit">${m.react}</span></div>` : b;
 }
 const run = (p: Person, msgs: Msg[], mode: Mode, wide = false) =>
-  `<div class="run${wide ? " wide" : ""}${mode === "text" && !wide ? " tm" : ""}">${badge(p, 38, 32)}<div class="stack"><div class="who" style="color:${p.hue}">${p.title}</div>${msgs.map((m, i) => bubble(m, i, msgs.length, mode, false)).join("")}</div></div>`;
-const mine = (msgs: Msg[]) =>
-  `<div class="run me"><div class="stack">${msgs.map((m, i) => bubble(m, i, msgs.length, "text", true)).join("")}</div>${me(30, "rgb(255 255 255 / .35)", 1.5)}</div>`;
-const myReact = (name: string) => `${icon(name, 16)}${me(18, "transparent", 0)}`;
-/** A reaction from someone on the team: the pixel thumb and their small badge. */
-const teamReact = (p: Person) => `${icon("thumbup", 16)}<span class="badge" style="width:20px;height:20px">${icon(p.icon, 16)}</span>`;
+  `<div class="run${wide ? " wide" : ""}">${badge(p, 38, 32)}<div class="stack"><div class="who" style="color:${p.hue}">${p.title}</div>${msgs.map((m, i) => bubble(m, i, msgs.length, mode, false)).join("")}</div></div>`;
+const mine = (msgs: Msg[], mode: Mode) =>
+  `<div class="run me"><div class="stack">${msgs.map((m, i) => bubble(m, i, msgs.length, mode, true)).join("")}</div>${me(30, "rgb(255 255 255 / .35)", 1.5)}</div>`;
+/** His reaction: the pixel thumb and his small photo (the one reaction pattern on every screen). */
+const myReact = `${icon("thumbup", 16)}${me(20, "transparent", 0)}`;
 
 /** The video's thumbnail with "Watch" on it. */
 const thumb = (w: number, h: number, sk: number) => `<div class="thumb" style="width:${w}px;height:${h}px">
    <div style="position:absolute;left:${(w - sk) / 2}px;top:0">${skyling("ray", "celebrate", sk)}</div>
-   <span class="watch">${icon("play", 16)}Watch</span></div>`;
+   <span class="watch">${glyph("play", 2)}Watch</span></div>`;
 
 // ---------------------------------------------------------------- the one decision, worded once (VOICE.md: a person asking their boss)
 const ASK_TITLE = "“Study with me” is ready.";
-const ASK = "Can I post it Monday 7:30 PM?";
+const ASK = "Can I post it Monday 7:30\u00a0PM?";
 const ANSWERS = { yes: "Yes, post it", wait: "Not yet", change: "Change something" };
 /** The same card on every screen: the question, Watch on the video, his three answers, and "Or just say it". */
 function decision(o: { cls: string; q: number; th: [number, number, number]; h: number; f: number; who?: boolean; inline?: boolean }) {
   const b = (cls: string, label: string, style = "") => `<span class="btn ${cls}" style="height:${o.h}px;font-size:${o.f}px;${style}">${label}</span>`;
   const answers = o.inline
-    ? `<div class="row" style="gap:12px;margin-top:16px">${b("go", icon("check", 32) + ANSWERS.yes, "padding:0 24px")}${b("", ANSWERS.wait, "padding:0 22px")}${b("", ANSWERS.change, "padding:0 22px")}</div>`
-    : `<div class="col" style="gap:8px;margin-top:12px">${b("go", icon("check", 32) + ANSWERS.yes)}<div class="row" style="gap:8px">${b("", ANSWERS.wait, "flex:1;padding:0 10px")}${b("", ANSWERS.change, "flex:1.55;padding:0 10px")}</div></div>`;
+    ? `<div class="row" style="gap:12px;margin-top:16px">${b("go", glyph("check", 3) + ANSWERS.yes, "padding:0 24px")}${b("", ANSWERS.wait, "padding:0 22px")}${b("", ANSWERS.change, "padding:0 22px")}</div>`
+    : `<div class="col" style="gap:8px;margin-top:12px">${b("go", glyph("check", 3) + ANSWERS.yes)}<div class="row" style="gap:8px">${b("", ANSWERS.wait, "flex:1;padding:0 10px")}${b("", ANSWERS.change, "flex:1.55;padding:0 10px")}</div></div>`;
   return `<div class="cloud ${o.cls}"><div class="body"><div class="in">
    <div class="row" style="gap:14px;align-items:flex-start">
     <div class="col" style="flex:1;min-width:0">
@@ -626,7 +653,8 @@ const chatSky = (seed = 13) => `<div style="position:absolute;inset:0;background
  })()}</svg>`;
 
 const backBtn = `<span class="round glass" aria-label="Back">${icon("back", 32)}</span>`;
-const modeSwitch = (mode: Mode) => `<div class="mode" role="group" aria-label="Show messages as"><span class="${mode === "text" ? "on" : ""}">Text</span><span class="${mode === "voice" ? "on" : ""}">Voice</span></div>`;
+const modeSwitch = (mode: Mode) =>
+  `<div class="hz" role="radiogroup" aria-label="Show messages as"><span role="radio" aria-checked="${mode === "text"}">Text</span><span role="radio" aria-checked="${mode === "voice"}">Voice</span></div>`;
 /** The room's header: one calm row. Back, the room's name, the Text / Voice switch. */
 const roomHeader = (mode: Mode) => `<header class="top">
   ${backBtn}
@@ -646,45 +674,41 @@ const files: Record<string, { html: string; w: number; h: number; dpr: number }>
 
 // ---------------------------------------------------------------- the room tonight (VOICE.md: people texting their boss)
 // One thread, in time order, the same in Text and Voice (only the drawing changes). Unread when he opens it: the CMO's
-// ask, the CTO owning the chat outage and the sync fix in two quick ones, training on track. Then at 10:02 PM he answers
-// the CMO by voice (phone-recording), quoting her ask; she takes it like an employee in two quick ones, he asks the
-// Chief AI Officer something by voice, quoting the older training note, gets a yes, and the COO is recording.
-const TRAINING = "Training's going well. Should be done around 6 AM.";
+// ask, training on track, the CTO owning the chat outage in two quick ones. Then at 10:02 PM he answers the CMO by voice
+// (phone-recording), quoting her older ask; she takes it like an employee in two quick ones, and the COO is writing.
+const TRAINING = "Training's on track, done around 6\u00a0AM.";
 const NIGHT = {
-  cto: [{ t: "My fault, the chat broke for 10 minutes. Fixed." }, { t: "Sync fix is done too. Nothing for you.", react: teamReact(COO) }] as Msg[],
+  cto: [{ t: "My fault, the chat broke for 10\u00a0minutes." }, { t: "Fixed now. Nothing for you.", react: myReact }] as Msg[],
   training: [{ t: TRAINING }] as Msg[],
-  cmo: [{ t: "Got it, on it." }, { t: "Posting it Monday 7:30 PM, minus the slow start." }] as Msg[],
-  ai: [{ t: "Sure, I'll start it right away." }] as Msg[],
+  cmo: [{ t: "Got it, on it." }, { t: "I'll cut it and post Monday 7:30\u00a0PM." }] as Msg[],
 };
 /** The catch-up is the COO's one note about everything new; its length comes from its words, the same everywhere. */
-const CATCH_LINE = "The chat blip is fixed. Sync fix is done. Training's on track.";
+const CATCH_LINE = "The chat broke for 10 minutes, it's fixed. Training's on track.";
 const CATCH_LEN = len(secs(CATCH_LINE));
 const NEW_COUNT = 1 + NIGHT.cto.length + NIGHT.training.length;
-const newPill = `<div class="newpill"><span class="play">${icon("play", 16)}</span><span><b>Catch-up</b> · ${CATCH_LEN} · ${NEW_COUNT} new</span></div>`;
+const newPill = `<div class="newpill"><span class="play">${glyph("play", 2, "margin-left:3px")}</span><span><b>Catch-up</b> · ${CATCH_LEN} · ${NEW_COUNT} new</span></div>`;
 const cmoAsk = (mode: Mode) =>
   run(P("cmo"), [{ html: decision({ cls: "chatcloud", q: 16, th: [76, 70, 46], h: 42, f: 15.5 }) }], mode, true).replace('<div class="stack">', '<div class="stack" style="flex:1">');
-const MY_REPLY = "Yes, post it Monday. But cut the first two seconds, it starts kind of slow";
-const MY_ASK_AI = "If it's done early, start the next one?";
-const recordingLine = (p: Person) => `<div class="typing">${badge(p, 38, 32)}<span class="recording">${icon("voice", 16)}</span>${p.title} is recording…</div>`;
+const MY_REPLY = "Yes, post it Monday. Just cut the slow start.";
+const writingLine = (p: Person) =>
+  `<div class="typing">${badge(p, 38, 32)}<span class="writing"><span class="pdots"><i></i><i></i><i></i></span>${p.title} is writing…</span></div>`;
 /** The thread; each view shows its newest part, from `from` on. */
 const THREAD = (mode: Mode) => [
   newPill,
   cmoAsk(mode),
-  run(P("cto"), NIGHT.cto, mode),
   run(P("ai"), NIGHT.training, mode),
+  run(P("cto"), NIGHT.cto, mode),
   `<div class="stamp">10:02 PM</div>`,
-  mine([{ t: MY_REPLY, voice: true, q: ["CMO", ASK] }]),
+  mine([{ t: MY_REPLY, q: ["CMO", ASK] }], mode),
   run(P("cmo"), NIGHT.cmo, mode),
-  mine([{ t: MY_ASK_AI, voice: true, q: ["Chief AI Officer", TRAINING] }]),
-  run(P("ai"), NIGHT.ai, mode),
-  recordingLine(COO),
+  writingLine(COO),
 ];
-/** What he sees when he opens the room: everything new, from the catch-up line (the recording screen's backdrop). */
-const roomNew = (mode: Mode) => THREAD(mode).slice(0, 4);
 const roomNow = (mode: Mode, from: number) => THREAD(mode).slice(from);
 
 // ---------------------------------------------------------------- phone: meeting room (Voice, the default)
-const ROOM_FROM = { voice: Number(process.env.VFROM ?? 2), text: Number(process.env.TFROM ?? 2) };
+// Both views are the same moment, scrolled to the newest. Voice notes are taller, so Voice shows from the CTO's two on
+// (training sits just above); Text fits from training on. The catch-up line and the CMO's ask sit above both.
+const ROOM_FROM = { voice: 3, text: 2 };
 files["phone-meeting-room"] = {
   w: 390,
   h: 844,
@@ -698,6 +722,7 @@ files["phone-meeting-room"] = {
 ${roomHeader("voice")}
 ${composer}`,
     CHATCLOUD,
+    "10:03",
   ),
 };
 // ---------------------------------------------------------------- phone: meeting room in Text mode, the same moment
@@ -714,11 +739,17 @@ files["phone-meeting-room-text"] = {
 ${roomHeader("text")}
 ${composer}`,
     CHATCLOUD,
+    "10:03",
   ),
 };
 // ---------------------------------------------------------------- phone: recording (holding Talk, replying to the CMO)
 // The big button comes up where his thumb pressed: the centre of "Hold to talk" (x 249), not the screen's centre.
 const TALK_X = Math.round((12 + 98 + 10 + (390 - 12)) / 2);
+// Behind it, blurred, is the room as it really stands a moment before his reply: the same CTO and Chief AI Officer
+// messages the room screens show at the top. Two places to let go besides sending, in our own form and words: a pixel X
+// on the left ("Let go here to drop it") and a pixel lock above ("Let go here for hands-free"), each a 56 pt target.
+const HOLD_H = 288,
+  HOLD_C = 172; // the big button's centre, from the top of the hold area
 files["phone-recording"] = {
   w: 390,
   h: 844,
@@ -726,43 +757,48 @@ files["phone-recording"] = {
   html: page(
     "HQ Recording",
     `${chatSky()}
-<div class="chat" style="bottom:${CHAT_BOTTOM}px;top:116px;justify-content:flex-start;filter:blur(3px);opacity:.28">
- ${roomNew("voice").join("\n ")}
+<div class="chat" style="top:134px;bottom:auto;justify-content:flex-start;filter:blur(3px);opacity:.3">
+ ${THREAD("voice").slice(2, 4).join("\n ")}
 </div>
 ${roomHeader("voice")}
 <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 0,rgb(10 22 48 / .45) 20%,rgb(10 22 48 / .93) 48%);z-index:5"></div>
 <section class="rec">
- <div class="row" style="justify-content:center;gap:8px;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums"><span class="live"></span>0:07</div>
+ <div class="row" style="justify-content:center;gap:8px;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums"><span class="live">${icon("voice", 32)}</span>${len(secs(MY_REPLY))}</div>
  <div class="row" style="margin-top:14px;padding:8px 14px 8px 8px;border-radius:18px;gap:10px;background:#22375c;box-shadow:inset 0 1px 0 var(--edge);border-left:3px solid #f9b45c">${badge(P("cmo"), 32, 16)}<div class="col" style="gap:1px;min-width:0"><b style="font-size:13px;color:#f9b45c">Replying to CMO</b><span style="font-size:15px;color:var(--tx2)">${ASK}</span></div></div>
- <p class="words">${MY_REPLY.replace("it starts kind of slow", "<span>it starts kind of slow</span>")}</p>
+ <p class="words">${MY_REPLY.replace("the slow start.", "<span>the slow start.</span>")}</p>
  <div class="livewave">${Array.from({ length: 34 }, (_, i) => `<i style="height:${[10, 18, 30, 22, 40, 26, 14, 34, 46, 30, 18, 24, 38, 50, 28, 16, 36, 44, 22, 12, 30, 40, 26, 18, 10, 22, 34, 16, 8, 12, 6, 8, 5, 4][i]}px;opacity:${i > 27 ? 0.35 : 1}"></i>`).join("")}</div>
  <div class="hold">
-  <span class="cancel" aria-label="Cancel">${icon("close", 16)}</span>
-  <span class="cancelhint">${icon("back", 16)}Slide to cancel</span>
-  <div class="lockhint">${icon("lock", 16)}${icon("caretUp", 32)}</div>
+  <span class="zone drop" aria-label="Drop it">${icon("close", 32)}</span>
+  <span class="zonetx droptx">Let go here<br>to drop it</span>
+  <span class="trail">${"<i></i>".repeat(3)}</span>
+  <span class="zone free" aria-label="Hands-free">${glyph("lock", 3)}</span>
+  <span class="zonetx freetx">Let go here for hands-free</span>
   <span class="ring r2"></span><span class="ring r1"></span>
   <span class="bigtalk yellow">${icon("voice", 48)}</span>
  </div>
- <div class="release">Release to send</div>
+ <div class="release">Let go to send</div>
 </section>`,
     `.rec{position:absolute;left:0;right:0;bottom:0;padding:0 22px calc(var(--safe-bottom) + 10px);z-index:6}
-.live{width:12px;height:12px;border-radius:50%;background:#f08a78;box-shadow:0 0 0 5px rgb(240 138 120 / .25)}
-.words{font-size:27px;line-height:1.3;font-weight:600;margin:18px 0 10px;text-wrap:pretty;color:#fff}
+.live{color:var(--sun)}
+.words{font-size:27px;line-height:1.3;font-weight:600;margin:16px 0 8px;text-wrap:pretty;color:#fff}
 .words span{color:rgb(238 243 251 / .55)}
 .words span:after{content:"";display:inline-block;width:3px;height:28px;margin-left:3px;vertical-align:-4px;border-radius:2px;background:var(--sun)}
 .livewave{display:flex;align-items:center;justify-content:center;gap:4px;height:56px}
 .livewave i{display:block;width:5px;border-radius:3px;background:var(--sun)}
-.hold{position:relative;height:262px;margin:0 -22px}
+.hold{position:relative;height:${HOLD_H}px;margin:16px -22px 0}
 .hold>*{position:absolute}
-.bigtalk{left:${TALK_X - 66}px;top:${262 - 66 - 112}px;width:132px;height:132px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 #fffb,0 14px 40px -6px rgb(247 181 69 / .9);z-index:2}
-.ring{border-radius:50%;transform:translate(-50%,-50%);left:${TALK_X}px;top:${262 - 112}px;background:rgb(247 185 85 / .14);box-shadow:inset 0 0 0 2px rgb(247 185 85 / .3)}
+.bigtalk{left:${TALK_X - 66}px;top:${HOLD_C - 66}px;width:132px;height:132px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 #fffb,0 14px 40px -6px rgb(247 181 69 / .9);z-index:2}
+.ring{border-radius:50%;transform:translate(-50%,-50%);left:${TALK_X}px;top:${HOLD_C}px;background:rgb(247 185 85 / .14);box-shadow:inset 0 0 0 2px rgb(247 185 85 / .3)}
 .ring.r1{width:166px;height:166px}.ring.r2{width:196px;height:196px;background:rgb(247 185 85 / .07);box-shadow:inset 0 0 0 1.5px rgb(247 185 85 / .16)}
-.lockhint{left:${TALK_X - 22}px;top:-14px;width:44px;height:64px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:var(--tx2);
- background:#22375c;box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--ring)}
-.cancelhint{left:14px;top:${262 - 112 + 34}px;width:124px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:600;color:var(--tx2);white-space:nowrap}
-.cancel{left:52px;top:${262 - 112 - 24}px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--tx2);opacity:.8;
- background:#22375c;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .14)}
-.release{position:relative;left:${TALK_X - 195}px;text-align:center;font-size:22px;font-weight:700;margin-top:-10px}` + CHATCLOUD,
+.zone{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--tx);background:#22375c;box-shadow:inset 0 1px 0 var(--edge),0 0 0 2px rgb(200 211 228 / .35);border-radius:18px}
+.zone.drop{left:40px;top:${HOLD_C - 28}px}
+.zone.free{left:${TALK_X - 28}px;top:0}
+.zonetx{font-size:14px;line-height:1.3;font-weight:600;color:var(--tx2);white-space:nowrap}
+.droptx{left:8px;width:120px;top:${HOLD_C + 36}px;text-align:center}
+.freetx{right:${390 - (TALK_X - 28) + 12}px;top:${28 - 9}px;text-align:right}
+.trail{left:${40 + 56 + 10}px;top:${HOLD_C - 3}px;display:flex;gap:8px}.trail i{display:block;width:6px;height:6px;background:rgb(200 211 228 / .45)}
+.release{position:relative;left:${TALK_X - 195}px;text-align:center;font-size:22px;font-weight:700;margin-top:-6px}` + CHATCLOUD,
+    "10:02",
   ),
 };
 
@@ -778,10 +814,10 @@ ${roomHeader("voice")}
       `${chatSky(29)}
 <div class="chat" style="bottom:${CHAT_BOTTOM}px">
  <div class="stamp">10:14 PM</div>
- ${mine([{ t: "Hey, what actually broke earlier?" }])}
+ ${mine([{ t: "What broke earlier?" }], "text")}
  ${run(cto, [{ t: "Honestly, my fault." }, { t: "My change made the chat give up too fast when it got busy." }, { t: "Undid it in 10 minutes, then fixed it properly." }], "text")}
- ${mine([{ t: "Can we stop that happening again?", voice: true }])}
- ${run(cto, [{ t: "Yep. If it happens again, a check catches it before anyone sees it.", react: myReact("thumbup") }, { t: "Want a heads-up on small stuff too?" }], "text")}
+ ${mine([{ t: "Will it happen again?" }], "text")}
+ ${run(cto, [{ t: "Shouldn't. A new check catches it first.", react: myReact }, { t: "Want a heads-up on small stuff too?" }], "text")}
  <div class="chips" style="padding-left:46px">
   <span class="chip">Yes, always</span><span class="chip">Only big stuff</span>
  </div>
@@ -791,12 +827,13 @@ ${roomHeader("voice")}
   ${badge(cto, 44, 32)}
   <div class="col" style="flex:1;min-width:0">
    <h1 class="serif">CTO</h1>
-   <div class="sub">${icon("lock", 16)}Just you two</div>
+   <div class="sub">${glyph("lock", 2, "color:var(--tx2)")}Just you two</div>
   </div>
   ${modeSwitch("text")}
 </header>
 ${composer}`,
-      `.run .who{display:none}`,
+      `.run .who{display:none}.chat .stamp{margin-bottom:4px}`,
+      "10:15",
     ),
   };
 }
@@ -810,7 +847,7 @@ const PLACES: [string, string, string?][] = [
   ["more", "More"],
 ];
 const dock = (on: string) =>
-  `<nav class="dock">${PLACES.map(([ic, n, dot]) => `<a class="${n === on ? "on" : ""}">${icon(ic, 32)}${n}${dot ? `<span class="dot">${dot}</span>` : ""}</a>`).join("")}</nav>`;
+  `<nav class="dock">${PLACES.map(([ic, n, dot]) => `<a class="${n === on ? "on" : ""}">${ic === "home" ? `<span style="height:32px;display:flex;align-items:flex-end">${sunMark(2, true)}</span>` : icon(ic, 32)}${n}${dot ? `<span class="dot">${dot}</span>` : ""}</a>`).join("")}</nav>`;
 /** The thumb zone above the dock: Type and the yellow Talk, 8 px clear of the dock. */
 const DOCK_TOP_FROM_BOTTOM = SAFE_BOTTOM + 72;
 const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom:${DOCK_TOP_FROM_BOTTOM + 8}px">
@@ -821,7 +858,7 @@ const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom
 // ---------------------------------------------------------------- phone: home
 {
   // the sun sits centred on the horizon in clear sky: 24 px of open sky over its top ray, clear of both cards
-  const HZ = Number(process.env.HZ ?? 374),
+  const HZ = Number(process.env.HZ ?? 370),
     SUN_S = 3;
   files["phone-home"] = {
     w: 390,
@@ -838,12 +875,12 @@ const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom
   <span class="sample">Sample data</span>${me(44)}
  </div>
  <div style="position:absolute;left:20px;right:16px;top:${SAFE_TOP + 48}px">
-  <div class="row avoid" style="gap:10px">${icon("bell", 32)}<h1 class="serif" style="font-size:36px;line-height:1.1">1 thing needs you</h1></div>
+  <h1 class="serif avoid" style="font-size:36px;line-height:1.1;width:max-content">1 thing needs you</h1>
   <div class="avoid" style="font-size:18px;color:var(--tx2);margin:6px 0 0 2px;width:max-content">The rest can wait till morning.</div>
  </div>
  <div class="glass catch" style="position:absolute;left:14px;right:14px;top:${SAFE_TOP + 124}px">
   <div class="row" style="gap:12px">
-   <span class="play" style="width:52px;height:52px">${icon("play", 16)}</span>
+   <span class="play" style="width:52px;height:52px">${glyph("play", 3, "margin-left:4px")}</span>
    <div class="col" style="flex:1;gap:2px">
     <b style="font-size:19px;font-weight:650">Hear the catch-up</b>
     <span class="row" style="gap:6px;font-size:14px;color:var(--tx2);font-weight:500">${icon("flag", 16)}COO · ${CATCH_LEN}</span>
@@ -858,7 +895,7 @@ const homeTalk = (label = "Hold to talk") => `<div class="talkrow" style="bottom
  ${homeTalk()}
  ${dock("Home")}
 </main>`,
-      cloudCss(".homecloud", 2.5, 16) + `.homecloud .in{padding:2px 0 2px}.homecloud .sayit{margin-top:8px}.catch{padding:10px 16px 12px 10px;border-radius:28px}`,
+      cloudCss(".homecloud", 2.5, 16) + `.homecloud .in{padding:2px 0 2px}.homecloud .thumb{margin:10px 2px 0 0}.homecloud .sayit{margin-top:8px}.catch{padding:10px 16px 12px 10px;border-radius:28px}`,
     ),
   };
 }
@@ -925,14 +962,24 @@ ${dock("Team")}`,
   };
 }
 
-// ---------------------------------------------------------------- laptop: home (secondary: the same story, full-bleed sky)
+// ---------------------------------------------------------------- laptop: home (secondary: the same story, and a glance at the room)
+// The rail starts with the LifeFlow sun (the Home tab itself, named, as on the app's laptop rail). The story column sits
+// left, a slim "Tonight in the room" column on the right shows the newest messages, and the sun rests on the horizon
+// 48 px under the talk bar, so the sky holds the content instead of empty water.
 {
   const W = 1440,
-    H = 900,
-    HZ = 760,
-    CX = 104 + (W - 104) / 2; // the content column is centred on the sky right of the rail
-  const COLW = 640,
-    L = CX - COLW / 2;
+    H = 900;
+  const L = 172,
+    COLW = 680,
+    RL = 912,
+    RW = 420;
+  const HZ = 804,
+    SUN_S = 6;
+  const SUN_X = L + COLW / 2 - 13 * SUN_S;
+  // the room column ends level with the talk bar and is as tall as what it shows
+  const ROOM_BOTTOM = 647;
+  const lapRun = (p: Person, msgs: Msg[]) =>
+    `<div class="run">${badge(p, 34, 32)}<div class="stack"><div class="who" style="color:${p.hue}">${p.title}</div>${msgs.map((m, i) => bubble(m, i, msgs.length, "text", false)).join("")}</div></div>`;
   files["laptop-home"] = {
     w: W,
     h: H,
@@ -941,40 +988,58 @@ ${dock("Team")}`,
       "HQ Home",
       `<main style="position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#14234a 0%,#1d3466 55%,#3a5a8f ${HZ}px,#22365e ${HZ}px,#152643 100%)">
  ${stars(11, HZ - 14, 420, 0.025)}
- <div class="avoid" style="position:absolute;left:${CX - 120}px;top:${HZ - 110}px;width:240px;height:110px"></div>
+ <div class="avoid" style="position:absolute;left:${SUN_X - 40}px;top:${HZ - 14 * SUN_S - 16}px;width:${26 * SUN_S + 80}px;height:${14 * SUN_S + 16}px"></div>
  <div style="position:absolute;left:0;right:0;top:${HZ}px;height:2px;background:rgb(255 255 255 / .55);box-shadow:0 0 14px rgb(255 255 255 / .35)"></div>
- ${sunOnHorizon(CX - 13 * 7, HZ, 7)}
+ ${sunOnHorizon(SUN_X, HZ, SUN_S, 4)}
 </main>
-<nav class="rail">${PLACES.map(([ic, n, dot]) => `<a class="${n === "Home" ? "on" : ""}">${icon(ic, 32)}${n}${dot ? `<span class="dot" style="left:56px;top:0">${dot}</span>` : ""}</a>`).join("")}</nav>
-<span class="sample" style="position:absolute;left:136px;top:36px">Sample data</span>
-<div style="position:absolute;top:24px;right:28px">${me(52)}</div>
-<section class="col" style="position:absolute;left:${L}px;width:${COLW}px;top:60px">
- <div class="row" style="gap:16px">${icon("bell", 48)}<h1 class="serif" style="font-size:56px;line-height:1.05">1 thing needs you</h1></div>
- <div style="font-size:21px;margin:10px 0 20px 4px;color:var(--tx2)">The rest can wait till morning.</div>
+<nav class="rail">
+ <a class="on sunmark">${sunMark(2, true)}Home</a>
+ ${PLACES.filter(([, n]) => n !== "Home")
+   .map(([ic, n, dot]) => `<a>${icon(ic, 32)}${n}${dot ? `<span class="dot" style="left:56px;top:0">${dot}</span>` : ""}</a>`)
+   .join("")}
+</nav>
+<div class="row" style="position:absolute;top:24px;right:28px;gap:14px"><span class="sample">Sample data</span>${me(52)}</div>
+<section class="col" style="position:absolute;left:${L}px;width:${COLW}px;top:56px">
+ <h1 class="serif" style="font-size:52px;line-height:1.05">1 thing needs you</h1>
+ <div style="font-size:20px;margin:8px 0 18px 4px;color:var(--tx2)">The rest can wait till morning.</div>
  <div class="glass catch" style="border-radius:30px;padding:12px 22px 14px 12px">
   <div class="row" style="gap:14px">
-   <span class="play" style="width:54px;height:54px">${icon("play", 16)}</span>
+   <span class="play" style="width:54px;height:54px">${glyph("play", 3, "margin-left:4px")}</span>
    <div class="col" style="flex:1;gap:2px"><b style="font-size:20px;font-weight:650">Hear the catch-up</b><span class="row" style="gap:6px;font-size:15px;color:var(--tx2);font-weight:500">${icon("flag", 16)}COO · ${CATCH_LEN}</span></div>
    ${wave(16)}
   </div>
   <div style="font-size:16px;color:var(--tx);margin:10px 4px 0">${CATCH_LINE}</div>
  </div>
- <div style="margin-top:22px">${decision({ cls: "lapcloud", q: 23, th: [100, 108, 80], h: 50, f: 17, who: true, inline: true })}</div>
- <div class="glass row" style="margin-top:20px;height:76px;border-radius:999px;padding:0 8px 0 26px;gap:14px">
-  ${icon("edit", 16)}<span style="flex:1;font-size:19px;color:var(--tx2)">Type to the team…</span>
+ <div style="margin-top:20px">${decision({ cls: "lapcloud", q: 23, th: [100, 108, 80], h: 50, f: 17, who: true, inline: true })}</div>
+ <div class="glass row lapbar" style="margin-top:18px;height:76px;border-radius:999px;padding:0 8px 0 22px;gap:12px">
+  ${icon("edit", 32)}<span style="flex:1;font-size:19px;color:var(--tx2)">Type to the team…</span>
   <span class="yellow row" style="height:60px;padding:0 30px 0 22px;border-radius:999px;gap:10px;font:700 20px Geist">${icon("voice", 32)}Hold to talk</span>
  </div>
+</section>
+<section class="roomcol glass" style="position:absolute;left:${RL}px;width:${RW}px;bottom:${H - ROOM_BOTTOM}px">
+ <div class="row" style="gap:10px;padding:0 4px">${icon("chat", 32)}<div class="col" style="flex:1"><h2 class="serif" style="font-size:22px;line-height:1.15">Tonight in the room</h2><span style="font-size:14px;color:var(--tx2);font-weight:500">${NEW_COUNT} new since you looked</span></div></div>
+ <div class="chat" style="position:static;padding:0;margin-top:16px;gap:8px">
+  <div class="run">${badge(P("cmo"), 34, 32)}<div class="stack"><div class="who" style="color:${P("cmo").hue}">CMO</div><div class="b first last tx">${withSpeaker(`${ASK_TITLE} ${ASK}`)}<span class="needs">Waiting on your answer</span></div></div></div>
+  ${lapRun(P("ai"), NIGHT.training)}
+  ${lapRun(P("cto"), NIGHT.cto)}
+  ${writingLine(COO).replace(badge(COO, 38, 32), badge(COO, 34, 32))}
+ </div>
+ <span class="openroom">Open the room</span>
 </section>`,
-      `.rail{position:absolute;left:0;top:0;bottom:0;width:104px;display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:34px;z-index:3;
+      `.rail{position:absolute;left:0;top:0;bottom:0;width:104px;display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:26px;z-index:3;
  background:rgb(16 28 56 / .55);box-shadow:inset -1px 0 0 rgb(255 255 255 / .06)}
 .rail a{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;width:96px;padding:8px 0;font-size:14px;font-weight:500;color:var(--tx2)}
 .rail a.on{color:var(--tx);font-weight:600}.rail a.on:before{content:"";position:absolute;left:-4px;top:2px;bottom:2px;width:3px;border-radius:3px;background:var(--ac)}
-.lapcloud .in{padding:4px 0 6px}.lapcloud .sayit{justify-content:flex-start;margin-top:12px;font-size:16px}` + cloudCss(".lapcloud", 3, 24),
+.rail a.sunmark{padding:12px 0 8px;gap:8px}
+.lapcloud .in{padding:4px 0 6px}.lapcloud .sayit{justify-content:flex-start;margin-top:12px;font-size:16px}
+.roomcol{padding:18px 18px 18px;border-radius:30px;display:flex;flex-direction:column}
+.roomcol .run .stack{max-width:336px}.roomcol .run .stack>.b,.roomcol .run .bw>.b{max-width:340px}.roomcol .needs{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13.5px;font-weight:650;color:var(--sun)}.roomcol .b{font-size:16px;padding:9px 14px 10px}.roomcol .b.reacted{padding-bottom:18px}.roomcol .who{font-size:12.5px}
+.openroom{align-self:stretch;margin-top:18px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--tx);box-shadow:inset 0 0 0 2px rgb(125 179 242 / .7)}` +
+        cloudCss(".lapcloud", 3, 24),
       false,
     ),
   };
 }
-
 // ---------------------------------------------------------------- render + checks
 const only = process.argv[2];
 const words: Record<string, number> = {};
@@ -1010,13 +1075,18 @@ for (const [name, f] of Object.entries(files)) {
     }
     for (const e of document.querySelectorAll(".t,.who,b,h1,.vt,.q span"))
       if ((e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1) out.push(`cut text: ${(e as HTMLElement).innerText}`);
-    for (const e of document.querySelectorAll(".btn,.chip,.holdtalk,.typebtn,.dock a,.round,.mode span,.newpill")) {
+    for (const e of document.querySelectorAll(".btn,.chip,.holdtalk,.typebtn,.dock a,.round,.hz span,.newpill,.sayit")) {
       const r = e.getBoundingClientRect();
-      if (r.height < 38) out.push(`small target ${Math.round(r.height)}: ${(e as HTMLElement).innerText}`);
+      if (r.height < 44) out.push(`small target ${Math.round(r.height)}: ${(e as HTMLElement).innerText}`);
       if (innerWidth < 500 && r.bottom > 810) out.push(`below 810 (${Math.round(r.bottom)}): ${(e as HTMLElement).innerText}`);
       if (innerWidth < 500 && r.top < 59) out.push(`above 59 (${Math.round(r.top)}): ${(e as HTMLElement).innerText}`);
       if (r.right > innerWidth || r.left < 0) out.push(`off screen: ${(e as HTMLElement).innerText}`);
     }
+    const bar = document.querySelector(".lapbar")?.getBoundingClientRect();
+    const sun = [...document.querySelectorAll("main svg.px")].map((e) => e.getBoundingClientRect()).sort((x, y) => y.width - x.width)[0];
+    if (bar && sun) out.push(`talk bar ends ${Math.round(bar.bottom)}, sun starts ${Math.round(sun.top)} (gap ${Math.round(sun.top - bar.bottom)})`);
+    const roomcol = document.querySelector(".roomcol")?.getBoundingClientRect();
+    if (roomcol) out.push(`room column ${Math.round(roomcol.top)}..${Math.round(roomcol.bottom)}`);
     const cloud = document.querySelector(".homecloud,.lapcloud")?.getBoundingClientRect();
     if (cloud && talk) out.push(`cloud ends ${Math.round(cloud.bottom)}, talk starts ${Math.round(talk.top)}`);
     const tree = document.querySelector(".tree")?.getBoundingClientRect();
