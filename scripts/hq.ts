@@ -5,6 +5,8 @@
  * mission add|update: --desk-prompt "..." | --desk-prompt-file f.txt puts it on the CEO's desk with that first prompt (ADR 0029).
  * approval (decision card, ADR 0028): --role R --kind K --title T --why W --change C (1-5x) --on-yes Y --on-no N --effort small|medium|large
  *   --risk R --recommend X --preview shot.png[:Label] (1-4x); revise: --revise <thread|id> --changed "..." + the same fields; after a yes: --start <id> --mission <id>
+ * say "words" [--chat room|<role>] [--reply <messageId>]: a room message as this key's head (the voice check holds report-like ones for the COO).
+ *   inbox prints the owner's messages first (THE OWNER SAID ...) with the exact say command to answer each.
  * desk <missionId> --pin <16 hex>: prints that desk task's first prompt from HQ's own record (ADR 0030; a task started from
  *   HQ runs it), and refuses if the task changed since the owner read it and tapped Start.
  * mission update <id> --claim: this chat takes the mission (a desk task's first prompt sends it; ADR 0029 addendum 2).
@@ -164,8 +166,14 @@ export function inboxSummary(j: {
   needsRewrite?: { id: string; title: string }[];
   approvedWithoutMission?: { id: string; title: string }[];
   held?: { id: string; from: string; body: string; reasons?: { fix: string }[]; note?: string | null }[];
+  messages?: { id: string; type: string; chat: string; body: string; replyTo?: { from: string; body: string } | null; answerWith: string }[];
 }): string[] {
   const out: string[] = [];
+  // The owner's own words, first: answer each in one to three short sentences, like a person (VOICE.md).
+  for (const m of j.messages ?? [])
+    out.push(
+      `THE OWNER SAID ${m.type === "private" ? "to you, just you two" : "in the room"}: "${m.body}" (${m.id})${m.replyTo ? `, answering ${m.replyTo.from}: "${m.replyTo.body}"` : ""}. Answer with: ${m.answerWith}`,
+    );
   // Room messages the voice check held (the COO's key only): say each again simpler, or let it out as it is.
   for (const h of j.held ?? [])
     out.push(
@@ -489,6 +497,8 @@ export function buildRequest(
       const q = new URLSearchParams();
       if (one(p, "role")) q.set("role", one(p, "role")!);
       if (one(p, "since")) q.set("since", one(p, "since")!);
+      // Which chat is asking, so a shared key gets the owner's words for the head its chat is mapped to (never another's line).
+      if (extra.sessionId) q.set("session", extra.sessionId);
       return { method: "GET" as const, path: `/api/hq/inbox${q.size ? `?${q}` : ""}`, body: undefined };
     }
     default:

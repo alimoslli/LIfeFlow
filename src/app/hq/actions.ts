@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
-import { ANSWERS } from "@/server/hq/wording";
+import { isHqRole } from "@/server/hq/team";
+import { ANSWERS, SENT } from "@/server/hq/wording";
+import { ROOM_TITLE } from "@/hq/ui/people";
 import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage } from "@/server/services/hq-room";
 
@@ -45,15 +47,24 @@ export async function answerCardAction(fd: FormData) {
   });
 }
 
-/** His own words to the room, typed or dictated. Saved as his message; nothing is sent anywhere else from here. */
+/**
+ * His own words, typed or dictated, to the room or one head's private line (Track 1 step 3), optionally answering one of
+ * the team's messages. Saved as his message; the agents' inbox carries it from there (the room to everyone, a private
+ * line only to its head). Nothing else is sent from here, and no AI is called.
+ */
 export async function sayAction(fd: FormData) {
   const admin = await requireAdmin();
+  const raw = text(fd, "chat", 20) || "room";
+  // Only the room or a real head, and only HQ's own pages to come back to.
+  const chat = raw === "room" || isHqRole(raw) ? raw : null;
   await done(
-    "/hq/room",
+    chat && chat !== "room" ? `/hq/chat/${chat}` : "/hq/room",
     async () => {
+      if (!chat) throw new HqError("Pick the room or one of the team.");
       const clientId = text(fd, "clientId", 80) || null;
-      await postOwnerMessage(getDb(), admin, { chat: "room", text: String(fd.get("text") ?? ""), clientId });
-      return "Sent to the room.";
+      const replyTo = text(fd, "replyTo", 64) || null;
+      await postOwnerMessage(getDb(), admin, { chat, text: String(fd.get("text") ?? ""), clientId, replyTo });
+      return chat === "room" ? SENT.room : SENT.privately(ROOM_TITLE[chat]);
     },
     "#latest",
   );

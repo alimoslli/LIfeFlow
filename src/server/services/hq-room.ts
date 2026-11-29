@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { hqApprovals, hqChats, hqMissions, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomKind } from "../db/schema";
@@ -37,6 +37,8 @@ export type RoomMessage = {
   releasedBy: "owner" | "assistant" | null;
   /** The COO said it simpler. The first words stay on the row for the scorecard, never in the feed. */
   rewritten: boolean;
+  /** When an agent's inbox first carried it (only ever set on the owner's words). */
+  pickedUpAt: Date | null;
   createdAt: Date;
   /** When it reached the room: released or first sent. */
   shownAt: Date;
@@ -117,6 +119,7 @@ const toMessage = (r: Row): RoomMessage => {
     releasedAt: r.releasedAt,
     releasedBy: r.releasedBy,
     rewritten: r.rewrittenFrom !== null,
+    pickedUpAt: r.pickedUpAt,
     createdAt: r.createdAt,
     shownAt: r.releasedAt ?? r.createdAt,
   };
@@ -385,5 +388,86 @@ export async function releaseRoomMessage(
       text: text !== null ? `Said a message from ${from} simpler and let it into the room` : `Let a held message from ${from} into the room`,
     });
     return toMessage(row);
+  });
+}
+
+/** How long one of the owner's messages waits in the team's inbox for an answer. */
+export const INBOX_WINDOW_MS = 7 * 24 * 3_600_000;
+const INBOX_MAX = 50;
+
+/** One of the owner's messages as an agent's inbox carries it (Track 1 step 3). */
+export type InboxMessage = {
+  id: string;
+  /** "room": the group chat, for whoever answers first (usually the COO); "private": the head's own line with him. */
+  type: "room" | "private";
+  chat: HqRoomChat;
+  body: string;
+  at: string;
+  /** The team's message he was answering, when he tapped Reply on one. */
+  replyTo: { id: string; from: HqRoomFrom; body: string } | null;
+  /** The exact command to answer it with. */
+  answerWith: string;
+};
+
+/**
+ * The owner's messages an agent should answer: in the room, plus its own private line (never another head's), from the
+ * last week, that nobody on the team has answered yet (a reply held for the COO counts: it reaches him once said
+ * simpler). `role` is the agent's head from its key or chat mapping, never from the request; null (a shared key tied to
+ * no one) sees the room only. The first time any inbox carries one, it is stamped `picked_up_at`, which his bubble shows
+ * as "Seen".
+ */
+export async function ownerMessagesFor(db: Database, role: HqRole | null, now: Date = new Date()): Promise<InboxMessage[]> {
+  const chats: HqRoomChat[] = role ? ["room", role] : ["room"];
+  const since = new Date(now.getTime() - INBOX_WINDOW_MS);
+  return timed(db, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(hqRoomMessages)
+      .where(
+        and(
+          inArray(hqRoomMessages.chat, chats),
+          eq(hqRoomMessages.fromRole, "owner"),
+          gte(hqRoomMessages.createdAt, since),
+          // The inner table is aliased, so the bare table name is the outer row.
+          sql`not exists (select 1 from hq_room_messages r where r.reply_to = ${hqRoomMessages.id} and r.from_role <> 'owner')`,
+        ),
+      )
+      .orderBy(hqRoomMessages.createdAt, hqRoomMessages.id)
+      .limit(INBOX_MAX);
+    if (rows.length === 0) return [];
+    const parentIds = [...new Set(rows.map((r) => r.replyTo).filter((id): id is string => !!id))];
+    const parents = parentIds.length
+      ? await tx
+          .select({ id: hqRoomMessages.id, from: hqRoomMessages.fromRole, body: hqRoomMessages.body, held: hqRoomMessages.held })
+          .from(hqRoomMessages)
+          .where(inArray(hqRoomMessages.id, parentIds))
+      : [];
+    // A held message is never quoted back, even to the team: it isn't out in the room.
+    const parentOf = new Map(parents.filter((p) => !p.held).map((p) => [p.id, p]));
+    await tx
+      .update(hqRoomMessages)
+      .set({ pickedUpAt: now })
+      .where(
+        and(
+          inArray(
+            hqRoomMessages.id,
+            rows.map((r) => r.id),
+          ),
+          isNull(hqRoomMessages.pickedUpAt),
+        ),
+      );
+    return rows.map((r) => {
+      const p = r.replyTo ? parentOf.get(r.replyTo) : undefined;
+      const chatFlag = r.chat === "room" ? "" : ` --chat ${r.chat}`;
+      return {
+        id: r.id,
+        type: r.chat === "room" ? "room" : "private",
+        chat: r.chat,
+        body: r.body,
+        at: r.createdAt.toISOString(),
+        replyTo: p ? { id: p.id, from: p.from, body: p.body } : null,
+        answerWith: `say${chatFlag} --reply ${r.id} "..."`,
+      } satisfies InboxMessage;
+    });
   });
 }

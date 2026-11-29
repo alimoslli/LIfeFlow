@@ -50,5 +50,29 @@ export const ROOM = {
   clientIdTaken: "That message id was already used by someone else. Pick a new one.",
 } as const;
 
+/** What HQ tells him after he sends: true to the record (the team reads it on their next check), never "Got it". */
+export const SENT = {
+  room: "Sent to the room. The team picks it up on their next check.",
+  privately: (title: string) => `Sent to the ${title}, just you two. They pick it up on their next check.`,
+} as const;
+
+/** His message's receipt, from records only (never a made-up "Got it"). */
+export const RECEIPT = { sent: "Sent", seen: "Seen", answered: "Answered" } as const;
+
+/** Holding Talk on the phone (v6 phone-recording). */
+export const TALK = {
+  hold: "Hold to talk",
+  tap: "Talk",
+  done: "Done talking",
+  letGoSend: "Let go to send",
+  letGoDrop: "Let go here to drop it",
+  letGoLock: "Let go here for hands-free",
+  listening: "Listening…",
+  send: "Send",
+  drop: "Drop it",
+  replyingTo: (title: string) => `Replying to ${title}`,
+  noWords: "Didn't catch that. Try again, or tap Type.",
+} as const;
+
 /** What a key can be tied to on the settings page. */
 export const KEY_ROLE = { any: "Anyone on the team (can't post in the room)", label: "Who uses it" } as const;

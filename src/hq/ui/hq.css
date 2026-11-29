@@ -678,3 +678,225 @@
     width: 3rem;
   }
 }
+
+/* Replies (Track 1 step 3): the Reply button on the team's bubbles, his receipts, and "Replying to …" in the bar */
+.hq-speaker:has(+ .hq-reply-btn) {
+  margin-right: 0;
+}
+.hq-voice-row .hq-reply-btn {
+  margin: -0.5rem -0.5rem -0.5rem 0;
+}
+.hq-reply-btn[aria-pressed="true"] {
+  color: var(--accent);
+}
+.hq-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.25rem 0.5rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.hq-receipt[data-receipt="answered"] {
+  color: var(--accent);
+}
+.hq-replying {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.5rem;
+  border-left: 4px solid var(--hq-talk-b);
+  border-radius: 1.25rem;
+  padding: 0.375rem 0.25rem 0.375rem 0.875rem;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  box-shadow: var(--shadow);
+}
+.hq-replying .hq-speaker {
+  margin: 0;
+}
+.hq-replying-text {
+  display: block;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.hq-replying-who {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.hq-replying-body {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+}
+.hq-missed {
+  margin: 0 0 0.5rem 0.75rem;
+}
+
+/* Holding Talk on the phone (v6 phone-recording): the words as he says them, let go to send, left to drop, up for
+   hands-free. The Talk button stays under his finger; the rest of the screen dims behind. */
+.hq-talk {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hq-talkbar[data-rec] .hq-compose-wrap,
+.hq-talkbar[data-rec] .hq-type {
+  visibility: hidden;
+}
+.hq-talkbar[data-rec="free"] .hq-talk-row {
+  visibility: hidden;
+}
+.hq-talkbar[data-rec="hold"] .hq-talk {
+  transform: scale(1.04);
+  outline: 6px solid color-mix(in srgb, var(--hq-talk-b) 45%, transparent);
+  outline-offset: 6px;
+}
+.hq-recording {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: calc(env(safe-area-inset-top) + 1.5rem) 1rem calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 1.75rem);
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  pointer-events: none;
+}
+.hq-talkbar[data-rec="free"] .hq-recording {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 1.25rem);
+  pointer-events: auto;
+}
+.hq-rec-clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.hq-rec-clock svg {
+  color: var(--hq-talk-b);
+}
+.hq-rec-words {
+  max-height: 40vh;
+  overflow-y: auto;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.hq-rec-hint {
+  color: var(--muted);
+}
+.hq-rec-wave {
+  display: flex;
+  height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.hq-rec-wave > span {
+  display: block;
+  height: 100%;
+  width: 5px;
+  border-radius: 3px;
+  background: var(--hq-talk-b);
+  transform: scaleY(0.35);
+  animation: hq-rec-bar 0.9s ease-in-out infinite alternate;
+}
+@keyframes hq-rec-bar {
+  to {
+    transform: scaleY(1);
+  }
+}
+.hq-rec-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0.75rem 0.625rem;
+}
+.hq-rec-lock {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+.hq-rec-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.hq-rec-send {
+  align-self: end;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.hq-rec-target {
+  display: inline-flex;
+  height: 3.5rem;
+  width: 3.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  border: 2px solid var(--border-strong, var(--border));
+  background: var(--surface);
+  transition: transform 0.12s ease;
+}
+:is(.hq-rec-lock, .hq-rec-drop)[data-on] .hq-rec-target {
+  border-color: var(--hq-talk-b);
+  transform: scale(1.12);
+}
+.hq-rec-free {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0.625rem;
+}
+.hq-rec-btn {
+  min-height: 3.5rem;
+  padding: 0 1rem;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hq-rec-wave > span {
+    animation: none;
+  }
+  .hq-rec-target,
+  .hq-talkbar[data-rec="hold"] .hq-talk {
+    transition: none;
+    transform: none;
+  }
+}
+.hq-talkbar[data-rec] {
+  z-index: 31;
+}
+.hq-app:not(:has(.hq-dock[data-room])) .hq-talkbar[data-rec="hold"] .hq-recording {
+  padding-bottom: calc(var(--hq-dock-h) + var(--hq-bar-h) + env(safe-area-inset-bottom) + 2.75rem);
+}
+.hq-dm-title {
+  flex: 1 1 auto;
+}
+.hq-dm-title .hq-room-title {
+  display: block;
+}
+.hq-dm-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}

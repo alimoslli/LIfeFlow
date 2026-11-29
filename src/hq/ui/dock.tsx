@@ -10,7 +10,7 @@ import type { PixelName } from "@/components/pixel/art";
  */
 const PLACES: { href: string; label: string; icon: PixelName; match: (p: string) => boolean }[] = [
   { href: "/hq", label: "Home", icon: "today", match: (p) => p === "/hq" },
-  { href: "/hq/room", label: "Room", icon: "chat", match: (p) => p.startsWith("/hq/room") },
+  { href: "/hq/room", label: "Room", icon: "chat", match: (p) => p.startsWith("/hq/room") || p.startsWith("/hq/chat") },
   { href: "/admin", label: "Team", icon: "person", match: () => false },
   { href: "/admin/work", label: "Work", icon: "bag", match: () => false },
   { href: "/hq/more", label: "More", icon: "more", match: (p) => p.startsWith("/hq/more") },
@@ -19,7 +19,7 @@ const PLACES: { href: string; label: string; icon: PixelName; match: (p: string)
 export function HqDock({ unread }: { unread: number }) {
   const path = usePathname() ?? "/hq";
   return (
-    <nav aria-label="Headquarters" className="hq-dock" data-room={path.startsWith("/hq/room") ? "" : undefined}>
+    <nav aria-label="Headquarters" className="hq-dock" data-room={path.startsWith("/hq/room") || path.startsWith("/hq/chat") ? "" : undefined}>
       <Link href="/hq" className="hq-rail-mark" aria-label="Headquarters home">
         <PixelIcon name="today" className="h-8 w-8" />
         <span>Headquarters</span>

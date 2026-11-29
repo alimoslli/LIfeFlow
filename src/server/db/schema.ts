@@ -2258,10 +2258,18 @@ export const hqRoomMessages = pgTable(
     releasedBy: text("released_by").$type<"owner" | "assistant">(),
     /** The words as first sent, kept when the COO says it simpler. */
     rewrittenFrom: text("rewritten_from"),
+    /** When an agent's inbox first carried this owner message (his bubble's "Seen"). Never set on the team's own words. */
+    pickedUpAt: tstz("picked_up_at"),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("hq_room_messages_client_uq").on(t.chat, t.clientId),
+    index("hq_room_messages_owner_idx")
+      .on(t.chat, t.createdAt)
+      .where(sql`from_role = 'owner'`),
+    index("hq_room_messages_reply_idx")
+      .on(t.replyTo)
+      .where(sql`reply_to IS NOT NULL`),
     index("hq_room_messages_chat_idx").on(t.chat, t.createdAt),
     index("hq_room_messages_held_idx")
       .on(t.createdAt)

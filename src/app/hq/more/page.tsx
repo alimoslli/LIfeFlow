@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import type { PixelName } from "@/components/pixel/art";
+import { HQ_ROLES } from "@/server/db/schema";
+import { ROOM_ICON, ROOM_TITLE } from "@/hq/ui/people";
 
 export const metadata = { title: "More" };
 
@@ -29,6 +31,18 @@ export default async function More() {
                 <span className="hq-h2 block">{d.label}</span>
                 <span className="hq-small block">{d.line}</span>
               </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <h2 className="hq-h2 mt-8">Just you two</h2>
+      <p className="hq-small">A private chat with one of them. Only they read it.</p>
+      <ul className="hq-doors">
+        {HQ_ROLES.map((role) => (
+          <li key={role}>
+            <Link href={`/hq/chat/${role}`} className="hq-card hq-door">
+              <PixelIcon name={ROOM_ICON[role]} className="h-8 w-8" />
+              <span className="hq-h2 min-w-0">{ROOM_TITLE[role]}</span>
             </Link>
           </li>
         ))}

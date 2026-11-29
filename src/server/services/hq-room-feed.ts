@@ -1,12 +1,12 @@
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { hqApprovals, hqBriefs, hqChats, hqRoomMessages, type HqRole, type HqRoomFrom } from "../db/schema";
+import { hqApprovals, hqBriefs, hqChats, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom } from "../db/schema";
 import { isHqRole } from "../hq/team";
 import type { ApprovalStatus } from "../hq/types";
 import { timed, type Tx } from "../hq/validate";
 import { checkVoice } from "../hq/voice-check";
 import { scrubHqText } from "./hq";
-import { listRoomMessages } from "./hq-room";
+import { listRoomMessages, type RoomMessage } from "./hq-room";
 
 /**
  * What Headquarters' phone screens read (owner, 2026-11-29; Track 1 step 2): Home (the one thing that needs him, the
@@ -22,7 +22,13 @@ export type FeedMessage = {
   at: string;
   /** The message it answers, as a short quote. */
   quote: { from: HqRoomFrom; body: string } | null;
+  /**
+   * His own messages only, from records: "sent" (saved), "seen" (an agent's inbox carried it), "answered" (a reply from
+   * the team is out in the chat). Null on the team's words. Never a made-up "Got it".
+   */
+  receipt: Receipt | null;
 };
+export type Receipt = "sent" | "seen" | "answered";
 export type FeedCard = {
   type: "card";
   id: string;
@@ -61,8 +67,7 @@ export async function roomFeed(db: Database, now: Date = new Date(), opts: { lim
   const limit = Math.min(Math.max(opts.limit ?? 60, 1), 200);
   const since = new Date(now.getTime() - ROOM_WINDOW_MS);
   const messages = await listRoomMessages(db, "room", { limit });
-  const byId = new Map(messages.map((m) => [m.id, m]));
-  const { cards, checkins, quotes } = await timed(db, async (tx) => {
+  const { cards, checkins } = await timed(db, async (tx) => {
     const cardRows = await tx
       .select({ id: hqApprovals.id, role: hqApprovals.role, title: hqApprovals.title, status: hqApprovals.status, createdAt: hqApprovals.createdAt })
       .from(hqApprovals)
@@ -76,27 +81,9 @@ export async function roomFeed(db: Database, now: Date = new Date(), opts: { lim
       .where(and(isNotNull(hqChats.role), isNotNull(hqChats.lastCheckinAt), gte(hqChats.lastCheckinAt, since), ne(hqChats.status, "archived")))
       .orderBy(desc(hqChats.lastCheckinAt))
       .limit(20);
-    // Replies to a message older than the feed still quote it.
-    const missing = [...new Set(messages.map((m) => m.replyTo).filter((id): id is string => !!id && !byId.has(id)))];
-    const quoteRows = missing.length ? await quotesFor(tx, missing) : [];
-    return { cards: cardRows, checkins: chatRows, quotes: quoteRows };
+    return { cards: cardRows, checkins: chatRows };
   });
-  const quoteOf = new Map<string, { from: HqRoomFrom; body: string }>([
-    ...messages.map((m) => [m.id, { from: m.from, body: m.body }] as const),
-    ...quotes.map((q) => [q.id, { from: q.from, body: q.body }] as const),
-  ]);
-
-  const items: FeedItem[] = messages.map((m) => {
-    const q = m.replyTo ? quoteOf.get(m.replyTo) : undefined;
-    return {
-      type: "message",
-      id: m.id,
-      from: m.from,
-      body: m.body,
-      at: m.shownAt.toISOString(),
-      quote: q ? { from: q.from, body: short(q.body, QUOTE_MAX) } : null,
-    };
-  });
+  const items: FeedItem[] = await messageItems(db, "room", messages);
   // A card already posted in the room as its own bubble isn't shown twice.
   const posted = new Set(messages.map((m) => m.approvalId).filter(Boolean));
   for (const c of cards) {
@@ -114,13 +101,53 @@ export async function roomFeed(db: Database, now: Date = new Date(), opts: { lim
   return items.slice(-limit);
 }
 
-async function quotesFor(tx: Tx, ids: string[]) {
+/** A chat's messages as feed bubbles: reply quotes (a held message is never quoted) and his receipts, from records. */
+async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessage[]): Promise<FeedMessage[]> {
+  const byId = new Map(messages.map((m) => [m.id, m]));
+  const mineIds = messages.filter((m) => m.from === "owner").map((m) => m.id);
+  const { quotes, answered } = await timed(db, async (tx) => {
+    // Replies to a message older than the feed still quote it.
+    const missing = [...new Set(messages.map((m) => m.replyTo).filter((id): id is string => !!id && !byId.has(id)))];
+    const quoteRows = missing.length ? await quotesFor(tx, chat, missing) : [];
+    const answeredRows = mineIds.length
+      ? await tx
+          .select({ replyTo: hqRoomMessages.replyTo })
+          .from(hqRoomMessages)
+          .where(and(inArray(hqRoomMessages.replyTo, mineIds), ne(hqRoomMessages.fromRole, "owner"), eq(hqRoomMessages.held, false)))
+      : [];
+    return { quotes: quoteRows, answered: new Set(answeredRows.map((r) => r.replyTo)) };
+  });
+  const quoteOf = new Map<string, { from: HqRoomFrom; body: string }>([
+    ...messages.map((m) => [m.id, { from: m.from, body: m.body }] as const),
+    ...quotes.map((q) => [q.id, { from: q.from, body: q.body }] as const),
+  ]);
+  return messages.map((m) => {
+    const q = m.replyTo ? quoteOf.get(m.replyTo) : undefined;
+    return {
+      type: "message",
+      id: m.id,
+      from: m.from,
+      body: m.body,
+      at: m.shownAt.toISOString(),
+      quote: q ? { from: q.from, body: short(q.body, QUOTE_MAX) } : null,
+      receipt: m.from !== "owner" ? null : answered.has(m.id) ? "answered" : m.pickedUpAt ? "seen" : "sent",
+    };
+  });
+}
+
+async function quotesFor(tx: Tx, chat: HqRoomChat, ids: string[]) {
   const rows = await tx
     .select({ id: hqRoomMessages.id, from: hqRoomMessages.fromRole, body: hqRoomMessages.body, held: hqRoomMessages.held })
     .from(hqRoomMessages)
-    .where(and(inArray(hqRoomMessages.id, ids), eq(hqRoomMessages.chat, "room")));
-  // A held message is never quoted: it isn't out in the room.
+    .where(and(inArray(hqRoomMessages.id, ids), eq(hqRoomMessages.chat, chat)));
+  // A held message is never quoted: it isn't out in the chat.
   return rows.filter((r) => !r.held);
+}
+
+/** One head's private line with him ("Just you two"), oldest first: their messages only. */
+export async function privateFeed(db: Database, role: HqRole, opts: { limit?: number } = {}): Promise<FeedItem[]> {
+  const limit = Math.min(Math.max(opts.limit ?? 60, 1), 200);
+  return messageItems(db, role, await listRoomMessages(db, role, { limit }));
 }
 
 export type NeedsYou = { id: string; from: HqRole; ask: string; why: string; recommendation: string; createdAt: string };

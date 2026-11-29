@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import type { FeedItem } from "@/server/services/hq-room-feed";
+import { RECEIPT } from "@/server/hq/wording";
+import type { FeedItem, Receipt } from "@/server/services/hq-room-feed";
 import { iconOf, ROOM_SEEN_COOKIE, titleOf } from "./people";
 import { lengthOf, PlayButton, usePlay, Waveform } from "./play";
+import { setReply, useReply } from "./reply";
 import { readMode, saveMode, type ShowMode } from "./speech";
 
 /** Bubbles from one person within this long form one group (one title, one picture). */
@@ -73,8 +75,23 @@ function rows(items: FeedItem[], tz: string): Row[] {
 }
 
 /** The meeting room: the same conversation in Text or Voice. Nothing ever plays without a tap. */
-export function RoomFeed({ items, tz, markSeen = false, compact = false }: { items: FeedItem[]; tz: string; markSeen?: boolean; compact?: boolean }) {
-  const [mode] = useMode("room");
+export function RoomFeed({
+  items,
+  tz,
+  chat = "room",
+  label = "Meeting room",
+  markSeen = false,
+  compact = false,
+}: {
+  items: FeedItem[];
+  tz: string;
+  /** "room" or a head's private line: each keeps its own Text / Voice pick. */
+  chat?: string;
+  label?: string;
+  markSeen?: boolean;
+  compact?: boolean;
+}) {
+  const [mode] = useMode(chat);
   useEffect(() => {
     if (!markSeen) return;
     try {
@@ -88,18 +105,18 @@ export function RoomFeed({ items, tz, markSeen = false, compact = false }: { ite
   if (items.length === 0)
     return (
       <p className="hq-quiet" data-testid="room-empty">
-        Nobody&apos;s said anything yet. The team posts here as they work.
+        {chat === "room" ? "Nobody's said anything yet. The team posts here as they work." : "Nothing here yet. Say something and it reaches just them."}
       </p>
     );
   return (
-    <ol className="hq-feed" data-mode={mode} aria-label="Meeting room">
+    <ol className="hq-feed" data-mode={mode} aria-label={label}>
       {rows(items, tz).map((r) =>
         r.kind === "time" ? (
           <li key={r.key} className="hq-time">
             {r.label}
           </li>
         ) : (
-          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} />
+          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} canReply={!compact} />
         ),
       )}
       <li id="latest" aria-hidden className="hq-latest" />
@@ -115,7 +132,7 @@ function Avatar({ from }: { from: FeedItem["from"] }) {
   );
 }
 
-function FeedRow({ item, first, last, mode }: { item: FeedItem; first: boolean; last: boolean; mode: ShowMode }) {
+function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first: boolean; last: boolean; mode: ShowMode; canReply: boolean }) {
   if (item.type === "checkin" && !item.body)
     return (
       <li className="hq-note" data-testid="room-checkin">
@@ -145,12 +162,20 @@ function FeedRow({ item, first, last, mode }: { item: FeedItem; first: boolean; 
   const mine = item.from === "owner";
   const body = item.body ?? "";
   const quote = item.type === "message" ? item.quote : null;
+  const receipt = item.type === "message" ? item.receipt : null;
+  // He can answer one of the team's own messages (never HQ's notes); his answer quotes it.
+  const reply = canReply && !mine && item.type === "message" && item.from !== "system" ? { id: item.id, from: item.from, body } : null;
   return (
     <li className="hq-row" data-mine={mine ? "" : undefined} data-from={item.from} data-testid={mine ? "room-mine" : "room-message"}>
       {!mine && (last ? <Avatar from={item.from} /> : <span className="hq-avatar-gap" aria-hidden />)}
       <div className="hq-group">
         {!mine && first && <span className="hq-who">{titleOf(item.from)}</span>}
-        {mine || mode === "text" ? <TextBubble id={item.id} body={body} quote={quote} mine={mine} /> : <VoiceBubble id={item.id} body={body} quote={quote} />}
+        {mine || mode === "text" ? (
+          <TextBubble id={item.id} body={body} quote={quote} mine={mine} reply={reply} />
+        ) : (
+          <VoiceBubble id={item.id} body={body} quote={quote} reply={reply} />
+        )}
+        {mine && receipt && <ReceiptLine receipt={receipt} />}
       </div>
     </li>
   );
@@ -165,7 +190,47 @@ function Quote({ quote }: { quote: { from: FeedItem["from"]; body: string } }) {
   );
 }
 
-function TextBubble({ id, body, quote, mine }: { id: string; body: string; quote: { from: FeedItem["from"]; body: string } | null; mine: boolean }) {
+/** His message's honest receipt, from records only: sent, seen (an agent's inbox carried it) or answered. */
+function ReceiptLine({ receipt }: { receipt: Receipt }) {
+  return (
+    <span className="hq-receipt" data-receipt={receipt}>
+      {receipt !== "sent" && <PixelIcon name="check" className="h-4 w-4" />}
+      {RECEIPT[receipt]}
+    </span>
+  );
+}
+
+type Reply = { id: string; from: FeedItem["from"]; body: string } | null;
+
+/** Reply to this one: the Type / Talk bar shows "Replying to …" and sends his words as an answer to it. */
+function ReplyButton({ reply }: { reply: NonNullable<Reply> }) {
+  const on = useReply()?.id === reply.id;
+  return (
+    <button
+      type="button"
+      className="hq-speaker hq-reply-btn"
+      aria-pressed={on}
+      aria-label={`Reply to ${titleOf(reply.from)}`}
+      onClick={() => setReply(on ? null : reply)}
+    >
+      <PixelIcon name="chat" className="h-4 w-4" />
+    </button>
+  );
+}
+
+function TextBubble({
+  id,
+  body,
+  quote,
+  mine,
+  reply,
+}: {
+  id: string;
+  body: string;
+  quote: { from: FeedItem["from"]; body: string } | null;
+  mine: boolean;
+  reply: Reply;
+}) {
   const { playing, toggle } = usePlay(body);
   return (
     <div className="hq-bubble" data-id={id}>
@@ -178,12 +243,13 @@ function TextBubble({ id, body, quote, mine }: { id: string; body: string; quote
             <PixelIcon name={playing ? "pause" : "voice"} className="h-4 w-4" />
           </button>
         )}
+        {reply && <ReplyButton reply={reply} />}
       </div>
     </div>
   );
 }
 
-function VoiceBubble({ id, body, quote }: { id: string; body: string; quote: { from: FeedItem["from"]; body: string } | null }) {
+function VoiceBubble({ id, body, quote, reply }: { id: string; body: string; quote: { from: FeedItem["from"]; body: string } | null; reply: Reply }) {
   const { playing, progress, toggle } = usePlay(body);
   const [open, setOpen] = useState(false);
   return (
@@ -193,6 +259,7 @@ function VoiceBubble({ id, body, quote }: { id: string; body: string; quote: { f
         <PlayButton playing={playing} onClick={toggle} label="voice note" />
         <Waveform seed={id} progress={progress} />
         <span className="hq-len">{lengthOf(body)}</span>
+        {reply && <ReplyButton reply={reply} />}
       </div>
       <button type="button" className="hq-readit" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <PixelIcon name="note" className="h-4 w-4" />

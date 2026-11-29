@@ -50,4 +50,41 @@ describe("hq cli: the room", () => {
     expect(lines[0]).toContain(`say --rewrite ${ID}`);
     expect(lines[0]).toContain("Drop the report labels.");
   });
+
+  it("say --reply answers one of the owner's messages, in his private line or the room", () => {
+    expect(buildRequest("say", parseArgs(["say", "--chat", "developer", "--reply", ID, "Shouldn't. A new check catches it first."])).body).toEqual({
+      type: "say",
+      text: "Shouldn't. A new check catches it first.",
+      chat: "developer",
+      replyTo: ID,
+    });
+  });
+
+  it("inbox sends which chat is asking, so a shared key reads only its own head's line", () => {
+    expect(buildRequest("inbox", parseArgs(["inbox"]), S).path).toBe(`/api/hq/inbox?session=${S.sessionId}`);
+    expect(buildRequest("inbox", parseArgs(["inbox"])).path).toBe("/api/hq/inbox");
+  });
+
+  it("inbox prints the owner's words first, with the exact command to answer", () => {
+    const lines = inboxSummary({
+      held: [{ id: ID, from: "qa", body: "Status: done", reasons: [{ fix: "Drop the report labels." }] }],
+      messages: [
+        {
+          id: ID,
+          type: "room",
+          chat: "room",
+          body: "Thanks. Will it happen again?",
+          replyTo: { from: "developer", body: "Fixed now." },
+          answerWith: `say --reply ${ID} "..."`,
+        },
+        { id: ID, type: "private", chat: "developer", body: "What broke earlier?", replyTo: null, answerWith: `say --chat developer --reply ${ID} "..."` },
+      ],
+    });
+    expect(lines[0]).toBe(
+      `THE OWNER SAID in the room: "Thanks. Will it happen again?" (${ID}), answering developer: "Fixed now.". Answer with: say --reply ${ID} "..."`,
+    );
+    expect(lines[1]).toContain("to you, just you two");
+    expect(lines[1]).toContain(`say --chat developer --reply ${ID}`);
+    expect(lines[2]).toContain("SAY IT SIMPLER");
+  });
 });

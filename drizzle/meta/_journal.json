@@ -498,6 +498,13 @@
       "when": 1799600000000,
       "tag": "0077_hq_room_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1799700000000,
+      "tag": "0078_hq_room_pickup",
+      "breakpoints": true
     }
   ]
 }
