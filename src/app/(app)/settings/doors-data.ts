@@ -38,7 +38,12 @@ export async function settingsDoors(): Promise<SettingsDoors> {
     ...(smsConfig() ? [{ href: "/settings/text", icon: "chat", label: `Text ${d.assistant}` } satisfies Door] : []),
     { href: "/settings/data", icon: "shield", label: "Privacy and your data", detail: "Download, bring back or delete" },
     { href: "/settings/invite", icon: "gift", label: "Invite and feedback", detail: "Share your link, or tell us what to fix" },
-    ...(isAdmin ? [{ href: "/admin", icon: "cog", label: "Admin", detail: "Owner only" } satisfies Door] : []),
+    ...(isAdmin
+      ? [
+          { href: "/hq", icon: "today", label: "Headquarters", detail: "Your team, on one screen" } satisfies Door,
+          { href: "/admin", icon: "cog", label: "Admin", detail: "Owner only" } satisfies Door,
+        ]
+      : []),
   ];
   return { name: d.name, email: d.email, doors };
 }
