@@ -39,6 +39,22 @@ export const COO: TeamHead = {
   team: [],
 };
 
+/**
+ * The Chief of Staff (owner, 2026-11-30): reads his words first and answers from HQ itself within seconds
+ * (services/hq-staff.ts). Not a chat with a department, so no `role`: no missions, no private line, no key.
+ */
+export const STAFF: TeamHead = {
+  key: "staff",
+  pic: "staff",
+  role: null,
+  title: "Chief of Staff",
+  name: "Claire Bennett",
+  icon: "chat",
+  fill: "#ffe08a",
+  job: "Reads what you say first, answers right away, and hands real work to the right head with a clear brief.",
+  team: [],
+};
+
 /** The office's order: two columns under the owner's and the COO's desks, left then right, row by row. */
 export const HEADS: readonly TeamHead[] = [
   {
@@ -155,7 +171,7 @@ export const HEADS: readonly TeamHead[] = [
 /** The COO and every head with a department, by role (the room's titles and pictures come from here). */
 const BY_ROLE = new Map<HqRole, TeamHead>([COO, ...HEADS].filter((h) => h.role).map((h) => [h.role!, h]));
 export const headOf = (role: HqRole): TeamHead => BY_ROLE.get(role)!;
-export const headByKey = (key: string): TeamHead | null => [COO, ...HEADS].find((h) => h.key === key) ?? null;
+export const headByKey = (key: string): TeamHead | null => [COO, STAFF, ...HEADS].find((h) => h.key === key) ?? null;
 export const initialsOf = (name: string) =>
   name
     .split(/\s+/)

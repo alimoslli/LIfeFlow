@@ -35,7 +35,7 @@ export function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
               aria-label={`Reply to ${titleOf(q.from)}`}
               onClick={() => {
                 setReply({ id: q.id, from: q.from, body: q.body });
-                if (q.chat !== "room") router.push(`/hq/team?desk=${headOf(q.from).key}`, { scroll: false });
+                if (q.chat !== "room" && q.from !== "staff") router.push(`/hq/team?desk=${headOf(q.from).key}`, { scroll: false });
               }}
             >
               {LAYER.reply}

@@ -23,7 +23,9 @@ export type AiDoor =
   | "email_in"
   | "gmail_filing"
   | "plaid_sync"
-  | "tidy_button";
+  | "tidy_button"
+  /** The Chief of Staff answering the owner in HQ's meeting room (services/hq-staff.ts). */
+  | "hq_room";
 
 /** Who a paid call is for. Required by every paid-call function, so none can run without a user and an entrance. */
 export type AiContext = { userId: string; door: AiDoor; parentId?: string | null };

@@ -3,7 +3,7 @@ import { requireAdmin } from "@/server/auth/require-admin";
 import { getSessionUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
 import type { HqRole } from "@/server/db/schema";
-import { ANSWERS, CONTROLS, OFFICE, RULES } from "@/server/hq/wording";
+import { ANSWERS, CONTROLS, OFFICE, RULES, STAFF_DESK } from "@/server/hq/wording";
 import { safe } from "@/server/services/admin";
 import { hqOffice, OFF, type Desk } from "@/server/services/hq-office";
 import { headTrusts } from "@/server/services/hq-layer";
@@ -18,7 +18,7 @@ import { NeedsYouCard } from "@/hq/ui/needs-you";
 import { OpenQuestions } from "@/hq/ui/open-questions";
 import { Office, type DeskView } from "@/hq/ui/office";
 import { ModeSwitch, RoomFeed } from "@/hq/ui/room-feed";
-import { COO, headByKey, HEADS, type TeamHead } from "@/hq/ui/roster";
+import { COO, headByKey, HEADS, STAFF, type TeamHead } from "@/hq/ui/roster";
 import { Sheet } from "@/hq/ui/sheet";
 import { TalkBar } from "@/hq/ui/talk-bar";
 import { movingLine, WorkList } from "@/hq/ui/work-list";
@@ -80,16 +80,19 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
       title: t.title,
       name: t.name,
       fill: t.fill,
-      hired: !!t.role,
+      hired: !!t.role || t === STAFF,
       working: d?.working ?? false,
-      line: !t.role ? OFFICE.notHired : holdingOf(t.role) === "agent" ? RULES.holdingLine : (d?.line ?? OFF.clear),
-      next: !t.role ? OFFICE.hire : d?.working ? null : (d?.next ?? null),
+      line: t === STAFF ? STAFF_DESK.line : !t.role ? OFFICE.notHired : holdingOf(t.role) === "agent" ? RULES.holdingLine : (d?.line ?? OFF.clear),
+      next: t === STAFF ? STAFF_DESK.next : !t.role ? OFFICE.hire : d?.working ? null : (d?.next ?? null),
       team: t.team.length,
       lit: Math.min(d?.busyChats ?? 0, t.team.length),
       done: (t.role && doneBy.get(t.role)) || 0,
     };
   };
   const sheetOpen = !!head || showWork;
+  // He just said something in the room: look again every few seconds for a minute, so the answer shows up as it lands.
+  const lastSaid = feed.ok ? feed.data.at(-1) : null;
+  const awaiting = page === "home" && lastSaid?.type === "message" && lastSaid.from === "owner" && now.getTime() - Date.parse(lastSaid.at) < 60_000;
   return (
     <div className="hq-one" data-page={page} data-sheet={sheetOpen ? "" : undefined}>
       <header className="hq-top">
@@ -149,7 +152,7 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
             </h1>
             <p className="hq-lead">Tap a desk to talk to them or change how they work.</p>
             <Notice done={head ? undefined : (sp.done ?? sp.ruled)} error={head ? undefined : sp.error} />
-            <Office you={{ line: h ? needsLine(n) : "Here" }} coo={view(COO)} heads={HEADS.map(view)} />
+            <Office you={{ line: h ? needsLine(n) : "Here" }} coo={view(COO)} heads={[STAFF, ...HEADS].map(view)} />
             {!office.ok && <p className="hq-quiet">Who&apos;s working didn&apos;t load. Try again in a minute.</p>}
           </section>
         </div>
@@ -198,7 +201,7 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
           <WorkList work={work.data} now={now} />
         </Sheet>
       )}
-      <LiveRefresh />
+      <LiveRefresh every={awaiting ? 3_000 : 15_000} />
     </div>
   );
 }

@@ -169,7 +169,15 @@ export function inboxSummary(j: {
   needsRewrite?: { id: string; title: string }[];
   approvedWithoutMission?: { id: string; title: string }[];
   held?: { id: string; from: string; body: string; reasons?: { fix: string }[]; note?: string | null }[];
-  messages?: { id: string; type: string; chat: string; body: string; replyTo?: { from: string; body: string } | null; answerWith: string }[];
+  messages?: {
+    id: string;
+    type: string;
+    chat: string;
+    body: string;
+    replyTo?: { from: string; body: string } | null;
+    answerWith: string;
+    brief?: string | null;
+  }[];
   paused?: { scope: string; note: string } | null;
   protocol?: string | null;
   trust?: string | null;
@@ -183,10 +191,13 @@ export function inboxSummary(j: {
     if (j.trust) out.push(j.trust === "quiet" ? trustLine("quiet") : trustLine("everything"));
   }
   // The owner's own words, first: answer each in one to three short sentences, like a person (VOICE.md).
-  for (const m of j.messages ?? [])
+  for (const m of j.messages ?? []) {
     out.push(
       `THE OWNER SAID ${m.type === "private" ? "to you, just you two" : "in the room"}: "${m.body}" (${m.id})${m.replyTo ? `, answering ${m.replyTo.from}: "${m.replyTo.body}"` : ""}. Answer with: ${m.answerWith}${j.protocol ? " (your first answer is the understood one: add --level understood --brief-file <file>, as above)" : ""}`,
     );
+    // The Chief of Staff already turned his words into a brief for you: work from it, and say so in your first answer.
+    if (m.brief) out.push(`THE CHIEF OF STAFF'S BRIEF for ${m.id} (yours to do; correct it in your own brief if it is wrong):\n${m.brief}`);
+  }
   // Room messages the voice check held (the COO's key only): say each again simpler, or let it out as it is.
   for (const h of j.held ?? [])
     out.push(

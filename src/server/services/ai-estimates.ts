@@ -71,6 +71,13 @@ export function documentEstimate(model: string | null | undefined, textChars: nu
   return micros(model, tokensOf(chars, files, DOCUMENT.tokensPerFile), DOCUMENT.outputTokens);
 }
 
+/** One Chief of Staff answer in HQ: the team's state and his message in, a short reply and a brief out. */
+const STAFF = { inputTokens: 4_000, outputTokens: 1_200 } as const;
+export const STAFF_OUTPUT_TOKEN_CAP = STAFF.outputTokens;
+export function staffEstimate(model: string | null | undefined): number | null {
+  return micros(model, STAFF.inputTokens, STAFF.outputTokens);
+}
+
 /** One batch of up to 40 vendor lines. */
 export function tidyEstimate(model: string | null | undefined): number | null {
   return micros(model, TIDY.inputTokens, TIDY.outputTokens);

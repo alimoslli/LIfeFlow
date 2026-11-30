@@ -2238,7 +2238,8 @@ export const hqBriefs = pgTable(
  * services/hq-room.ts.
  */
 export type HqRoomChat = "room" | HqRole;
-export type HqRoomFrom = HqRole | "owner" | "system";
+/** "staff": the Chief of Staff, who answers his words from HQ itself (services/hq-staff.ts), not a chat with a department. */
+export type HqRoomFrom = HqRole | "owner" | "system" | "staff";
 export const HQ_ROOM_KINDS = ["text", "card", "reply", "system"] as const;
 export type HqRoomKind = (typeof HQ_ROOM_KINDS)[number];
 /** What an agent's message is for (the layer, migration 0084): a question needs him; the rest are marked in the room. */

@@ -28,7 +28,7 @@ export function scrubBrief(raw: string): string {
 }
 
 /** A question from a head that he hasn't answered yet (held ones never count). */
-export type OpenQuestion = { id: string; chat: HqRoomChat; from: HqRole; body: string; createdAt: string };
+export type OpenQuestion = { id: string; chat: HqRoomChat; from: HqRole | "staff"; body: string; createdAt: string };
 
 export const OPEN_QUESTIONS_MAX = 20;
 
@@ -42,9 +42,12 @@ export async function openQuestionsIn(tx: Tx): Promise<OpenQuestion[]> {
     .where(and(eq(hqRoomMessages.level, "question"), isNull(hqRoomMessages.answeredAt), eq(hqRoomMessages.held, false)))
     .orderBy(asc(hqRoomMessages.createdAt), asc(hqRoomMessages.id))
     .limit(OPEN_QUESTIONS_MAX);
-  return rows
-    .filter((r): r is typeof r & { from: HqRole } => isHqRole(r.from))
-    .map((r) => ({ id: r.id, chat: r.chat, from: r.from, body: scrubHqText(r.body), createdAt: r.at.toISOString() }));
+  return (
+    rows
+      // The Chief of Staff asks too (services/hq-staff.ts), always in the room.
+      .filter((r): r is typeof r & { from: HqRole | "staff" } => isHqRole(r.from) || r.from === "staff")
+      .map((r) => ({ id: r.id, chat: r.chat, from: r.from, body: scrubHqText(r.body), createdAt: r.at.toISOString() }))
+  );
 }
 
 /** How much each head tells him. A head with no row is on "everything". */

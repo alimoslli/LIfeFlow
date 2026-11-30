@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { isNotNull, and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import {
@@ -518,6 +518,8 @@ export type InboxMessage = {
   replyTo: { id: string; from: HqRoomFrom; body: string } | null;
   /** The exact command to answer it with. */
   answerWith: string;
+  /** The brief the Chief of Staff wrote when it handed this to the head. Null when it didn't. */
+  brief: string | null;
 };
 
 /**
@@ -548,8 +550,10 @@ export async function ownerMessagesFor(db: Database, role: HqRole | null, now: D
           eq(hqRoomMessages.fromRole, "owner"),
           gte(hqRoomMessages.createdAt, since),
           forMe,
+          // Answered already: someone on the team replied. The Chief of Staff's own answer counts too, except when it
+          // handed the work over with a brief: then the head it is for still has it to do.
           // The inner table is aliased, so the bare table name is the outer row.
-          sql`not exists (select 1 from hq_room_messages r where r.reply_to = ${hqRoomMessages.id} and r.from_role <> 'owner' and (r.held = false or r.created_at > ${new Date(now.getTime() - HELD_ANSWER_MS)}))`,
+          sql`not exists (select 1 from hq_room_messages r where r.reply_to = ${hqRoomMessages.id} and r.from_role <> 'owner' and not (r.from_role = 'staff' and r.brief is not null) and (r.held = false or r.created_at > ${new Date(now.getTime() - HELD_ANSWER_MS)}))`,
         ),
       )
       .orderBy(hqRoomMessages.createdAt, hqRoomMessages.id)
@@ -562,6 +566,21 @@ export async function ownerMessagesFor(db: Database, role: HqRole | null, now: D
           .from(hqRoomMessages)
           .where(inArray(hqRoomMessages.id, parentIds))
       : [];
+    // The Chief of Staff's brief for it, when it handed this one over (services/hq-staff.ts).
+    const briefs = await tx
+      .select({ replyTo: hqRoomMessages.replyTo, brief: hqRoomMessages.brief })
+      .from(hqRoomMessages)
+      .where(
+        and(
+          inArray(
+            hqRoomMessages.replyTo,
+            rows.map((r) => r.id),
+          ),
+          eq(hqRoomMessages.fromRole, "staff"),
+          isNotNull(hqRoomMessages.brief),
+        ),
+      );
+    const briefOf = new Map(briefs.map((b) => [b.replyTo!, b.brief!]));
     // A held message is never quoted back, even to the team: it isn't out in the room.
     const parentOf = new Map(parents.filter((p) => !p.held).map((p) => [p.id, p]));
     await tx
@@ -587,6 +606,7 @@ export async function ownerMessagesFor(db: Database, role: HqRole | null, now: D
         at: r.createdAt.toISOString(),
         replyTo: p ? { id: p.id, from: p.from, body: p.body } : null,
         answerWith: `say${chatFlag} --reply ${r.id} "..."`,
+        brief: briefOf.get(r.id) ?? null,
       } satisfies InboxMessage;
     });
   });

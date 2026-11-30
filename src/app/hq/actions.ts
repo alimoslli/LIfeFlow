@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
 import type { HqRole } from "@/server/db/schema";
@@ -11,6 +12,7 @@ import { headOf } from "@/hq/ui/roster";
 import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
 import { setTrust } from "@/server/services/hq-layer";
+import { openAiStaff, staffReply } from "@/server/services/hq-staff";
 import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
 
 /*
@@ -51,8 +53,9 @@ export async function answerCardAction(fd: FormData) {
 /**
  * His own words, typed or dictated, to the room or one head's private line (Track 1 step 3), optionally answering one of
  * the team's messages. In the room the To: row picks who hears it (Track 1 step 4): only those heads' inboxes carry it,
- * plus the COO's for the record; nobody picked is everyone. Saved as his message; nothing else is sent from here, and no
- * AI is called.
+ * plus the COO's for the record; nobody picked is everyone. Saved as his message. Then, for what he says to everyone in
+ * the room, the Chief of Staff answers within seconds (services/hq-staff.ts; his yes, 2026-11-30): after his own bubble
+ * is saved and the page is on its way back, never holding it up, and never for a private line or picked heads.
  */
 export async function sayAction(fd: FormData) {
   const admin = await requireAdmin();
@@ -67,7 +70,22 @@ export async function sayAction(fd: FormData) {
       const clientId = text(fd, "clientId", 80) || null;
       const replyTo = text(fd, "replyTo", 64) || null;
       const picked = chat === "room" ? recipientsOf(to) : null;
-      await postOwnerMessage(getDb(), admin, { chat, text: String(fd.get("text") ?? ""), clientId, replyTo, to: chat === "room" ? to : null });
+      const { message, replayed } = await postOwnerMessage(getDb(), admin, {
+        chat,
+        text: String(fd.get("text") ?? ""),
+        clientId,
+        replyTo,
+        to: chat === "room" ? to : null,
+      });
+      if (chat === "room" && !picked && !replayed)
+        after(async () => {
+          try {
+            await staffReply(getDb(), message.id, openAiStaff({ userId: admin.id, door: "hq_room" }));
+          } catch (e) {
+            // No instant answer this time; the team still finds his words in its inbox. Never the error's own text.
+            console.error("[hq-staff] no answer", e instanceof Error ? e.name : typeof e);
+          }
+        });
       if (chat !== "room") return SENT.privately(ROOM_TITLE[chat]);
       return picked ? SENT.picked(picked.map((r) => ROOM_TITLE[r])) : SENT.room;
     },

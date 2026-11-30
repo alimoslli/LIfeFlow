@@ -9,7 +9,7 @@ import { ADMIN_EMAIL, ASK, bigTargets, CATCH_UP, noSideScroll, recStarts, seedRo
 // browser's own, stubbed here; nothing plays or listens without a tap.
 test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
 
-const HEADS = ["coo", "cfo", "design", "cto", "qa", "ai", "fb", "cmo", "res"];
+const HEADS = ["coo", "staff", "cfo", "design", "cto", "qa", "ai", "fb", "cmo", "res"];
 
 /** An agent's HQ key tied to one head (the way HQ settings makes them), straight into the test database. */
 async function agentKey(role: string) {

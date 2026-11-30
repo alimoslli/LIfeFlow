@@ -136,6 +136,13 @@ export const RULES = {
 } as const;
 
 /** The office's own words for a seat no one is in yet (owner, 2026-11-29: a desk always says something useful). */
+/** The Chief of Staff's desk: it has no chat or missions, so its lines are fixed, true statements of how it works. */
+export const STAFF_DESK = {
+  line: "Answers what you say in the room",
+  next: "Wakes the moment you write",
+  sheet: "Write in the meeting room and they answer within seconds. Real work goes to the right head with a clear brief.",
+} as const;
+
 export const OFFICE = {
   notHired: "Not hired yet",
   hire: "Ask the COO to hire them",
