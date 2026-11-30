@@ -39,8 +39,10 @@ describe("HQ's roster (ONE-SCREEN.md: everyone at their desk)", () => {
     }
     const roles = [COO, ...HEADS].map((h) => h.role).filter(Boolean);
     expect(new Set(roles).size).toBe(roles.length);
-    // The CFO isn't hired yet: no department, so no chat to open.
-    expect(headByKey("cfo")?.role).toBeNull();
+    // The CFO is hired (owner, 2026-11-30): the finance department, with its own private line.
+    expect(headByKey("cfo")?.role).toBe("finance");
+    // The Chief of Staff answers from HQ itself: a desk, but no department, missions or chat.
+    expect(headByKey("staff")?.role).toBeNull();
   });
   it("says what each one does in one plain line, with no report words", () => {
     for (const h of [COO, ...HEADS]) {
@@ -79,7 +81,7 @@ describe("the office's pictures (ONE-SCREEN.md)", () => {
   });
   it("finds a head by its key, and nothing else", () => {
     expect(headByKey("cto")?.role).toBe("developer");
-    expect(headByKey("cfo")?.role).toBeNull();
+    expect(headByKey("cfo")?.role).toBe("finance");
     expect(headByKey("../x")).toBeNull();
     expect(initialsOf("Maya Lin")).toBe("ML");
   });

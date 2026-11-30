@@ -97,7 +97,7 @@ describe("the team", () => {
     vi.setSystemTime(new Date("2026-11-10T10:00:00Z"));
   });
   afterEach(() => vi.useRealTimers());
-  it("has the COO and seven departments, in order", () => {
+  it("has the COO and eight departments, in order (the CFO was hired 2026-11-30)", () => {
     expect(EMPLOYEES.map((e) => [e.role, e.title])).toEqual([
       ["assistant", "COO"],
       ["developer", "Engineering"],
@@ -107,8 +107,9 @@ describe("the team", () => {
       ["qa", "Quality & Security"],
       ["support", "Customer Success"],
       ["ailab", "AI Lab"],
+      ["finance", "Finance"],
     ]);
-    expect(EMPLOYEES.filter((e) => !e.ownChat).map((e) => e.role)).toEqual(["researcher", "qa", "support"]);
+    expect(EMPLOYEES.filter((e) => !e.ownChat).map((e) => e.role)).toEqual(["researcher", "qa", "support", "finance"]);
     expect(EMPLOYEES.find((e) => e.role === "assistant")?.chatTitle).toBe("LF COO");
   });
 

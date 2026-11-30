@@ -5,7 +5,7 @@ import type { HqRole } from "@/server/db/schema";
  * Who is on the team (owner, 2026-11-29; ONE-SCREEN.md, VOICE.md rule 11, the approved v12 desks). The one place for titles, names, pictures, colours and the plain line on what each one does: the room shows
  * titles only, the Team page adds names. Each head's team are the people working under them, one plain line each.
  *
- * `role` ties a head to its department in HQ's records (missions, cards, its private line). The CFO has none yet: hiring
+ * `role` ties a head to its department in HQ's records (missions, cards, its private line). The Chief of Staff has none (it answers from HQ itself). An empty seat has none either: hiring
  * one is a card the owner says yes to (PRODUCT.md "Hiring a new agent"), so the seat shows without Talk or Message.
  * Colours: eight clear hues, no green (owner), each well over 3:1 on the night sky (tests/unit/hq-roster.test.ts); the
  * office lights a head's team dots in it.
@@ -60,7 +60,7 @@ export const HEADS: readonly TeamHead[] = [
   {
     key: "cfo",
     pic: "cfo",
-    role: null,
+    role: "finance",
     title: "CFO",
     name: "Victor Hale",
     icon: "money",

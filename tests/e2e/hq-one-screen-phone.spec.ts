@@ -99,8 +99,9 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(office.getByTestId("desk-cto")).toHaveAttribute("data-working", "");
     await expect(office.getByTestId("desk-cto")).toContainText("Fixing the sync");
     for (const key of HEADS.filter((k) => k !== "cto")) await expect(office.getByTestId(`desk-${key}`)).not.toHaveAttribute("data-working", "");
-    await expect(office.getByTestId("desk-cfo")).toContainText("Not hired yet");
-    await expect(office.getByTestId("desk-cfo")).toContainText("Ask the COO to hire them");
+    // The CFO is hired (2026-11-30): a real desk with its plate and its next run, never "Not hired yet".
+    await expect(office.getByTestId("desk-cfo")).toContainText(/Next run/);
+    await expect(office).not.toContainText("Not hired yet");
     // An off desk says what's on their plate (or that it's clear) and when they next run; never "Off" or "Back at".
     await expect(office.getByTestId("desk-res")).toContainText(/Next run|Runs when you message them/);
     await expect(office).not.toContainText(/Back at|Seat open/);

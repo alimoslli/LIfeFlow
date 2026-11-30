@@ -45,7 +45,7 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** Who the To: row offers: the COO, then every head with a department (the CFO's seat is still empty). */
+/** Who the To: row offers: the COO, then every head with a department. */
 const PICKABLE: { role: HqRole; title: string }[] = [COO, ...HEADS].filter((h) => h.role).map((h) => ({ role: h.role!, title: h.title }));
 const isPickable = (from: string): from is HqRole => PICKABLE.some((p) => p.role === from);
 

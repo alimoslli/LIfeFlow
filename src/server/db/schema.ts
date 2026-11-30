@@ -1944,7 +1944,8 @@ export const pendingActions = pgTable(
 
 /** The five HQ employees. The founder is the owner, not a row. */
 /** The seven departments (AI Lab added 2026-11-21) plus the COO ("assistant", the head manager the CEO talks to; company.md). */
-export const HQ_ROLES = ["developer", "designer", "researcher", "marketing", "qa", "support", "assistant", "ailab"] as const;
+/** "finance" is the CFO (hired 2026-11-30): spend, budgets and the plan to keep usage down. */
+export const HQ_ROLES = ["developer", "designer", "researcher", "marketing", "qa", "support", "assistant", "ailab", "finance"] as const;
 export type HqRole = (typeof HQ_ROLES)[number];
 export type HqLink = { label: string; url: string };
 export type HqSource = "owner" | "agent" | "import";

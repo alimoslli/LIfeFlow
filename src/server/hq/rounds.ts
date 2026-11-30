@@ -41,7 +41,7 @@ export const ROUND_SCHEDULE: readonly Round[] = [
     hours: [3],
     minute: 23,
     cron: "CRON_TZ=America/Los_Angeles 23 3 * * 1",
-    roles: ["assistant", "researcher"],
+    roles: ["assistant", "researcher", "finance"],
   },
   {
     kind: "marketing",

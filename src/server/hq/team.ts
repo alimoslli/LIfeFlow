@@ -135,7 +135,28 @@ export const EMPLOYEES: readonly Employee[] = [
     ownChat: true,
     agent: ".claude/agents/ai-lab.md",
   },
+  {
+    role: "finance",
+    title: "Finance",
+    tagline: "Spend · Budgets · Usage plan",
+    jobs: [
+      "Adds up what the team and the app's AI really cost",
+      "Checks each head's month against the limit you set",
+      "Proposes cheaper ways to run the rounds, for your yes",
+      "Never spends, never changes a limit or a price",
+    ],
+    workingLine: "Adding up the spend",
+    chatTitle: null,
+    ownChat: false,
+    agent: ".claude/agents/cfo.md",
+  },
 ];
+
+/**
+ * The old admin building (ADR 0029) has a rendered room per person and no room for the CFO, who was hired after it
+ * was drawn (2026-11-30) and lives in the new HQ at /hq. Its snapshot lists everyone but the CFO.
+ */
+export const BUILDING_EMPLOYEES: readonly Employee[] = EMPLOYEES.filter((e) => e.role !== "finance");
 
 export const employee = (role: HqRole): Employee => EMPLOYEES.find((e) => e.role === role)!;
 

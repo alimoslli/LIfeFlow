@@ -53,6 +53,7 @@ const ICON: Record<string, LucideIcon> = {
   designer: PenTool,
   researcher: Search,
   ailab: FlaskConical,
+  finance: BriefcaseBusiness,
   marketing: Megaphone,
   qa: ShieldCheck,
   support: HeartHandshake,

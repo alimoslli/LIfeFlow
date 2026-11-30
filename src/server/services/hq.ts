@@ -23,7 +23,7 @@ import {
   HQ_ROLES,
 } from "../db/schema";
 import { withUser } from "../db/with-user";
-import { chatUrl, EMPLOYEES, employee, isHqRole, USAGE_PLAN } from "../hq/team";
+import { BUILDING_EMPLOYEES, chatUrl, EMPLOYEES, employee, isHqRole, USAGE_PLAN } from "../hq/team";
 import { employeeState, LIVE_WINDOW_MS, liveNow, WORKING_WINDOW_MS } from "../hq/state";
 import { nextWake, onDuty, ROUND_MAX_MS, roundOf, wakeLine, type Round } from "../hq/rounds";
 import type {
@@ -515,7 +515,7 @@ function buildCard(role: HqRole, base: Base, now: Date): EmployeeCard {
 export async function officeSnapshot(db: Database, now: Date = new Date()): Promise<OfficeSnapshot> {
   return timed(db, async (tx) => {
     const base = await loadBase(tx, now);
-    const employees = EMPLOYEES.map((e) => buildCard(e.role, base, now));
+    const employees = BUILDING_EMPLOYEES.map((e) => buildCard(e.role, base, now));
     const counts = { working: 0, done: 0, ready: 0, asleep: 0, offline: 0 };
     for (const c of employees) {
       if (c.state === "working") counts.working++;
