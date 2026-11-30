@@ -185,7 +185,7 @@ export function inboxSummary(j: {
   // The owner's own words, first: answer each in one to three short sentences, like a person (VOICE.md).
   for (const m of j.messages ?? [])
     out.push(
-      `THE OWNER SAID ${m.type === "private" ? "to you, just you two" : "in the room"}: "${m.body}" (${m.id})${m.replyTo ? `, answering ${m.replyTo.from}: "${m.replyTo.body}"` : ""}. Answer with: ${m.answerWith} (your first answer is the understood one: add --level understood --brief-file <file>, as above)`,
+      `THE OWNER SAID ${m.type === "private" ? "to you, just you two" : "in the room"}: "${m.body}" (${m.id})${m.replyTo ? `, answering ${m.replyTo.from}: "${m.replyTo.body}"` : ""}. Answer with: ${m.answerWith}${j.protocol ? " (your first answer is the understood one: add --level understood --brief-file <file>, as above)" : ""}`,
     );
   // Room messages the voice check held (the COO's key only): say each again simpler, or let it out as it is.
   for (const h of j.held ?? [])
