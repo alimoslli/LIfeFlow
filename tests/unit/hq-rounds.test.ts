@@ -15,7 +15,9 @@ describe("the round schedule (owner, 2026-11-07: rounds run on their schedule on
       const [, min, hour, , , days] = r.cron.split(" ");
       expect(Number(min)).toBe(r.minute);
       const range = /^(\d+)-(\d+)\/(\d+)$/.exec(hour);
-      const hours = range ? Array.from({ length: Math.floor((+range[2] - +range[1]) / +range[3]) + 1 }, (_, i) => +range[1] + i * +range[3]) : [Number(hour)];
+      const hours = range
+        ? Array.from({ length: Math.floor((+range[2] - +range[1]) / +range[3]) + 1 }, (_, i) => +range[1] + i * +range[3])
+        : hour.split(",").map(Number);
       expect(hours).toEqual(r.hours);
       expect(days === "*" ? [0, 1, 2, 3, 4, 5, 6] : days.split(",").map(Number)).toEqual(r.days);
     }
@@ -45,7 +47,7 @@ describe("the round schedule (owner, 2026-11-07: rounds run on their schedule on
     // Research works in the night round (situations) and its own Monday round: the sooner one.
     expect(nextWake("researcher", sat)!.round.kind).toBe("night");
     expect(wakeLine(nextWake("researcher", new Date("2026-11-08T12:00:00Z"))!.at, LA)).toBe("Wakes Mon 3:23 AM");
-    expect(wakeLine(nextWake("assistant", sat)!.at, "America/New_York")).toBe("Wakes Sat 3:13 PM"); // the COO's next pass, 12:13 PM Pacific
+    expect(wakeLine(nextWake("assistant", sat)!.at, "America/New_York")).toBe("Wakes Sat 9:13 PM"); // the COO's next pass, 6:13 PM Pacific
     // Product & Design has no round: it works with the owner in its chat.
     expect(nextWake("designer", sat)).toBeNull();
   });
@@ -63,12 +65,12 @@ describe("the round schedule (owner, 2026-11-07: rounds run on their schedule on
     expect(roundOf("passing through", tue)?.kind).toBe("night"); // "pass" must be a word
   });
 
-  it("the COO's pass runs every 2 hours from 8 AM to 10 PM, and only the COO works in it", () => {
+  it("the COO's pass runs at 8 AM and 6 PM, and only the COO works in it", () => {
     const pass = ROUND_SCHEDULE.find((r) => r.kind === "pass")!;
     expect(pass.roles).toEqual(["assistant"]);
-    // Friday 7:45 PM Pacific -> 8:13 PM; 10:30 PM -> 8:13 AM the next day.
-    expect(nextRoundAt(pass, new Date("2026-11-07T03:45:00Z")).toISOString()).toBe("2026-11-07T04:13:00.000Z");
-    expect(nextRoundAt(pass, new Date("2026-11-07T06:30:00Z")).toISOString()).toBe("2026-11-07T16:13:00.000Z");
+    // Friday 5:45 PM Pacific -> 6:13 PM; 7:45 PM -> 8:13 AM the next day.
+    expect(nextRoundAt(pass, new Date("2026-11-07T01:45:00Z")).toISOString()).toBe("2026-11-07T02:13:00.000Z");
+    expect(nextRoundAt(pass, new Date("2026-11-07T03:45:00Z")).toISOString()).toBe("2026-11-07T16:13:00.000Z");
     // The COO's next wake is the sooner of the pass and the night round.
     expect(nextWake("assistant", new Date("2026-11-08T10:00:00Z"))!.round.kind).toBe("night"); // Sun 2 AM -> 3:07 AM
     expect(nextWake("assistant", new Date("2026-11-08T12:00:00Z"))!.round.kind).toBe("pass"); // Sun 4 AM -> 8:13 AM
