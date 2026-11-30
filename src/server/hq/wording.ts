@@ -128,3 +128,34 @@ export const RULES = {
     noHead: (keyName: string) => `A key with no head ("${keyName}") tried to say something.`,
   },
 } as const;
+
+/** "Tell the team" from the real app (Track 1 step 7): the sheet, what he sees after sending, and the room's note. */
+export const TELL = {
+  title: "Tell the team",
+  open: "Tell the team",
+  placeholder: "What should change on this page?",
+  dictate: "Say it",
+  listening: "Listening… tap to stop",
+  picture: "Add a screenshot",
+  pictureChange: "Change the screenshot",
+  pictureDrop: "Remove it",
+  send: "Send to the team",
+  sending: "Sending…",
+  goesAlong: (page: string, size: string, theme: string) => `Goes along: ${page}, your screen ${size}, ${theme} theme.`,
+  sent: (title: string) => `Sent to the ${title}. It's on their list in Headquarters.`,
+  sentCoo: "Sent to the COO, who passes it on. It's on the list in Headquarters.",
+  needWords: "Say what should change first.",
+  badPicture: "Only png, jpeg or webp pictures, up to 2 MB.",
+  failed: "That didn't send. Try again in a moment.",
+  /** In the mission's details. */
+  detailIntro: "From the owner, sent from the app with Tell the team.",
+  forCfo: "the CFO's seat isn't filled yet, so the COO passes it on",
+  forCoo: "the COO routes it",
+  /** HQ's note in the room: it must pass the voice check (tests/unit/hq-tell.test.ts). */
+  roomNote: (title: string, viaCoo: boolean, page: string) =>
+    viaCoo && title !== "COO"
+      ? `You sent a change for ${page} from the app. It's for the ${title}, so the COO passes it on. Nothing else for you.`
+      : viaCoo
+        ? `You sent a change for ${page} from the app. The COO will pass it on. Nothing else for you.`
+        : `You sent the ${title} a change for ${page} from the app. Nothing else for you.`,
+} as const;

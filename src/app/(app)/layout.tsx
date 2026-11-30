@@ -11,6 +11,8 @@ import { activeAnnouncement } from "@/server/services/announcements";
 import { getDb } from "@/server/db/client";
 import { AnnouncementBanner } from "@/components/shell/announcement-banner";
 import { currentInstant } from "@/lib/dates";
+import { adminIfAny } from "@/server/auth/require-admin";
+import { TellTheTeam } from "@/components/shell/tell-the-team";
 
 const ACCOUNT_PAGES = ["/settings/profile", "/settings/security", "/settings/data"];
 
@@ -27,7 +29,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (path && path !== "/") redirect("/");
   }
   // two reads on their own connections (neither is inside the other's transaction): asked together, not one after the other
-  const [unread, announcement] = await Promise.all([withUser(user.id, (s) => unreadCount(s)).catch(() => 0), activeAnnouncement(getDb())]);
+  const [unread, announcement, owner] = await Promise.all([
+    withUser(user.id, (s) => unreadCount(s)).catch(() => 0),
+    activeAnnouncement(getDb()),
+    // Tell the team (HQ Track 1 step 7): decided here, so nobody but the owner gets any of it in their page.
+    adminIfAny(),
+  ]);
   const renderedAt = currentInstant().getTime();
   return (
     <AppShell
@@ -45,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     >
       {announcement && <AnnouncementBanner a={announcement} />}
       {children}
+      {owner && <TellTheTeam />}
     </AppShell>
   );
 }

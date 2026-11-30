@@ -59,7 +59,7 @@ export async function getPreview(db: Database, id: string): Promise<{ contentTyp
   return r ?? null;
 }
 
-/** Deletes pictures older than a day that no decision card lists any more. Called from the daily cron. Returns how many went. */
+/** Deletes pictures older than a day that no decision card lists any more, and no mission links to (his Tell the team screenshot). Called from the daily cron. Returns how many went. */
 export async function purgeUnusedPreviews(db: Database): Promise<number> {
   const gone = await db.execute(sql`
     delete from hq_files f
@@ -67,6 +67,10 @@ export async function purgeUnusedPreviews(db: Database): Promise<number> {
       and not exists (
         select 1 from hq_approvals a, jsonb_array_elements(coalesce(a.previews, '[]'::jsonb)) p
         where p->>'fileId' = f.id::text
+      )
+      and not exists (
+        select 1 from hq_missions m, jsonb_array_elements(coalesce(m.links, '[]'::jsonb)) l
+        where l->>'url' = '/admin/hq/files/' || f.id::text
       )
     returning f.id`);
   return (gone as unknown as { rows?: unknown[] }).rows?.length ?? (Array.isArray(gone) ? gone.length : 0);

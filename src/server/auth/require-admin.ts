@@ -18,3 +18,15 @@ export async function requireAdmin(): Promise<Admin> {
   if (await sessionSkippedSecondStep(getDb(), (await cookies()).get(SESSION_COOKIE)?.value ?? "")) notFound();
   return admin;
 }
+
+/**
+ * The same owner check as requireAdmin, without the 404: for a part of a LifeFlow page that only the owner gets (Tell the
+ * team, HQ Track 1 step 7). Null for everyone else, so nothing of it is rendered for them. Its action still calls requireAdmin.
+ */
+export async function adminIfAny(): Promise<Admin | null> {
+  const user = await getSessionUser();
+  const admin = user ? await adminFor(getDb(), user.id) : null;
+  if (!admin) return null;
+  if (await sessionSkippedSecondStep(getDb(), (await cookies()).get(SESSION_COOKIE)?.value ?? "")) return null;
+  return admin;
+}
