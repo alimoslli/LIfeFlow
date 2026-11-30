@@ -1,7 +1,7 @@
 /**
  * LifeFlow HQ command line (ADR 0024): how the owner's Claude Code chats and night rounds report to HQ.
  * Deterministic, no AI. Env: HQ_URL (the app's base URL) and HQ_KEY (sent as a Bearer key; never printed).
- * Usage: npx tsx scripts/hq.ts checkin|mission|approval|activity|brief|errors|content|metrics|inbox|import ...
+ * Usage: npx tsx scripts/hq.ts checkin|mission|approval|activity|brief|errors|content|metrics|inbox|rules|import ...
  * mission add|update: --desk-prompt "..." | --desk-prompt-file f.txt puts it on the CEO's desk with that first prompt (ADR 0029).
  * approval (decision card, ADR 0028): --role R --kind K --title T --why W --change C (1-5x) --on-yes Y --on-no N --effort small|medium|large
  *   --risk R --recommend X --preview shot.png[:Label] (1-4x); revise: --revise <thread|id> --changed "..." + the same fields; after a yes: --start <id> --mission <id>
@@ -10,12 +10,14 @@
  * desk <missionId> --pin <16 hex>: prints that desk task's first prompt from HQ's own record (ADR 0030; a task started from
  *   HQ runs it), and refuses if the task changed since the owner read it and tapped Start.
  * mission update <id> --claim: this chat takes the mission (a desk task's first prompt sends it; ADR 0029 addendum 2).
+ * rules: prints the owner's standing rules for this key's head, in his words (Track 1 step 8). The inbox and a desk task's
+ *   first prompt carry them too; reading them here never marks his messages as seen.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { deskPin, firstPrompt } from "../src/server/hq/desk";
+import { deskPin, firstPrompt, rulesLines } from "../src/server/hq/desk";
 
 export type Parsed = { positional: string[]; flags: Record<string, string[]> };
 
@@ -27,13 +29,30 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  */
 export function deskTaskPrompt(inbox: unknown, id: string, pin: string): string {
   const missions = (inbox as { missions?: { id: string; title: string; role: string; deskPrompt: string | null; sessionId: string | null }[] })?.missions ?? [];
+  const rules = rulesOf(inbox);
   const m = missions.find((x) => x.id === id && x.deskPrompt);
   if (!m) throw new Error("That isn't an open task on the CEO's desk.");
   const task = { id: m.id, title: m.title, role: m.role as Parameters<typeof firstPrompt>[0]["role"], deskPrompt: m.deskPrompt, sessionId: null };
-  const prompt = firstPrompt(task);
+  const prompt = firstPrompt(task, rules);
   if (deskPin(task) !== pin)
     throw new Error("This task changed after the CEO started it. Stop here and tell the CEO in one line to read it again on the desk and start it again.");
   return prompt;
+}
+
+/** The owner's rules from an inbox answer: only well-formed ones, in his words, as HQ sent them. */
+export function rulesOf(inbox: unknown): { text: string; for: string }[] {
+  const raw = (inbox as { rules?: unknown })?.rules;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((r): r is { text: string; for: string } => !!r && typeof r.text === "string" && typeof r.for === "string" && !!r.text.trim())
+    .map((r) => ({ text: r.text, for: r.for }));
+}
+
+/** `rules`: one line per rule, or a plain line when there are none. */
+export function rulesPrintout(inbox: unknown): string[] {
+  const rules = rulesOf(inbox);
+  if (!rules.length) return ["The owner hasn't set any rules for you yet."];
+  return rulesLines(rules).filter(Boolean);
 }
 
 /** `--name value`, `--name=value` and bare `--flag` (value "true"). Repeated flags collect. */
@@ -168,10 +187,13 @@ export function inboxSummary(j: {
   held?: { id: string; from: string; body: string; reasons?: { fix: string }[]; note?: string | null }[];
   messages?: { id: string; type: string; chat: string; body: string; replyTo?: { from: string; body: string } | null; answerWith: string }[];
   paused?: { scope: string; note: string } | null;
+  rules?: { text: string; for: string }[];
 }): string[] {
   const out: string[] = [];
   // Held by the owner (rulebook step 5): stop at this safe point. Reading and checking in still work.
   if (j.paused) out.push(`PAUSED: ${j.paused.note} Stop work now. Only say "Sure, holding." in the room if you haven't yet.`);
+  // The owner's standing rules (Track 1 step 8), in his words: they hold for every step, not just this inbox.
+  for (const r of rulesOf(j)) out.push(`THE OWNER'S RULE${r.for === "everyone" ? "" : " (just for you)"}: "${r.text}" Follow it always.`);
   // The owner's own words, first: answer each in one to three short sentences, like a person (VOICE.md).
   for (const m of j.messages ?? [])
     out.push(
@@ -522,6 +544,12 @@ export function buildRequest(
         },
       };
     }
+    case "rules": {
+      // Only the rules: never marks the owner's messages as seen (that's the inbox's job).
+      const q = new URLSearchParams({ only: "rules" });
+      if (extra.sessionId) q.set("session", extra.sessionId);
+      return { method: "GET" as const, path: `/api/hq/inbox?${q}`, body: undefined };
+    }
     case "inbox": {
       const q = new URLSearchParams();
       if (one(p, "role")) q.set("role", one(p, "role")!);
@@ -532,7 +560,7 @@ export function buildRequest(
     }
     default:
       throw new Error(
-        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, spend reserve|settle|release, inbox, import.`,
+        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, spend reserve|settle|release, inbox, rules, import.`,
       );
   }
 }
@@ -614,6 +642,14 @@ async function main() {
       if (cmd === "errors") console.log(ERRORS_BANNER);
       if (cmd === "desk") {
         console.log(deskTaskPrompt(JSON.parse(text), p.positional[1], one(p, "pin") ?? ""));
+        return;
+      }
+      if (cmd === "rules") {
+        try {
+          for (const l of rulesPrintout(JSON.parse(text))) console.log(l);
+        } catch {
+          console.log(text);
+        }
         return;
       }
       if (cmd === "say") {

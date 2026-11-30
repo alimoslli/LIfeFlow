@@ -128,3 +128,31 @@ export const RULES = {
     noHead: (keyName: string) => `A key with no head ("${keyName}") tried to say something.`,
   },
 } as const;
+
+/**
+ * "Say it once, it's a rule" (Track 1 step 8; IDEAS-APPROVED.md idea 7): the offer on his bubble, what he sees after a
+ * tap, Settings' list, and the line agents are told above the rules in their inbox and desk prompt.
+ */
+export const OWNER_RULES = {
+  offer: "Make this a rule for everyone?",
+  /** In a private chat, the second tap: just for that head. */
+  justFor: (title: string) => `Just for the ${title}`,
+  /** On his bubble once it is a rule. */
+  isRule: "A rule for everyone",
+  isRuleFor: (title: string) => `A rule for the ${title}`,
+  saved: "Saved as a rule for everyone. The team gets it with every inbox.",
+  savedFor: (title: string) => `Saved as a rule for the ${title}. They get it with every inbox.`,
+  removed: "Rule removed. Nobody gets it from now on.",
+  alreadyRemoved: "That rule was already removed.",
+  already: "That message is already a rule.",
+  notFound: "That message isn't one of yours in the chat.",
+  notACorrection: "That one doesn't read like a rule, so it wasn't saved.",
+  /** Settings (the gear). */
+  title: "Rules you set",
+  sub: "Your own words, saved from a message. Every head reads them with their inbox and before every task.",
+  none: "No rules yet. When a message of yours sounds like one, it offers to save it.",
+  forEveryone: "Everyone",
+  remove: "Remove",
+  /** Above the rules, to an agent (inbox summary and a desk task's first prompt). */
+  agentLead: "The owner's rules, in his words. Follow every one, always:",
+} as const;

@@ -12,6 +12,7 @@ import { deskLink } from "@/server/hq/desk";
 import { chatUrl, employee } from "@/server/hq/team";
 import { getMission, listChats, markMissionSeen } from "@/server/services/hq";
 import { safe } from "@/server/services/admin";
+import { rulesFor } from "@/server/services/hq-owner-rules";
 import { adminTz, fmt } from "../../../format";
 import { Notice } from "../../../ui";
 import { updateMissionAction } from "../../actions";
@@ -45,7 +46,12 @@ export default async function MissionDetail({
   const who = employee(m.role);
   const handoff = `${m.title}${m.detail ? `\n\n${m.detail}` : ""}`;
   // A desk file starts and continues exactly as it does from the desk (ADR 0029): its own chat, its own prompt.
-  const desk = m.deskPrompt && !["done", "dropped"].includes(m.status) ? deskLink(m) : null;
+  // The owner's standing rules for this head go into the first prompt (Track 1 step 8); if they don't load, none are added.
+  const deskRules = async (role: typeof m.role) => {
+    const r = await safe("hq-owner-rules", () => rulesFor(db, role));
+    return r.ok ? r.data : [];
+  };
+  const desk = m.deskPrompt && !["done", "dropped"].includes(m.status) ? deskLink(m, await deskRules(m.role)) : null;
 
   return (
     <div className="flex flex-col gap-5">

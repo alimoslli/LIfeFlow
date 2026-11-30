@@ -8,9 +8,11 @@ import { ControlsForm, DelegationsForm } from "@/components/hq/marketing";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
 import { EMPLOYEES, employee, USAGE_PLAN } from "@/server/hq/team";
-import { CONTROLS, KEY_ROLE, RULES } from "@/server/hq/wording";
+import { CONTROLS, KEY_ROLE, OWNER_RULES, RULES } from "@/server/hq/wording";
 import { budgets, listConsequences, pauseState, spendThisMonth, type SpendTotals } from "@/server/services/hq-rules";
-import { budgetAction, pauseAction, resumeAction } from "@/app/hq/actions";
+import { budgetAction, endRuleAction, pauseAction, resumeAction } from "@/app/hq/actions";
+import { activeRules } from "@/server/services/hq-owner-rules";
+import { ROOM_TITLE } from "@/hq/ui/people";
 import type { Chat } from "@/server/hq/types";
 import { listChats, listHqKeys } from "@/server/services/hq";
 import { getControls } from "@/server/services/hq-marketing";
@@ -76,7 +78,7 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
   await requireAdmin();
   const sp = await searchParams;
   const db = getDb();
-  const [chats, keys, controls, rules] = await Promise.all([
+  const [chats, keys, controls, rules, ownerRules] = await Promise.all([
     safe("hq-chats", () => listChats(db)),
     safe("hq-keys", () => listHqKeys(db)),
     safe("hq-controls", () => getControls(db)),
@@ -84,6 +86,7 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
       const [p, b, s, log] = await Promise.all([pauseState(db), budgets(db), spendThisMonth(db), listConsequences(db, { limit: 10 })]);
       return { pauses: p, budgets: b, spend: s, log };
     }),
+    safe("hq-owner-rules", () => activeRules(db)),
   ]);
   const tz = await adminTz();
   const newKey = (await cookies()).get(NEW_KEY_COOKIE)?.value ?? null;
@@ -92,6 +95,33 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
     <div className="flex flex-col gap-5">
       <AdminTitle title="HQ settings" sub="How the team runs, chats, keys and the weekly plan." />
       <Notice done={sp.done ?? sp.ruled} error={sp.error} />
+
+      <Section title={OWNER_RULES.title} sub={OWNER_RULES.sub}>
+        {!ownerRules.ok ? (
+          <Empty>{Failed()}</Empty>
+        ) : ownerRules.data.length ? (
+          <ul className="lf-tiles grid gap-2" data-testid="hq-owner-rules">
+            {ownerRules.data.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 p-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="text-sm break-words text-text">&ldquo;{r.text}&rdquo;</p>
+                  <p className="text-xs text-muted">
+                    {r.role ? `Just the ${ROOM_TITLE[r.role]}` : OWNER_RULES.forEveryone} · {fmt(r.createdAt, tz)}
+                  </p>
+                </div>
+                <form action={endRuleAction}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <SubmitButton variant="secondary" size="sm" pendingText="Removing…">
+                    {OWNER_RULES.remove}
+                  </SubmitButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty>{OWNER_RULES.none}</Empty>
+        )}
+      </Section>
 
       <Section title="Pause and budgets" sub="The rulebook, kept by the server. A paused head can still read and check in; nothing it has is lost.">
         {!rules.ok ? (

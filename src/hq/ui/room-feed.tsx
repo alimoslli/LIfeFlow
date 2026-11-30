@@ -2,8 +2,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useFormStatus } from "react-dom";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { RECEIPT, SENT } from "@/server/hq/wording";
+import { OWNER_RULES, RECEIPT, SENT } from "@/server/hq/wording";
 import type { FeedItem, FeedMessage, Receipt } from "@/server/services/hq-room-feed";
 import { faceOf, iconOf, ROOM_SEEN_COOKIE, titleOf } from "./people";
 import { lengthOf, PlayButton, usePlay, Waveform } from "./play";
@@ -84,6 +85,7 @@ export function RoomFeed({
   markSeen = false,
   compact = false,
   latestId = "latest",
+  ruleAction,
 }: {
   items: FeedItem[];
   tz: string;
@@ -94,6 +96,8 @@ export function RoomFeed({
   compact?: boolean;
   /** The id of the feed's end, which a send comes back to (one per feed on the screen). */
   latestId?: string;
+  /** Saves one of his messages as a rule (Track 1 step 8); without it his bubbles offer nothing. */
+  ruleAction?: (fd: FormData) => Promise<void>;
 }) {
   const [mode] = useMode(chat);
   useEffect(() => {
@@ -119,7 +123,16 @@ export function RoomFeed({
             {r.label}
           </li>
         ) : (
-          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} canReply={!compact} />
+          <FeedRow
+            key={r.key}
+            item={r.item}
+            first={r.first}
+            last={r.last}
+            mode={mode}
+            canReply={!compact}
+            chat={chat}
+            ruleAction={compact ? undefined : ruleAction}
+          />
         ),
       )}
       <li id={latestId} aria-hidden className="hq-latest" />
@@ -151,7 +164,23 @@ function SentTo({ to }: { to: NonNullable<FeedMessage["to"]> }) {
   );
 }
 
-function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first: boolean; last: boolean; mode: ShowMode; canReply: boolean }) {
+function FeedRow({
+  item,
+  first,
+  last,
+  mode,
+  canReply,
+  chat,
+  ruleAction,
+}: {
+  item: FeedItem;
+  first: boolean;
+  last: boolean;
+  mode: ShowMode;
+  canReply: boolean;
+  chat: string;
+  ruleAction?: (fd: FormData) => Promise<void>;
+}) {
   if (item.type === "checkin" && !item.body)
     return (
       <li className="hq-note" data-testid="room-checkin">
@@ -183,6 +212,7 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
   const quote = item.type === "message" ? item.quote : null;
   const receipt = item.type === "message" ? item.receipt : null;
   const to = item.type === "message" ? item.to : null;
+  const rule = item.type === "message" && mine ? item.rule : null;
   // He can answer one of the team's own messages (never HQ's notes); his answer quotes it.
   const reply = canReply && !mine && item.type === "message" && item.from !== "system" ? { id: item.id, from: item.from, body } : null;
   return (
@@ -201,8 +231,47 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
             {receipt && <ReceiptLine receipt={receipt} />}
           </span>
         )}
+        {rule === "offer" && ruleAction && <RuleOffer id={item.id} chat={chat} action={ruleAction} />}
+        {rule && rule !== "offer" && (
+          <span className="hq-rule-mark" data-testid="rule-mark">
+            <PixelIcon name="check" className="h-4 w-4" />
+            {rule.for === "everyone" ? OWNER_RULES.isRule : OWNER_RULES.isRuleFor(titleOf(rule.for))}
+          </span>
+        )}
       </div>
     </li>
+  );
+}
+
+/**
+ * "Make this a rule for everyone?" under his own message when it reads like a correction (plain word checks on the
+ * server, never AI). One tap saves it; the server takes his words from its own record, never from this form. In a private
+ * chat a second tap keeps it just for that head.
+ */
+function RuleOffer({ id, chat, action }: { id: string; chat: string; action: (fd: FormData) => Promise<void> }) {
+  return (
+    <form action={action} className="hq-rule-offer" data-testid="rule-offer">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="chat" value={chat} />
+      <RuleButtons chat={chat} />
+    </form>
+  );
+}
+
+function RuleButtons({ chat }: { chat: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <>
+      <button name="for" value="everyone" className="hq-rule-btn" aria-disabled={pending || undefined}>
+        <PixelIcon name="plus" className="h-4 w-4" />
+        {OWNER_RULES.offer}
+      </button>
+      {chat !== "room" && (
+        <button name="for" value={chat} className="hq-rule-btn hq-rule-btn-quiet" aria-disabled={pending || undefined}>
+          {OWNER_RULES.justFor(titleOf(chat as FeedItem["from"]))}
+        </button>
+      )}
+    </>
   );
 }
 

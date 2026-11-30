@@ -20,7 +20,7 @@ import { COO, headByKey, HEADS, type TeamHead } from "@/hq/ui/roster";
 import { Sheet } from "@/hq/ui/sheet";
 import { TalkBar } from "@/hq/ui/talk-bar";
 import { movingLine, WorkList } from "@/hq/ui/work-list";
-import { answerCardAction, pauseAction, resumeAction, sayAction } from "./actions";
+import { answerCardAction, makeRuleAction, pauseAction, resumeAction, sayAction } from "./actions";
 import { Notice } from "./notice";
 
 export const metadata = { title: "Headquarters" };
@@ -145,7 +145,11 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
           </h2>
           <ModeSwitch />
         </div>
-        {feed.ok ? <RoomFeed items={feed.data} tz={tz} markSeen /> : <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>}
+        {feed.ok ? (
+          <RoomFeed items={feed.data} tz={tz} markSeen ruleAction={makeRuleAction} />
+        ) : (
+          <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>
+        )}
         {!sheetOpen && <TalkBar action={sayAction} pickTo />}
       </section>
 
@@ -158,6 +162,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
             tz={tz}
             now={now}
             action={sayAction}
+            ruleAction={makeRuleAction}
             rules={
               head.role && paused.ok
                 ? {

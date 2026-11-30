@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
 import { isHqRole } from "@/server/hq/team";
-import { ANSWERS, RULES, SENT } from "@/server/hq/wording";
+import { ANSWERS, OWNER_RULES, RULES, SENT } from "@/server/hq/wording";
 import { ROOM_TITLE } from "@/hq/ui/people";
 import { headOf } from "@/hq/ui/roster";
 import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
 import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
+import { endRule, makeRuleFromMessage } from "@/server/services/hq-owner-rules";
 
 /*
  * Headquarters' own actions (owner, 2026-11-29; Track 1 step 2). Each one checks the owner first (a layout is never
@@ -134,4 +135,34 @@ export async function budgetAction(fd: FormData) {
     await setBudget(getDb(), { email: admin.email }, role, cents);
     return RULES.budgetSaved(ROOM_TITLE[role], raw ? `$${Number(raw).toLocaleString("en-US")}` : null);
   });
+}
+
+/**
+ * "Make this a rule for everyone?" (Track 1 step 8): one tap on his own correction-like message. The rule is his words as
+ * HQ recorded them (looked up by the message id, never taken from the form), for everyone or, from a private chat, just
+ * that head. Recorded in admin_actions.
+ */
+export async function makeRuleAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const raw = text(fd, "chat", 20) || "room";
+  const chat = raw === "room" || isHqRole(raw) ? raw : null;
+  const who = text(fd, "for", 20);
+  await done(
+    chat && chat !== "room" ? `/hq?desk=${headOf(chat).key}` : "/hq",
+    async () => {
+      if (!chat) throw new HqError("Pick the room or one of the team.");
+      // Just one head only from that head's own private chat.
+      const target = who === "everyone" ? ({ scope: "everyone" } as const) : chat !== "room" && who === chat ? ({ scope: "agent", role: chat } as const) : null;
+      if (!target) throw new HqError("Pick everyone, or the person you're talking to.");
+      await makeRuleFromMessage(getDb(), admin, text(fd, "id", 64), target);
+      return target.scope === "everyone" ? OWNER_RULES.saved : OWNER_RULES.savedFor(ROOM_TITLE[target.role]);
+    },
+    chat === "room" ? "#latest" : "",
+  );
+}
+
+/** Settings › Rules you set › Remove: from the next inbox read on, no agent gets it. Recorded in admin_actions. */
+export async function endRuleAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await done("/admin/hq/settings", async () => ((await endRule(getDb(), admin, text(fd, "id", 64))) ? OWNER_RULES.removed : OWNER_RULES.alreadyRemoved));
 }

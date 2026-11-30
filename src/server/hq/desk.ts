@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { HqRole } from "../db/schema";
 import { chatUrl, employee } from "./team";
+import { OWNER_RULES } from "./wording";
 
 /**
  * The CEO's desk (ADR 0029, 0030): each task file opens a Claude Code chat for that task. HQ builds links, and, on the
@@ -47,8 +48,20 @@ function who(role: HqRole): string {
   return role === "assistant" ? `LifeFlow's COO (${e.agent})` : `LifeFlow's ${e.title} lead (${e.agent})`;
 }
 
-/** The first prompt: who the chat is and which rules it follows, claim the task in HQ, the task itself, then how to report. */
-export function firstPrompt(t: DeskTask): string {
+/** One of the owner's standing rules as a desk prompt carries it (Track 1 step 8): his words, and whether it is just for this head. */
+export type PromptRule = { text: string; for: string };
+
+/** The owner's rules as prompt lines, or nothing when he has set none. Never part of the pin: they come from HQ's record. */
+export function rulesLines(rules: readonly PromptRule[]): string[] {
+  if (!rules.length) return [];
+  return ["", OWNER_RULES.agentLead, ...rules.map((r) => `- ${r.text}${r.for === "everyone" ? "" : " (just for you)"}`)];
+}
+
+/**
+ * The first prompt: who the chat is and which rules it follows, claim the task in HQ, the task itself, then how to report.
+ * The owner's standing rules for this head (Track 1 step 8) follow the task.
+ */
+export function firstPrompt(t: DeskTask, rules: readonly PromptRule[] = []): string {
   return [
     `Desk task from the CEO: ${t.title} (HQ mission ${t.id})`,
     `You are ${who(t.role)}. Follow CLAUDE.md, docs/hq/workflow.md, docs/hq/company.md and docs/team.md. Run npm ci if node_modules is missing; start Postgres if it's down.`,
@@ -58,6 +71,7 @@ export function firstPrompt(t: DeskTask): string {
     "",
     "2. The task:",
     (t.deskPrompt ?? "").trim(),
+    ...rulesLines(rules),
     "",
     `3. Keep HQ current: after each step, the same command with --progress "<one line>". What needs my yes goes in a decision card tied to this task (approval --mission ${t.id}, with a picture), then --status waiting. Small fixes and bugs are approved in advance; features, design changes, deploys beyond tested fixes, publishing, messages, spending and security changes wait for my yes. Never turn on extra usage.`,
     `4. Ship only tested work (CLAUDE.md "Verify before finishing"); main only by fast-forward, never force.`,
@@ -94,19 +108,20 @@ export function startStalled(
 const enc = encodeURIComponent;
 
 /** Where a click on the file goes, and the prompt it carries (typed in for a new chat, copied for an existing one). */
-export function deskLink(t: DeskTask): DeskLink {
+export function deskLink(t: DeskTask, rules: readonly PromptRule[] = []): DeskLink {
   if (t.sessionId) {
     const href = chatUrl(t.sessionId);
     return { kind: "open", href, appHref: href, prompt: nextPrompt(t), pin: deskPin(t) };
   }
-  const p = enc(firstPrompt(t));
+  const prompt = firstPrompt(t, rules);
+  const p = enc(prompt);
   const repo = enc(DESK_REPO);
   const env = enc(DESK_ENVIRONMENT);
   return {
     kind: "new",
     href: `${CLAUDE_CODE_WEB}?prompt=${p}&repositories=${repo}&environment=${env}`,
     appHref: `${CLAUDE_CODE_APP}?q=${p}&repo=${repo}&environment=${env}`,
-    prompt: firstPrompt(t),
+    prompt,
     pin: deskPin(t),
   };
 }

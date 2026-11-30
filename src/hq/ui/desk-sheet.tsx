@@ -28,6 +28,7 @@ export function DeskSheet({
   tz,
   now,
   action,
+  ruleAction,
   rules,
 }: {
   head: TeamHead;
@@ -36,6 +37,8 @@ export function DeskSheet({
   tz: string;
   now: Date;
   action: (fd: FormData) => Promise<void>;
+  /** "Make this a rule" on his own messages in the private chat (Track 1 step 8). */
+  ruleAction?: (fd: FormData) => Promise<void>;
   /** Pause and slips (rulebook step 5), from HQ's records. Absent for an open seat. */
   rules?: {
     holding: "agent" | "company" | null;
@@ -113,7 +116,7 @@ export function DeskSheet({
             <PixelIcon name="lock" className="h-4 w-4" />
             <ModeSwitch chat={head.role} />
           </div>
-          <RoomFeed items={feed} tz={tz} chat={head.role} label={`You and the ${head.title}`} latestId="person-latest" />
+          <RoomFeed items={feed} tz={tz} chat={head.role} label={`You and the ${head.title}`} latestId="person-latest" ruleAction={ruleAction} />
           <TalkBar action={action} chat={head.role} to={`the ${head.title}`} typeLabel="Message" fieldId="hq-say-person" />
         </section>
       ) : (

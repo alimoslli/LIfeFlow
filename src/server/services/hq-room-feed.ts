@@ -7,6 +7,8 @@ import { timed, type Tx } from "../hq/validate";
 import { checkVoice } from "../hq/voice-check";
 import { scrubHqText } from "./hq";
 import { listRoomMessages, type RoomMessage } from "./hq-room";
+import { rulesFromMessages } from "./hq-owner-rules";
+import { looksLikeCorrection } from "../hq/correction";
 
 /**
  * What Headquarters' phone screens read (owner, 2026-11-29; Track 1 step 2): Home (the one thing that needs him, the
@@ -29,6 +31,11 @@ export type FeedMessage = {
   receipt: Receipt | null;
   /** His room message's To: row: the heads it went to (the COO also has a copy), or null for everyone. */
   to: HqRole[] | null;
+  /**
+   * "Say it once, it's a rule" (Track 1 step 8), his messages only: "offer" when it reads like a correction and never
+   * became a rule, who it is for while it is one, null otherwise (the team's words, a plain message, a removed rule).
+   */
+  rule: "offer" | { for: "everyone" | HqRole } | null;
 };
 export type Receipt = "sent" | "seen" | "answered";
 export type FeedCard = {
@@ -119,6 +126,7 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
       : [];
     return { quotes: quoteRows, answered: new Set(answeredRows.map((r) => r.replyTo)) };
   });
+  const ruled = await rulesFromMessages(db, mineIds);
   const quoteOf = new Map<string, { from: HqRoomFrom; body: string }>([
     ...messages.map((m) => [m.id, { from: m.from, body: m.body }] as const),
     ...quotes.map((q) => [q.id, { from: q.from, body: q.body }] as const),
@@ -134,8 +142,15 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
       quote: q ? { from: q.from, body: short(q.body, QUOTE_MAX) } : null,
       receipt: m.from !== "owner" ? null : answered.has(m.id) ? "answered" : m.pickedUpAt ? "seen" : "sent",
       to: m.from === "owner" ? m.recipients : null,
+      rule: m.from !== "owner" ? null : ruleMark(ruled.get(m.id), m.body),
     };
   });
+}
+
+/** His bubble's rule line: the offer for a correction that never became a rule, who an active one is for, else nothing. */
+function ruleMark(r: { active: boolean; for: "everyone" | HqRole } | undefined, body: string): FeedMessage["rule"] {
+  if (r) return r.active ? { for: r.for } : null;
+  return looksLikeCorrection(body) ? "offer" : null;
 }
 
 async function quotesFor(tx: Tx, chat: HqRoomChat, ids: string[]) {

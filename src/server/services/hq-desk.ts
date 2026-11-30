@@ -9,6 +9,7 @@ import { liveNow } from "../hq/state";
 import type { Mission } from "../hq/types";
 import { DESK_PROMPT_MAX, line, logActivity, logAdmin, parse, timed, type Tx } from "../hq/validate";
 import { createMission, ownerTimeZone, toMission } from "./hq";
+import { activeRules, rulesForRole } from "./hq-owner-rules";
 
 /**
  * The CEO's desk and Goodnight (ADR 0029). Desk files are missions with a first prompt; a click opens a Claude Code link
@@ -45,6 +46,8 @@ async function settingsRow(tx: Tx) {
 
 /** The desk's open files (high priority first, then oldest; max 30) and whether the office is in night mode. */
 export async function deskView(db: Database, now: Date = new Date()): Promise<DeskView> {
+  // The owner's standing rules go into each task's first prompt (Track 1 step 8).
+  const rules = await activeRules(db);
   return timed(db, async (tx) => {
     const rows = await tx
       .select()
@@ -66,8 +69,14 @@ export async function deskView(db: Database, now: Date = new Date()): Promise<De
         const live = liveOf(m.sessionId);
         // A start from HQ whose chat never said a word: offer to start it again rather than a chat that did nothing.
         const stalled = !live && startStalled(m, m.sessionId ? chats.find((c) => c.id === m.sessionId) : null, now);
-        if (stalled) return { mission: m, link: deskLink({ ...m, sessionId: null }), status: "Didn't start. Tap to start it again.", live: false };
-        return { mission: m, link: deskLink(m), status: live ?? deskStatus(m), live: !!live };
+        if (stalled)
+          return {
+            mission: m,
+            link: deskLink({ ...m, sessionId: null }, rulesForRole(rules, m.role)),
+            status: "Didn't start. Tap to start it again.",
+            live: false,
+          };
+        return { mission: m, link: deskLink(m, rulesForRole(rules, m.role)), status: live ?? deskStatus(m), live: !!live };
       });
     const s = await settingsRow(tx);
     const tz = await ownerTimeZone(tx);

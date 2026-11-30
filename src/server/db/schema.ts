@@ -2365,3 +2365,35 @@ export const hqConsequences = pgTable(
   },
   (t) => [index("hq_consequences_role_idx").on(t.role, t.createdAt)],
 );
+
+export const HQ_OWNER_RULE_SCOPES = ["everyone", "agent"] as const;
+export type HqOwnerRuleScope = (typeof HQ_OWNER_RULE_SCOPES)[number];
+
+/**
+ * The owner's standing rules for the team (Track 1 step 8, "Say it once, it's a rule"): his words, saved by his tap on one
+ * of his own messages, for everyone or one head, ended only by him. Agents read the active ones with every inbox read.
+ */
+export const hqOwnerRules = pgTable(
+  "hq_owner_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    text: text("text").notNull(),
+    scope: text("scope").$type<HqOwnerRuleScope>().notNull(),
+    /** The head, for a rule just for them; null for everyone. */
+    role: text("role").$type<HqRole>(),
+    /** His message it came from: one rule per message, ever. */
+    sourceMessageId: uuid("source_message_id").references(() => hqRoomMessages.id, { onDelete: "set null" }),
+    createdByEmail: text("created_by_email").notNull(),
+    endedAt: tstz("ended_at"),
+    endedByEmail: text("ended_by_email"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("hq_owner_rules_source_uq")
+      .on(t.sourceMessageId)
+      .where(sql`source_message_id IS NOT NULL`),
+    index("hq_owner_rules_active_idx")
+      .on(t.createdAt)
+      .where(sql`ended_at IS NULL`),
+  ],
+);
