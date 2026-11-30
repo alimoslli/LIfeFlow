@@ -17,3 +17,11 @@ The owner's words: "add 1, 5 and 7 too", "and i like all of em", and on the dail
 11. **One real student a day**: a scrubbed quote from Customer Feedback.
 
 Dropped: "one decision a day".
+
+## Owner, 2026-11-30
+- **Two pages**: Home (running the business: needs you, what's moving, spend, people, app health, the meeting room) and Team (one swipe to the side: every desk, their chat and controls). Yes.
+- **Chief of Staff**, a new employee: reads his words first, answers in seconds from HQ itself (a small model on the key the app already has; his yes, the one exception to "HQ never calls an AI", only when he sends a message), writes the brief and hands real work to the right head's chat, which is woken to do it. Yes.
+- **Replies**: the company key may speak as the head whose chat is calling. Yes.
+- **Hire the CFO** (spend, budget, the token plan). Yes.
+- **Remove "X checked in." lines** from the meeting room. Yes.
+- **Later ("soon")**: connect HQ to his own LifeFlow account so his skyling knows HQ ("a lifeflowhq api or something for myself"). Owner-only: HQ data must never be reachable from any other account.
