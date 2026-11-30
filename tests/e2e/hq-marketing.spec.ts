@@ -141,7 +141,9 @@ test("Marketing: empty states, an agent's concept, the owner's yes, and the cont
   await expect(op.getByRole("heading", { name: "How the team runs" })).toBeVisible();
   await op.getByRole("switch", { name: "Autonomous mode" }).uncheck();
   await op.getByLabel(/Higgsfield credits/).fill("25");
-  await op.getByRole("button", { name: "Save", exact: true }).click();
+  // The page has a Save per budget row too, so press the one in the team's controls.
+  const controls = op.locator("form", { has: op.getByRole("switch", { name: "Autonomous mode" }) });
+  await controls.getByRole("button", { name: "Save", exact: true }).click();
   await expect(op.getByText("Saved", { exact: true })).toBeVisible();
   await expect(op.getByText(/Last changed .* by admin-owner@example.com/)).toBeVisible();
   await expect(op.getByRole("switch", { name: "Autonomous mode" })).not.toBeChecked();
