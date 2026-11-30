@@ -1343,8 +1343,13 @@ html:has(.hq-sheet-layer) {
   font-weight: 700;
   color: var(--muted);
 }
+/* Its own ink and face: a <pre> otherwise takes the app's code-block colours and vanished in light mode. */
 .hq-brief-text {
-  margin-top: 0.25rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font-family: inherit;
   font-size: 0.875rem;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -1412,4 +1417,10 @@ html:has(.hq-sheet-layer) {
 .hq-trust-opt[aria-checked="true"] .hq-mode-sun {
   opacity: 1;
   transform: none;
+}
+
+/* On a head's sheet the ghost button sits on the page's own surface, not the cream ask card, so it takes the page's ink (it was dark on dark at night). */
+.hq-person-rules .hq-btn-ghost {
+  border-color: var(--text);
+  color: var(--text);
 }
