@@ -1,12 +1,27 @@
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { HQ_ROLES, hqApprovals, hqMissions, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomKind } from "../db/schema";
+import {
+  HQ_ROLES,
+  HQ_ROOM_LEVELS,
+  hqApprovals,
+  hqFiles,
+  hqHeadSettings,
+  hqMissions,
+  hqRoomMessages,
+  type HqRole,
+  type HqRoomChat,
+  type HqRoomFrom,
+  type HqRoomKind,
+  type HqRoomLevel,
+} from "../db/schema";
+import { BRIEF_MAX } from "../hq/layer";
 import { employee, isHqRole } from "../hq/team";
 import { checkVoice, VOICE_FIX, VOICE_REASON_CODES, type VoiceReason, type VoiceReasonCode } from "../hq/voice-check";
 import { cleanLine, cleanText, HqError, logActivity, parse, timed, type Tx } from "../hq/validate";
-import { ROOM, RULES } from "../hq/wording";
+import { LAYER, ROOM, RULES } from "../hq/wording";
 import { scrubHqText } from "./hq";
+import { scrubBrief } from "./hq-layer";
 import { recordBreach } from "./hq-rules";
 
 /**
@@ -42,6 +57,14 @@ export type RoomMessage = {
   pickedUpAt: Date | null;
   /** His room message's To: row: the heads it is for, or null for everyone (the COO always gets a copy). */
   recipients: HqRole[] | null;
+  /** The layer: what an agent's message is for (null on old messages and his own). */
+  level: HqRoomLevel | null;
+  /** The brief behind an `understood`, shown behind "Sent as". */
+  brief: string | null;
+  /** A question's answer time: his reply, or its head's later reply. Null while it is open. */
+  answeredAt: Date | null;
+  /** A `done`'s picture (an hq_files id). */
+  pictureId: string | null;
   createdAt: Date;
   /** When it reached the room: released or first sent. */
   shownAt: Date;
@@ -78,8 +101,19 @@ const agentSay = z
     approvalId: idField.nullish(),
     missionId: idField.nullish(),
     clientId: clientIdField,
+    /** The layer (LAYER.md): what this message is for. */
+    level: z.enum(HQ_ROOM_LEVELS, LAYER.badLevel).nullish(),
+    /** The brief the agent wrote for itself: a document, only with `understood`, exempt from the voice check. */
+    brief: z.string().max(BRIEF_MAX, `is too long (max ${BRIEF_MAX})`).nullish(),
+    pictureId: idField.nullish(),
   })
-  .strict();
+  .strict()
+  .superRefine((d, ctx) => {
+    const hasBrief = typeof d.brief === "string" && cleanText(d.brief).length > 0;
+    if (d.level === "understood" && !hasBrief) ctx.addIssue({ code: "custom", path: ["brief"], message: LAYER.briefNeeded });
+    if (d.level !== "understood" && d.brief != null && d.brief !== "") ctx.addIssue({ code: "custom", path: ["brief"], message: LAYER.briefOnlyUnderstood });
+    if (d.level !== "done" && d.pictureId) ctx.addIssue({ code: "custom", path: ["pictureId"], message: LAYER.pictureOnlyDone });
+  });
 
 const ownerSay = z
   .object({
@@ -136,6 +170,10 @@ const toMessage = (r: Row): RoomMessage => {
     rewritten: r.rewrittenFrom !== null,
     pickedUpAt: r.pickedUpAt,
     recipients: r.recipients ?? null,
+    level: r.level ?? null,
+    brief: r.brief ?? null,
+    answeredAt: r.answeredAt ?? null,
+    pictureId: r.pictureId ?? null,
     createdAt: r.createdAt,
     shownAt: r.releasedAt ?? r.createdAt,
   };
@@ -165,7 +203,11 @@ async function replayOf(tx: Tx, chat: HqRoomChat, clientId: string | null | unde
   return toMessage(row);
 }
 
-async function checkLinks(tx: Tx, chat: HqRoomChat, d: { replyTo?: string | null; approvalId?: string | null; missionId?: string | null }) {
+async function checkLinks(
+  tx: Tx,
+  chat: HqRoomChat,
+  d: { replyTo?: string | null; approvalId?: string | null; missionId?: string | null; pictureId?: string | null },
+) {
   if (d.replyTo) {
     const [r] = await tx.select({ chat: hqRoomMessages.chat, held: hqRoomMessages.held }).from(hqRoomMessages).where(eq(hqRoomMessages.id, d.replyTo));
     if (!r || r.chat !== chat || r.held) throw new HqError("replyTo isn't a message in this chat.");
@@ -173,6 +215,10 @@ async function checkLinks(tx: Tx, chat: HqRoomChat, d: { replyTo?: string | null
   if (d.approvalId) {
     const [a] = await tx.select({ id: hqApprovals.id }).from(hqApprovals).where(eq(hqApprovals.id, d.approvalId));
     if (!a) throw new HqError("approvalId isn't a card in HQ.");
+  }
+  if (d.pictureId) {
+    const [f] = await tx.select({ id: hqFiles.id }).from(hqFiles).where(eq(hqFiles.id, d.pictureId));
+    if (!f) throw new HqError(LAYER.pictureMissing);
   }
   if (d.missionId) {
     const [m] = await tx.select({ id: hqMissions.id }).from(hqMissions).where(eq(hqMissions.id, d.missionId));
@@ -195,6 +241,28 @@ async function inARow(tx: Tx, chat: HqRoomChat, from: HqRoomFrom, now: Date): Pr
   }
   return n;
 }
+
+/**
+ * Closes an open question. `by` is who answered: the owner (his reply), or the head that asked (a later reply of its own).
+ * Anyone else's reply never clears it.
+ */
+async function clearQuestion(tx: Tx, questionId: string, by: HqRoomFrom, now: Date) {
+  await tx
+    .update(hqRoomMessages)
+    .set({ answeredAt: now })
+    .where(
+      and(
+        eq(hqRoomMessages.id, questionId),
+        eq(hqRoomMessages.level, "question"),
+        isNull(hqRoomMessages.answeredAt),
+        by === "owner" ? sql`true` : eq(hqRoomMessages.fromRole, by),
+      ),
+    );
+}
+
+/** In the room, a quiet head's heads-ups are saved but not shown (they stay in that head's own sheet). */
+const notQuietHeadsUp = sql`(${hqRoomMessages.level} is distinct from 'heads_up' or ${hqRoomMessages.fromRole} not in (select ${hqHeadSettings.role} from ${hqHeadSettings} where ${hqHeadSettings.trust} = 'quiet'))`;
+export const shownInRoom = (chat: HqRoomChat) => (chat === "room" ? notQuietHeadsUp : sql`true`);
 
 /**
  * An agent's message. `input` is the report body without its type and chat id. Shown at once when it passes the voice
@@ -228,11 +296,17 @@ export async function postAgentMessage(
         missionId: d.missionId ?? null,
         sessionId: sender.sessionId ?? null,
         clientId: d.clientId ?? null,
+        level: d.level ?? null,
+        // The brief is a document: scrubbed like every HQ text and capped, but it skips the voice check (only the short body is checked).
+        brief: d.level === "understood" && d.brief ? scrubBrief(d.brief) : null,
+        pictureId: d.pictureId ?? null,
         held,
         heldReason: held ? VOICE_PREFIX + v.reasons.map((r) => r.code).join(",") : null,
         createdAt: now,
       })
       .returning();
+    // A later message from the same head that replies to its own open question clears it (never one held for the COO).
+    if (!held && d.replyTo) await clearQuestion(tx, d.replyTo, sender.role, now);
     if (held)
       await logActivity(tx, {
         actor: "agent",
@@ -277,6 +351,8 @@ export async function postOwnerMessage(
         createdAt: now,
       })
       .returning();
+    // His reply answers the question, in the same transaction, so a question is never open and answered at once.
+    if (d.replyTo) await clearQuestion(tx, d.replyTo, "owner", now);
     return { message: toMessage(row), replayed: false };
   });
 }
@@ -320,7 +396,7 @@ export async function listRoomMessages(db: Database, chat: HqRoomChat, opts: { l
     tx
       .select()
       .from(hqRoomMessages)
-      .where(and(eq(hqRoomMessages.chat, chat), eq(hqRoomMessages.held, false)))
+      .where(and(eq(hqRoomMessages.chat, chat), eq(hqRoomMessages.held, false), shownInRoom(chat)))
       .orderBy(desc(sql`coalesce(${hqRoomMessages.releasedAt}, ${hqRoomMessages.createdAt})`), desc(hqRoomMessages.id))
       .limit(limit),
   );
@@ -398,6 +474,7 @@ export async function releaseRoomMessage(
       })
       .where(eq(hqRoomMessages.id, id))
       .returning();
+    if (isHqRole(cur.fromRole) && cur.replyTo) await clearQuestion(tx, cur.replyTo, cur.fromRole, now);
     const from = isHqRole(cur.fromRole) ? employee(cur.fromRole).title : "the team";
     await logActivity(tx, {
       actor: who === "owner" ? "owner" : "agent",

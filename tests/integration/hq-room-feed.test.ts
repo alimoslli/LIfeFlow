@@ -31,7 +31,7 @@ async function card(title: string, opts: { role?: string; status?: string; why?:
 
 describe("Home", () => {
   it("is all clear with nothing waiting and no catch-up yet", async () => {
-    expect(await hqHome(db())).toEqual({ needsYou: null, needsCount: 0, catchUp: null });
+    expect(await hqHome(db())).toEqual({ needsYou: null, questions: [], needsCount: 0, catchUp: null });
   });
   it("shows the oldest card that needs him, counts them all, and skips one being rewritten", async () => {
     await card("Newer ask", { at: new Date(Date.now() - 60_000) });

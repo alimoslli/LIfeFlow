@@ -3,12 +3,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
+import type { HqRole } from "@/server/db/schema";
 import { isHqRole } from "@/server/hq/team";
-import { ANSWERS, RULES, SENT } from "@/server/hq/wording";
+import { ANSWERS, LAYER, RULES, SENT } from "@/server/hq/wording";
 import { ROOM_TITLE } from "@/hq/ui/people";
 import { headOf } from "@/hq/ui/roster";
 import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
+import { setTrust } from "@/server/services/hq-layer";
 import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
 
 /*
@@ -134,4 +136,19 @@ export async function budgetAction(fd: FormData) {
     await setBudget(getDb(), { email: admin.email }, role, cents);
     return RULES.budgetSaved(ROOM_TITLE[role], raw ? `$${Number(raw).toLocaleString("en-US")}` : null);
   });
+}
+
+/** How much one head tells him, from its sheet: everything important, or only questions and the result. Recorded in the admin log. */
+export async function trustAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const role = text(fd, "role", 20);
+  await done(
+    isHqRole(role) ? `/hq?desk=${headOf(role).key}` : "/hq",
+    async () => {
+      const trust = await setTrust(getDb(), admin, role, text(fd, "trust", 20));
+      return LAYER.trustSaved(ROOM_TITLE[role as HqRole], trust === "quiet");
+    },
+    "",
+    "ruled",
+  );
 }

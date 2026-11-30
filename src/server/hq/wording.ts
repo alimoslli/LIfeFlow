@@ -134,3 +134,30 @@ export const OFFICE = {
   notHired: "Not hired yet",
   hire: "Ask the COO to hire them",
 } as const;
+
+/** The layer between him and his agents (LAYER.md): the tags on a bubble, the Needs you list and each head's trust setting. */
+export const LAYER = {
+  needsYouTag: "Needs you",
+  answeredTag: "Answered",
+  headsUpTag: "Heads up",
+  doneTag: "Done",
+  /** The small button that opens the brief the agent wrote for itself. */
+  sentAs: "Sent as",
+  hideBrief: "Hide it",
+  briefLabel: "The brief it wrote for itself",
+  reply: "Reply",
+  /** Over the open questions under the card. */
+  questionsHeading: "Waiting on your answer",
+  trustHeading: "How much they tell you",
+  trustEverything: "Tell me everything important",
+  trustQuiet: "Just questions and the result",
+  trustSaved: (title: string, quiet: boolean) =>
+    quiet ? `The ${title} will only bring you questions and the result.` : `The ${title} will tell you everything important.`,
+  pickTrust: "Pick one of the two choices.",
+  /** Told to an agent. */
+  briefNeeded: "A message marked understood needs the brief you wrote for yourself. Add it with --brief-file.",
+  briefOnlyUnderstood: "A brief goes only with a message marked understood.",
+  pictureOnlyDone: "A picture goes only with a message marked done.",
+  pictureMissing: "That picture isn't in HQ. Upload it first.",
+  badLevel: "That level isn't one the room knows. Use the four in your instructions.",
+} as const;

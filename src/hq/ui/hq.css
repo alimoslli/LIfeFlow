@@ -1302,3 +1302,114 @@ html:has(.hq-sheet-layer) {
   margin-top: 0.875rem;
   padding: 0.75rem 1rem;
 }
+
+/* the layer (LAYER.md): tags on a team message, the question that needs him, "Sent as" and a done's picture */
+.hq-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.hq-tag[data-tag="ask"] {
+  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  background: #1f3b73;
+  color: #fff;
+}
+.hq-tag[data-tag="done"] {
+  color: var(--accent);
+}
+.hq-question .hq-text-row,
+.hq-question .hq-voice-row {
+  color: var(--hq-ink);
+}
+.hq-q-reply {
+  margin-top: 0.5rem;
+}
+.hq-brief {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+  border-left: 3px solid #3a66b0;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: rgb(58 102 176 / 0.12);
+}
+.hq-brief-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.hq-brief-text {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hq-thumb {
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow);
+}
+.hq-thumb-img {
+  display: block;
+  height: 6rem;
+  width: 6rem;
+  object-fit: cover;
+}
+.hq-questions {
+  margin-top: 0.75rem;
+}
+.hq-questions-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.hq-q-text {
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.hq-person-trust {
+  display: grid;
+  gap: 0.5rem;
+}
+.hq-trust {
+  display: grid;
+  gap: 0.25rem;
+  border-radius: 1.25rem;
+  padding: 0.25rem;
+  background: var(--surface);
+}
+.hq-trust-opt {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-radius: 1rem;
+  padding: 0.25rem 0.875rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hq-trust-opt[aria-checked="true"] {
+  color: var(--text);
+  background: rgb(58 102 176 / 0.16);
+}
+.hq-trust-opt .hq-mode-sun {
+  position: static;
+  flex: none;
+}
+.hq-trust-opt[aria-checked="true"] .hq-mode-sun {
+  opacity: 1;
+  transform: none;
+}

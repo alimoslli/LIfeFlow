@@ -1,12 +1,13 @@
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { hqApprovals, hqBriefs, hqChats, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom } from "../db/schema";
+import { hqApprovals, hqBriefs, hqChats, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomLevel } from "../db/schema";
 import { isHqRole } from "../hq/team";
 import type { ApprovalStatus } from "../hq/types";
 import { timed, type Tx } from "../hq/validate";
 import { checkVoice } from "../hq/voice-check";
 import { scrubHqText } from "./hq";
-import { listRoomMessages, type RoomMessage } from "./hq-room";
+import { listRoomMessages, shownInRoom, type RoomMessage } from "./hq-room";
+import { openQuestionsIn, type OpenQuestion } from "./hq-layer";
 
 /**
  * What Headquarters' phone screens read (owner, 2026-11-29; Track 1 step 2): Home (the one thing that needs him, the
@@ -29,6 +30,14 @@ export type FeedMessage = {
   receipt: Receipt | null;
   /** His room message's To: row: the heads it went to (the COO also has a copy), or null for everyone. */
   to: HqRole[] | null;
+  /** The layer (LAYER.md): what the team's message is for. Null on old messages and his own. */
+  level: HqRoomLevel | null;
+  /** An `understood`'s brief, behind "Sent as". */
+  brief: string | null;
+  /** A question: whether he or its head has answered it. */
+  answered: boolean;
+  /** A `done`'s picture (an hq_files id), served only to the owner. */
+  pictureId: string | null;
 };
 export type Receipt = "sent" | "seen" | "answered";
 export type FeedCard = {
@@ -134,6 +143,10 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
       quote: q ? { from: q.from, body: short(q.body, QUOTE_MAX) } : null,
       receipt: m.from !== "owner" ? null : answered.has(m.id) ? "answered" : m.pickedUpAt ? "seen" : "sent",
       to: m.from === "owner" ? m.recipients : null,
+      level: m.level,
+      brief: m.level === "understood" ? m.brief : null,
+      answered: m.level === "question" && m.answeredAt !== null,
+      pictureId: m.level === "done" ? m.pictureId : null,
     };
   });
 }
@@ -157,7 +170,9 @@ export type NeedsYou = { id: string; from: HqRole; ask: string; why: string; rec
 export type HqHome = {
   /** The oldest card waiting for his answer, inline on Home. */
   needsYou: NeedsYou | null;
-  /** How many cards wait for him in all. */
+  /** The questions his team asked that he hasn't answered (held ones never count), oldest first. */
+  questions: OpenQuestion[];
+  /** How many things wait for him in all: the cards plus the open questions. */
   needsCount: number;
   /** The COO's latest catch-up, read aloud only on a tap. */
   catchUp: { body: string; at: string } | null;
@@ -169,6 +184,7 @@ export async function hqHome(db: Database): Promise<HqHome> {
     const NEEDS_YES = and(eq(hqApprovals.status, "pending"), isNotNull(hqApprovals.why));
     const [n] = await tx.select({ n: count() }).from(hqApprovals).where(NEEDS_YES);
     const [oldest] = await tx.select().from(hqApprovals).where(NEEDS_YES).orderBy(hqApprovals.createdAt).limit(1);
+    const questions = await openQuestionsIn(tx);
     const [brief] = await tx.select({ body: hqBriefs.body, at: hqBriefs.createdAt }).from(hqBriefs).orderBy(desc(hqBriefs.createdAt)).limit(1);
     return {
       needsYou: oldest
@@ -181,7 +197,8 @@ export async function hqHome(db: Database): Promise<HqHome> {
             createdAt: oldest.createdAt.toISOString(),
           }
         : null,
-      needsCount: n?.n ?? 0,
+      questions,
+      needsCount: (n?.n ?? 0) + questions.length,
       catchUp: brief ? { body: scrubHqText(brief.body), at: brief.at.toISOString() } : null,
     };
   });
@@ -204,6 +221,7 @@ export async function roomUnread(db: Database, since: Date): Promise<number> {
         and(
           eq(hqRoomMessages.chat, "room"),
           eq(hqRoomMessages.held, false),
+          shownInRoom("room"),
           ne(hqRoomMessages.fromRole, "owner"),
           gte(sql`coalesce(${hqRoomMessages.releasedAt}, ${hqRoomMessages.createdAt})`, since),
         ),

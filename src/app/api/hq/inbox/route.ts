@@ -6,6 +6,8 @@ import { authenticateHq } from "@/server/hq/request";
 import { agentInbox, getMission, normalizeSessionId } from "@/server/services/hq";
 import { listHeldMessages, ownerMessagesFor } from "@/server/services/hq-room";
 import { ROOM } from "@/server/hq/wording";
+import { PROTOCOL } from "@/server/hq/layer";
+import { trustOf } from "@/server/services/hq-layer";
 import { pauseForKey, pausedMessage } from "@/server/services/hq-rules";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +44,9 @@ export async function GET(req: Request) {
     // The owner's words (Track 1 step 3): the room, plus the asking head's own private line, only with a key tied to that
     // head. A shared key names its chat itself (`session`), so it could name another head's: it reads the room only.
     const messages = await ownerMessagesFor(getDb(), key.role ?? null);
+    // The layer (LAYER.md): the standing instructions ride with his words, and the head's own trust setting, only for a key
+    // tied to a head (never a shared key, and never the `role` the request names).
+    const trust = key.role ? await trustOf(getDb(), key.role) : null;
     // Room messages held by the voice check go to the COO only, and only with the COO's own key (never a shared one).
     const held =
       key.role === "assistant"
@@ -68,6 +73,8 @@ export async function GET(req: Request) {
       controls: r.controls,
       chats: r.chats,
       messages,
+      protocol: key.role && messages.length > 0 ? PROTOCOL : null,
+      trust,
       ...(held ? { held, heldNote: ROOM.saySimpler } : {}),
     });
   } catch (e) {

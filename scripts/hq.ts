@@ -6,6 +6,8 @@
  * approval (decision card, ADR 0028): --role R --kind K --title T --why W --change C (1-5x) --on-yes Y --on-no N --effort small|medium|large
  *   --risk R --recommend X --preview shot.png[:Label] (1-4x); revise: --revise <thread|id> --changed "..." + the same fields; after a yes: --start <id> --mission <id>
  * say "words" [--chat room|<role>] [--reply <messageId>]: a room message as this key's head (the voice check holds report-like ones for the COO).
+ *   Levels (the layer): --level question|heads_up|understood|done; understood needs --brief-file <path> (the brief you wrote for yourself) and
+ *   --reply-to <his message id>; done may carry --picture <hq file id>; --reply-to is the same as --reply.
  *   inbox prints the owner's messages first (THE OWNER SAID ...) with the exact say command to answer each.
  * desk <missionId> --pin <16 hex>: prints that desk task's first prompt from HQ's own record (ADR 0030; a task started from
  *   HQ runs it), and refuses if the task changed since the owner read it and tapped Start.
@@ -16,6 +18,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { deskPin, firstPrompt } from "../src/server/hq/desk";
+import { isRoomLevel, trustLine } from "../src/server/hq/layer";
 
 export type Parsed = { positional: string[]; flags: Record<string, string[]> };
 
@@ -168,10 +171,17 @@ export function inboxSummary(j: {
   held?: { id: string; from: string; body: string; reasons?: { fix: string }[]; note?: string | null }[];
   messages?: { id: string; type: string; chat: string; body: string; replyTo?: { from: string; body: string } | null; answerWith: string }[];
   paused?: { scope: string; note: string } | null;
+  protocol?: string | null;
+  trust?: string | null;
 }): string[] {
   const out: string[] = [];
   // Held by the owner (rulebook step 5): stop at this safe point. Reading and checking in still work.
   if (j.paused) out.push(`PAUSED: ${j.paused.note} Stop work now. Only say "Sure, holding." in the room if you haven't yet.`);
+  // The standing instructions for his words (the layer), once, above the first of them, with this head's trust setting.
+  if (j.protocol && (j.messages ?? []).length > 0) {
+    out.push(j.protocol);
+    if (j.trust) out.push(j.trust === "quiet" ? trustLine("quiet") : trustLine("everything"));
+  }
   // The owner's own words, first: answer each in one to three short sentences, like a person (VOICE.md).
   for (const m of j.messages ?? [])
     out.push(
@@ -458,6 +468,15 @@ export function buildRequest(
       const words = one(p, "text") ?? p.positional.slice(1).join(" ");
       if (!words.trim() || words === "true") throw new Error('Usage: say "what you want to say" [--chat room|<role>] [--reply <id>] [--client-id X]');
       const rewrite = one(p, "rewrite");
+      const level = one(p, "level");
+      if (level !== undefined && !isRoomLevel(level)) throw new Error("--level must be question, heads_up, understood or done");
+      const briefFile = one(p, "brief-file");
+      if (level === "understood" && !briefFile)
+        throw new Error("understood needs --brief-file <path>: the brief you wrote for yourself (goal, context, done means, limits, open questions)");
+      if (briefFile && level !== "understood") throw new Error("--brief-file goes only with --level understood");
+      if (one(p, "picture") && level !== "done") throw new Error("--picture goes only with --level done");
+      if (briefFile && !extra.readFile) throw new Error("Can't read files here");
+      const brief = briefFile ? extra.readFile!(briefFile) : undefined;
       if (rewrite)
         return {
           method: "POST" as const,
@@ -471,7 +490,10 @@ export function buildRequest(
           type: "say",
           text: words,
           ...(one(p, "chat") ? { chat: one(p, "chat") } : {}),
-          ...(one(p, "reply") ? { replyTo: one(p, "reply") } : {}),
+          ...(one(p, "reply") || one(p, "reply-to") ? { replyTo: one(p, "reply-to") ?? one(p, "reply") } : {}),
+          ...(level ? { level } : {}),
+          ...(brief !== undefined ? { brief } : {}),
+          ...(one(p, "picture") ? { pictureId: one(p, "picture") } : {}),
           ...(one(p, "approval") ? { approvalId: one(p, "approval") } : {}),
           ...(one(p, "mission") ? { missionId: one(p, "mission") } : {}),
           ...(one(p, "client-id") ? { clientId: one(p, "client-id") } : {}),

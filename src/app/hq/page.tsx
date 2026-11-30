@@ -6,6 +6,7 @@ import type { HqRole } from "@/server/db/schema";
 import { ANSWERS, CONTROLS, OFFICE, RULES } from "@/server/hq/wording";
 import { safe } from "@/server/services/admin";
 import { hqOffice, OFF, type Desk } from "@/server/services/hq-office";
+import { headTrusts } from "@/server/services/hq-layer";
 import { hqHome, privateFeed, roomFeed } from "@/server/services/hq-room-feed";
 import { hqWork } from "@/server/services/hq-work";
 import { budgets, pauseState, slipsThisMonth, spendThisMonth } from "@/server/services/hq-rules";
@@ -14,13 +15,14 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { CatchUp } from "@/hq/ui/catch-up";
 import { DeskSheet } from "@/hq/ui/desk-sheet";
 import { NeedsYouCard } from "@/hq/ui/needs-you";
+import { OpenQuestions } from "@/hq/ui/open-questions";
 import { Office, type DeskView } from "@/hq/ui/office";
 import { ModeSwitch, RoomFeed } from "@/hq/ui/room-feed";
 import { COO, headByKey, HEADS, type TeamHead } from "@/hq/ui/roster";
 import { Sheet } from "@/hq/ui/sheet";
 import { TalkBar } from "@/hq/ui/talk-bar";
 import { movingLine, WorkList } from "@/hq/ui/work-list";
-import { answerCardAction, pauseAction, resumeAction, sayAction } from "./actions";
+import { answerCardAction, pauseAction, resumeAction, sayAction, trustAction } from "./actions";
 import { Notice } from "./notice";
 
 export const metadata = { title: "Headquarters" };
@@ -39,7 +41,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
   const sp = await searchParams;
   const head = sp.desk ? headByKey(sp.desk) : null;
   const showWork = sp.work === "1" && !head;
-  const [home, feed, office, work, user, personFeed, paused, slips, money] = await Promise.all([
+  const [home, feed, office, work, user, personFeed, paused, slips, money, trusts] = await Promise.all([
     safe("hq-home", () => hqHome(db)),
     safe("hq-room", () => roomFeed(db, now, { limit: 40 })),
     safe("hq-office", () => hqOffice(db, now)),
@@ -49,6 +51,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
     safe("hq-pauses", () => pauseState(db)),
     head?.role ? safe("hq-slips", () => slipsThisMonth(db, now)) : Promise.resolve(null),
     head?.role ? safe("hq-spend", async () => ({ caps: await budgets(db), spent: await spendThisMonth(db, now) })) : Promise.resolve(null),
+    head?.role ? safe("hq-trust", () => headTrusts(db)) : Promise.resolve(null),
   ]);
   // Over budget: this month's spend (used and held) has reached the cap the owner set. Carrying on doesn't refill it.
   const overBudget = (role: HqRole): boolean => {
@@ -120,6 +123,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
           )}
           {h?.catchUp && <CatchUp body={h.catchUp.body} id={`brief-${h.catchUp.at}`} />}
           {h?.needsYou && <NeedsYouCard card={h.needsYou} action={answerCardAction} answers={ANSWERS} />}
+          {h && <OpenQuestions questions={h.questions} />}
         </section>
 
         {work.ok && (
@@ -171,6 +175,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
                   }
                 : undefined
             }
+            trust={head.role && trusts?.ok ? { value: trusts.data[head.role] ?? "everything", action: trustAction } : undefined}
           />
         </Sheet>
       )}

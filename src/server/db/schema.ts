@@ -2236,6 +2236,9 @@ export type HqRoomChat = "room" | HqRole;
 export type HqRoomFrom = HqRole | "owner" | "system";
 export const HQ_ROOM_KINDS = ["text", "card", "reply", "system"] as const;
 export type HqRoomKind = (typeof HQ_ROOM_KINDS)[number];
+/** What an agent's message is for (the layer, migration 0084): a question needs him; the rest are marked in the room. */
+export const HQ_ROOM_LEVELS = ["question", "heads_up", "understood", "done"] as const;
+export type HqRoomLevel = (typeof HQ_ROOM_LEVELS)[number];
 export const hqRoomMessages = pgTable(
   "hq_room_messages",
   {
@@ -2262,6 +2265,14 @@ export const hqRoomMessages = pgTable(
     pickedUpAt: tstz("picked_up_at"),
     /** His room message's To: row (Track 1 step 4): the heads it is for. Null is everyone; the COO always gets a copy. */
     recipients: text("recipients").array().$type<HqRole[]>(),
+    /** The layer (migration 0084): what this message is for. Null on old messages and his own. */
+    level: text("level").$type<HqRoomLevel>(),
+    /** The brief the agent wrote for itself (max 4,000), only with `understood`; shown behind "Sent as". */
+    brief: text("brief"),
+    /** A question is open until this is set: his reply to it, or the same head's later reply to it. */
+    answeredAt: tstz("answered_at"),
+    /** A picture for a `done` (an hq_files id). */
+    pictureId: uuid("picture_id").references(() => hqFiles.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -2276,8 +2287,21 @@ export const hqRoomMessages = pgTable(
     index("hq_room_messages_held_idx")
       .on(t.createdAt)
       .where(sql`held`),
+    index("hq_room_messages_open_question_idx")
+      .on(t.createdAt)
+      .where(sql`level = 'question' AND answered_at IS NULL AND NOT held`),
   ],
 );
+
+export const HQ_TRUSTS = ["everything", "quiet"] as const;
+export type HqTrust = (typeof HQ_TRUSTS)[number];
+/** What each head tells him (migration 0084), set by the owner on its sheet. No row is "everything". */
+export const hqHeadSettings = pgTable("hq_head_settings", {
+  role: text("role").$type<HqRole>().primaryKey(),
+  trust: text("trust").$type<HqTrust>().notNull().default("everything"),
+  updatedByEmail: text("updated_by_email"),
+  updatedAt: updatedAt(),
+});
 
 /**
  * Headquarters rulebook core (owner, 2026-11-29; RULEBOOK.md 1, 9 and the ladder; migration 0080). Owner operations data

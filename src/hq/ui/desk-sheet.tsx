@@ -3,7 +3,8 @@ import { formatIn, localDateOf } from "@/lib/dates";
 import type { Desk } from "@/server/services/hq-office";
 import type { FeedItem } from "@/server/services/hq-room-feed";
 import type { Slips } from "@/server/services/hq-rules";
-import { CONTROLS, OFFICE, RULES } from "@/server/hq/wording";
+import { CONTROLS, LAYER, OFFICE, RULES } from "@/server/hq/wording";
+import type { HqTrust } from "@/server/db/schema";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { TeamDots, TypedLine } from "./office";
 import { deskPic } from "./people";
@@ -29,6 +30,7 @@ export function DeskSheet({
   now,
   action,
   rules,
+  trust,
 }: {
   head: TeamHead;
   desk: Desk | null;
@@ -45,6 +47,8 @@ export function DeskSheet({
     pauseAction: (fd: FormData) => Promise<void>;
     resumeAction: (fd: FormData) => Promise<void>;
   };
+  /** How much they tell him (the layer): the saved choice and the action behind it. */
+  trust?: { value: HqTrust; action: (fd: FormData) => Promise<void> };
 }) {
   const working = desk?.working ?? false;
   const line = rules?.holding === "company" ? RULES.everyoneHoldingLine : rules?.holding === "agent" ? RULES.holdingLine : (desk?.line ?? OFFICE.notHired);
@@ -91,6 +95,8 @@ export function DeskSheet({
       </section>
 
       {head.role && rules && <RulesRow role={head.role} title={head.title} at={(iso) => at(iso, tz, now)} {...rules} />}
+
+      {head.role && trust && <TrustRow role={head.role} {...trust} />}
 
       {head.team.length > 0 && (
         <section className="hq-person-team" aria-labelledby="person-team">
@@ -185,6 +191,35 @@ function RulesRow({
         <button className={holding ? "hq-btn-main" : "hq-btn-ghost"} data-testid="person-pause">
           {holding === "company" ? CONTROLS.everyoneCarryOn : holding ? CONTROLS.carryOn : CONTROLS.holdOne(title)}
         </button>
+      </form>
+    </section>
+  );
+}
+
+/**
+ * How much this head tells him (LAYER.md): two plain choices in the app's own pick-one pattern (like Text / Voice). Each
+ * choice is one tap that saves. "Just questions and the result" hides the head's heads-ups from the room; they stay in
+ * this sheet.
+ */
+function TrustRow({ role, value, action }: { role: string; value: HqTrust; action: (fd: FormData) => Promise<void> }) {
+  return (
+    <section className="hq-person-trust" aria-labelledby="person-trust" data-testid="person-trust">
+      <h3 id="person-trust" className="hq-h2">
+        {LAYER.trustHeading}
+      </h3>
+      <form action={action} className="hq-trust" role="radiogroup" aria-labelledby="person-trust">
+        <input type="hidden" name="role" value={role} />
+        {(
+          [
+            ["everything", LAYER.trustEverything],
+            ["quiet", LAYER.trustQuiet],
+          ] as const
+        ).map(([v, label]) => (
+          <button key={v} type="submit" name="trust" value={v} role="radio" aria-checked={value === v} className="hq-trust-opt" data-testid={`trust-${v}`}>
+            {label}
+            <PixelIcon name="today" className="hq-mode-sun h-4 w-4" />
+          </button>
+        ))}
       </form>
     </section>
   );

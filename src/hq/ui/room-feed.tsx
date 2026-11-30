@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { RECEIPT, SENT } from "@/server/hq/wording";
+import { LAYER, RECEIPT, SENT } from "@/server/hq/wording";
 import type { FeedItem, FeedMessage, Receipt } from "@/server/services/hq-room-feed";
 import { faceOf, iconOf, ROOM_SEEN_COOKIE, titleOf } from "./people";
 import { lengthOf, PlayButton, usePlay, Waveform } from "./play";
@@ -185,15 +185,33 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
   const to = item.type === "message" ? item.to : null;
   // He can answer one of the team's own messages (never HQ's notes); his answer quotes it.
   const reply = canReply && !mine && item.type === "message" && item.from !== "system" ? { id: item.id, from: item.from, body } : null;
+  const layer = item.type === "message" && !mine ? item : null;
+  const openQuestion = layer?.level === "question" && !layer.answered;
+  const extras: Extras = {
+    level: layer?.level ?? null,
+    open: !!openQuestion,
+    answered: !!layer?.answered,
+    brief: layer?.brief ?? null,
+    pictureId: layer?.pictureId ?? null,
+    from: item.from,
+  };
   return (
     <li className="hq-row" data-mine={mine ? "" : undefined} data-from={item.from} data-testid={mine ? "room-mine" : "room-message"}>
       {!mine && (last ? <Avatar from={item.from} /> : <span className="hq-avatar-gap" aria-hidden />)}
       <div className="hq-group">
         {!mine && first && <span className="hq-who">{titleOf(item.from)}</span>}
         {mine || mode === "text" ? (
-          <TextBubble id={item.id} body={body} quote={quote} mine={mine} reply={reply} />
+          <TextBubble
+            id={item.id}
+            body={body}
+            quote={quote}
+            mine={mine}
+            reply={openQuestion ? null : reply}
+            extras={extras}
+            questionReply={openQuestion ? reply : null}
+          />
         ) : (
-          <VoiceBubble id={item.id} body={body} quote={quote} reply={reply} />
+          <VoiceBubble id={item.id} body={body} quote={quote} reply={openQuestion ? null : reply} extras={extras} questionReply={openQuestion ? reply : null} />
         )}
         {mine && (receipt || to) && (
           <span className="hq-mine-foot">
@@ -243,23 +261,101 @@ function ReplyButton({ reply }: { reply: NonNullable<Reply> }) {
   );
 }
 
+/** What the layer adds to a team message (LAYER.md): its level, whether a question is still open, the brief and the picture. */
+type Extras = { level: FeedMessage["level"]; open: boolean; answered: boolean; brief: string | null; pictureId: string | null; from: FeedItem["from"] };
+
+const bubbleClass = (x: Extras, voice = false) =>
+  `hq-bubble${voice ? " hq-voice" : ""}${x.open ? " hq-card-bubble hq-question" : ""}${x.level ? ` hq-level-${x.level.replace("_", "-")}` : ""}`;
+
+/** The small tag over a levelled message: "Needs you" (open), "Answered", "Heads up" or "Done". */
+function LevelTag({ x }: { x: Extras }) {
+  const word =
+    x.level === "question"
+      ? x.answered
+        ? LAYER.answeredTag
+        : LAYER.needsYouTag
+      : x.level === "heads_up"
+        ? LAYER.headsUpTag
+        : x.level === "done"
+          ? LAYER.doneTag
+          : null;
+  if (!word) return null;
+  return (
+    <span className="hq-tag" data-tag={x.open ? "ask" : x.level} data-testid="level-tag">
+      {x.level === "done" && <PixelIcon name="check" className="h-4 w-4" />}
+      {word}
+    </span>
+  );
+}
+
+/** Under the words: "Sent as" opens the brief the agent wrote for itself; a done's picture opens full size. */
+function LayerFoot({ x, reply }: { x: Extras; reply: Reply }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {x.brief && (
+        <>
+          <button type="button" className="hq-readit" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="sent-as">
+            <PixelIcon name="note" className="h-4 w-4" />
+            {open ? LAYER.hideBrief : LAYER.sentAs}
+          </button>
+          {open && (
+            <div className="hq-brief" data-testid="brief">
+              <p className="hq-brief-label">{LAYER.briefLabel}</p>
+              <p className="hq-brief-text">{x.brief}</p>
+            </div>
+          )}
+        </>
+      )}
+      {x.pictureId && (
+        <a href={`/admin/hq/files/${x.pictureId}`} target="_blank" rel="noreferrer" className="hq-thumb" data-testid="done-picture">
+          <Image
+            src={`/admin/hq/files/${x.pictureId}`}
+            alt={`Picture from the ${titleOf(x.from)}`}
+            width={96}
+            height={96}
+            unoptimized
+            className="hq-thumb-img"
+          />
+        </a>
+      )}
+      {x.open && reply && (
+        <button
+          type="button"
+          className="hq-link-btn hq-q-reply"
+          data-testid="question-reply"
+          aria-label={`Reply to ${titleOf(reply.from)}`}
+          onClick={() => setReply(reply)}
+        >
+          {LAYER.reply}
+        </button>
+      )}
+    </>
+  );
+}
+
 function TextBubble({
   id,
   body,
   quote,
   mine,
   reply,
+  extras,
+  questionReply,
 }: {
   id: string;
   body: string;
   quote: { from: FeedItem["from"]; body: string } | null;
   mine: boolean;
   reply: Reply;
+  extras: Extras;
+  questionReply: Reply;
 }) {
   const { playing, toggle } = usePlay(body);
   return (
-    <div className="hq-bubble" data-id={id}>
+    <div className={bubbleClass(extras)} data-id={id} data-testid={extras.level ? `bubble-${extras.level}` : undefined}>
       {quote && <Quote quote={quote} />}
+      <LevelTag x={extras} />
       <div className="hq-text-row">
         <p className="hq-body">{body}</p>
         {/* His own words never get a speaker; the team's do, in their own 44 px slot at the bubble's end. */}
@@ -270,16 +366,32 @@ function TextBubble({
         )}
         {reply && <ReplyButton reply={reply} />}
       </div>
+      <LayerFoot x={extras} reply={questionReply} />
     </div>
   );
 }
 
-function VoiceBubble({ id, body, quote, reply }: { id: string; body: string; quote: { from: FeedItem["from"]; body: string } | null; reply: Reply }) {
+function VoiceBubble({
+  id,
+  body,
+  quote,
+  reply,
+  extras,
+  questionReply,
+}: {
+  id: string;
+  body: string;
+  quote: { from: FeedItem["from"]; body: string } | null;
+  reply: Reply;
+  extras: Extras;
+  questionReply: Reply;
+}) {
   const { playing, progress, toggle } = usePlay(body);
   const [open, setOpen] = useState(false);
   return (
-    <div className="hq-bubble hq-voice" data-id={id}>
+    <div className={bubbleClass(extras, true)} data-id={id} data-testid={extras.level ? `bubble-${extras.level}` : undefined}>
       {quote && <Quote quote={quote} />}
+      <LevelTag x={extras} />
       <div className="hq-voice-row">
         <PlayButton playing={playing} onClick={toggle} label="voice note" />
         <Waveform seed={id} progress={progress} />
@@ -291,6 +403,7 @@ function VoiceBubble({ id, body, quote, reply }: { id: string; body: string; quo
         {open ? "Hide it" : "Read it"}
       </button>
       {open && <p className="hq-body">{body}</p>}
+      <LayerFoot x={extras} reply={questionReply} />
     </div>
   );
 }
