@@ -31,11 +31,11 @@ async function reset() {
 
 async function holdAndCarryOn(page: Page, request: APIRequestContext) {
   const cto = await agentKey("developer");
-  await page.goto("/hq?desk=cto");
+  await page.goto("/hq/team?desk=cto");
   const sheet = page.getByTestId("person-sheet");
   await expect(sheet.getByTestId("person-slips")).toHaveText("No slips this month");
   await sheet.getByRole("button", { name: "Hold on, CTO" }).click();
-  await page.waitForURL(/\/hq\?desk=cto&ruled=/);
+  await page.waitForURL(/\/hq\/team\?desk=cto&ruled=/);
   await expect(page.getByTestId("person-rules")).toContainText("Holding the CTO.");
   await expect(page.getByTestId("person-line")).toContainText("Holding");
   // Held in the server: the CTO's next write is refused and nothing is saved.
@@ -43,7 +43,7 @@ async function holdAndCarryOn(page: Page, request: APIRequestContext) {
   expect(r.status()).toBe(423);
   expect((await pool.query("select 1 from hq_missions where title = 'Fix the sync'")).rowCount).toBe(0);
   // The refusal is on the log, and the sheet says so.
-  await page.goto("/hq?desk=cto");
+  await page.goto("/hq/team?desk=cto");
   await expect(page.getByTestId("person-slips")).toHaveText("1 slip this month");
   await expect(page.getByTestId("person-rules")).toContainText("Tried to work while paused.");
   expect(await noSideScroll(page)).toBe(true);
@@ -115,13 +115,13 @@ test.describe("on a laptop", () => {
     await expect(page.getByText("has $25 a month now.")).toBeVisible();
     expect((await pool.query("select role, monthly_cents from hq_budgets")).rows).toEqual([{ role: "developer", monthly_cents: 2500 }]);
     // Spent to the cap: the CTO's sheet says so beside Carry on (carrying on won't refill it).
-    await page.goto("/hq?desk=cto");
+    await page.goto("/hq/team?desk=cto");
     await expect(page.getByTestId("person-over-budget")).toHaveCount(0);
     await pool.query(
       "insert into hq_spend (role, month, key, cents, state, expires_at, settled_at) values ('developer', $1, 'run-1', 2500, 'settled', now(), now())",
       [new Date().toISOString().slice(0, 7)],
     );
-    await page.goto("/hq?desk=cto");
+    await page.goto("/hq/team?desk=cto");
     await expect(page.getByTestId("person-over-budget")).toContainText("Over this month's budget.");
   });
 });

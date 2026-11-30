@@ -95,12 +95,12 @@ describe("the meeting room feed", () => {
         summary: "Status: 4/4 suites green; PR #12 merged",
       });
     const feed = await roomFeed(db());
-    expect(feed.map((f) => f.type)).toEqual(["card", "message", "message", "checkin", "checkin"]);
+    expect(feed.map((f) => f.type)).toEqual(["card", "message", "message", "checkin"]);
     expect(feed[0]).toMatchObject({ type: "card", from: "marketing", ask: "Can I post it Monday 7:30 PM?", status: "pending" });
     expect(feed[2]).toMatchObject({ from: "owner", quote: { from: "developer", body: "My fault, the app's chat broke for 10 minutes." } });
     expect(feed[3]).toMatchObject({ type: "checkin", from: "designer", body: "Drew the new Home. Nothing for you yet." });
-    // A check-in that reads like a report shows only that they checked in.
-    expect(feed[4]).toMatchObject({ type: "checkin", from: "qa", body: null });
+    // A check-in that reads like a report isn't in the room at all (no bare "checked in" lines).
+    expect(feed.some((f) => f.from === "qa")).toBe(false);
     expect(JSON.stringify(feed)).not.toContain("CI green");
     expect(JSON.stringify(feed)).not.toContain("session_");
   });

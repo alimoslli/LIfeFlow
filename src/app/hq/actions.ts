@@ -61,7 +61,7 @@ export async function sayAction(fd: FormData) {
   const chat = raw === "room" || isHqRole(raw) ? raw : null;
   const to = fd.getAll("to").map((v) => String(v).slice(0, 20));
   await done(
-    chat && chat !== "room" ? `/hq?desk=${headOf(chat).key}` : "/hq",
+    chat && chat !== "room" ? `/hq/team?desk=${headOf(chat).key}` : "/hq",
     async () => {
       if (!chat) throw new HqError("Pick the room or one of the team.");
       const clientId = text(fd, "clientId", 80) || null;
@@ -83,7 +83,7 @@ function targetOf(fd: FormData): PauseTarget | null {
 }
 /** Only HQ's own pages to come back to. */
 const backTo = (fd: FormData, t: PauseTarget | null) => {
-  if (t?.scope === "agent") return `/hq?desk=${headOf(t.role).key}`;
+  if (t?.scope === "agent") return `/hq/team?desk=${headOf(t.role).key}`;
   return text(fd, "back", 40) === "settings" ? "/admin/hq/settings" : "/hq";
 };
 
@@ -143,7 +143,7 @@ export async function trustAction(fd: FormData) {
   const admin = await requireAdmin();
   const role = text(fd, "role", 20);
   await done(
-    isHqRole(role) ? `/hq?desk=${headOf(role).key}` : "/hq",
+    isHqRole(role) ? `/hq/team?desk=${headOf(role).key}` : "/hq",
     async () => {
       const trust = await setTrust(getDb(), admin, role, text(fd, "trust", 20));
       return LAYER.trustSaved(ROOM_TITLE[role as HqRole], trust === "quiet");

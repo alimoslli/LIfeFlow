@@ -1,8 +1,10 @@
 import { requireAdmin } from "@/server/auth/require-admin";
-import { toOneScreen } from "@/hq/ui/redirect";
+import { HqScreen, type HqSearch } from "../screen";
 
-/** The old Team tab: HQ is one screen now, so this lands on /hq (owner only). */
-export default async function OldTeam({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export const metadata = { title: "Team" };
+
+/** Headquarters, page two: the team at their desks, with each person's chat and controls a tap away. */
+export default async function HqTeam({ searchParams }: { searchParams: HqSearch }) {
   await requireAdmin();
-  return toOneScreen(searchParams);
+  return <HqScreen searchParams={searchParams} page="team" />;
 }

@@ -77,6 +77,17 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await change.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height < 60)).toBe(true);
     await expect(page.getByTestId("whats-moving")).toBeVisible();
 
+    // Two pages: Home and Team on the horizon line, Team one swipe (or tap) to the side.
+    const pages = page.getByRole("navigation", { name: "Headquarters pages" });
+    await expect(pages.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("office")).toHaveCount(0);
+    await pages.getByRole("link", { name: "Team" }).click();
+    await page.waitForURL(/\/hq\/team$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your team");
+    // Home's tab carries what still needs him while he's on Team.
+    await expect(page.getByRole("navigation", { name: "Headquarters pages" }).getByRole("link", { name: /Home/ })).toContainText("1");
+    await expect(page.locator(".hq-talkbar")).toHaveCount(0);
+
     // The office: everyone at a desk, the CTO working from its live chat, everyone else off. No dock, a gear.
     const office = page.getByTestId("office");
     for (const key of HEADS) await expect(office.getByTestId(`desk-${key}`)).toBeVisible();
@@ -88,8 +99,10 @@ for (const scheme of ["light", "dark"] as const) {
     // An off desk says what's on their plate (or that it's clear) and when they next run; never "Off" or "Back at".
     await expect(office.getByTestId("desk-res")).toContainText(/Next run|Runs when you message them/);
     await expect(office).not.toContainText(/Back at|Seat open/);
-    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await expect(page.getByRole("navigation")).toHaveCount(1);
     await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
+    expect(await noSideScroll(page)).toBe(true);
+    await page.goto("/hq");
 
     // The room under it: titles, faces, the card, never a held message; its first message is never under its heading.
     const feed = page.getByRole("list", { name: "Meeting room" });
@@ -132,12 +145,12 @@ test("a desk opens that person as a sheet with their private chat; Close comes b
   await ctoAtWork();
   const cto = await agentKey("developer");
   const coo = await agentKey("assistant");
-  await page.goto("/hq");
+  await page.goto("/hq/team");
   const desk = page.getByTestId("desk-cto");
   await desk.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => window.scrollY);
   await desk.click();
-  await page.waitForURL(/\/hq\?desk=cto$/);
+  await page.waitForURL(/\/hq\/team\?desk=cto$/);
   const sheet = page.getByTestId("person-sheet");
   await expect(sheet.getByRole("heading", { name: "CTO", exact: true })).toBeVisible();
   await expect(sheet).toContainText("Priya Shah");
@@ -158,7 +171,7 @@ test("a desk opens that person as a sheet with their private chat; Close comes b
   await sheet.getByRole("button", { name: "Message" }).click();
   await sheet.getByLabel("Your message to the CTO").fill("What broke earlier?");
   await sheet.getByRole("button", { name: "Send" }).click();
-  await page.waitForURL(/\/hq\?desk=cto&done=/);
+  await page.waitForURL(/\/hq\/team\?desk=cto&done=/);
   await expect(page.getByTestId("person-sheet").getByTestId("room-mine")).toContainText("What broke earlier?");
   expect((await pool.query("select chat, recipients from hq_room_messages where body = 'What broke earlier?'")).rows).toEqual([
     { chat: "developer", recipients: null },
@@ -167,13 +180,13 @@ test("a desk opens that person as a sheet with their private chat; Close comes b
   expect((await inbox(request, coo)).map((m) => m.body)).not.toContain("What broke earlier?");
 
   // Close: back on the one screen where he was.
-  await page.goto("/hq");
+  await page.goto("/hq/team");
   await page.getByTestId("desk-cto").scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   await page.getByTestId("desk-cto").click();
   await expect(page.getByTestId("person-sheet")).toBeVisible();
   await page.getByRole("button", { name: "Back to Headquarters" }).click();
-  await page.waitForURL(/\/hq$/);
+  await page.waitForURL(/\/hq\/team$/);
   await expect(page.getByTestId("person-sheet")).toHaveCount(0);
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(40);
   expect(y).toBeGreaterThan(0);
@@ -256,18 +269,17 @@ test("What's moving opens the work list as a sheet", async ({ page }) => {
 
 test("the old tabs land on the one screen, and HQ is the owner's only", async ({ page, request }) => {
   test.setTimeout(90_000);
-  const OLD = ["/hq/room", "/hq/team", "/hq/work", "/hq/more", "/hq/chat/developer"];
-  for (const path of ["/hq", ...OLD]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+  const OLD = ["/hq/room", "/hq/work", "/hq/more", "/hq/chat/developer"];
+  for (const path of ["/hq", "/hq/team", ...OLD]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
   await signUp(page, "Regular Rhea");
-  for (const path of ["/hq", ...OLD]) expect((await page.goto(path))?.status(), path).toBe(404);
+  for (const path of ["/hq", "/hq/team", ...OLD]) expect((await page.goto(path))?.status(), path).toBe(404);
   await page.context().clearCookies();
   await signInOwner(page);
   for (const [from, to] of [
     ["/hq/room", /\/hq$/],
-    ["/hq/team", /\/hq$/],
     ["/hq/more", /\/hq$/],
     ["/hq/work", /\/hq\?work=1$/],
-    ["/hq/chat/developer", /\/hq\?desk=cto$/],
+    ["/hq/chat/developer", /\/hq\/team\?desk=cto$/],
   ] as const) {
     await page.goto(from);
     await expect(page, from).toHaveURL(to);
@@ -285,4 +297,31 @@ test("HQ installs as its own app", async ({ page, request }) => {
   const m = await res.json();
   expect(m).toMatchObject({ name: "LifeFlow HQ", short_name: "HQ", start_url: "/hq", scope: "/hq", display: "standalone" });
   for (const icon of m.icons) expect((await request.get(icon.src)).headers()["content-type"]).toContain("image/png");
+});
+
+test("a swipe goes from Home to Team and back; a swipe on the To: row stays put", async ({ page }) => {
+  await signInOwner(page);
+  await seedRoom();
+  await page.goto("/hq");
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (fromX: number, toX: number, y: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fromX, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: (fromX + toX) / 2, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  // the swipe is listened for once the page is live
+  await page.waitForTimeout(800);
+  await swipe(320, 60, 200);
+  await page.waitForURL(/\/hq\/team$/);
+  await expect(page.getByTestId("office")).toBeVisible();
+  await page.waitForTimeout(800);
+  await swipe(60, 320, 200);
+  await page.waitForURL(/\/hq$/);
+  await page.waitForTimeout(800);
+  // The To: row scrolls sideways itself: a swipe there never changes the page.
+  await page.getByRole("button", { name: "Type" }).click();
+  const row = (await page.getByTestId("to-row").boundingBox())!;
+  await swipe(320, 60, row.y + row.height / 2);
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL(/\/hq$/);
 });

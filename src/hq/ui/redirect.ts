@@ -11,5 +11,7 @@ export async function toOneScreen(searchParams: Promise<Record<string, string | 
   for (const [k, v] of Object.entries(await searchParams)) for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v]) q.append(k, one);
   for (const [k, v] of Object.entries(extra)) q.set(k, v);
   const s = q.toString();
-  redirect(s ? `/hq?${s}` : "/hq");
+  // A person's sheet lives on the Team page.
+  const base = q.has("desk") ? "/hq/team" : "/hq";
+  redirect(s ? `${base}?${s}` : base);
 }

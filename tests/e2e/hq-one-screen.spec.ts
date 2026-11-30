@@ -18,11 +18,10 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 thing needs you");
     await expect(page.getByText(CATCH_UP)).toBeVisible();
     await expect(page.getByTestId("needs-you").getByRole("heading", { name: ASK })).toBeVisible();
-    const office = page.getByTestId("office");
-    await expect(office.getByTestId("desk-coo")).toBeVisible();
+    const office = page.getByTestId("needs-you");
     const room = page.getByRole("region", { name: "Meeting room" });
     await expect(room.locator(".hq-body", { hasText: "Fixed now. Nothing for you." })).toBeVisible();
-    // the room sits beside the office, in view with it
+    // the room sits beside what needs him, in view with it
     const o = (await office.boundingBox())!;
     const r = (await room.boundingBox())!;
     expect(r.x).toBeGreaterThan(o.x + o.width);
@@ -38,6 +37,13 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await spoken(page)).toEqual([]);
     await page.locator(".hq-voice").first().getByRole("button", { name: "Play voice note" }).click();
     expect(await spoken(page)).toHaveLength(1);
+
+    // Team is its own page: every desk, full width, no room and no Talk bar.
+    await page.getByRole("navigation", { name: "Headquarters pages" }).getByRole("link", { name: "Team" }).click();
+    await page.waitForURL(/\/hq\/team$/);
+    await expect(page.getByTestId("office").getByTestId("desk-coo")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Meeting room" })).toHaveCount(0);
+    expect(await noSideScroll(page)).toBe(true);
   });
 }
 
@@ -70,8 +76,9 @@ test("a laptop: Reply, click Talk, Done talking, Send; and a desk opens as a car
   ]);
   expect(saved.rows).toEqual([{ from_role: "developer", recipients: ["developer"] }]);
 
+  await page.goto("/hq/team");
   await page.getByTestId("desk-cmo").click();
-  await page.waitForURL(/\/hq\?desk=cmo$/);
+  await page.waitForURL(/\/hq\/team\?desk=cmo$/);
   const sheet = page.getByTestId("person-sheet");
   await expect(sheet.getByRole("heading", { name: "CMO", exact: true })).toBeVisible();
   const box = (await sheet.boundingBox())!;
@@ -79,6 +86,6 @@ test("a laptop: Reply, click Talk, Done talking, Send; and a desk opens as a car
   expect(box.x).toBeGreaterThan(200);
   expect(await noSideScroll(page)).toBe(true);
   await page.keyboard.press("Escape");
-  await page.waitForURL(/\/hq$/);
+  await page.waitForURL(/\/hq\/team$/);
   expect(await spoken(page)).toEqual([]);
 });

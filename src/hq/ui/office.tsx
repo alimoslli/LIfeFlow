@@ -81,7 +81,7 @@ function DeskLink({ desk }: { desk: DeskView }) {
   return (
     <Link
       data-desk={desk.key}
-      href={`/hq?desk=${desk.key}`}
+      href={`/hq/team?desk=${desk.key}`}
       scroll={false}
       className="hq-desk"
       data-working={desk.working ? "" : undefined}

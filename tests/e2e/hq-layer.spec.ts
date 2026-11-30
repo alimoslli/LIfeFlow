@@ -23,7 +23,7 @@ test("the trust switch saves on a head's sheet", async ({ page }) => {
   test.setTimeout(120_000);
   await signInOwner(page);
   await seedRoom();
-  await page.goto("/hq?desk=qa");
+  await page.goto("/hq/team?desk=qa");
   const sheet = page.getByTestId("person-sheet");
   await sheet.getByRole("radio", { name: "Just questions and the result" }).click();
   await page.waitForURL(/ruled=/);

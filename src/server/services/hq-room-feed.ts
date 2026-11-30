@@ -106,7 +106,10 @@ export async function roomFeed(db: Database, now: Date = new Date(), opts: { lim
   for (const c of checkins) {
     if (!c.role || !isHqRole(c.role) || seen.has(c.role) || !c.at) continue;
     seen.add(c.role);
-    items.push({ type: "checkin", id: `checkin:${c.role}:${c.at.getTime()}`, from: c.role, body: checkinLine(c.summary), at: c.at.toISOString() });
+    // Only a line a person would say reaches the room. A bare "checked in" says nothing (owner, 2026-11-30: remove them);
+    // who is working is on the Team page.
+    const body = checkinLine(c.summary);
+    if (body) items.push({ type: "checkin", id: `checkin:${c.role}:${c.at.getTime()}`, from: c.role, body, at: c.at.toISOString() });
   }
   items.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   return items.slice(-limit);

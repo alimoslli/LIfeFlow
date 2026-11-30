@@ -46,7 +46,7 @@ test("the trust switch saves, hides heads-ups from the room and is logged; a non
   await pool.query(
     `insert into hq_room_messages (chat, from_role, kind, body, level) values ('developer', 'developer', 'text', 'Heads up, private note.', 'heads_up')`,
   );
-  await page.goto("/hq?desk=cto");
+  await page.goto("/hq/team?desk=cto");
   const sheet = page.getByTestId("person-sheet");
   const everything = sheet.getByRole("radio", { name: "Tell me everything important" });
   const quiet = sheet.getByRole("radio", { name: "Just questions and the result" });
@@ -57,7 +57,7 @@ test("the trust switch saves, hides heads-ups from the room and is logged; a non
   const sent = page.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"]);
   await quiet.click();
   const call = await sent;
-  await page.waitForURL(/\/hq\?desk=cto&ruled=/);
+  await page.waitForURL(/\/hq\/team\?desk=cto&ruled=/);
   await expect(page.getByTestId("person-rules")).toContainText("The CTO will only bring you questions and the result.");
   await expect(sheet.getByRole("radio", { name: "Just questions and the result" })).toHaveAttribute("aria-checked", "true");
   expect((await pool.query("select trust from hq_head_settings where role = 'developer'")).rows).toEqual([{ trust: "quiet" }]);
