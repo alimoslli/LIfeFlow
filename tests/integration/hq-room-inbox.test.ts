@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as inboxGET } from "@/app/api/hq/inbox/route";
 import { POST as reportPOST } from "@/app/api/hq/report/route";
@@ -92,6 +92,23 @@ describe("the owner's words reach the team", () => {
     expect((await inbox(designer)).messages.map((m) => m.id)).toEqual([dm.id, room.id]);
     const bad = await inboxGET(new Request("https://lifeflow.test/api/hq/inbox?session=nope", { headers: { authorization: `Bearer ${shared}` } }));
     expect(bad.status).toBe(400);
+  });
+
+  it("a shared key the owner let speak for its chat reads that head's private line and gets the layer's instructions", async () => {
+    const shared = (await createHqKey(db(), admin, "Cloud environment")).token;
+    await db().execute(sql`update hq_keys set speaks_for_chat = true where name = 'Cloud environment'`);
+    await saveChat(db(), admin, { id: MAPPED, role: "designer", title: "Design", isPrimary: true });
+    const dm = (await postOwnerMessage(db(), owner, { chat: "designer", text: "Love the new sky." })).message;
+    const room = (await postOwnerMessage(db(), owner, { text: "Thanks all." })).message;
+    // With no chat named it is nobody: the room only, and no instructions.
+    const plain = await inbox(shared);
+    expect(plain.messages.map((m) => m.id)).toEqual([room.id]);
+    const mine = (await (
+      await inboxGET(new Request(`https://lifeflow.test/api/hq/inbox?session=${MAPPED}`, { headers: { authorization: `Bearer ${shared}` } }))
+    ).json()) as { messages: { id: string }[]; protocol: string | null; trust: string | null };
+    expect(mine.messages.map((m) => m.id)).toEqual([dm.id, room.id]);
+    expect(mine.protocol).toContain("understood");
+    expect(mine.trust).toBe("everything");
   });
 
   it("his bubble says sent, then seen when an inbox first carries it, then answered when a reply is out", async () => {

@@ -2114,6 +2114,11 @@ export const hqKeys = pgTable(
      * message says. Null: a shared team key (the sender is then the owner's mapping of the chat, never the COO).
      */
     role: text("role").$type<HqRole>(),
+    /**
+     * A shared key (no role) that speaks as the head of the chat that is calling (migration 0085; owner, 2026-11-30): the
+     * cloud environment gives every chat the same key, so without this no chat could answer him in the room.
+     */
+    speaksForChat: boolean("speaks_for_chat").notNull().default(false),
     createdByEmail: text("created_by_email").notNull(),
     lastUsedAt: tstz("last_used_at"),
     revokedAt: tstz("revoked_at"),

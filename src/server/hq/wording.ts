@@ -85,7 +85,12 @@ export const TALK = {
 } as const;
 
 /** What a key can be tied to on the settings page. */
-export const KEY_ROLE = { any: "Anyone on the team (can't post in the room)", label: "Who uses it" } as const;
+export const KEY_ROLE = {
+  any: "Anyone on the team (can't post in the room)",
+  /** A shared key the owner let speak for its chat (migration 0085). */
+  byChat: "Every chat in the cloud environment. Each one speaks as the head its chat belongs to.",
+  label: "Who uses it",
+} as const;
 
 /**
  * The rulebook's words (RULEBOOK.md 1, 9 and the ladder; Track 1 step 5): what a paused or over-budget agent is told, what

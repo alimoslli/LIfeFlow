@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as inboxGET } from "@/app/api/hq/inbox/route";
 import { POST as reportPOST } from "@/app/api/hq/report/route";
@@ -246,6 +246,18 @@ describe("room messages (API)", () => {
     expect(j.reasons.length).toBeGreaterThan(0);
     expect(j.reasons[0]).toHaveProperty("fix");
     expect(await listRoomMessages(db(), "room")).toEqual([]);
+  });
+
+  it("a shared key the owner let speak for its chat is that chat's head, and nobody for a chat with no head (migration 0085)", async () => {
+    const { token } = await createHqKey(db(), admin, "Cloud environment");
+    await db().execute(sql`update hq_keys set speaks_for_chat = true where name = 'Cloud environment'`);
+    await saveChat(db(), admin, { id: MAPPED, role: "designer", title: "Design", isPrimary: true });
+    // No chat named, or one nobody mapped: still nobody.
+    expect((await post({ type: "say", text: GOOD }, token)).status).toBe(403);
+    expect((await post({ type: "say", text: GOOD, sessionId: COO_CHAT }, token)).status).toBe(403);
+    const ok = await post({ type: "say", text: GOOD, sessionId: MAPPED }, token);
+    expect(ok.status).toBe(200);
+    expect((await listRoomMessages(db(), "room")).map((m) => m.from)).toEqual(["designer"]);
   });
 
   it("a shared key never speaks, not even for a chat the owner mapped (rulebook step 5)", async () => {

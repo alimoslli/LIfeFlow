@@ -526,6 +526,13 @@
       "when": 1800300000000,
       "tag": "0084_hq_layer",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1800400000000,
+      "tag": "0085_hq_key_by_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,7 @@ import { isHqRole } from "@/server/hq/team";
 import { errorResponse, HttpError } from "@/server/http";
 import { authenticateHq } from "@/server/hq/request";
 import { agentInbox, getMission, normalizeSessionId } from "@/server/services/hq";
-import { listHeldMessages, ownerMessagesFor } from "@/server/services/hq-room";
+import { listHeldMessages, ownerMessagesFor, roomSender } from "@/server/services/hq-room";
 import { ROOM } from "@/server/hq/wording";
 import { PROTOCOL } from "@/server/hq/layer";
 import { trustOf } from "@/server/services/hq-layer";
@@ -43,13 +43,15 @@ export async function GET(req: Request) {
     const r = await agentInbox(getDb(), { role: role && isHqRole(role) ? role : undefined, since });
     // The owner's words (Track 1 step 3): the room, plus the asking head's own private line, only with a key tied to that
     // head. A shared key names its chat itself (`session`), so it could name another head's: it reads the room only.
-    const messages = await ownerMessagesFor(getDb(), key.role ?? null);
+    // A key the owner let speak for its chat (migration 0085) is that chat's head here too.
+    const me = await roomSender(getDb(), key, session);
+    const messages = await ownerMessagesFor(getDb(), me);
     // The layer (LAYER.md): the standing instructions ride with his words, and the head's own trust setting, only for a key
     // tied to a head (never a shared key, and never the `role` the request names).
-    const trust = key.role ? await trustOf(getDb(), key.role) : null;
+    const trust = me ? await trustOf(getDb(), me) : null;
     // Room messages held by the voice check go to the COO only, and only with the COO's own key (never a shared one).
     const held =
-      key.role === "assistant"
+      me === "assistant"
         ? (await listHeldMessages(getDb())).map((m) => ({
             id: m.id,
             chat: m.chat,
@@ -73,7 +75,7 @@ export async function GET(req: Request) {
       controls: r.controls,
       chats: r.chats,
       messages,
-      protocol: key.role && messages.length > 0 ? PROTOCOL : null,
+      protocol: me && messages.length > 0 ? PROTOCOL : null,
       trust,
       ...(held ? { held, heldNote: ROOM.saySimpler } : {}),
     });

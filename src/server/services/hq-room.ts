@@ -5,6 +5,7 @@ import {
   HQ_ROLES,
   HQ_ROOM_LEVELS,
   hqApprovals,
+  hqChats,
   hqFiles,
   hqHeadSettings,
   hqMissions,
@@ -182,11 +183,21 @@ const toMessage = (r: Row): RoomMessage => {
 /** Room text as stored: one plain line, without links, emails, keys or long numbers (scrubbed after the check). */
 const stored = (text: string, max: number) => scrubHqText(cleanText(text)).slice(0, max);
 
-/** Who an agent is in the room, from its key only: the head the key is tied to. Null (a shared key): it can't say anything. */
-export async function roomSender(_db: Database, key: { name: string; role: HqRole | null }, _sessionId: string | null): Promise<HqRole | null> {
-  // Only a key tied to a head speaks (rulebook step 5, a fix from step 1's review). A shared key's chat id is something
-  // the caller says about itself, so it never picks the sender: a shared key can't say anything.
-  return key.role;
+/**
+ * Who an agent is in the room. A key tied to a head is that head. A shared key is nobody (rulebook step 5: a chat id is
+ * something the caller says about itself), unless the owner let it speak for its chat (`speaksForChat`, migration 0085;
+ * owner's yes, 2026-11-30: the cloud environment gives every chat the same key, so otherwise nobody could answer him):
+ * then it is the head the owner mapped the calling chat to, and nobody when that chat has no head.
+ */
+export async function roomSender(
+  db: Database,
+  key: { name: string; role: HqRole | null; speaksForChat?: boolean },
+  sessionId: string | null,
+): Promise<HqRole | null> {
+  if (key.role) return key.role;
+  if (!key.speaksForChat || !sessionId) return null;
+  const [c] = await db.select({ role: hqChats.role }).from(hqChats).where(eq(hqChats.id, sessionId));
+  return c?.role && isHqRole(c.role) ? c.role : null;
 }
 
 /** One post at a time per chat, so the count of bubbles in a row and the replay check are exact. */

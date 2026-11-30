@@ -239,7 +239,7 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
                   <p className="text-sm font-medium text-text">
                     {k.name} {k.revokedAt && <Badge tone="danger">Revoked</Badge>}
                   </p>
-                  <p className="text-xs text-muted">{k.role ? `Used by ${employee(k.role).title}` : KEY_ROLE.any}</p>
+                  <p className="text-xs text-muted">{k.role ? `Used by ${employee(k.role).title}` : k.speaksForChat ? KEY_ROLE.byChat : KEY_ROLE.any}</p>
                   <p className="text-xs text-muted">
                     Created {fmt(k.createdAt, tz)} · {k.lastUsedAt ? `last used ${fmt(k.lastUsedAt, tz)}` : "never used"}
                   </p>

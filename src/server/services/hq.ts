@@ -157,7 +157,15 @@ export type CheckinInput = {
   live?: { state: "busy" | "idle"; line?: string | null; /** When the hook saw it (ms since 1970). */ at?: number } | null;
 };
 /** `role`: the head the key belongs to (room messages are sent as that head), or null for a shared team key. */
-export type HqKeyRow = { id: string; name: string; role: HqRole | null; createdAt: Date; lastUsedAt: Date | null; revokedAt: Date | null };
+export type HqKeyRow = {
+  id: string;
+  name: string;
+  role: HqRole | null;
+  speaksForChat: boolean;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+  revokedAt: Date | null;
+};
 
 // --- plumbing -------------------------------------------------------------------------------------------------------
 
@@ -966,7 +974,15 @@ export async function weeklySummary(db: Database, now: Date = new Date()): Promi
 export async function listHqKeys(db: Database): Promise<HqKeyRow[]> {
   return timed(db, (tx) =>
     tx
-      .select({ id: hqKeys.id, name: hqKeys.name, role: hqKeys.role, createdAt: hqKeys.createdAt, lastUsedAt: hqKeys.lastUsedAt, revokedAt: hqKeys.revokedAt })
+      .select({
+        id: hqKeys.id,
+        name: hqKeys.name,
+        role: hqKeys.role,
+        speaksForChat: hqKeys.speaksForChat,
+        createdAt: hqKeys.createdAt,
+        lastUsedAt: hqKeys.lastUsedAt,
+        revokedAt: hqKeys.revokedAt,
+      })
       .from(hqKeys)
       .orderBy(desc(hqKeys.createdAt))
       .limit(50),
@@ -1416,10 +1432,10 @@ export async function revokeHqKey(db: Database, admin: Admin, id: string): Promi
 
 // --- agent side (/api/hq, authenticated by an HQ key) ------------------------------------------------------------
 
-export async function resolveHqKey(db: Database, raw: string): Promise<{ id: string; name: string; role: HqRole | null } | null> {
+export async function resolveHqKey(db: Database, raw: string): Promise<{ id: string; name: string; role: HqRole | null; speaksForChat: boolean } | null> {
   if (!isHqKeyFormat(raw)) return null;
   const [row] = await db
-    .select({ id: hqKeys.id, name: hqKeys.name, role: hqKeys.role })
+    .select({ id: hqKeys.id, name: hqKeys.name, role: hqKeys.role, speaksForChat: hqKeys.speaksForChat })
     .from(hqKeys)
     .where(and(eq(hqKeys.tokenHash, sha256(raw)), isNull(hqKeys.revokedAt)));
   if (!row) return null;
