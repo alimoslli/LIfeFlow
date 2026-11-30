@@ -8,6 +8,7 @@ import { safe } from "@/server/services/admin";
 import { hqOffice, OFF, type Desk } from "@/server/services/hq-office";
 import { headTrusts } from "@/server/services/hq-layer";
 import { hqHome, privateFeed, roomFeed } from "@/server/services/hq-room-feed";
+import { hqPulse, pulseLines } from "@/server/services/hq-pulse";
 import { hqWork } from "@/server/services/hq-work";
 import { budgets, pauseState, slipsThisMonth, spendThisMonth } from "@/server/services/hq-rules";
 import { LiveRefresh } from "@/components/hq/live-refresh";
@@ -44,7 +45,7 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
   const head = sp.desk ? headByKey(sp.desk) : null;
   const showWork = sp.work === "1" && !head;
   const base = page === "team" ? "/hq/team" : "/hq";
-  const [home, feed, office, work, user, personFeed, paused, slips, money, trusts] = await Promise.all([
+  const [home, feed, office, work, user, personFeed, paused, slips, money, trusts, pulse] = await Promise.all([
     safe("hq-home", () => hqHome(db)),
     safe("hq-room", () => roomFeed(db, now, { limit: 40 })),
     safe("hq-office", () => hqOffice(db, now)),
@@ -55,7 +56,9 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
     head?.role ? safe("hq-slips", () => slipsThisMonth(db, now)) : Promise.resolve(null),
     head?.role ? safe("hq-spend", async () => ({ caps: await budgets(db), spent: await spendThisMonth(db, now) })) : Promise.resolve(null),
     head?.role ? safe("hq-trust", () => headTrusts(db)) : Promise.resolve(null),
+    page === "home" ? safe("hq-pulse", () => hqPulse(db, now)) : Promise.resolve(null),
   ]);
+  const lines = pulse?.ok ? pulseLines(pulse.data) : null;
   // Over budget: this month's spend (used and held) has reached the cap the owner set. Carrying on doesn't refill it.
   const overBudget = (role: HqRole): boolean => {
     if (!money || !money.ok) return false;
@@ -140,6 +143,23 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
               <span className="hq-small min-w-0 truncate">{movingLine(work.data)}</span>
               <PixelIcon name="arrow" className="ml-auto h-4 w-4 shrink-0" />
             </Link>
+          )}
+          {lines && (
+            <section className="hq-pulse" aria-label="The business today" data-testid="pulse">
+              {(
+                [
+                  ["Spend", "spend", lines.spend, "/admin/app"],
+                  ["People", "people", lines.people, "/admin/people"],
+                  ["App health", "health", lines.health, "/admin/app"],
+                ] as const
+              ).map(([name, key, [big, small], href]) => (
+                <Link key={key} href={href} className="hq-card hq-pulse-tile" data-testid={`pulse-${key}`}>
+                  <span className="hq-small">{name}</span>
+                  <span className="hq-pulse-big">{big}</span>
+                  <span className="hq-small hq-pulse-sub">{small}</span>
+                </Link>
+              ))}
+            </section>
           )}
         </div>
       )}

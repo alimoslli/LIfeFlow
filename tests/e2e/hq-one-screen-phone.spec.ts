@@ -76,6 +76,11 @@ for (const scheme of ["light", "dark"] as const) {
     const change = card.getByRole("button", { name: "Change something" });
     expect(await change.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height < 60)).toBe(true);
     await expect(page.getByTestId("whats-moving")).toBeVisible();
+    // The business at a glance: spend (never a made-up cost), people and app health, each a door to its page.
+    const pulse = page.getByTestId("pulse");
+    await expect(pulse.getByTestId("pulse-spend")).toContainText("Not measured");
+    await expect(pulse.getByTestId("pulse-people")).toContainText("here today");
+    await expect(pulse.getByTestId("pulse-health")).toContainText(/All good|error/);
 
     // Two pages: Home and Team on the horizon line, Team one swipe (or tap) to the side.
     const pages = page.getByRole("navigation", { name: "Headquarters pages" });

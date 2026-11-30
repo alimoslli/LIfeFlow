@@ -1506,3 +1506,31 @@ html:has(.hq-sheet-layer) {
 .hq-team-main .hq-lead {
   margin-bottom: 1rem;
 }
+
+/* Home's three numbers (owner, 2026-11-30): spend, people, app health. One big line each, a small one under it. */
+.hq-pulse {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+.hq-pulse-tile {
+  display: flex;
+  min-height: 5.5rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 0.75rem 0.875rem;
+  color: inherit;
+}
+.hq-pulse-big {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+/* each fact on its own line, so a narrow tile never breaks one in the middle */
+.hq-pulse-sub {
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
