@@ -2028,6 +2028,12 @@ export const hqApprovals = pgTable(
     supersededAt: tstz("superseded_at"),
     /** The mission that builds an approved ask, set only by linkApprovalMission. `missionId` stays the mission that asked. */
     buildMissionId: uuid("build_mission_id").references(() => hqMissions.id, { onDelete: "set null" }),
+    /** What the card says it costs, in cents (migration 0081). Null: no price given. Only a priced card fits a dollar limit. */
+    costCents: integer("cost_cents"),
+    /** The standing yes that answered it (migration 0081): set only by HQ itself, so it is clear it was not a live tap. */
+    standingYesId: uuid("standing_yes_id").references((): AnyPgColumn => hqStandingYeses.id, { onDelete: "set null" }),
+    /** When he pulled a standing yes back from this card ("Pull it back"): the card then reads as a no. */
+    pulledBackAt: tstz("pulled_back_at"),
   },
   (t) => [index("hq_approvals_status_idx").on(t.status, t.createdAt), index("hq_approvals_thread_idx").on(t.threadId, t.version)],
 );
@@ -2364,4 +2370,42 @@ export const hqConsequences = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("hq_consequences_role_idx").on(t.role, t.createdAt)],
+);
+
+/**
+ * Standing yeses (owner, 2026-11-29; IDEAS-APPROVED.md idea 1; migration 0081): a lasting yes for one head and one kind of
+ * work, with an end date and a limit. A card that fits is answered by HQ as his standing yes and told to him after in the
+ * room. Never for sign-in or security, money rules, minors, deleting data, production deploys or merges to main (refused in
+ * services/hq-standing-yes.ts, and the never-kinds by the database too). Owner operations data, reached only through that
+ * service.
+ */
+export const hqStandingYeses = pgTable(
+  "hq_standing_yeses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    role: text("role").$type<HqRole>().notNull(),
+    /** One of the decision-card kinds HQ already has (never deploy, v3_merge, destructive or security). */
+    kind: text("kind").$type<"feature" | "design" | "publish" | "outbound" | "paid" | "subscription" | "other">().notNull(),
+    /** His plain words for the work ("small fixes"), shown on the desk and in the room. */
+    what: text("what").notNull(),
+    /** How many cards it may answer. Null: no count limit (then a dollar limit is required). */
+    maxUses: integer("max_uses"),
+    /** How many cents it may spend across its uses. Null: no dollar limit. Set: only cards that state a cost fit. */
+    maxCents: integer("max_cents"),
+    uses: integer("uses").notNull().default(0),
+    centsUsed: integer("cents_used").notNull().default(0),
+    expiresAt: tstz("expires_at").notNull(),
+    createdByEmail: text("created_by_email").notNull(),
+    endedAt: tstz("ended_at"),
+    endedByEmail: text("ended_by_email"),
+    endReason: text("end_reason").$type<"ended" | "pulled_back" | "replaced">(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("hq_standing_yeses_open_uq")
+      .on(t.role, t.kind)
+      .where(sql`ended_at IS NULL`),
+    index("hq_standing_yeses_role_idx").on(t.role, t.createdAt),
+  ],
 );

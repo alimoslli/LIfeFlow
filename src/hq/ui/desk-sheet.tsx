@@ -8,6 +8,7 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { TeamDots, TypedLine } from "./office";
 import { deskPic } from "./people";
 import { ModeSwitch, RoomFeed } from "./room-feed";
+import { StandingDial, type StandingView } from "./standing-dial";
 import type { TeamHead } from "./roster";
 import { TalkBar } from "./talk-bar";
 
@@ -29,6 +30,7 @@ export function DeskSheet({
   now,
   action,
   rules,
+  standing,
 }: {
   head: TeamHead;
   desk: Desk | null;
@@ -44,6 +46,13 @@ export function DeskSheet({
     overBudget?: boolean;
     pauseAction: (fd: FormData) => Promise<void>;
     resumeAction: (fd: FormData) => Promise<void>;
+  };
+  /** His standing yeses for this head (Track 1 step 6), from HQ's records. Absent for an open seat. */
+  standing?: {
+    yeses: StandingView[];
+    grantAction: (fd: FormData) => Promise<void>;
+    editAction: (fd: FormData) => Promise<void>;
+    endAction: (fd: FormData) => Promise<void>;
   };
 }) {
   const working = desk?.working ?? false;
@@ -85,6 +94,8 @@ export function DeskSheet({
       </section>
 
       {head.role && rules && <RulesRow role={head.role} title={head.title} at={(iso) => at(iso, tz, now)} {...rules} />}
+
+      {head.role && standing && <StandingDial role={head.role} endsOn={(iso) => formatIn(new Date(iso), tz, "EEE, MMM d")} {...standing} />}
 
       {head.team.length > 0 && (
         <section className="hq-person-team" aria-labelledby="person-team">

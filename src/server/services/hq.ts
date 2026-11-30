@@ -73,6 +73,7 @@ import {
 } from "../hq/validate";
 import { sendOnce, webPushSender, type Sender } from "./push";
 import { approvedContentIn, controlsIn, marketingWeekIn } from "./hq-marketing";
+import { answerByStandingYes } from "./hq-standing-yes";
 
 // Re-exported so existing callers (and tests) keep importing them from here.
 export { cleanLine, cleanText, HqError, isSafeLinkUrl, normalizeSessionId };
@@ -85,7 +86,11 @@ export { cleanLine, cleanText, HqError, isSafeLinkUrl, normalizeSessionId };
  */
 
 /** Who made a change, for the activity log. */
-export type HqActor = { kind: "owner"; email: string } | { kind: "agent"; keyName: string; sessionId?: string | null };
+/**
+ * Who is writing. An agent's `keyRole` is the head its key is tied to (from the key, never from the message): only a card
+ * from the head's own key can be answered by that head's standing yes.
+ */
+export type HqActor = { kind: "owner"; email: string } | { kind: "agent"; keyName: string; sessionId?: string | null; keyRole?: HqRole | null };
 
 export type MissionInput = {
   role: HqRole;
@@ -131,6 +136,8 @@ export type ApprovalInput = {
   summary?: string | null;
   links?: HqLink[];
   missionId?: string | null;
+  /** What it costs, in cents, when it has a price. */
+  costCents?: number | null;
 };
 /** A new version of an existing ask: the full card again, plus what changed since the owner's note. */
 export type ReviseInput = Omit<ApprovalInput, "role" | "kind"> & Partial<Pick<ApprovalInput, "role" | "kind">> & { changedSinceNote: string };
@@ -217,7 +224,13 @@ const cardFields = {
   links: linksSchema.optional(),
   missionId: z.uuid().nullish(),
 };
-const approvalInputSchema = z.object({ role, kind: z.enum(APPROVAL_KINDS), ...cardFields });
+const approvalInputSchema = z.object({
+  role,
+  kind: z.enum(APPROVAL_KINDS),
+  ...cardFields,
+  /** What it costs, in cents, when it has a price (a standing yes with a dollar limit fits only a priced card). */
+  costCents: z.number().int("must be a whole number of cents").min(0).max(10_000_000).nullish(),
+});
 const reviseInputSchema = z.object({
   ...cardFields,
   role: role.optional(),
@@ -305,6 +318,9 @@ export const toApproval = (r: ApprovalRow): Approval => ({
   changedSinceNote: r.changedSinceNote,
   supersededAt: r.supersededAt,
   buildMissionId: r.buildMissionId,
+  costCents: r.costCents,
+  standingYesId: r.standingYesId,
+  pulledBackAt: r.pulledBackAt,
 });
 const toActivity = (r: ActivityRow): Activity => ({
   id: r.id,
@@ -1167,7 +1183,17 @@ export async function createApproval(db: Database, actor: HqActor, input: Approv
     const id = randomUUID();
     const [row] = await tx
       .insert(hqApprovals)
-      .values({ id, threadId: id, version: 1, role: d.role, kind: d.kind, ...cardValues(d), missionId: d.missionId ?? null, source: actorKind(actor) })
+      .values({
+        id,
+        threadId: id,
+        version: 1,
+        role: d.role,
+        kind: d.kind,
+        ...cardValues(d),
+        costCents: d.costCents ?? null,
+        missionId: d.missionId ?? null,
+        source: actorKind(actor),
+      })
       .returning();
     await logActivity(tx, {
       actor: actor.kind,
@@ -1178,9 +1204,13 @@ export async function createApproval(db: Database, actor: HqActor, input: Approv
       missionId: row.missionId,
       sessionId: actorSession(actor),
     });
-    return toApproval(row);
+    // A standing yes that fits answers it here, as his standing yes (Track 1 step 6). Only on a card's own transaction:
+    // a card made inside another write (a post's publish ask) always waits for him.
+    const answered = !opts.tx && actor.kind === "agent" ? await answerByStandingYes(tx, actor.keyRole, row) : null;
+    return toApproval(answered ?? row);
   });
-  if (actor.kind === "agent" && opts.notify !== false) await sendApprovalPush(db, approval);
+  // Answered by his standing yes: nothing waits for him, so no push. The room's note tells him after.
+  if (actor.kind === "agent" && opts.notify !== false && !approval.standingYesId) await sendApprovalPush(db, approval);
   return approval;
 }
 

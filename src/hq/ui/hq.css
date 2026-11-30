@@ -1285,3 +1285,73 @@ html:has(.hq-sheet-layer) {
   margin-top: 0.875rem;
   padding: 0.75rem 1rem;
 }
+
+/* standing yeses on a head's desk (Track 1 step 6): a dial per yes, the change form one tap deeper */
+.hq-standing {
+  display: grid;
+  gap: 0.625rem;
+  border-radius: 1.25rem;
+  padding: 0.75rem 0.875rem;
+  background: var(--surface);
+}
+.hq-standing-list {
+  display: grid;
+  gap: 0.625rem;
+}
+.hq-standing-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.hq-standing-item > form {
+  margin-left: auto;
+}
+.hq-dial {
+  --p: 0%;
+  display: grid;
+  flex: none;
+  height: 3rem;
+  width: 3rem;
+  place-items: center;
+  border-radius: 999px;
+  background: conic-gradient(#1f3b73 var(--p), #c9d4e6 0);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.hq-dial > span {
+  display: grid;
+  height: 2.25rem;
+  width: 2.25rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+}
+.hq-dial[data-done] {
+  opacity: 0.7;
+}
+.hq-standing-more > summary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  cursor: pointer;
+}
+.hq-standing-form {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.25rem;
+}
+.hq-standing-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.hq-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.hq-pull-back {
+  margin-top: 0.375rem;
+}

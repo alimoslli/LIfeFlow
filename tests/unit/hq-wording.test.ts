@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkVoice } from "@/server/hq/voice-check";
-import { ACKS, ANSWERS, CONTROLS, KEY_ROLE, PUSH, ROOM, RULES } from "@/server/hq/wording";
+import { ACKS, ANSWERS, CONTROLS, KEY_ROLE, PUSH, ROOM, RULES, STANDING } from "@/server/hq/wording";
 
 /**
  * Headquarters' own words (VOICE.md "Employee and manager, in every interaction"): his answers are "Go for it", "Not
@@ -18,7 +18,7 @@ function strings(v: unknown): string[] {
   return [];
 }
 
-const ALL = { ANSWERS, CONTROLS, ACKS, PUSH, ROOM, KEY_ROLE, RULES };
+const ALL = { ANSWERS, CONTROLS, ACKS, PUSH, ROOM, KEY_ROLE, RULES, STANDING };
 
 /** String literals in a source file's code: "…", '…' and `…` (comments left out, template parts included). */
 function literals(path: string): string[] {
@@ -34,6 +34,9 @@ const SOURCES = [
   "src/app/api/hq/report/route.ts",
   "src/app/api/hq/inbox/route.ts",
   "src/server/services/hq-rules.ts",
+  "src/server/services/hq-standing-yes.ts",
+  "src/hq/ui/standing-dial.tsx",
+  "src/hq/ui/room-feed.tsx",
 ];
 
 describe("Headquarters wording", () => {

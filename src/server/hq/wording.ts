@@ -128,3 +128,70 @@ export const RULES = {
     noHead: (keyName: string) => `A key with no head ("${keyName}") tried to say something.`,
   },
 } as const;
+
+/**
+ * Standing yeses (owner, 2026-11-29; IDEAS-APPROVED.md idea 1; Track 1 step 6): a lasting yes he gives one head for one
+ * kind of work. What the desk's dial says, what HQ tells him in the room after it used one, and what a refusal says.
+ */
+export const STANDING = {
+  /** The kinds of work a standing yes can cover, in his words (the never-list kinds are not here). */
+  kinds: {
+    feature: "New features",
+    design: "Design changes",
+    publish: "Posts",
+    outbound: "Messages out",
+    paid: "Spending",
+    subscription: "Subscriptions",
+    other: "Other work",
+  },
+  heading: "Your standing yeses",
+  none: "None yet. Give one and they won't have to ask you for that kind of work.",
+  give: "Give a standing yes",
+  save: "Save it",
+  change: "Change it",
+  end: "End it",
+  pullBack: "Pull it back",
+  pulledBackShort: "You pulled it back.",
+  /** The form's labels. */
+  fields: {
+    kind: "What kind of work",
+    what: "In your words",
+    whatHint: "Like small fixes, or posts under 30 seconds",
+    uses: "Up to how many times",
+    dollars: "Up to how many dollars in all",
+    days: "For how many days",
+  },
+  /** The dial: how often it was used and when it ends. */
+  used: (uses: number, max: number | null) => (max == null ? (uses === 1 ? "Used once" : `Used ${uses} times`) : `${uses} of ${max} used`),
+  spent: (used: string, max: string) => `${used} of ${max} spent`,
+  endsOn: (date: string) => `Ends ${date}`,
+  usedUp: "All used up",
+  expired: "Ran out of time",
+  /** In the room, after HQ answered a card with it (fixed words; the card's title only when it passes the voice check). */
+  usedFor: (what: string, ask: string) => `Used your yes for ${what} on "${ask.replace(/[?.!\s]+$/, "")}". Pull it back?`,
+  usedForShort: (what: string) => `Used your yes for ${what} on their latest ask. Pull it back?`,
+  usedForPlain: "Used one of your standing yeses just now. Pull it back?",
+  /** On the card when he pulls it back, and what the head is told. */
+  /** To the head whose card it answered. */
+  answered: "That's covered by his standing yes, so go ahead. He hears about it in the room and can pull it back.",
+  pulledNote: "He pulled his standing yes back, so this is a no for now. Stop and check with him first.",
+  /** What he sees after a tap. */
+  given: (title: string, what: string) => `The ${title} has your yes for ${what} now. They'll tell you each time they use it.`,
+  changed: (what: string) => `Changed your yes for ${what}.`,
+  ended: (what: string) => `Your yes for ${what} is over. They'll ask you again.`,
+  pulledBack: (title: string) => `Pulled it back. Your yes is over, and the ${title} hears it on their next check.`,
+  alreadyPulled: "That one was already pulled back.",
+  /** Refusals, in plain words. */
+  never:
+    "That's one you always decide yourself, so it can't have a standing yes. Sign-in and security, money rules, anyone under 13, deleting data, going live and merging into the real app always ask you.",
+  twice: "They already have your yes for that kind of work. Change that one instead.",
+  needsLimit: "Give it a limit: how many times, or how many dollars.",
+  needsDollars: "Spending needs a dollar limit.",
+  badUses: "How many times is a whole number from 1 to 100.",
+  badDollars: "Dollars is a whole number from 0 to 10,000.",
+  badDays: "Pick 1 to 90 days.",
+  badWhat: "Say in a few words what it covers.",
+  notFound: "That standing yes isn't here.",
+  over: "That standing yes is already over.",
+  notStanding: "That card wasn't answered by a standing yes.",
+} as const;

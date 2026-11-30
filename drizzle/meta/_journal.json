@@ -519,6 +519,13 @@
       "when": 1799900000000,
       "tag": "0080_hq_rulebook",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1800000000000,
+      "tag": "0081_hq_standing_yes",
+      "breakpoints": true
     }
   ]
 }

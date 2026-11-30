@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
 import { isHqRole } from "@/server/hq/team";
-import { ANSWERS, RULES, SENT } from "@/server/hq/wording";
+import { ANSWERS, RULES, SENT, STANDING } from "@/server/hq/wording";
 import { ROOM_TITLE } from "@/hq/ui/people";
 import { headOf } from "@/hq/ui/roster";
 import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
 import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
+import { editStandingYes, endStandingYes, grantStandingYes, pullBackStandingYes } from "@/server/services/hq-standing-yes";
 
 /*
  * Headquarters' own actions (owner, 2026-11-29; Track 1 step 2). Each one checks the owner first (a layout is never
@@ -134,4 +135,79 @@ export async function budgetAction(fd: FormData) {
     await setBudget(getDb(), { email: admin.email }, role, cents);
     return RULES.budgetSaved(ROOM_TITLE[role], raw ? `$${Number(raw).toLocaleString("en-US")}` : null);
   });
+}
+
+/** Whole number from a form field, or null when empty. NaN (refused by the service) when it isn't one. */
+const wholeOrNull = (fd: FormData, name: string): number | null => {
+  const raw = text(fd, name, 12).replace(/[$,\s]/g, "");
+  if (!raw) return null;
+  return /^\d{1,7}$/.test(raw) ? Number(raw) : Number.NaN;
+};
+const limitsOf = (fd: FormData) => {
+  const dollars = wholeOrNull(fd, "dollars");
+  return {
+    what: text(fd, "what", 80),
+    maxUses: wholeOrNull(fd, "uses"),
+    maxCents: dollars == null || Number.isNaN(dollars) ? dollars : dollars * 100,
+    days: wholeOrNull(fd, "days"),
+  };
+};
+
+/**
+ * Gives a head a standing yes for one kind of work, from their desk (Track 1 step 6). The never-list, the limits and the
+ * end date are checked in the service; this only reads the form. Recorded with an admin_actions row.
+ */
+export async function grantStandingYesAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const role = text(fd, "role", 20);
+  await done(
+    isHqRole(role) ? `/hq?desk=${headOf(role).key}` : "/hq",
+    async () => {
+      if (!isHqRole(role)) throw new HqError("Pick someone on the team.");
+      const y = await grantStandingYes(getDb(), admin, { role, kind: text(fd, "kind", 20), ...limitsOf(fd) });
+      return STANDING.given(ROOM_TITLE[role], y.what);
+    },
+    "",
+    "ruled",
+  );
+}
+
+/** Changes an open standing yes's words, limits or how long it lasts. */
+export async function editStandingYesAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const role = text(fd, "role", 20);
+  await done(
+    isHqRole(role) ? `/hq?desk=${headOf(role).key}` : "/hq",
+    async () => {
+      const y = await editStandingYes(getDb(), admin, text(fd, "id", 64), limitsOf(fd));
+      return STANDING.changed(y.what);
+    },
+    "",
+    "ruled",
+  );
+}
+
+/** Ends a standing yes in one tap. */
+export async function endStandingYesAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const role = text(fd, "role", 20);
+  await done(
+    isHqRole(role) ? `/hq?desk=${headOf(role).key}` : "/hq",
+    async () => STANDING.ended((await endStandingYes(getDb(), admin, text(fd, "id", 64))).what),
+    "",
+    "ruled",
+  );
+}
+
+/** "Pull it back" on the room's note: ends that standing yes and turns the card it answered into a no. */
+export async function pullBackAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await done(
+    "/hq",
+    async () => {
+      const r = await pullBackStandingYes(getDb(), admin, text(fd, "id", 64));
+      return r.already ? STANDING.alreadyPulled : STANDING.pulledBack(ROOM_TITLE[r.role]);
+    },
+    "#latest",
+  );
 }

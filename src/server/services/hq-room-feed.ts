@@ -7,6 +7,7 @@ import { timed, type Tx } from "../hq/validate";
 import { checkVoice } from "../hq/voice-check";
 import { scrubHqText } from "./hq";
 import { listRoomMessages, type RoomMessage } from "./hq-room";
+import { standingCards } from "./hq-standing-yes";
 
 /**
  * What Headquarters' phone screens read (owner, 2026-11-29; Track 1 step 2): Home (the one thing that needs him, the
@@ -29,6 +30,8 @@ export type FeedMessage = {
   receipt: Receipt | null;
   /** His room message's To: row: the heads it went to (the COO also has a copy), or null for everyone. */
   to: HqRole[] | null;
+  /** HQ's note after a standing yes answered a card (Track 1 step 6): that card, and whether he already pulled it back. */
+  standing: { approvalId: string; pulledBack: boolean } | null;
 };
 export type Receipt = "sent" | "seen" | "answered";
 export type FeedCard = {
@@ -107,7 +110,7 @@ export async function roomFeed(db: Database, now: Date = new Date(), opts: { lim
 async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessage[]): Promise<FeedMessage[]> {
   const byId = new Map(messages.map((m) => [m.id, m]));
   const mineIds = messages.filter((m) => m.from === "owner").map((m) => m.id);
-  const { quotes, answered } = await timed(db, async (tx) => {
+  const { quotes, answered, standing } = await timed(db, async (tx) => {
     // Replies to a message older than the feed still quote it.
     const missing = [...new Set(messages.map((m) => m.replyTo).filter((id): id is string => !!id && !byId.has(id)))];
     const quoteRows = missing.length ? await quotesFor(tx, chat, missing) : [];
@@ -117,7 +120,8 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
           .from(hqRoomMessages)
           .where(and(inArray(hqRoomMessages.replyTo, mineIds), ne(hqRoomMessages.fromRole, "owner"), eq(hqRoomMessages.held, false)))
       : [];
-    return { quotes: quoteRows, answered: new Set(answeredRows.map((r) => r.replyTo)) };
+    const notes = messages.filter((m) => m.from === "system" && m.approvalId).map((m) => m.approvalId!);
+    return { quotes: quoteRows, answered: new Set(answeredRows.map((r) => r.replyTo)), standing: await standingCards(tx, notes) };
   });
   const quoteOf = new Map<string, { from: HqRoomFrom; body: string }>([
     ...messages.map((m) => [m.id, { from: m.from, body: m.body }] as const),
@@ -134,6 +138,10 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
       quote: q ? { from: q.from, body: short(q.body, QUOTE_MAX) } : null,
       receipt: m.from !== "owner" ? null : answered.has(m.id) ? "answered" : m.pickedUpAt ? "seen" : "sent",
       to: m.from === "owner" ? m.recipients : null,
+      standing:
+        m.from === "system" && m.approvalId && standing.has(m.approvalId)
+          ? { approvalId: m.approvalId, pulledBack: standing.get(m.approvalId)!.pulledBack }
+          : null,
     };
   });
 }

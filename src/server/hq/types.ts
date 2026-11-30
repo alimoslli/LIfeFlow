@@ -61,6 +61,12 @@ export type Approval = {
   supersededAt: Date | null;
   /** The mission that builds an approved ask (set when the COO links it). */
   buildMissionId: string | null;
+  /** What the card said it costs, in cents (null: no price given). */
+  costCents: number | null;
+  /** Set when HQ answered it with his standing yes, not a live tap (Track 1 step 6). */
+  standingYesId: string | null;
+  /** When he pulled that standing yes back from it (the card then reads as a no). */
+  pulledBackAt: Date | null;
 };
 
 export type ApprovalEffort = "small" | "medium" | "large";

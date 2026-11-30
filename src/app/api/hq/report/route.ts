@@ -21,7 +21,7 @@ import {
 } from "@/server/services/hq";
 import { createContent, recordMetrics, updateContent } from "@/server/services/hq-marketing";
 import { holdRoomMessage, postAgentMessage, releaseRoomMessage, RoomForbidden, roomSender } from "@/server/services/hq-room";
-import { ACKS, ROOM, RULES } from "@/server/hq/wording";
+import { ACKS, ROOM, RULES, STANDING } from "@/server/hq/wording";
 import { HqOverBudget, pauseForKey, pausedMessage, recordBreach, releaseSpend, reserveSpend, settleSpend } from "@/server/services/hq-rules";
 
 export const dynamic = "force-dynamic";
@@ -107,7 +107,7 @@ export async function POST(req: Request) {
         throw new HttpError(400, "That isn't a chat id (it looks like session_01ABC...).");
       }
     }
-    const actor: HqActor = { kind: "agent", keyName: key.name, sessionId };
+    const actor: HqActor = { kind: "agent", keyName: key.name, sessionId, keyRole: key.role };
     const db = getDb();
     // Pause (RULEBOOK 9): the key's head, or for a shared key any held head (it names its chat itself, so it could leave
     // the chat out to slip past one). Held: refused before anything is written.
@@ -149,6 +149,17 @@ export async function POST(req: Request) {
             return NextResponse.json({ ok: true, id: a.id });
           }
           const a = await createApproval(db, actor, rest as never);
+          // Answered at once by the owner's standing yes: the head can go ahead, and he hears about it in the room.
+          if (a.standingYesId)
+            return NextResponse.json({
+              ok: true,
+              id: a.id,
+              threadId: a.threadId,
+              version: a.version,
+              status: a.status,
+              standingYes: true,
+              note: STANDING.answered,
+            });
           return NextResponse.json({ ok: true, id: a.id, threadId: a.threadId, version: a.version });
         }
         case "activity":

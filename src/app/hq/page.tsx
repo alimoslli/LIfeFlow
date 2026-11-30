@@ -20,7 +20,18 @@ import { COO, headByKey, HEADS, type TeamHead } from "@/hq/ui/roster";
 import { Sheet } from "@/hq/ui/sheet";
 import { TalkBar } from "@/hq/ui/talk-bar";
 import { movingLine, WorkList } from "@/hq/ui/work-list";
-import { answerCardAction, pauseAction, resumeAction, sayAction } from "./actions";
+import { listStandingYeses } from "@/server/services/hq-standing-yes";
+import type { StandingView } from "@/hq/ui/standing-dial";
+import {
+  answerCardAction,
+  editStandingYesAction,
+  endStandingYesAction,
+  grantStandingYesAction,
+  pauseAction,
+  pullBackAction,
+  resumeAction,
+  sayAction,
+} from "./actions";
 import { Notice } from "./notice";
 
 export const metadata = { title: "Headquarters" };
@@ -39,7 +50,7 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
   const sp = await searchParams;
   const head = sp.desk ? headByKey(sp.desk) : null;
   const showWork = sp.work === "1" && !head;
-  const [home, feed, office, work, user, personFeed, paused, slips, money] = await Promise.all([
+  const [home, feed, office, work, user, personFeed, paused, slips, money, standing] = await Promise.all([
     safe("hq-home", () => hqHome(db)),
     safe("hq-room", () => roomFeed(db, now, { limit: 40 })),
     safe("hq-office", () => hqOffice(db, now)),
@@ -49,7 +60,23 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
     safe("hq-pauses", () => pauseState(db)),
     head?.role ? safe("hq-slips", () => slipsThisMonth(db, now)) : Promise.resolve(null),
     head?.role ? safe("hq-spend", async () => ({ caps: await budgets(db), spent: await spendThisMonth(db, now) })) : Promise.resolve(null),
+    head?.role ? safe("hq-standing", () => listStandingYeses(db, { role: head.role! }, now)) : Promise.resolve(null),
   ]);
+  const standingViews: StandingView[] | null =
+    standing && standing.ok
+      ? standing.data.map((y) => ({
+          id: y.id,
+          kind: y.kind,
+          what: y.what,
+          maxUses: y.maxUses,
+          maxCents: y.maxCents,
+          uses: y.uses,
+          centsUsed: y.centsUsed,
+          expiresAt: y.expiresAt.toISOString(),
+          state: y.state,
+          daysLeft: Math.min(Math.max(Math.ceil((y.expiresAt.getTime() - now.getTime()) / 86_400_000), 1), 90),
+        }))
+      : null;
   // Over budget: this month's spend (used and held) has reached the cap the owner set. Carrying on doesn't refill it.
   const overBudget = (role: HqRole): boolean => {
     if (!money || !money.ok) return false;
@@ -145,7 +172,11 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
           </h2>
           <ModeSwitch />
         </div>
-        {feed.ok ? <RoomFeed items={feed.data} tz={tz} markSeen /> : <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>}
+        {feed.ok ? (
+          <RoomFeed items={feed.data} tz={tz} markSeen pullBack={pullBackAction} />
+        ) : (
+          <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>
+        )}
         {!sheetOpen && <TalkBar action={sayAction} pickTo />}
       </section>
 
@@ -163,11 +194,16 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
                 ? {
                     holding: holdingOf(head.role),
                     slips: slips && slips.ok ? (slips.data[head.role] ?? null) : null,
-                    notice: sp.ruled ?? null,
+                    notice: sp.ruled ?? sp.error ?? null,
                     overBudget: overBudget(head.role),
                     pauseAction,
                     resumeAction,
                   }
+                : undefined
+            }
+            standing={
+              head.role && standingViews
+                ? { yeses: standingViews, grantAction: grantStandingYesAction, editAction: editStandingYesAction, endAction: endStandingYesAction }
                 : undefined
             }
           />

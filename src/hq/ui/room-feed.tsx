@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { RECEIPT, SENT } from "@/server/hq/wording";
+import { RECEIPT, SENT, STANDING } from "@/server/hq/wording";
 import type { FeedItem, FeedMessage, Receipt } from "@/server/services/hq-room-feed";
 import { faceOf, iconOf, ROOM_SEEN_COOKIE, titleOf } from "./people";
 import { lengthOf, PlayButton, usePlay, Waveform } from "./play";
@@ -84,6 +84,7 @@ export function RoomFeed({
   markSeen = false,
   compact = false,
   latestId = "latest",
+  pullBack,
 }: {
   items: FeedItem[];
   tz: string;
@@ -94,6 +95,8 @@ export function RoomFeed({
   compact?: boolean;
   /** The id of the feed's end, which a send comes back to (one per feed on the screen). */
   latestId?: string;
+  /** "Pull it back" on HQ's note after a standing yes answered a card (Track 1 step 6). */
+  pullBack?: (fd: FormData) => Promise<void>;
 }) {
   const [mode] = useMode(chat);
   useEffect(() => {
@@ -119,7 +122,7 @@ export function RoomFeed({
             {r.label}
           </li>
         ) : (
-          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} canReply={!compact} />
+          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} canReply={!compact} pullBack={pullBack} />
         ),
       )}
       <li id={latestId} aria-hidden className="hq-latest" />
@@ -151,7 +154,21 @@ function SentTo({ to }: { to: NonNullable<FeedMessage["to"]> }) {
   );
 }
 
-function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first: boolean; last: boolean; mode: ShowMode; canReply: boolean }) {
+function FeedRow({
+  item,
+  first,
+  last,
+  mode,
+  canReply,
+  pullBack,
+}: {
+  item: FeedItem;
+  first: boolean;
+  last: boolean;
+  mode: ShowMode;
+  canReply: boolean;
+  pullBack?: (fd: FormData) => Promise<void>;
+}) {
   if (item.type === "checkin" && !item.body)
     return (
       <li className="hq-note" data-testid="room-checkin">
@@ -195,6 +212,7 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
         ) : (
           <VoiceBubble id={item.id} body={body} quote={quote} reply={reply} />
         )}
+        {item.type === "message" && item.standing && <PullBack standing={item.standing} action={pullBack} />}
         {mine && (receipt || to) && (
           <span className="hq-mine-foot">
             {to && <SentTo to={to} />}
@@ -203,6 +221,25 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
         )}
       </div>
     </li>
+  );
+}
+
+/** Under HQ's note after a standing yes said yes for him: one tap ends that yes and turns the card into a no. */
+function PullBack({ standing, action }: { standing: NonNullable<FeedMessage["standing"]>; action?: (fd: FormData) => Promise<void> }) {
+  if (standing.pulledBack)
+    return (
+      <p className="hq-small" data-testid="pulled-back">
+        {STANDING.pulledBackShort}
+      </p>
+    );
+  if (!action) return null;
+  return (
+    <form action={action} className="hq-pull-back">
+      <input type="hidden" name="id" value={standing.approvalId} />
+      <button className="hq-btn-ghost" data-testid="pull-back">
+        {STANDING.pullBack}
+      </button>
+    </form>
   );
 }
 
