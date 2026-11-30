@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/server/db/client";
 import { HQ_ROLES, hqActivity, hqApprovals, hqBriefs, hqChats, hqMissions } from "@/server/db/schema";
-import { hqOffice, offLine } from "@/server/services/hq-office";
+import { hqOffice, nextRunLine, OFF } from "@/server/services/hq-office";
 
 /*
  * Track 1 step 4 (ONE-SCREEN.md): the office. Who is at work comes only from HQ's own records (a live chat, a check-in on
@@ -27,7 +27,8 @@ describe("the office", () => {
     const o = await hqOffice(db(), now);
     for (const role of HQ_ROLES) {
       expect(o.desks[role].working, role).toBe(false);
-      expect(o.desks[role].line, role).toBe(offLine(now, o.tz));
+      expect(o.desks[role].line, role).toBe(OFF.clear);
+      expect(o.desks[role].next, role).toBe(nextRunLine(role, now, o.tz));
       expect(o.desks[role].steps).toEqual([]);
       expect(o.desks[role].busyChats).toBe(0);
     }
@@ -55,8 +56,21 @@ describe("the office", () => {
     expect(o.desks.marketing.busyChats).toBe(0);
   });
 
-  it("says when they're back at night and Off in the day", () => {
-    expect(offLine(new Date("2026-11-29T15:00:00Z"), "UTC")).toBe("Off");
-    expect(offLine(new Date("2026-11-29T02:00:00Z"), "UTC")).toBe("Back at 8 AM");
+  it("an off desk says what they're on, else their last step, and when they next run (owner, 2026-11-29)", async () => {
+    await db().execute(sql`
+      insert into hq_missions (role, title, status, priority, source) values
+        ('qa', 'Check the waitlist emails', 'todo', 'normal', 'agent'),
+        ('qa', 'Audit the sign-in fix', 'todo', 'high', 'agent'),
+        ('marketing', 'Post the Monday video', 'done', 'normal', 'agent')`);
+    await db().execute(sql`insert into hq_activity (actor, role, kind, text) values ('agent', 'marketing', 'note', 'Posted the Sunday clip')`);
+    const now = new Date("2026-11-29T22:00:00Z");
+    const o = await hqOffice(db(), now);
+    // An open mission wins, the high-priority one first; a done one never counts.
+    expect(o.desks.qa.line).toBe("Audit the sign-in fix");
+    expect(o.desks.marketing.line).toBe("Last: Posted the Sunday clip");
+    expect(o.desks.researcher.line).toBe(OFF.clear);
+    // A head with a round says its next one; Design (no round) runs when he messages it.
+    expect(o.desks.qa.next).toMatch(/^Next run (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2}:\d{2} (AM|PM)$/);
+    expect(o.desks.designer.next).toBe(OFF.onCall);
   });
 });

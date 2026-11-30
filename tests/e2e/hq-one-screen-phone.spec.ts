@@ -83,7 +83,11 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(office.getByTestId("desk-cto")).toHaveAttribute("data-working", "");
     await expect(office.getByTestId("desk-cto")).toContainText("Fixing the sync");
     for (const key of HEADS.filter((k) => k !== "cto")) await expect(office.getByTestId(`desk-${key}`)).not.toHaveAttribute("data-working", "");
-    await expect(office.getByTestId("desk-cfo")).toContainText("Seat open");
+    await expect(office.getByTestId("desk-cfo")).toContainText("Not hired yet");
+    await expect(office.getByTestId("desk-cfo")).toContainText("Ask the COO to hire them");
+    // An off desk says what's on their plate (or that it's clear) and when they next run; never "Off" or "Back at".
+    await expect(office.getByTestId("desk-res")).toContainText(/Next run|Runs when you message them/);
+    await expect(office).not.toContainText(/Back at|Seat open/);
     await expect(page.getByRole("navigation")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
 

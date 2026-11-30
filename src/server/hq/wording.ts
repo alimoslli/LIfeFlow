@@ -128,3 +128,9 @@ export const RULES = {
     noHead: (keyName: string) => `A key with no head ("${keyName}") tried to say something.`,
   },
 } as const;
+
+/** The office's own words for a seat no one is in yet (owner, 2026-11-29: a desk always says something useful). */
+export const OFFICE = {
+  notHired: "Not hired yet",
+  hire: "Ask the COO to hire them",
+} as const;

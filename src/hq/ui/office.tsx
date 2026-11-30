@@ -17,8 +17,10 @@ export type DeskView = {
   /** False for an empty seat (the CFO, until one is hired): it has no chat. */
   hired: boolean;
   working: boolean;
-  /** What they're doing now, or "Back at 8 AM" / "Off". */
+  /** What they're doing now; off, what they're on or did last (owner, 2026-11-29). */
   line: string;
+  /** Off only: when they next run, or that they run when he messages them. */
+  next: string | null;
   /** How many on their team, and how many of their chats are busy right now. */
   team: number;
   lit: number;
@@ -84,13 +86,18 @@ function DeskLink({ desk }: { desk: DeskView }) {
       className="hq-desk"
       data-working={desk.working ? "" : undefined}
       data-testid={`desk-${desk.key}`}
-      aria-label={`${desk.title}, ${desk.working ? "working" : "off"}: ${desk.line}`}
+      aria-label={`${desk.title}, ${desk.working ? "working" : "off"}: ${desk.line}${desk.next ? `. ${desk.next}` : ""}`}
     >
       <DeskPicture pic={desk.pic} working={desk.working} title={desk.title} />
       <span className="hq-desk-title" aria-hidden>
         {desk.title}
       </span>
       <TypedLine text={desk.line} className="hq-desk-line" />
+      {desk.next && (
+        <span className="hq-desk-next" aria-hidden>
+          {desk.next}
+        </span>
+      )}
       {desk.team > 0 && <TeamDots team={desk.team} lit={desk.lit} fill={desk.fill} />}
     </Link>
   );

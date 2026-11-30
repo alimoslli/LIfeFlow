@@ -3,7 +3,7 @@ import { formatIn, localDateOf } from "@/lib/dates";
 import type { Desk } from "@/server/services/hq-office";
 import type { FeedItem } from "@/server/services/hq-room-feed";
 import type { Slips } from "@/server/services/hq-rules";
-import { CONTROLS, RULES } from "@/server/hq/wording";
+import { CONTROLS, OFFICE, RULES } from "@/server/hq/wording";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { TeamDots, TypedLine } from "./office";
 import { deskPic } from "./people";
@@ -47,7 +47,8 @@ export function DeskSheet({
   };
 }) {
   const working = desk?.working ?? false;
-  const line = rules?.holding === "company" ? RULES.everyoneHoldingLine : rules?.holding === "agent" ? RULES.holdingLine : (desk?.line ?? "Seat open");
+  const line = rules?.holding === "company" ? RULES.everyoneHoldingLine : rules?.holding === "agent" ? RULES.holdingLine : (desk?.line ?? OFFICE.notHired);
+  const next = rules?.holding ? null : desk ? desk.next : OFFICE.hire;
   return (
     <div className="hq-person" data-working={working ? "" : undefined}>
       <div className="hq-person-top">
@@ -72,6 +73,11 @@ export function DeskSheet({
           <TypedLine text={line} />
           <span className="sr-only">{line}</span>
         </p>
+        {next && (
+          <p className="hq-small" data-testid="person-next">
+            {next}
+          </p>
+        )}
         {desk && desk.steps.length > 0 && (
           <ol className="hq-steps" aria-label="Their last steps">
             {desk.steps.map((s) => (

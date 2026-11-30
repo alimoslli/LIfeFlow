@@ -368,7 +368,7 @@
 .hq-group {
   display: flex;
   min-width: 0;
-  max-width: min(78%, 34rem);
+  max-width: min(86%, 34rem);
   flex-direction: column;
   align-items: flex-start;
 }
@@ -404,10 +404,20 @@
 .hq-card-bubble .hq-small {
   color: #4a5a78;
 }
+/* The words take the bubble's whole width; listen and reply sit under them at the end (owner, 2026-11-29: bubbles wrapped every few words). */
 .hq-text-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.25rem;
+  justify-content: flex-end;
+  column-gap: 0.25rem;
+}
+.hq-text-row > .hq-body {
+  flex: 1 1 100%;
+}
+.hq-text-row > .hq-speaker,
+.hq-text-row > .hq-reply-btn {
+  margin-top: -0.25rem;
 }
 .hq-speaker {
   display: inline-flex;
@@ -876,6 +886,13 @@ a.hq-desk:active {
 }
 [data-working] > .hq-desk-line {
   color: var(--text);
+}
+/* An off desk's next run, under what they're on (owner, 2026-11-29). */
+.hq-desk-next {
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--muted);
 }
 .hq-typed > span {
   animation: hq-letter 0.18s ease-out backwards;

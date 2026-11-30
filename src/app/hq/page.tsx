@@ -3,9 +3,9 @@ import { requireAdmin } from "@/server/auth/require-admin";
 import { getSessionUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
 import type { HqRole } from "@/server/db/schema";
-import { ANSWERS, CONTROLS, RULES } from "@/server/hq/wording";
+import { ANSWERS, CONTROLS, OFFICE, RULES } from "@/server/hq/wording";
 import { safe } from "@/server/services/admin";
-import { hqOffice, type Desk } from "@/server/services/hq-office";
+import { hqOffice, OFF, type Desk } from "@/server/services/hq-office";
 import { hqHome, privateFeed, roomFeed } from "@/server/services/hq-room-feed";
 import { hqWork } from "@/server/services/hq-work";
 import { budgets, pauseState, slipsThisMonth, spendThisMonth } from "@/server/services/hq-rules";
@@ -76,7 +76,8 @@ export default async function Hq({ searchParams }: { searchParams: Promise<{ don
       fill: t.fill,
       hired: !!t.role,
       working: d?.working ?? false,
-      line: !t.role ? "Seat open" : holdingOf(t.role) === "agent" ? RULES.holdingLine : (d?.line ?? "Off"),
+      line: !t.role ? OFFICE.notHired : holdingOf(t.role) === "agent" ? RULES.holdingLine : (d?.line ?? OFF.clear),
+      next: !t.role ? OFFICE.hire : d?.working ? null : (d?.next ?? null),
       team: t.team.length,
       lit: Math.min(d?.busyChats ?? 0, t.team.length),
       done: (t.role && doneBy.get(t.role)) || 0,
