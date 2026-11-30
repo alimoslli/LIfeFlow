@@ -22,3 +22,10 @@ The work list (missions in progress, waiting on him, done today) is a sheet too,
 - The room must never open with its first message cut off or with the header's sun over text.
 - The last message must never sit under the Talk bar.
 - No big empty gap on Home; "Change something" stays on one line.
+
+## Two pages (owner, 2026-11-30)
+After testing one screen the owner asked for the team on its own page: "i want the team to be on a different tab i swipe right to see, then from there i see all their controls ... and the first page is managing my business". So:
+- **Home** (`/hq`): Needs you, What's moving, the meeting room, Talk docked.
+- **Team** (`/hq/team`): the office (every desk). A desk opens that person's sheet there (`/hq/team?desk=`), and Close returns to Team.
+- The two names sit on a horizon line under the header with a sun under the current one; a sideways swipe moves between them (never from the To: row, Talk, a text box or an open sheet). Home's name carries the count of what needs him while he is on Team.
+- The room no longer shows bare "X checked in." lines; a check-in appears only when it is a line a person would say.
