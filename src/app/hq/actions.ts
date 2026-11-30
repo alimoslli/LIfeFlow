@@ -13,6 +13,7 @@ import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
 import { setTrust } from "@/server/services/hq-layer";
 import { openAiStaff, staffReply } from "@/server/services/hq-staff";
+import { wakeFor } from "@/server/services/hq-wake";
 import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
 
 /*
@@ -77,14 +78,22 @@ export async function sayAction(fd: FormData) {
         replyTo,
         to: chat === "room" ? to : null,
       });
-      if (chat === "room" && !picked && !replayed)
+      if (!replayed)
         after(async () => {
+          let handled = false;
           try {
-            await staffReply(getDb(), message.id, openAiStaff({ userId: admin.id, door: "hq_room" }));
+            // The Chief of Staff answers what he says to everyone in the room; a small thing ends there.
+            if (chat === "room" && !picked) {
+              const r = await staffReply(getDb(), message.id, openAiStaff({ userId: admin.id, door: "hq_room" }));
+              handled = r.posted && !r.to;
+            }
           } catch (e) {
             // No instant answer this time; the team still finds his words in its inbox. Never the error's own text.
             console.error("[hq-staff] no answer", e instanceof Error ? e.name : typeof e);
           }
+          // Anything that still needs a person on the team (work handed over, a private line, picked heads, or no
+          // instant answer) wakes the COO's chat now, when the owner has set that up. It never throws.
+          if (!handled) await wakeFor(getDb(), message.id);
         });
       if (chat !== "room") return SENT.privately(ROOM_TITLE[chat]);
       return picked ? SENT.picked(picked.map((r) => ROOM_TITLE[r])) : SENT.room;
