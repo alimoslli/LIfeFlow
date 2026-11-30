@@ -331,3 +331,23 @@ test("a swipe goes from Home to Team and back; a swipe on the To: row stays put"
   await page.waitForTimeout(400);
   await expect(page).toHaveURL(/\/hq$/);
 });
+
+test("Team's smaller desks: every desk as a short row, one tap there and back, nothing cut or too small", async ({ page }) => {
+  await signInOwner(page);
+  await seedRoom();
+  await page.goto("/hq/team");
+  const big = (await page.getByTestId("desk-res").boundingBox())!;
+  await page.getByTestId("desks-switch").click();
+  await page.waitForURL(/\/hq\/team\?desks=small$/);
+  for (const key of HEADS) await expect(page.getByTestId(`desk-${key}`)).toBeVisible();
+  const small = (await page.getByTestId("desk-res").boundingBox())!;
+  // the last desk sits higher up the page: the whole team in less scrolling
+  expect(small.y).toBeLessThan(big.y * 0.85);
+  expect(await noSideScroll(page)).toBe(true);
+  await bigTargets(page);
+  await page.getByTestId("desk-cto").click();
+  await expect(page.getByTestId("person-sheet")).toBeVisible();
+  await page.goto("/hq/team?desks=small");
+  await page.getByTestId("desks-switch").click();
+  await page.waitForURL(/\/hq\/team$/);
+});

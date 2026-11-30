@@ -36,7 +36,7 @@ const needsLine = (n: number) => (n === 0 ? "All clear" : n === 1 ? "1 thing nee
  * sheet with their private chat and their controls. The work list is a sheet too. Settings is the gear. Nothing plays on
  * its own.
  */
-export type HqSearch = Promise<{ done?: string; error?: string; ruled?: string; desk?: string; work?: string }>;
+export type HqSearch = Promise<{ done?: string; error?: string; ruled?: string; desk?: string; work?: string; desks?: string }>;
 export async function HqScreen({ searchParams, page }: { searchParams: HqSearch; page: "home" | "team" }) {
   await requireAdmin();
   const db = getDb();
@@ -93,11 +93,13 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
     };
   };
   const sheetOpen = !!head || showWork;
+  // A try-out the owner can flip (2026-11-30): every desk as a short row, so the whole team fits in less scrolling.
+  const small = page === "team" && sp.desks === "small";
   // He just said something in the room: look again every few seconds for a minute, so the answer shows up as it lands.
   const lastSaid = feed.ok ? feed.data.at(-1) : null;
   const awaiting = page === "home" && lastSaid?.type === "message" && lastSaid.from === "owner" && now.getTime() - Date.parse(lastSaid.at) < 60_000;
   return (
-    <div className="hq-one" data-page={page} data-sheet={sheetOpen ? "" : undefined}>
+    <div className="hq-one" data-page={page} data-desks={small ? "small" : undefined} data-sheet={sheetOpen ? "" : undefined}>
       <header className="hq-top">
         <span className="hq-top-mark">
           <PixelIcon name="today" className="h-8 w-8" />
@@ -171,6 +173,9 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
               Your team
             </h1>
             <p className="hq-lead">Tap a desk to talk to them or change how they work.</p>
+            <Link href={small ? "/hq/team" : "/hq/team?desks=small"} scroll={false} className="hq-link-btn hq-desks-switch" data-testid="desks-switch">
+              {small ? "Show bigger desks" : "Show smaller desks"}
+            </Link>
             <Notice done={head ? undefined : (sp.done ?? sp.ruled)} error={head ? undefined : sp.error} />
             <Office you={{ line: h ? needsLine(n) : "Here" }} coo={view(COO)} heads={[STAFF, ...HEADS].map(view)} />
             {!office.ok && <p className="hq-quiet">Who&apos;s working didn&apos;t load. Try again in a minute.</p>}
