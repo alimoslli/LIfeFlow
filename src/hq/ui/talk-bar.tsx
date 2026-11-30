@@ -15,7 +15,7 @@ type Recognition = {
   continuous: boolean;
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e?: { error?: string }) => void) | null;
   start: () => void;
   stop: () => void;
 };
@@ -89,6 +89,8 @@ export function TalkBar({
   const [started, setStarted] = useState(0);
   const [now, setNow] = useState(0);
   const [missed, setMissed] = useState(false);
+  /** The phone refused dictation here (often the home-screen app): say so and hand him the keyboard, never silence. */
+  const [deaf, setDeaf] = useState(false);
   const canHold = useCanHold();
   const reply = useReply();
   const showBox = open || !!reply;
@@ -174,16 +176,30 @@ export function TalkBar({
       if (then === "drop") write("");
       if (then === "send") send();
     };
-    r.onerror = r.onend;
+    r.onerror = (e) => {
+      // Silence and his own stop are a normal end; anything else means this browser won't listen here.
+      const why = e?.error ?? "";
+      if (why !== "no-speech" && why !== "aborted") {
+        afterEnd.current = null;
+        press.current = null;
+        setDeaf(true);
+        wantFocus.current = true;
+        setOpen(true);
+        box.current?.focus();
+      }
+      r.onend?.();
+    };
     recognizer.current = r;
     setListening(true);
     setMissed(false);
+    setDeaf(false);
     try {
       r.start();
       return true;
     } catch {
       setListening(false);
       recognizer.current = null;
+      setDeaf(true);
       return false;
     }
   };
@@ -337,7 +353,12 @@ export function TalkBar({
               <PixelIcon name="send" className="h-4 w-4" />
             </button>
           </div>
-          {missed && (
+          {deaf && (
+            <p className="hq-small hq-missed" role="status" data-testid="talk-deaf">
+              {TALK.deaf}
+            </p>
+          )}
+          {missed && !deaf && (
             <p className="hq-small hq-missed" role="status">
               {TALK.noWords}
             </p>

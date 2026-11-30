@@ -81,6 +81,7 @@ export const TALK = {
   drop: "Drop it",
   replyingTo: (title: string) => `Replying to ${title}`,
   noWords: "Didn't catch that. Try again, or tap Type.",
+  deaf: "Your phone won't let me listen here. Tap the box, then the microphone on your keyboard.",
 } as const;
 
 /** What a key can be tied to on the settings page. */
