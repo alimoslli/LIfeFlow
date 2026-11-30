@@ -158,6 +158,8 @@ export const LAYER = {
   sentAs: "Sent as",
   hideBrief: "Hide it",
   briefLabel: "The brief it wrote for itself",
+  /** The Chief of Staff writes hers for the head who does the work. */
+  briefLabelStaff: "The brief she wrote for whoever does it",
   reply: "Reply",
   /** Over the open questions under the card. */
   questionsHeading: "Waiting on your answer",

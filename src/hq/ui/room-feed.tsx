@@ -301,7 +301,7 @@ function LayerFoot({ x, reply }: { x: Extras; reply: Reply }) {
           </button>
           {open && (
             <div className="hq-brief" data-testid="brief">
-              <p className="hq-brief-label">{LAYER.briefLabel}</p>
+              <p className="hq-brief-label">{x.from === "staff" ? LAYER.briefLabelStaff : LAYER.briefLabel}</p>
               <p className="hq-brief-text">{x.brief}</p>
             </div>
           )}
