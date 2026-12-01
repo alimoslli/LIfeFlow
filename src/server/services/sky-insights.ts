@@ -23,6 +23,7 @@ const STORED: Record<string, (f: Record<string, unknown>) => Weather> = {
   exam_study: (f) => (f.noFreeBlock ? "storm" : "grey"),
   deadline_conflict: (f) => (f.noFreeBlock ? "storm" : "grey"),
   start_earlier: () => "clear",
+  pile_up: () => "grey",
   paper_pack: () => "clear",
   exam_eve: () => "clear",
   weekly_review: () => "clear",

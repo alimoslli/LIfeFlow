@@ -75,6 +75,26 @@ const KINDS: Record<string, (f: F) => Parts> = {
     ask: f.done ? `I blocked 90 minutes ${s(f, "blockWhen")}.` : "Want me to block 90 minutes then?",
     mood: "info",
   }),
+  // first run, frame 7 (owner, 2026-12-01): they said a weekday piles up, and tomorrow is that day and really is full
+  pile_up: (f) => {
+    const names = Array.isArray(f.names) ? (f.names as unknown[]).map(String) : [];
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "a full day");
+    const more = n(f, "count") > names.length ? `, and more` : "";
+    const what = n(f, "moveCount") === 1 ? s(f, "moveTitle") : `${n(f, "moveCount")} to-dos`;
+    return {
+      headline: `${s(f, "day")} is a full one`,
+      fact: `You said ${s(f, "day")}s pile up. Tomorrow has ${list}${more}.`,
+      ask:
+        f.fix === "move"
+          ? f.done
+            ? `I moved ${what} to today.`
+            : `Want me to move ${what} to today?`
+          : f.done
+            ? `I blocked an hour ${s(f, "blockWhen")}.`
+            : `Want me to block an hour ${s(f, "blockWhen")} to get ahead?`,
+      mood: "info",
+    };
+  },
   // gamechanger 1 (owner, 2026-11-26): the skyling offers to do the hunting; the writing stays theirs
   // gamechanger 2 (owner, 2026-11-26): the night before, only what they missed
   exam_eve: (f) => ({
@@ -380,6 +400,7 @@ export const KIND_LABELS: Record<string, string> = {
   goal_milestone: "Goal milestones",
   deadline_conflict: "Deadlines that clash with shifts",
   exam_study: "Study time before exams",
+  pile_up: "A full day you told me about",
   start_earlier: "A head start on big assignments",
   paper_pack: "Sources for papers and essays",
   exam_eve: "One more practice round before an exam",
