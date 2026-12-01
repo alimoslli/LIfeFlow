@@ -68,6 +68,7 @@ export async function sinceLooked(db: Database, since: Date): Promise<SinceLooke
       href,
       commitUrl: m ? commitUrlOf(m.links ?? []) : null,
       role: m?.role ?? null,
+      sessionId: m?.sessionId ?? null,
     });
     const fixed = fixedRows.map((m) => line(m.title, m.doneAt ?? m.updatedAt, m, `/admin/hq/missions/${m.id}`));
     // Asks that reached Live. A finished mission with a commit link and no ask shows in "fixed" with its commit link.

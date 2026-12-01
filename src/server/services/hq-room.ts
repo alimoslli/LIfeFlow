@@ -66,13 +66,15 @@ export type RoomMessage = {
   answeredAt: Date | null;
   /** A `done`'s picture (an hq_files id). */
   pictureId: string | null;
+  /** The Claude Code chat that sent it, when the sender's key said so (agents only). */
+  sessionId: string | null;
   createdAt: Date;
   /** When it reached the room: released or first sent. */
   shownAt: Date;
 };
 
 /** A held message as the COO reads it: the words as sent (scrubbed) and why. */
-export type HeldMessage = RoomMessage & { sessionId: string | null };
+export type HeldMessage = RoomMessage;
 
 /** An agent in the room: its role comes from its key or the owner's mapping of its chat. */
 export type RoomSender = { role: HqRole; keyName: string; sessionId?: string | null };
@@ -175,6 +177,7 @@ const toMessage = (r: Row): RoomMessage => {
     brief: r.brief ?? null,
     answeredAt: r.answeredAt ?? null,
     pictureId: r.pictureId ?? null,
+    sessionId: r.sessionId ?? null,
     createdAt: r.createdAt,
     shownAt: r.releasedAt ?? r.createdAt,
   };
@@ -418,7 +421,7 @@ export async function listRoomMessages(db: Database, chat: HqRoomChat, opts: { l
 export async function listHeldMessages(db: Database, opts: { limit?: number } = {}): Promise<HeldMessage[]> {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const rows = await timed(db, (tx) => tx.select().from(hqRoomMessages).where(eq(hqRoomMessages.held, true)).orderBy(hqRoomMessages.createdAt).limit(limit));
-  return rows.map((r) => ({ ...toMessage(r), sessionId: r.sessionId }));
+  return rows.map((r) => toMessage(r));
 }
 
 function moderatorOf(by: RoomModerator): "owner" | "assistant" {
