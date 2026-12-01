@@ -36,6 +36,8 @@ export type FeedMessage = {
   brief: string | null;
   /** A question: whether he or its head has answered it. */
   answered: boolean;
+  /** The chat that sent it, from the sender's key (agents only); the page turns it into a link only when it is a real chat. */
+  sessionId?: string | null;
   /** A `done`'s picture (an hq_files id), served only to the owner. */
   pictureId: string | null;
 };
@@ -149,6 +151,7 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
       level: m.level,
       brief: m.level === "understood" ? m.brief : null,
       answered: m.level === "question" && m.answeredAt !== null,
+      sessionId: m.from === "owner" ? null : m.sessionId,
       pictureId: m.level === "done" ? m.pictureId : null,
     };
   });

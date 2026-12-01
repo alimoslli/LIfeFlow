@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import type { NeedsYou } from "@/server/services/hq-room-feed";
+import { OpenChat } from "./chat-open";
 import { iconOf, titleOf } from "./people";
 
 /**
@@ -14,10 +15,13 @@ export function NeedsYouCard({
   card,
   action,
   answers,
+  chatUrl,
 }: {
   card: NeedsYou;
   action: (fd: FormData) => Promise<void>;
   answers: { yes: string; no: string; change: string };
+  /** The chat of the head that asked, when HQ knows one: where he can answer in Claude. */
+  chatUrl?: string | null;
 }) {
   const [changing, setChanging] = useState(false);
   return (
@@ -61,6 +65,11 @@ export function NeedsYouCard({
           </div>
         )}
       </form>
+      {chatUrl && !changing && (
+        <div className="hq-ask-chat">
+          <OpenChat url={chatUrl} label={`Open ${titleOf(card.from)}'s chat`} testId="ask-open-chat" />
+        </div>
+      )}
     </section>
   );
 }

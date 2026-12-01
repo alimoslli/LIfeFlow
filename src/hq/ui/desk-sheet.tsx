@@ -7,6 +7,7 @@ import { CONTROLS, LAYER, OFFICE, RULES } from "@/server/hq/wording";
 import type { HqTrust } from "@/server/db/schema";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { TeamDots, TypedLine } from "./office";
+import { OpenChat } from "./chat-open";
 import { deskPic } from "./people";
 import { ModeSwitch, RoomFeed } from "./room-feed";
 import type { TeamHead } from "./roster";
@@ -31,6 +32,8 @@ export function DeskSheet({
   action,
   rules,
   trust,
+  chat,
+  chats,
 }: {
   head: TeamHead;
   desk: Desk | null;
@@ -49,6 +52,10 @@ export function DeskSheet({
   };
   /** How much they tell him (the layer): the saved choice and the action behind it. */
   trust?: { value: HqTrust; action: (fd: FormData) => Promise<void> };
+  /** Their Claude Code chat, when HQ knows one: the first button, since replies there are instant. */
+  chat?: string | null;
+  /** The private line's messages to the chats that sent them. */
+  chats?: Record<string, string>;
 }) {
   const working = desk?.working ?? false;
   const line = rules?.holding === "company" ? RULES.everyoneHoldingLine : rules?.holding === "agent" ? RULES.holdingLine : (desk?.line ?? OFFICE.notHired);
@@ -68,6 +75,10 @@ export function DeskSheet({
           <p className="hq-small">{head.job}</p>
         </div>
       </div>
+
+      {chat && head.role && (
+        <OpenChat url={chat} label={`Open ${head.name.split(" ")[0]}'s chat`} className="hq-chat-open hq-chat-open-big" testId="person-open-chat" />
+      )}
 
       <section className="hq-person-now" aria-labelledby="person-now">
         <h3 id="person-now" className="hq-h2">
@@ -125,7 +136,7 @@ export function DeskSheet({
             <PixelIcon name="lock" className="h-4 w-4" />
             <ModeSwitch chat={head.role} />
           </div>
-          <RoomFeed items={feed} tz={tz} chat={head.role} label={`You and the ${head.title}`} latestId="person-latest" />
+          <RoomFeed items={feed} tz={tz} chat={head.role} label={`You and the ${head.title}`} latestId="person-latest" chats={chats} />
           <TalkBar action={action} chat={head.role} to={`the ${head.title}`} typeLabel="Message" fieldId="hq-say-person" />
         </section>
       ) : (

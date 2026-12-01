@@ -1,7 +1,8 @@
-import { and, desc, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, gte, inArray, isNotNull, ne } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { HQ_ROLES, hqActivity, hqChats, hqMissions, type HqRole } from "../db/schema";
 import { formatIn } from "@/lib/dates";
+import { buildChatLinks, type ChatLinks } from "../hq/chat-links";
 import { nextWake } from "../hq/rounds";
 import { liveNow } from "../hq/state";
 import { timed } from "../hq/validate";
@@ -120,4 +121,30 @@ export async function hqOffice(db: Database, now: Date = new Date()): Promise<Hq
     };
   }
   return { desks, tz };
+}
+
+/** Every head's Claude Code chat to open (hq/chat-links.ts): the chat busy right now, else the main one. Never a guess. */
+export async function hqChatLinks(db: Database, now: Date = new Date()): Promise<ChatLinks> {
+  const { chats, missions } = await timed(db, async (tx) => ({
+    chats: await tx
+      .select({
+        id: hqChats.id,
+        role: hqChats.role,
+        isPrimary: hqChats.isPrimary,
+        status: hqChats.status,
+        liveState: hqChats.liveState,
+        liveLine: hqChats.liveLine,
+        liveAt: hqChats.liveAt,
+        lastCheckinAt: hqChats.lastCheckinAt,
+      })
+      .from(hqChats)
+      .where(ne(hqChats.status, "archived")),
+    missions: await tx
+      .select({ role: hqMissions.role, sessionId: hqMissions.sessionId })
+      .from(hqMissions)
+      .where(and(inArray(hqMissions.status, ["doing"]), isNotNull(hqMissions.sessionId))),
+  }));
+  const missionRole = new Map<string, HqRole>();
+  for (const m of missions) if (m.sessionId) missionRole.set(m.sessionId, m.role);
+  return buildChatLinks(chats, HQ_ROLES, now, missionRole);
 }

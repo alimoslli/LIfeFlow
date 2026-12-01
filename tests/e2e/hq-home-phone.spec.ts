@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { pool } from "./helpers";
 import { ASK, bigTargets, CATCH_UP, noOverlap, noSideScroll, seedRoom, signInOwner, spoken, stubSpeech } from "./hq-room-helpers";
 
@@ -10,13 +10,27 @@ import { ASK, bigTargets, CATCH_UP, noOverlap, noSideScroll, seedRoom, signInOwn
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 
 const SHOTS = process.env.HQ_SHOTS;
+const CTO_CHAT = "session_01HomePhoneCtoChat0000000";
+const CMO_CHAT = "session_01HomePhoneCmoChat0000000";
+const url = (id: string) => `https://claude.ai/code/${id}`;
+
+/** A chat button opens the chat's own address in a new tab, never inside HQ. */
+const opensChat = async (loc: Locator, id: string) => {
+  await expect(loc).toHaveAttribute("href", url(id));
+  await expect(loc).toHaveAttribute("target", "_blank");
+  await expect(loc).toHaveAttribute("rel", /noopener/);
+};
 
 async function seedHome() {
   await pool.query("truncate hq_goal, hq_duet_notes, error_reports");
   // The CTO's chat is busy right now; one head has never checked in.
   await pool.query(
     `insert into hq_chats (id, role, title, is_primary, status, live_state, live_line, live_at, last_checkin_at)
-     values ('session_01HomePhoneCtoChat0000000', 'developer', 'LF Main', true, 'working', 'busy', 'Moving HQ to its own address', now(), now())`,
+     values ('${CTO_CHAT}', 'developer', 'LF Main', true, 'working', 'busy', 'Moving HQ to its own address', now(), now())`,
+  );
+  // The CMO has a quiet main chat (the card asking him is theirs); the COO has none, so no chat button anywhere for them.
+  await pool.query(
+    `insert into hq_chats (id, role, title, is_primary, status, last_checkin_at) values ('${CMO_CHAT}', 'marketing', 'LF Marketing', true, 'idle', now())`,
   );
   // A reply to him from the CMO, and a question-free update from the CTO that is for him (a "done").
   const mine = await pool.query(`select id from hq_room_messages where from_role = 'owner' order by created_at limit 1`);
@@ -48,7 +62,7 @@ async function seedHome() {
   await pool.query(`insert into error_reports (fingerprint, source, route, message, count) values ('home-1', 'server', '/api/x', 'boom', 3)`);
   // Something that went live without needing a yes.
   await pool.query(
-    `insert into hq_missions (role, title, status, progress, source, done_at) values ('developer', 'The message box is always open', 'done', 'Shipped', 'agent', now() - interval '20 minutes')`,
+    `insert into hq_missions (role, title, status, progress, source, done_at, session_id) values ('developer', 'The message box is always open', 'done', 'Shipped', 'agent', now() - interval '20 minutes', '${CTO_CHAT}')`,
   );
 }
 
@@ -96,12 +110,20 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByTestId("needs-you").getByRole("heading", { name: ASK })).toBeVisible();
     for (const a of ["Go for it", "Not yet", "Change something"]) await expect(page.getByTestId("needs-you").getByRole("button", { name: a })).toBeVisible();
 
+    // Open chat: the card's head (CMO) has a chat, so the card has its quiet button beside the three answers.
+    await opensChat(page.getByTestId("ask-open-chat"), CMO_CHAT);
+    await expect(page.getByTestId("ask-open-chat")).toHaveText("Open CMO's chat");
+
     // Replies to you, and the meeting room one tap away.
     const replies = page.getByTestId("replies");
     await expect(replies.getByTestId("reply")).toHaveCount(2);
     await expect(replies).toContainText("HQ moves to its own address");
     await expect(replies).toContainText("COO · 10 min ago");
     await expect(replies.getByTestId("open-room")).toBeVisible();
+    // Only the CTO's reply has a chat to open; the COO has none, so that reply has no button.
+    await expect(replies.getByTestId("reply-open-chat")).toHaveCount(1);
+    await opensChat(replies.getByTestId("reply").filter({ hasText: "Done. The sign-in page" }).getByTestId("reply-open-chat"), CTO_CHAT);
+    await expect(replies.getByTestId("reply").filter({ hasText: "HQ moves to its own address" }).getByTestId("reply-open-chat")).toHaveCount(0);
 
     // The business: real counts only; spend is never a made-up number.
     const waitlist = page.getByTestId("tile-waitlist");
@@ -119,6 +141,7 @@ for (const scheme of ["light", "dark"] as const) {
     // What went live since he last looked (a reload below is a new visit, which starts from now).
     await expect(page.getByTestId("live-since")).toContainText("The message box is always open");
     await expect(page.getByTestId("live-since").getByRole("link", { name: "See all" })).toBeVisible();
+    await opensChat(page.getByTestId("live-since").getByTestId("since-open-chat"), CTO_CHAT);
 
     // This week's goal and Duet's notes are hidden until there is something real.
     await expect(page.getByTestId("goal")).toHaveCount(0);
@@ -145,6 +168,11 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByTestId("mate-cmo")).not.toHaveAttribute("data-working", "");
     await expect(page.getByTestId("team-now-line")).toContainText("Moving HQ to its own address");
     await expect(page.getByTestId("team-now").getByRole("link", { name: /Team/ })).toHaveAttribute("href", "/hq/team");
+    // A working face and its live line open the working chat; a face that isn't working opens its desk.
+    await opensChat(page.getByTestId("mate-chat-cto"), CTO_CHAT);
+    await opensChat(page.getByTestId("now-chat-cto"), CTO_CHAT);
+    await expect(page.getByTestId("mate-desk-cmo")).toHaveAttribute("href", "/hq/team?desk=cmo");
+    await expect(page.getByTestId("mate-chat-cmo")).toHaveCount(0);
 
     // Phone fit: no side scroll, 44 px targets, nothing overlapping, and the last words sit above the docked box.
     expect(await noSideScroll(page)).toBe(true);
@@ -163,6 +191,9 @@ for (const scheme of ["light", "dark"] as const) {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByTestId("open-room").click();
     await expect(page.getByTestId("room-sheet")).toBeVisible();
+    // Each agent's name above a bubble opens that head's chat (CTO and CMO have one, the COO does not).
+    await opensChat(page.getByTestId("room-who-chat").filter({ hasText: "CTO" }).first(), CTO_CHAT);
+    await expect(page.getByTestId("room-who-chat").filter({ hasText: "COO" })).toHaveCount(0);
     await expect(page.locator(".hq-talkbar")).toHaveCount(1);
     await page.getByRole("button", { name: "Back to Headquarters" }).click();
     await page.waitForURL(/\/hq$/);

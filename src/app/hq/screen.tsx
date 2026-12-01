@@ -9,7 +9,8 @@ import { repliesToHim } from "@/server/hq/home";
 import { weatherSentence } from "@/server/hq/weather";
 import { ANSWERS, CONTROLS, OFFICE, RULES, STAFF_DESK } from "@/server/hq/wording";
 import { safe } from "@/server/services/admin";
-import { hqOffice, OFF, type Desk } from "@/server/services/hq-office";
+import { hqChatLinks, hqOffice, OFF, type Desk } from "@/server/services/hq-office";
+import { chatForMessage, type ChatLinks } from "@/server/hq/chat-links";
 import { headTrusts } from "@/server/services/hq-layer";
 import { currentGoal, hqBusiness, listDuetNotes, weatherOf } from "@/server/services/hq-home";
 import { hqHome, privateFeed, roomFeed, roomSeenSince } from "@/server/services/hq-room-feed";
@@ -56,7 +57,7 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
   const showRoom = page === "home" && sp.room === "1" && !head && !showWork;
   const base = page === "team" ? "/hq/team" : "/hq";
   const home_ = page === "home";
-  const [home, feed, office, work, user, personFeed, paused, slips, money, trusts] = await Promise.all([
+  const [home, feed, office, work, user, personFeed, paused, slips, money, trusts, chatLinks] = await Promise.all([
     safe("hq-home", () => hqHome(db)),
     safe("hq-room", () => roomFeed(db, now, { limit: 40 })),
     safe("hq-office", () => hqOffice(db, now)),
@@ -67,7 +68,19 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
     head?.role ? safe("hq-slips", () => slipsThisMonth(db, now)) : Promise.resolve(null),
     head?.role ? safe("hq-spend", async () => ({ caps: await budgets(db), spent: await spendThisMonth(db, now) })) : Promise.resolve(null),
     head?.role ? safe("hq-trust", () => headTrusts(db)) : Promise.resolve(null),
+    safe("hq-chats", () => hqChatLinks(db, now)),
   ]);
+  // No chat is ever guessed: with none known (or the read failing) every chat button is simply left out.
+  const chats: ChatLinks = chatLinks.ok ? chatLinks.data : { byRole: {}, known: {} };
+  const chatsOf = (items: { type: string; id: string; from: string; sessionId?: string | null }[] | null | undefined) => {
+    const out: Record<string, string> = {};
+    for (const it of items ?? []) {
+      if (it.type !== "message") continue;
+      const url = chatForMessage(chats, it.from, it.sessionId);
+      if (url) out[it.id] = url;
+    }
+    return out;
+  };
   const tz = user?.timezone || "UTC";
   // Home's own reads (each on its own, so one failing leaves the rest of the page): the business, the goal, Duet's notes
   // and what went live since he last looked.
@@ -175,11 +188,11 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
             />
             {!h && <p className="hq-card hq-small">This part didn&apos;t load. Try again in a minute.</p>}
             {h && n === 0 && <p className="hq-card hq-small">Nothing needs you right now.</p>}
-            {h?.needsYou && <NeedsYouCard card={h.needsYou} action={answerCardAction} answers={ANSWERS} />}
+            {h?.needsYou && <NeedsYouCard card={h.needsYou} action={answerCardAction} answers={ANSWERS} chatUrl={chats.byRole[h.needsYou.from]?.url ?? null} />}
             {h && <OpenQuestions questions={h.questions} />}
           </section>
 
-          <RepliesCard replies={replies} fresh={freshReplies} tz={tz} now={now} />
+          <RepliesCard replies={replies} fresh={freshReplies} tz={tz} now={now} chats={chats} />
 
           {biz && <BusinessTiles b={biz} tz={tz} now={now} weather={weather!.weather} />}
           {!biz && (
@@ -189,8 +202,8 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
           )}
 
           {goal?.ok && goal.data && <GoalCard goal={goal.data} />}
-          {since?.ok && <LiveSince lines={live} tz={tz} />}
-          <TeamNow desks={desks} moving={moving} />
+          {since?.ok && <LiveSince lines={live} tz={tz} chats={chats} />}
+          <TeamNow desks={desks} moving={moving} chats={chats} />
           {notes?.ok && notes.data.length > 0 && <DuetNotes notes={notes.data} tz={tz} now={now} />}
           {since?.ok && <MarkLooked name={LOOKED_COOKIE} visitName={VISIT_COOKIE} visitValue={lookedAt ?? "none"} path="/hq" />}
         </div>
@@ -229,7 +242,11 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
               <ModeSwitch />
             </div>
             <Notice done={sp.done} error={sp.error} />
-            {feed.ok ? <RoomFeed items={feed.data} tz={tz} markSeen /> : <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>}
+            {feed.ok ? (
+              <RoomFeed items={feed.data} tz={tz} markSeen chats={chatsOf(feed.data)} />
+            ) : (
+              <p className="hq-quiet">The room didn&apos;t load. Try again in a minute.</p>
+            )}
             <TalkBar action={sayAction} pickTo backToRoom />
           </section>
           <LiveRefresh every={awaiting ? 3_000 : 8_000} ignoreDialog />
@@ -258,6 +275,8 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
                 : undefined
             }
             trust={head.role && trusts?.ok ? { value: trusts.data[head.role] ?? "everything", action: trustAction } : undefined}
+            chat={head.role ? (chats.byRole[head.role]?.url ?? null) : null}
+            chats={chatsOf(personFeed && personFeed.ok ? personFeed.data : null)}
           />
         </Sheet>
       )}
