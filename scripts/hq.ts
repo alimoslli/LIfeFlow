@@ -190,6 +190,7 @@ export function inboxSummary(j: {
     answerWith: string;
     brief?: string | null;
   }[];
+  fromHeads?: { id: string; from: string; level: string; body: string }[];
   paused?: { scope: string; note: string } | null;
   protocol?: string | null;
   trust?: string | null;
@@ -210,6 +211,11 @@ export function inboxSummary(j: {
     // The Chief of Staff already turned his words into a brief for you: work from it, and say so in your first answer.
     if (m.brief) out.push(`THE CHIEF OF STAFF'S BRIEF for ${m.id} (yours to do; correct it in your own brief if it is wrong):\n${m.brief}`);
   }
+  // Another head's hand-off or blocker for you (shown once).
+  for (const f of j.fromHeads ?? [])
+    out.push(
+      `FROM ${f.from.toUpperCase()} (${f.level === "blocked" ? "blocked on you" : "hand-off"}): "${f.body}" (${f.id}). Act on it if it is yours; post in the room only if it changes something for another head.`,
+    );
   // Room messages the voice check held (the COO's key only): say each again simpler, or let it out as it is.
   for (const h of j.held ?? [])
     out.push(

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { GET as inboxGET } from "@/app/api/hq/inbox/route";
 import { POST as reportPOST } from "@/app/api/hq/report/route";
 import { closeDb, getDb } from "@/server/db/client";
 import { hqActivity, hqChats, hqHeadSettings, hqKeys, hqMissions, hqRoomMessages, rateLimitBuckets } from "@/server/db/schema";
@@ -166,5 +167,27 @@ describe("the department cards read real records", () => {
 
   it("is empty with no records", async () => {
     expect(await hqDepartments(db())).toEqual([]);
+  });
+});
+
+describe("a hand-off or blocker reaches the head it is for", () => {
+  const inbox = async (key: string) =>
+    (await (await inboxGET(new Request("https://lifeflow.test/api/hq/inbox", { headers: { authorization: `Bearer ${key}` } }))).json()) as {
+      fromHeads: { from: string; level: string; body: string }[];
+    };
+  it("shows it once in that head's inbox, never in another's, and never a win or disagreement", async () => {
+    const cto = await keyFor("developer");
+    const mk = await keyFor("marketing");
+    const design = await keyFor("designer");
+    await say(cto, { text: "The waitlist page is live. You can film it now.", level: "hand_off", to: "marketing" });
+    await say(design, { text: "Design is waiting on Engineering for the Face ID screen.", level: "blocked", to: "developer" });
+    await say(design, { text: "I'd ship it Monday. Engineering would wait.", level: "disagreement", to: "marketing" });
+    const first = await inbox(mk);
+    expect(first.fromHeads).toEqual([
+      expect.objectContaining({ from: "developer", level: "hand_off", body: "The waitlist page is live. You can film it now." }),
+    ]);
+    expect((await inbox(mk)).fromHeads).toEqual([]);
+    expect((await inbox(cto)).fromHeads).toEqual([expect.objectContaining({ from: "designer", level: "blocked" })]);
+    expect((await inbox(design)).fromHeads).toEqual([]);
   });
 });

@@ -64,7 +64,9 @@ async function seedHome() {
   await pool.query(
     `insert into hq_room_messages (chat, from_role, kind, body, level, recipients, created_at) values
        ('room', 'developer', 'text', 'The waitlist page is live. You can film it now.', 'hand_off', '{marketing}', now() - interval '3 minutes'),
-       ('room', 'designer', 'text', 'Design is waiting on Engineering for the Face ID screen.', 'blocked', '{developer}', now() - interval '2 minutes')`,
+       ('room', 'designer', 'text', 'Design is waiting on Engineering for the Face ID screen.', 'blocked', '{developer}', now() - interval '2 minutes'),
+       ('room', 'qa', 'text', 'QA would ship Monday. Engineering wants one more check first.', 'disagreement', '{developer}', now() - interval '110 seconds'),
+       ('room', 'developer', 'text', 'First run is live. QA checked it on a phone.', 'win', null, now() - interval '100 seconds')`,
   );
   await pool.query(
     `insert into hq_room_messages (chat, from_role, kind, body, created_at) values ('room', 'qa', 'text', 'Working through the checks now.', now() - interval '1 minute')`,
@@ -237,12 +239,39 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByTestId("room-who-chat").filter({ hasText: "COO" })).toHaveCount(0);
     // The room shows only what changes something: the hand-off and the blocker with who they are for, never plain chatter.
     const room = page.getByTestId("room-sheet");
+    await expect(room.getByTestId("bubble-disagreement")).toContainText("QA would ship Monday");
+    await expect(room.getByTestId("bubble-win").filter({ hasText: "First run is live" })).toBeVisible();
+    // Nothing lies over anything: once it has settled, the sheet is solid and Home's words don't show through it.
+    await page.waitForTimeout(600);
+    const solid = await room.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const m = cs.backgroundColor.match(/[\d.]+/g)!.map(Number);
+      return { opacity: Number(cs.opacity), alpha: m.length > 3 ? m[3] : 1 };
+    });
+    expect(solid).toEqual({ opacity: 1, alpha: 1 });
+    // Every point inside the sheet lands on the sheet itself, never on Home's headline or cards behind it.
+    const leaks = await page.evaluate(() => {
+      const sheet = document.querySelector("[data-testid='room-sheet']")!;
+      const r = sheet.getBoundingClientRect();
+      const out: string[] = [];
+      for (let i = 1; i < 8; i++)
+        for (let j = 1; j < 12; j++) {
+          const x = r.left + (r.width * i) / 8;
+          const y = r.top + (r.height * j) / 12;
+          const hit = document.elementFromPoint(x, y);
+          if (!hit || !sheet.contains(hit)) out.push(`${Math.round(x)},${Math.round(y)}: ${hit?.className}`);
+        }
+      return out;
+    });
+    expect(leaks).toEqual([]);
     await expect(room.getByTestId("bubble-hand_off")).toContainText("The waitlist page is live");
     await expect(room.getByTestId("bubble-hand_off").getByTestId("level-to")).toContainText("CTO → CMO");
     await expect(room.getByTestId("bubble-blocked").getByTestId("level-to")).toContainText("→ CTO");
     await expect(room).not.toContainText("Working through the checks now");
     await expect(page.locator(".hq-talkbar")).toHaveCount(1);
-    await shot(page, `room-${scheme}`);
+    await room.locator(".hq-sheet-body").evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await page.waitForTimeout(300);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/room-${scheme}-top.png` });
     await page.getByRole("button", { name: "Back to Headquarters" }).click();
     await page.waitForURL(/\/hq$/);
     await expect(page.locator(".hq-talkbar")).toHaveCount(1);

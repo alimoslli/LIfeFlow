@@ -85,3 +85,10 @@ describe("the CLI's levels", () => {
     expect(inboxSummary({ messages: [], protocol: PROTOCOL, trust: "quiet" })).toEqual([]);
   });
 });
+
+describe("the inbox prints another head's hand-off", () => {
+  it("as FROM <head> with the text", () => {
+    const out = inboxSummary({ fromHeads: [{ id: "m1", from: "developer", level: "hand_off", body: "The waitlist page is live." }] } as never);
+    expect(out.join("\n")).toContain('FROM DEVELOPER (hand-off): "The waitlist page is live."');
+  });
+});

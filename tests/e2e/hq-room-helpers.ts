@@ -29,8 +29,8 @@ export async function seedRoom() {
   const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
   const cto = await pool.query(
     `insert into hq_room_messages (chat, from_role, kind, body, level, created_at) values
-       ('room', 'developer', 'text', 'My fault, the app''s chat broke for 10 minutes.', 'heads_up', $1),
-       ('room', 'developer', 'text', 'Fixed now. Nothing for you.', 'done', $2) returning id`,
+       ('room', 'developer', 'text', 'My fault, the app''s chat broke for 10 minutes.', null, $1),
+       ('room', 'developer', 'text', 'Fixed now. Nothing for you.', 'win', $2) returning id`,
     [at(40), at(39)],
   );
   await pool.query(
@@ -41,7 +41,7 @@ export async function seedRoom() {
   await pool.query(
     `insert into hq_room_messages (chat, from_role, kind, body, reply_to, level, created_at) values
        ('room', 'developer', 'reply', 'Shouldn''t. A new check catches it first.', (select id from hq_room_messages where from_role = 'owner' order by created_at desc limit 1), null, $1),
-       ('room', 'marketing', 'text', 'Got it, on it. I''ll cut the slow start before Monday.', null, 'heads_up', $2)`,
+       ('room', 'marketing', 'text', 'Got it, on it. I''ll cut the slow start before Monday.', (select id from hq_room_messages where from_role = 'owner' order by created_at desc limit 1), null, $2)`,
     [at(37), at(36)],
   );
   // A held message never shows anywhere.

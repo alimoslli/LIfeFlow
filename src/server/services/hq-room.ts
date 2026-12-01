@@ -631,3 +631,45 @@ export async function ownerMessagesFor(db: Database, role: HqRole | null, now: D
     });
   });
 }
+
+/** A hand-off or blocker another head addressed to this one (owner, 2026-12-01), as its inbox carries it. */
+export type HeadMessage = { id: string; from: HqRole; level: "hand_off" | "blocked"; body: string; at: string };
+
+/**
+ * Hand-offs and blockers addressed to `role` from the last week, shown once: the first inbox that carries one stamps it
+ * `picked_up_at`, so it isn't repeated. Never held ones. A shared key (no head) gets none.
+ */
+export async function headMessagesFor(db: Database, role: HqRole | null, now: Date = new Date()): Promise<HeadMessage[]> {
+  if (!role) return [];
+  const since = new Date(now.getTime() - INBOX_WINDOW_MS);
+  return timed(db, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(hqRoomMessages)
+      .where(
+        and(
+          eq(hqRoomMessages.chat, "room"),
+          eq(hqRoomMessages.held, false),
+          inArray(hqRoomMessages.level, ["hand_off", "blocked"]),
+          sql`${role} = any(${hqRoomMessages.recipients})`,
+          isNull(hqRoomMessages.pickedUpAt),
+          gte(hqRoomMessages.createdAt, since),
+        ),
+      )
+      .orderBy(hqRoomMessages.createdAt, hqRoomMessages.id)
+      .limit(INBOX_MAX);
+    if (rows.length === 0) return [];
+    await tx
+      .update(hqRoomMessages)
+      .set({ pickedUpAt: now })
+      .where(
+        inArray(
+          hqRoomMessages.id,
+          rows.map((r) => r.id),
+        ),
+      );
+    return rows
+      .filter((r) => isHqRole(r.fromRole))
+      .map((r) => ({ id: r.id, from: r.fromRole as HqRole, level: r.level as "hand_off" | "blocked", body: r.body, at: r.createdAt.toISOString() }));
+  });
+}
