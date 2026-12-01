@@ -161,14 +161,15 @@ describe("trust", () => {
     await setTrust(db(), admin, "developer", "quiet");
     expect(await trustOf(db(), "developer")).toBe("quiet");
     expect(await bodies()).toEqual([ASK, "Done. It's fixed.", "Thanks.", "Quick hello."]);
-    expect((await roomFeed(db())).filter((i) => i.type === "message")).toHaveLength(4);
+    // His view is narrower still: the plain "Quick hello." is saved but not shown to him.
+    expect((await roomFeed(db())).filter((i) => i.type === "message")).toHaveLength(3);
     // Still saved, and still in the head's own sheet.
     expect((await db().select().from(hqRoomMessages).where(eq(hqRoomMessages.level, "heads_up"))).length).toBe(2);
     expect((await privateFeed(db(), "developer")).map((i) => (i.type === "message" ? i.level : null))).toEqual(["heads_up"]);
     // Another head's heads-up is unaffected, and so is the unread count's view of the room.
     await postAgentMessage(db(), cmo, { text: "Heads up, the video runs long.", level: "heads_up" });
     expect(await bodies()).toContain("Heads up, the video runs long.");
-    expect(await roomUnread(db(), new Date(0))).toBe(4);
+    expect(await roomUnread(db(), new Date(0))).toBe(3);
     // Back to everything: they all come back.
     await setTrust(db(), admin, "developer", "everything");
     expect(await bodies()).toHaveLength(6);

@@ -1,4 +1,5 @@
 import type { FeedItem, FeedMessage } from "../services/hq-room-feed";
+import { isBetweenLevel } from "./layer";
 
 /**
  * Small pure helpers for HQ's new Home (owner, 2026-12-01). No records are read here and nothing is made up.
@@ -7,11 +8,12 @@ import type { FeedItem, FeedMessage } from "../services/hq-room-feed";
 /**
  * "Replies to you": the newest team messages in the room that answer him or are for him, oldest of the two first. Never his own
  * words, the system's, a held one (the feed never carries those) or a bare check-in. A message counts when it answers one of
- * his, or carries a layer level (a question, heads-up, understood or done is for him).
+ * his, or carries a level meant for him (a question, heads-up, understood or done; a hand-off or win between heads is not).
  */
 export function repliesToHim(items: FeedItem[], max = 2): FeedMessage[] {
   const mine = items.filter(
-    (i): i is FeedMessage => i.type === "message" && i.from !== "owner" && i.from !== "system" && (i.quote?.from === "owner" || i.level !== null),
+    (i): i is FeedMessage =>
+      i.type === "message" && i.from !== "owner" && i.from !== "system" && (i.quote?.from === "owner" || (i.level !== null && !isBetweenLevel(i.level))),
   );
   return mine.slice(-max);
 }

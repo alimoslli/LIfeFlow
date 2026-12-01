@@ -11,10 +11,12 @@ import type { FeedMessage } from "@/server/services/hq-room-feed";
 import type { Desk } from "@/server/services/hq-office";
 import type { DuetNote, HqBusiness, HqGoal } from "@/server/services/hq-home";
 import { chatForMessage, knownChatUrl, type ChatLinks } from "@/server/hq/chat-links";
+import type { DeptCard } from "@/server/hq/department-lines";
+import { employee } from "@/server/hq/team";
 import { OpenChat } from "./chat-open";
 import { Listen } from "./listen";
 import { faceOf, titleOf } from "./people";
-import { COO, HEADS } from "./roster";
+import { COO, headOf, HEADS } from "./roster";
 
 /**
  * HQ's new Home, top to bottom (owner, 2026-12-01; the approved picture). Every part here only draws what the page
@@ -77,6 +79,59 @@ export function SectionHead({ id, title, badge, more }: { id: string; title: str
 function Face({ from, size = 28 }: { from: Parameters<typeof faceOf>[0]; size?: number }) {
   const src = faceOf(from);
   return src ? <Image src={src} alt="" width={size} height={size} className="hq-face-sm" style={{ width: size, height: size }} /> : null;
+}
+
+/**
+ * One card per department (owner, 2026-12-01: "what they completed and what's next"): Done, Now and Next, each a line only
+ * when it is real, with the department's face and its chat. Three short lines, readable in ten seconds on a phone.
+ */
+export function DepartmentCards({ cards, chats, now }: { cards: DeptCard[]; chats: ChatLinks; now: Date }) {
+  return (
+    <section aria-labelledby="depts-title" data-testid="departments">
+      <SectionHead id="depts-title" title="Your departments" more={<span>Done, now, next</span>} />
+      {cards.length === 0 && <p className="hq-card hq-small">Nothing is recorded yet. Each department shows up here once it has work.</p>}
+      <div className="hq-depts">
+        {cards.map((c) => {
+          const chat = chats.byRole[c.role]?.url ?? null;
+          const head = headOf(c.role);
+          return (
+            <article key={c.role} className="hq-card hq-dept" data-testid={`dept-${head.key}`}>
+              <header className="hq-dept-head">
+                <Image src={`/hq/people/${head.pic}.webp`} alt="" width={40} height={40} className="hq-face-sm" />
+                <h3 className="hq-dept-name">{employee(c.role).title}</h3>
+                {chat && <OpenChat url={chat} label="Open chat" testId={`dept-chat-${head.key}`} />}
+              </header>
+              <ul className="hq-dept-lines">
+                {c.done && (
+                  <li data-line="done">
+                    <PixelIcon name="check" className="h-4 w-4" />
+                    <span className="hq-dept-k">Done</span>
+                    <span className="hq-dept-t">
+                      {c.done.text} <small>{agoLine(c.done.at, now)}</small>
+                    </span>
+                  </li>
+                )}
+                {c.now && (
+                  <li data-line="now">
+                    <PixelIcon name="cog" className="h-4 w-4" />
+                    <span className="hq-dept-k">Now</span>
+                    <span className="hq-dept-t">{c.now.text}</span>
+                  </li>
+                )}
+                {c.next && (
+                  <li data-line="next">
+                    <PixelIcon name="arrow" className="h-4 w-4" />
+                    <span className="hq-dept-k">Next</span>
+                    <span className="hq-dept-t">{c.next.text}</span>
+                  </li>
+                )}
+              </ul>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 export function RepliesCard({ replies, fresh, tz, now, chats }: { replies: FeedMessage[]; fresh: number; tz: string; now: Date; chats: ChatLinks }) {

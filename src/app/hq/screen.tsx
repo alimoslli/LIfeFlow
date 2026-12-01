@@ -7,8 +7,9 @@ import type { HqRole } from "@/server/db/schema";
 import { formatIn } from "@/lib/dates";
 import { repliesToHim } from "@/server/hq/home";
 import { weatherSentence } from "@/server/hq/weather";
-import { ANSWERS, CONTROLS, OFFICE, RULES, STAFF_DESK } from "@/server/hq/wording";
+import { ANSWERS, CONTROLS, LAYER, OFFICE, RULES, STAFF_DESK } from "@/server/hq/wording";
 import { safe } from "@/server/services/admin";
+import { hqDepartments } from "@/server/services/hq-departments";
 import { hqChatLinks, hqOffice, OFF, type Desk } from "@/server/services/hq-office";
 import { chatForMessage, type ChatLinks } from "@/server/hq/chat-links";
 import { headTrusts } from "@/server/services/hq-layer";
@@ -20,7 +21,19 @@ import { LOOKED_COOKIE, VISIT_COOKIE, sinceFrom, sinceLooked } from "@/server/se
 import { LiveRefresh } from "@/components/hq/live-refresh";
 import { MarkLooked } from "@/components/hq/mark-looked";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { BusinessTiles, DuetNotes, GoalCard, HomeBrand, LiveSince, RepliesCard, SectionHead, TeamNow, WeatherHero, type LiveLine } from "@/hq/ui/home-parts";
+import {
+  BusinessTiles,
+  DepartmentCards,
+  DuetNotes,
+  GoalCard,
+  HomeBrand,
+  LiveSince,
+  RepliesCard,
+  SectionHead,
+  TeamNow,
+  WeatherHero,
+  type LiveLine,
+} from "@/hq/ui/home-parts";
 import { DeskSheet } from "@/hq/ui/desk-sheet";
 import { NeedsYouCard } from "@/hq/ui/needs-you";
 import { OpenQuestions } from "@/hq/ui/open-questions";
@@ -38,6 +51,7 @@ import { Notice } from "./notice";
 const needsLine = (n: number) => (n === 0 ? "All clear" : n === 1 ? "1 thing needs you" : `${n} things need you`);
 
 /**
+ * Home leads with one card per department (Done, Now, Next; owner, 2026-12-01) under Needs you; the numbers, goal and team faces sit below.
  * Headquarters is two pages he swipes between (owner, 2026-11-30: "the team on a different tab I swipe right to see ... the
  * first page is managing my business"). Home (/hq), the new one (owner, 2026-12-01, from the approved picture): the logo
  * with "Headquarters" under it, the sky reading the business, what needs him, replies, the business in four tiles, this
@@ -88,14 +102,15 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
   const visit = jar?.get(VISIT_COOKIE)?.value;
   const rawLooked = visit ?? jar?.get(LOOKED_COOKIE)?.value;
   const lookedAt = rawLooked && /^\d{10,14}$/.test(rawLooked) ? rawLooked : undefined;
-  const [business, goal, notes, since] = home_
+  const [business, goal, notes, since, depts] = home_
     ? await Promise.all([
         safe("hq-business", () => hqBusiness(db, now, tz)),
         safe("hq-goal", () => currentGoal(db)),
         safe("hq-notes", () => listDuetNotes(db, 3)),
         safe("hq-since", () => sinceLooked(db, sinceFrom(lookedAt, now))),
+        safe("hq-depts", () => hqDepartments(db, now)),
       ])
-    : [null, null, null, null];
+    : [null, null, null, null, null];
   // Over budget: this month's spend (used and held) has reached the cap the owner set. Carrying on doesn't refill it.
   const overBudget = (role: HqRole): boolean => {
     if (!money || !money.ok) return false;
@@ -192,6 +207,14 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
             {h && <OpenQuestions questions={h.questions} />}
           </section>
 
+          {depts?.ok ? (
+            <DepartmentCards cards={depts.data} chats={chats} now={now} />
+          ) : (
+            <p className="hq-card hq-small" data-testid="departments-failed">
+              The departments didn&apos;t load. Try again in a minute.
+            </p>
+          )}
+
           <RepliesCard replies={replies} fresh={freshReplies} tz={tz} now={now} chats={chats} />
 
           {biz && <BusinessTiles b={biz} tz={tz} now={now} weather={weather!.weather} />}
@@ -242,6 +265,7 @@ export async function HqScreen({ searchParams, page }: { searchParams: HqSearch;
               <ModeSwitch />
             </div>
             <Notice done={sp.done} error={sp.error} />
+            <p className="hq-room-lead">{LAYER.roomLead}</p>
             {feed.ok ? (
               <RoomFeed items={feed.data} tz={tz} markSeen chats={chatsOf(feed.data)} />
             ) : (

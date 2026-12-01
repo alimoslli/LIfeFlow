@@ -16,7 +16,7 @@ import {
   type HqRoomKind,
   type HqRoomLevel,
 } from "../db/schema";
-import { BRIEF_MAX } from "../hq/layer";
+import { BRIEF_MAX, isBetweenLevel } from "../hq/layer";
 import { employee, isHqRole } from "../hq/team";
 import { checkVoice, VOICE_FIX, VOICE_REASON_CODES, type VoiceReason, type VoiceReasonCode } from "../hq/voice-check";
 import { cleanLine, cleanText, HqError, logActivity, parse, timed, type Tx } from "../hq/validate";
@@ -109,9 +109,14 @@ const agentSay = z
     /** The brief the agent wrote for itself: a document, only with `understood`, exempt from the voice check. */
     brief: z.string().max(BRIEF_MAX, `is too long (max ${BRIEF_MAX})`).nullish(),
     pictureId: idField.nullish(),
+    /** The head a hand-off, blocker, disagreement or win is for (owner, 2026-12-01). */
+    to: z.string().refine(isHqRole, LAYER.toBadHead).nullish(),
   })
   .strict()
   .superRefine((d, ctx) => {
+    const between = isBetweenLevel(d.level);
+    if (d.to && !between) ctx.addIssue({ code: "custom", path: ["to"], message: LAYER.toOnlyBetween });
+    if (between && !d.to && d.level !== "win") ctx.addIssue({ code: "custom", path: ["to"], message: LAYER.toNeeded });
     const hasBrief = typeof d.brief === "string" && cleanText(d.brief).length > 0;
     if (d.level === "understood" && !hasBrief) ctx.addIssue({ code: "custom", path: ["brief"], message: LAYER.briefNeeded });
     if (d.level !== "understood" && d.brief != null && d.brief !== "") ctx.addIssue({ code: "custom", path: ["brief"], message: LAYER.briefOnlyUnderstood });
@@ -279,6 +284,14 @@ const notQuietHeadsUp = sql`(${hqRoomMessages.level} is distinct from 'heads_up'
 export const shownInRoom = (chat: HqRoomChat) => (chat === "room" ? notQuietHeadsUp : sql`true`);
 
 /**
+ * What HE sees in the meeting room (owner, 2026-12-01: "what would I want to see them communicate?"): his own words, HQ's
+ * notes and cards, anything with a level (to him or between heads), and a team reply to one of his messages. Everything else
+ * agents say to each other stays out of his view (it stays saved, and the agents' own reads are unchanged).
+ */
+const hisView = sql`(${hqRoomMessages.fromRole} in ('owner', 'system', 'staff') or ${hqRoomMessages.kind} = 'card' or ${hqRoomMessages.level} is not null or ${hqRoomMessages.replyTo} in (select o.id from hq_room_messages o where o.from_role = 'owner'))`;
+export const shownToOwner = (chat: HqRoomChat) => (chat === "room" ? and(notQuietHeadsUp, hisView)! : sql`true`);
+
+/**
  * An agent's message. `input` is the report body without its type and chat id. Shown at once when it passes the voice
  * check; otherwise saved held for the COO, with the reasons returned so the agent can say it again simpler.
  */
@@ -291,6 +304,8 @@ export async function postAgentMessage(
   const d = parse(agentSay, input);
   const chat: HqRoomChat = (d.chat as HqRoomChat | undefined) ?? "room";
   if (chat !== "room" && chat !== sender.role) throw new RoomForbidden(ROOM.notYourLine);
+  if (d.to === sender.role) throw new HqError(LAYER.toYourself);
+  if (isBetweenLevel(d.level) && chat !== "room") throw new HqError("A message between heads goes in the room.");
   return db.transaction(async (tx) => {
     await lockChat(tx, chat);
     const replay = await replayOf(tx, chat, d.clientId, sender.role);
@@ -311,6 +326,8 @@ export async function postAgentMessage(
         sessionId: sender.sessionId ?? null,
         clientId: d.clientId ?? null,
         level: d.level ?? null,
+        // A hand-off, blocker, disagreement or win says which head it is for (never a To: row of his).
+        recipients: d.to && isBetweenLevel(d.level) ? [d.to as HqRole] : null,
         // The brief is a document: scrubbed like every HQ text and capped, but it skips the voice check (only the short body is checked).
         brief: d.level === "understood" && d.brief ? scrubBrief(d.brief) : null,
         pictureId: d.pictureId ?? null,
@@ -403,14 +420,14 @@ export async function postSystemMessage(
 }
 
 /** What a chat shows, oldest first: only messages that are out in the room. A held one never appears. */
-export async function listRoomMessages(db: Database, chat: HqRoomChat, opts: { limit?: number } = {}): Promise<RoomMessage[]> {
+export async function listRoomMessages(db: Database, chat: HqRoomChat, opts: { limit?: number; ownerView?: boolean } = {}): Promise<RoomMessage[]> {
   if (chat !== "room" && !isHqRole(chat)) throw new HqError("chat must be room or a head's role");
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const rows = await timed(db, (tx) =>
     tx
       .select()
       .from(hqRoomMessages)
-      .where(and(eq(hqRoomMessages.chat, chat), eq(hqRoomMessages.held, false), shownInRoom(chat)))
+      .where(and(eq(hqRoomMessages.chat, chat), eq(hqRoomMessages.held, false), opts.ownerView ? shownToOwner(chat) : shownInRoom(chat)))
       .orderBy(desc(sql`coalesce(${hqRoomMessages.releasedAt}, ${hqRoomMessages.createdAt})`), desc(hqRoomMessages.id))
       .limit(limit),
   );
@@ -612,5 +629,47 @@ export async function ownerMessagesFor(db: Database, role: HqRole | null, now: D
         brief: briefOf.get(r.id) ?? null,
       } satisfies InboxMessage;
     });
+  });
+}
+
+/** A hand-off or blocker another head addressed to this one (owner, 2026-12-01), as its inbox carries it. */
+export type HeadMessage = { id: string; from: HqRole; level: "hand_off" | "blocked"; body: string; at: string };
+
+/**
+ * Hand-offs and blockers addressed to `role` from the last week, shown once: the first inbox that carries one stamps it
+ * `picked_up_at`, so it isn't repeated. Never held ones. A shared key (no head) gets none.
+ */
+export async function headMessagesFor(db: Database, role: HqRole | null, now: Date = new Date()): Promise<HeadMessage[]> {
+  if (!role) return [];
+  const since = new Date(now.getTime() - INBOX_WINDOW_MS);
+  return timed(db, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(hqRoomMessages)
+      .where(
+        and(
+          eq(hqRoomMessages.chat, "room"),
+          eq(hqRoomMessages.held, false),
+          inArray(hqRoomMessages.level, ["hand_off", "blocked"]),
+          sql`${role} = any(${hqRoomMessages.recipients})`,
+          isNull(hqRoomMessages.pickedUpAt),
+          gte(hqRoomMessages.createdAt, since),
+        ),
+      )
+      .orderBy(hqRoomMessages.createdAt, hqRoomMessages.id)
+      .limit(INBOX_MAX);
+    if (rows.length === 0) return [];
+    await tx
+      .update(hqRoomMessages)
+      .set({ pickedUpAt: now })
+      .where(
+        inArray(
+          hqRoomMessages.id,
+          rows.map((r) => r.id),
+        ),
+      );
+    return rows
+      .filter((r) => isHqRole(r.fromRole))
+      .map((r) => ({ id: r.id, from: r.fromRole as HqRole, level: r.level as "hand_off" | "blocked", body: r.body, at: r.createdAt.toISOString() }));
   });
 }

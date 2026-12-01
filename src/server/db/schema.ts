@@ -2276,8 +2276,14 @@ export type HqRoomFrom = HqRole | "owner" | "system" | "staff";
 export const HQ_ROOM_KINDS = ["text", "card", "reply", "system"] as const;
 export type HqRoomKind = (typeof HQ_ROOM_KINDS)[number];
 /** What an agent's message is for (the layer, migration 0084): a question needs him; the rest are marked in the room. */
-export const HQ_ROOM_LEVELS = ["question", "heads_up", "understood", "done"] as const;
+export const HQ_ROOM_LEVELS = ["question", "heads_up", "understood", "done", "hand_off", "blocked", "disagreement", "win"] as const;
 export type HqRoomLevel = (typeof HQ_ROOM_LEVELS)[number];
+/**
+ * The four kinds of agent-to-agent message that change something for another head (owner, 2026-12-01: the room shows only
+ * these). They carry who they are for (`recipients`, one head); the first four levels are the ones that reach him.
+ */
+export const HQ_BETWEEN_LEVELS = ["hand_off", "blocked", "disagreement", "win"] as const;
+export type HqBetweenLevel = (typeof HQ_BETWEEN_LEVELS)[number];
 export const hqRoomMessages = pgTable(
   "hq_room_messages",
   {
