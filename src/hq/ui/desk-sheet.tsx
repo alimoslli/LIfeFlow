@@ -3,7 +3,7 @@ import { formatIn, localDateOf } from "@/lib/dates";
 import type { Desk } from "@/server/services/hq-office";
 import type { FeedItem } from "@/server/services/hq-room-feed";
 import type { Slips } from "@/server/services/hq-rules";
-import { STAFF_DESK, CONTROLS, LAYER, OFFICE, RULES } from "@/server/hq/wording";
+import { CONTROLS, LAYER, OFFICE, RULES } from "@/server/hq/wording";
 import type { HqTrust } from "@/server/db/schema";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { TeamDots, TypedLine } from "./office";
@@ -51,14 +51,8 @@ export function DeskSheet({
   trust?: { value: HqTrust; action: (fd: FormData) => Promise<void> };
 }) {
   const working = desk?.working ?? false;
-  const staff = head.key === "staff";
-  const line =
-    rules?.holding === "company"
-      ? RULES.everyoneHoldingLine
-      : rules?.holding === "agent"
-        ? RULES.holdingLine
-        : (desk?.line ?? (staff ? STAFF_DESK.line : OFFICE.notHired));
-  const next = rules?.holding ? null : desk ? desk.next : staff ? STAFF_DESK.next : OFFICE.hire;
+  const line = rules?.holding === "company" ? RULES.everyoneHoldingLine : rules?.holding === "agent" ? RULES.holdingLine : (desk?.line ?? OFFICE.notHired);
+  const next = rules?.holding ? null : desk ? desk.next : OFFICE.hire;
   return (
     <div className="hq-person" data-working={working ? "" : undefined}>
       <div className="hq-person-top">
@@ -135,7 +129,7 @@ export function DeskSheet({
           <TalkBar action={action} chat={head.role} to={`the ${head.title}`} typeLabel="Message" fieldId="hq-say-person" />
         </section>
       ) : (
-        <p className="hq-quiet">{staff ? STAFF_DESK.sheet : "This seat is open. Hiring someone for it is a card you say yes to."}</p>
+        <p className="hq-quiet">{"This seat is open. Hiring someone for it is a card you say yes to."}</p>
       )}
     </div>
   );

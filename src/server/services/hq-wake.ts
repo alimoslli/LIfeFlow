@@ -8,7 +8,7 @@ import { FIRE_BETA, FIRE_URL_RE, type FireConfig } from "./hq-desk-start";
  * Waking a chat when the owner's words need someone (owner, 2026-11-30: "the replies can't be automatic, I need an
  * actual reply"). His message is saved either way; this only pokes the owner's own "HQ wake" scheduled task through its
  * API trigger so the COO's chat reads its inbox now instead of at its next pass. The fire text is only the message's id and the head it is for:
- * the chat reads his words (and the Chief of Staff's brief) from HQ itself, so nothing in the poke can change what runs.
+ * the chat reads his words (and a head's own brief) from HQ itself, so nothing in the poke can change what runs.
  * It uses the owner's Claude subscription like any chat, never a paid API key.
  *
  * Set up by the owner only (docs/hq/wake-setup.md): HQ_WAKE_FIRE_URL and HQ_WAKE_FIRE_TOKEN on the server. Without them

@@ -41,7 +41,7 @@ describe("HQ's roster (ONE-SCREEN.md: everyone at their desk)", () => {
     expect(new Set(roles).size).toBe(roles.length);
     // The CFO is hired (owner, 2026-11-30): the finance department, with its own private line.
     expect(headByKey("cfo")?.role).toBe("finance");
-    // The Chief of Staff answers from HQ itself: a desk, but no department, missions or chat.
+    // Duet, the Chief of Staff, works in the Claude app: a desk, but no department, missions or chat.
     expect(headByKey("staff")?.role).toBeNull();
   });
   it("says what each one does in one plain line, with no report words", () => {

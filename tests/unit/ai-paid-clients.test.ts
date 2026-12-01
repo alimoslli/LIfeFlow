@@ -17,8 +17,6 @@ const ALLOWED: Record<string, string> = {
   "src/server/services/schedule-photo.ts":
     "reading a picture of a schedule in setup; readSchedulePhoto holds the allowance and writes the row (feature document, door upload)",
   "src/server/services/finance/tidy.ts": "transaction tidying; openAiTidy writes the row",
-  "src/server/services/hq-staff.ts":
-    "the Chief of Staff answering the owner in HQ's room; openAiStaff holds the allowance and writes the row (feature chat, door hq_room)",
   "src/server/jarvis/voice.ts": "the voice client secret; startVoiceSession holds the row, the call's end settles it",
   "src/components/jarvis/voice-call.tsx": "the browser's side of the voice call (audio goes to the voice service with the client secret)",
 };
@@ -53,7 +51,6 @@ describe("paid AI clients", () => {
       "src/server/integrations/web-search.ts",
       "src/server/services/inbox/extract.ts",
       "src/server/services/finance/tidy.ts",
-      "src/server/services/hq-staff.ts",
       "src/server/jarvis/voice.ts",
     ])
       expect(readFileSync(path.join(root, f), "utf8"), f).toMatch(/recordAiQuiet/);

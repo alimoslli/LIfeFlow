@@ -44,7 +44,7 @@ export async function openQuestionsIn(tx: Tx): Promise<OpenQuestion[]> {
     .limit(OPEN_QUESTIONS_MAX);
   return (
     rows
-      // The Chief of Staff asks too (services/hq-staff.ts), always in the room.
+      // Old Chief of Staff questions (HQ's own helper, retired 2026-12-01) were always in the room.
       .filter((r): r is typeof r & { from: HqRole | "staff" } => isHqRole(r.from) || r.from === "staff")
       .map((r) => ({ id: r.id, chat: r.chat, from: r.from, body: scrubHqText(r.body), createdAt: r.at.toISOString() }))
   );

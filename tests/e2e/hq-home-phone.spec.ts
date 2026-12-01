@@ -1,0 +1,189 @@
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { pool } from "./helpers";
+import { ASK, bigTargets, CATCH_UP, noOverlap, noSideScroll, seedRoom, signInOwner, spoken, stubSpeech } from "./hq-room-helpers";
+
+// HQ's new Home on a phone (owner, 2026-12-01, the approved picture): the logo with "Headquarters" under it, the sky
+// reading the business, Needs you, replies, four business tiles, this week's goal, what went live, the team right now and
+// Duet's notes, with the message box docked at the bottom. Every section shows from seeded records, the goal and Duet's
+// notes are hidden until there are some, and nothing lies over the docked box. HQ_SHOTS=<dir> also saves pictures.
+test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+const SHOTS = process.env.HQ_SHOTS;
+
+async function seedHome() {
+  await pool.query("truncate hq_goal, hq_duet_notes, error_reports");
+  // The CTO's chat is busy right now; one head has never checked in.
+  await pool.query(
+    `insert into hq_chats (id, role, title, is_primary, status, live_state, live_line, live_at, last_checkin_at)
+     values ('session_01HomePhoneCtoChat0000000', 'developer', 'LF Main', true, 'working', 'busy', 'Moving HQ to its own address', now(), now())`,
+  );
+  // A reply to him from the CMO, and a question-free update from the CTO that is for him (a "done").
+  const mine = await pool.query(`select id from hq_room_messages where from_role = 'owner' order by created_at limit 1`);
+  await pool.query(
+    `insert into hq_room_messages (chat, from_role, kind, body, reply_to, created_at) values
+       ('room', 'assistant', 'reply', 'Got it: HQ moves to its own address. You will see a picture of the sign-in first.', $1, now() - interval '10 minutes')`,
+    [mine.rows[0].id],
+  );
+  await pool.query(
+    `insert into hq_room_messages (chat, from_role, kind, body, level, created_at) values
+       ('room', 'developer', 'text', 'Done. The sign-in page is ready for your look.', 'done', now() - interval '4 minutes')`,
+  );
+  // Real sign-ups, two by invite, and two people seen in the app.
+  await pool.query("delete from users where email <> 'admin-owner@example.com'");
+  for (let i = 0; i < 4; i++)
+    await pool.query(
+      `with u as (insert into users (email, password_hash, name, timezone, created_at, invited_by)
+                  values ($1, 'x', $2, 'America/New_York', now() - ($3 || ' days')::interval, $4) returning id)
+       insert into sessions (id, user_id, expires_at, last_seen_at) select 'e2e-home-' || id, id, now() + interval '20 days', now() - ($5 || ' hours')::interval from u`,
+      [
+        `homeseed-${i}@example.com`,
+        `Seed ${i}`,
+        i === 0 ? "0" : String(i),
+        i < 2 ? (await pool.query("select id from users where email = 'admin-owner@example.com'")).rows[0].id : null,
+        i < 2 ? "1" : "60",
+      ],
+    );
+  // A new error kind today.
+  await pool.query(`insert into error_reports (fingerprint, source, route, message, count) values ('home-1', 'server', '/api/x', 'boom', 3)`);
+  // Something that went live without needing a yes.
+  await pool.query(
+    `insert into hq_missions (role, title, status, progress, source, done_at) values ('developer', 'The message box is always open', 'done', 'Shipped', 'agent', now() - interval '20 minutes')`,
+  );
+}
+
+const shot = async (page: Page, name: string) => {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${SHOTS}/${name}-top.png` });
+  await page.screenshot({ path: `${SHOTS}/${name}-full.png`, fullPage: true });
+};
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`the new Home on a phone (${scheme}): every section shows from real records and nothing lies over the docked box`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.emulateMedia({ colorScheme: scheme });
+    await stubSpeech(page);
+    await signInOwner(page);
+    await seedRoom();
+    await seedHome();
+    await page.goto("/hq");
+
+    // The logo, with "Headquarters" quietly on its own line under the wordmark.
+    const brand = page.locator(".hq-brand");
+    await expect(brand).toContainText("LifeFlow");
+    const word = (await brand.getByText("LifeFlow").boundingBox())!;
+    const sub = (await brand.getByText("Headquarters", { exact: true }).boundingBox())!;
+    expect(sub.y).toBeGreaterThanOrEqual(word.y + word.height - 2);
+    await expect(page.locator(".hq-brand img[src*='lifeflow-mark']")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Headquarters pages" }).getByRole("link", { name: /Team/ })).toContainText("1 working");
+
+    // The sky reads the business: one headline and one sentence from the facts, Listen plays the catch-up on a tap.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A bit cloudy.");
+    const line = page.getByTestId("weather-line");
+    await expect(line).toContainText("1 new kind of error showed up today");
+    await expect(line).toContainText("is on it");
+    await expect(line).toContainText("joined the waitlist since yesterday");
+    await expect(line).toContainText("One thing needs you");
+    await page.waitForTimeout(500);
+    expect(await spoken(page)).toEqual([]);
+    await page.getByTestId("listen").click();
+    expect(await spoken(page)).toEqual([CATCH_UP]);
+
+    // Needs you: the count, the card, the three answers.
+    await expect(page.locator("#needs-title")).toContainText("Needs you");
+    await expect(page.getByTestId("needs-you").getByRole("heading", { name: ASK })).toBeVisible();
+    for (const a of ["Go for it", "Not yet", "Change something"]) await expect(page.getByTestId("needs-you").getByRole("button", { name: a })).toBeVisible();
+
+    // Replies to you, and the meeting room one tap away.
+    const replies = page.getByTestId("replies");
+    await expect(replies.getByTestId("reply")).toHaveCount(2);
+    await expect(replies).toContainText("HQ moves to its own address");
+    await expect(replies).toContainText("COO · 10 min ago");
+    await expect(replies.getByTestId("open-room")).toBeVisible();
+
+    // The business: real counts only; spend is never a made-up number.
+    const waitlist = page.getByTestId("tile-waitlist");
+    await expect(waitlist).toContainText("by invite");
+    await expect(waitlist).toContainText("+1 today");
+    await expect(waitlist.locator(".hq-spark i")).toHaveCount(7);
+    await expect(page.getByTestId("tile-using")).toContainText("2 today");
+    await expect(page.getByTestId("tile-using")).toContainText("4 this week");
+    await expect(page.getByTestId("tile-using").locator(".hq-spark")).toHaveCount(0);
+    await expect(page.getByTestId("tile-health")).toContainText("Check errors");
+    await expect(page.getByTestId("tile-health").locator(".hq-spark, .uptime")).toHaveCount(0);
+    await expect(page.getByTestId("tile-ai")).toContainText("Not measured");
+    await expect(page.getByTestId("tile-ai")).not.toContainText("$");
+
+    // What went live since he last looked (a reload below is a new visit, which starts from now).
+    await expect(page.getByTestId("live-since")).toContainText("The message box is always open");
+    await expect(page.getByTestId("live-since").getByRole("link", { name: "See all" })).toBeVisible();
+
+    // This week's goal and Duet's notes are hidden until there is something real.
+    await expect(page.getByTestId("goal")).toHaveCount(0);
+    await expect(page.getByTestId("duet")).toHaveCount(0);
+    await pool.query(
+      `insert into hq_goal (id, title, target, done, next_step) values ('goal', '10 students using it every day', 10, 4, 'Invites go out Thursday')`,
+    );
+    await pool.query(
+      `insert into hq_duet_notes (said, source, status, created_at) values
+         ('Show today''s waitlist sign-ups on Home.', 'ali', 'built', now() - interval '3 hours'),
+         ('Reminder: the CFO''s question about AI prices.', 'duet', 'waiting', now() - interval '1 hour')`,
+    );
+    await page.reload();
+    await expect(page.getByTestId("goal")).toContainText("4 of 10");
+    await expect(page.getByTestId("goal").locator(".hq-steps i[data-done]")).toHaveCount(4);
+    await expect(page.getByTestId("goal")).toContainText("Invites go out Thursday");
+    const duet = page.getByTestId("duet");
+    await expect(duet.getByTestId("duet-note")).toHaveCount(2);
+    await expect(duet).toContainText("waiting on you");
+    await expect(duet).toContainText("built");
+
+    // What went live, and the team right now.
+    await expect(page.getByTestId("mate-cto")).toHaveAttribute("data-working", "");
+    await expect(page.getByTestId("mate-cmo")).not.toHaveAttribute("data-working", "");
+    await expect(page.getByTestId("team-now-line")).toContainText("Moving HQ to its own address");
+    await expect(page.getByTestId("team-now").getByRole("link", { name: /Team/ })).toHaveAttribute("href", "/hq/team");
+
+    // Phone fit: no side scroll, 44 px targets, nothing overlapping, and the last words sit above the docked box.
+    expect(await noSideScroll(page)).toBe(true);
+    await bigTargets(page);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await noOverlap(page, ".hq-home > *, .hq-talkbar");
+    await noOverlap(page, ".hq-tile");
+    await noOverlap(page, ".hq-card");
+    await noOverlap(page, ".hq-bub, .hq-note, .hq-ship, .hq-mate, .hq-talkbar");
+    const bar = (await page.locator(".hq-talkbar").boundingBox())!;
+    const lastCard = (await page.getByTestId("duet").boundingBox())!;
+    expect(lastCard.y + lastCard.height).toBeLessThanOrEqual(bar.y + 1);
+    await shot(page, `home-${scheme}`);
+
+    // The room is one tap from the replies, with its own message box; Back comes home.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByTestId("open-room").click();
+    await expect(page.getByTestId("room-sheet")).toBeVisible();
+    await expect(page.locator(".hq-talkbar")).toHaveCount(1);
+    await page.getByRole("button", { name: "Back to Headquarters" }).click();
+    await page.waitForURL(/\/hq$/);
+    await expect(page.locator(".hq-talkbar")).toHaveCount(1);
+    expect(await spoken(page)).toEqual([]);
+  });
+}
+
+test("the sky turns to a storm when the AI has stopped at its limit, and says who is on it", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signInOwner(page);
+  await seedRoom();
+  await pool.query("truncate hq_goal, hq_duet_notes, error_reports");
+  const key = `g:${new Date().toISOString().slice(0, 7)}:micros`;
+  await pool.query(`insert into ai_budgets (key, used, held) values ($1, 999999999999, 0) on conflict (key) do update set used = 999999999999`, [key]);
+  try {
+    await page.goto("/hq");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Storm.");
+    await expect(page.getByTestId("weather-line")).toContainText("stopped at its spending limit");
+    await expect(page.getByTestId("weather-line")).toContainText("Nobody is on it yet");
+  } finally {
+    await pool.query("delete from ai_budgets where key = $1", [key]);
+  }
+});

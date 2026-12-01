@@ -78,6 +78,15 @@ function DeskPicture({ pic, working, title }: { pic: string; working: boolean; t
 }
 
 function DeskLink({ desk }: { desk: DeskView }) {
+  // Duet works in the Claude app: a picture and one line, nothing to open and no controls (owner, 2026-12-01).
+  if (desk.key === "staff")
+    return (
+      <div data-desk={desk.key} className="hq-desk" data-testid={`desk-${desk.key}`} data-static="">
+        <DeskPicture pic={desk.pic} working={false} title={desk.title} />
+        <span className="hq-desk-title">{desk.title}</span>
+        <span className="hq-desk-line">{desk.line}</span>
+      </div>
+    );
   return (
     <Link
       data-desk={desk.key}

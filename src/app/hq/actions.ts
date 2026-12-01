@@ -12,7 +12,6 @@ import { headOf } from "@/hq/ui/roster";
 import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
 import { setTrust } from "@/server/services/hq-layer";
-import { openAiStaff, staffReply } from "@/server/services/hq-staff";
 import { wakeFor, wakeRoleFor } from "@/server/services/hq-wake";
 import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
 
@@ -54,9 +53,9 @@ export async function answerCardAction(fd: FormData) {
 /**
  * His own words, typed or dictated, to the room or one head's private line (Track 1 step 3), optionally answering one of
  * the team's messages. In the room the To: row picks who hears it (Track 1 step 4): only those heads' inboxes carry it,
- * plus the COO's for the record; nobody picked is everyone. Saved as his message. Then, for what he says to everyone in
- * the room, the Chief of Staff answers within seconds (services/hq-staff.ts; his yes, 2026-11-30): after his own bubble
- * is saved and the page is on its way back, never holding it up, and never for a private line or picked heads.
+ * plus the COO's for the record; nobody picked is everyone. Saved as his message. Then the chat it is for is woken (the
+ * COO's for the room, that head's for a private line), after his bubble is saved and the page is on its way back. No model
+ * is called here (owner, 2026-12-01: HQ's own quick-answer helper is retired; Duet is his Chief of Staff).
  */
 export async function sayAction(fd: FormData) {
   const admin = await requireAdmin();
@@ -65,7 +64,7 @@ export async function sayAction(fd: FormData) {
   const chat = raw === "room" || isHqRole(raw) ? raw : null;
   const to = fd.getAll("to").map((v) => String(v).slice(0, 20));
   await done(
-    chat && chat !== "room" ? `/hq/team?desk=${headOf(chat).key}` : "/hq",
+    chat && chat !== "room" ? `/hq/team?desk=${headOf(chat).key}` : text(fd, "back", 10) === "room" ? "/hq?room=1" : "/hq",
     async () => {
       if (!chat) throw new HqError("Pick the room or one of the team.");
       const clientId = text(fd, "clientId", 80) || null;
@@ -79,21 +78,9 @@ export async function sayAction(fd: FormData) {
         to: chat === "room" ? to : null,
       });
       if (!replayed)
+        // His words need a person on the team: wake that chat now, when the owner has set that up. It never throws.
         after(async () => {
-          let handled = false;
-          try {
-            // The Chief of Staff answers what he says to everyone in the room; a small thing ends there.
-            if (chat === "room" && !picked) {
-              const r = await staffReply(getDb(), message.id, openAiStaff({ userId: admin.id, door: "hq_room" }));
-              handled = r.posted && !r.to;
-            }
-          } catch (e) {
-            // No instant answer this time; the team still finds his words in its inbox. Never the error's own text.
-            console.error("[hq-staff] no answer", e instanceof Error ? e.name : typeof e);
-          }
-          // Anything that still needs a person on the team (work handed over, a private line, picked heads, or no
-          // instant answer) wakes the COO's chat now, when the owner has set that up. It never throws.
-          if (!handled) await wakeFor(getDb(), message.id, wakeRoleFor(chat));
+          await wakeFor(getDb(), message.id, wakeRoleFor(chat));
         });
       if (chat !== "room") return SENT.privately(ROOM_TITLE[chat]);
       return picked ? SENT.picked(picked.map((r) => ROOM_TITLE[r])) : SENT.room;

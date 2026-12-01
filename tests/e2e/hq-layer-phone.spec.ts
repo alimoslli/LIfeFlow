@@ -33,6 +33,10 @@ test("the layer's bubbles keep every target at 44 px and nothing overlaps", asyn
   await expect(page.getByTestId("open-question")).toBeVisible();
   await page.waitForTimeout(400);
   await bigTargets(page);
+  await page.goto("/hq?room=1");
+  await expect(page.getByTestId("bubble-question")).toBeVisible();
+  await page.waitForTimeout(400);
+  await bigTargets(page);
   await noOverlap(page, ".hq-bubble");
 });
 
@@ -41,7 +45,7 @@ test("the trust switch saves, hides heads-ups from the room and is logged; a non
   await signInOwner(page);
   await seedRoom();
   await seedLayer();
-  await page.goto("/hq");
+  await page.goto("/hq?room=1");
   await expect(page.getByText(HEADS_UP)).toBeVisible();
   await pool.query(
     `insert into hq_room_messages (chat, from_role, kind, body, level) values ('developer', 'developer', 'text', 'Heads up, private note.', 'heads_up')`,
@@ -66,7 +70,7 @@ test("the trust switch saves, hides heads-ups from the room and is logged; a non
   ]);
   // Still on the head's own sheet; gone from the room.
   await expect(sheet.getByText("Heads up, private note.")).toBeVisible();
-  await page.goto("/hq");
+  await page.goto("/hq?room=1");
   await expect(page.getByText(HEADS_UP)).toHaveCount(0);
   await expect(page.getByText(QUESTION).first()).toBeVisible();
   // A signed-in person who isn't the owner gets a 404 from the same call, and nothing changes.

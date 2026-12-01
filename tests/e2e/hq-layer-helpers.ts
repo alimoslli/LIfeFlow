@@ -31,12 +31,15 @@ export const openQuestionCount = async () =>
 export async function layerFlow(page: Page, opts: { phone: boolean }) {
   await page.goto("/hq");
   // One card (the seeded decision) plus one open question.
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 things need you");
+  await expect(page.getByTestId("weather-line")).toContainText("2 things need you");
   const list = page.getByTestId("open-questions");
   await expect(list.getByTestId("open-question")).toHaveCount(1);
   await expect(list.getByTestId("open-question")).toContainText(QUESTION);
   await expect(list.getByTestId("open-question")).toContainText("CTO");
-  // The room marks each level.
+  // The room (its sheet, one tap from the replies) marks each level.
+  await page.getByTestId("open-room").click();
+  await page.waitForURL(/\/hq\?room=1$/);
+  await page.waitForTimeout(400);
   const q = page.getByTestId("bubble-question");
   await expect(q).toContainText("Needs you");
   await expect(q.getByTestId("question-reply")).toBeVisible();
@@ -59,6 +62,7 @@ export async function layerFlow(page: Page, opts: { phone: boolean }) {
   expect(await brief.locator(".hq-brief-text").evaluate((el) => el.textContent)).toBe(BRIEF);
   await sentAs.click();
   await expect(brief).toHaveCount(0);
+  await page.goto("/hq");
 
   // Reply from the card: it pre-picks the CTO and replies to that question.
   await list.getByRole("button", { name: "Reply to CTO" }).click();
@@ -69,8 +73,9 @@ export async function layerFlow(page: Page, opts: { phone: boolean }) {
   await page.getByRole("button", { name: "Send" }).click();
   await page.waitForURL(/\/hq\?done=/);
   expect(await openQuestionCount()).toBe(0);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 thing needs you");
+  await expect(page.getByTestId("weather-line")).toContainText("One thing needs you");
   await expect(page.getByTestId("open-questions")).toHaveCount(0);
+  await page.goto("/hq?room=1");
   const answered = page.getByTestId("bubble-question");
   await expect(answered.getByTestId("level-tag")).toHaveText("Answered");
   await expect(answered.getByTestId("question-reply")).toHaveCount(0);

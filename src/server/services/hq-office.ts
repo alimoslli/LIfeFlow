@@ -19,6 +19,8 @@ export type DeskStep = { text: string; at: string };
 export type Desk = {
   role: HqRole;
   working: boolean;
+  /** Asleep or offline (not working, and not on call): the Home's faces are dimmed. */
+  asleep: boolean;
   /**
    * What they're doing now while working. Off (owner, 2026-11-29: "it should show what they're working on or when their
    * next run is"): the open mission they're on (doing first, then high priority), else their last recorded step, else
@@ -110,6 +112,7 @@ export async function hqOffice(db: Database, now: Date = new Date()): Promise<Hq
     desks[role] = {
       role,
       working,
+      asleep: card?.state === "sleeping" || card?.state === "offline",
       line: working && card ? clip(scrubHqText(card.line)) : plate ? clip(scrubHqText(plate), 60) : steps[0] ? OFF.last(clip(steps[0].text, 54)) : OFF.clear,
       next: working ? null : nextRunLine(role, now, tz),
       steps,

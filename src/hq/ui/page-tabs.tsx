@@ -11,7 +11,7 @@ const FAR = 64;
  * horizon line switch too, so a mouse and a screen reader have the same way across. A swipe never starts on something
  * that moves sideways itself (the To: row, Talk's slide to drop it) or under an open sheet.
  */
-export function PageTabs({ page, needs }: { page: "home" | "team"; needs: number }) {
+export function PageTabs({ page, needs, working = null }: { page: "home" | "team"; needs: number; working?: number | null }) {
   const router = useRouter();
   useEffect(() => {
     let from: { x: number; y: number } | null = null;
@@ -49,6 +49,7 @@ export function PageTabs({ page, needs }: { page: "home" | "team"; needs: number
       </Link>
       <Link href="/hq/team" className="hq-page-tab" aria-current={page === "team" ? "page" : undefined}>
         Team
+        {working != null && working > 0 && <span className="hq-page-working">· {working} working</span>}
       </Link>
     </nav>
   );

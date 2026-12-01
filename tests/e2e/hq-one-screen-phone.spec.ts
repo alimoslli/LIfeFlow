@@ -49,8 +49,9 @@ for (const scheme of ["light", "dark"] as const) {
     const { cardId } = await seedRoom();
     await ctoAtWork();
     await page.goto("/hq");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 thing needs you");
-    await expect(page.getByText(CATCH_UP)).toBeVisible();
+    await expect(page.getByTestId("weather-line")).toContainText("One thing needs you");
+    // The catch-up is heard, never shown as a wall of words: Listen plays it on a tap.
+    await expect(page.getByText(CATCH_UP)).toHaveCount(0);
     const card = page.getByTestId("needs-you");
     await expect(card.getByRole("heading", { name: ASK })).toBeVisible();
     // The three answers on one line, "Change something" whole.
@@ -59,11 +60,6 @@ for (const scheme of ["light", "dark"] as const) {
     const change = card.getByRole("button", { name: "Change something" });
     expect(await change.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height < 60)).toBe(true);
     await expect(page.getByTestId("whats-moving")).toBeVisible();
-    // The business at a glance: spend (never a made-up cost), people and app health, each a door to its page.
-    const pulse = page.getByTestId("pulse");
-    await expect(pulse.getByTestId("pulse-spend")).toContainText("Not measured");
-    await expect(pulse.getByTestId("pulse-people")).toContainText("here today");
-    await expect(pulse.getByTestId("pulse-health")).toContainText(/All good|error/);
 
     // Two pages: Home and Team on the horizon line, Team one swipe (or tap) to the side.
     const pages = page.getByRole("navigation", { name: "Headquarters pages" });
@@ -72,6 +68,11 @@ for (const scheme of ["light", "dark"] as const) {
     await pages.getByRole("link", { name: "Team" }).click();
     await page.waitForURL(/\/hq\/team$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your team");
+    // Duet works in the Claude app: a picture and one line, no controls (not a link, not a sheet).
+    const duet = page.getByTestId("office").getByTestId("desk-staff");
+    await expect(duet).toContainText("Duet, Chief of Staff");
+    await expect(duet).toContainText("Works with you in the Claude app");
+    await expect(duet.locator("a, button")).toHaveCount(0);
     // Home's tab carries what still needs him while he's on Team.
     await expect(page.getByRole("navigation", { name: "Headquarters pages" }).getByRole("link", { name: /Home/ })).toContainText("1");
     await expect(page.locator(".hq-talkbar")).toHaveCount(0);
@@ -93,35 +94,39 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await noSideScroll(page)).toBe(true);
     await page.goto("/hq");
 
-    // The room under it: titles, faces, the card, never a held message; its first message is never under its heading.
-    const feed = page.getByRole("list", { name: "Meeting room" });
-    await page.getByRole("heading", { name: "Meeting room" }).scrollIntoViewIfNeeded();
-    const head = (await page.getByRole("heading", { name: "Meeting room" }).boundingBox())!;
+    // The room is a sheet one tap from the replies: titles, faces, the card, never a held message; its first message is
+    // never under its heading; the last sits above its message box.
+    await page.getByTestId("open-room").click();
+    const sheet = page.getByTestId("room-sheet");
+    const feed = sheet.getByRole("list", { name: "Meeting room" });
+    await expect(feed).toBeVisible();
+    await page.waitForTimeout(400);
+    const head = (await sheet.getByRole("heading", { name: "Meeting room" }).boundingBox())!;
     const first = (await feed.locator("li").first().boundingBox())!;
     expect(first.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
     await expect(feed.locator(".hq-body", { hasText: "Fixed now. Nothing for you." })).toBeVisible();
-    await expect(page.getByTestId("room-card")).toContainText(ASK);
+    await expect(sheet.getByTestId("room-card")).toContainText(ASK);
     await expect(page.getByText(/suites green/)).toHaveCount(0);
-    // The last message sits above the message box at the bottom of the screen, never under it.
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await sheet.locator(".hq-sheet-body").evaluate((el) => (el.scrollTop = el.scrollHeight));
     const last = (await feed.locator(".hq-row").last().boundingBox())!;
     const bar = (await page.locator(".hq-talkbar").boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(bar.y + 1);
     expect(await noSideScroll(page)).toBe(true);
     await bigTargets(page);
+    await page.getByRole("button", { name: "Back to Headquarters" }).click();
+    await page.waitForURL(/\/hq$/);
 
     // Nothing plays on its own; the catch-up plays on a tap.
     await page.waitForTimeout(800);
     expect(await spoken(page)).toEqual([]);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByRole("button", { name: "Play the catch-up" }).click();
+    await page.getByTestId("listen").click();
     expect(await spoken(page)).toEqual([CATCH_UP]);
 
     // His answer is recorded through the decision card.
     await card.getByRole("button", { name: "Go for it" }).click();
     await page.waitForURL(/\/hq\?done=/);
     await expect(page.getByRole("status")).toHaveText("You said: Go for it.");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("All clear");
+    await expect(page.getByTestId("weather-line")).toContainText("Nothing needs you");
     expect((await pool.query("select status from hq_approvals where id = $1", [cardId])).rows[0].status).toBe("approved");
   });
 }
@@ -189,7 +194,7 @@ test("the To: row: a room message to two heads lands only in their inboxes and t
   const keys = Object.fromEntries(
     await Promise.all(["developer", "marketing", "assistant", "qa", "designer"].map(async (r) => [r, await agentKey(r)] as const)),
   );
-  await page.goto("/hq");
+  await page.goto("/hq?room=1");
   // Replying to the CMO pre-picks the CMO.
   await page.locator(".hq-bubble", { hasText: "I'll cut the slow start" }).getByRole("button", { name: "Reply to CMO" }).click();
   const to = page.getByTestId("to-row");
@@ -201,7 +206,7 @@ test("the To: row: a room message to two heads lands only in their inboxes and t
   await expect(to.getByRole("button", { name: "CMO" })).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Your message to the room").fill("You two: the launch video first.");
   await page.getByRole("button", { name: "Send" }).click();
-  await page.waitForURL(/\/hq\?done=/);
+  await page.waitForURL(/\/hq\?room=1&done=/);
   await expect(page.getByRole("status")).toContainText("Sent to the CTO and CMO. The COO gets a copy.");
   const mine = page.getByTestId("room-mine").last();
   await expect(mine).toContainText("You two: the launch video first.");

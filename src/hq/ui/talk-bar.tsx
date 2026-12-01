@@ -26,6 +26,7 @@ export function TalkBar({
   startOpen = false,
   pickTo = false,
   fieldId = "hq-say",
+  backToRoom = false,
 }: {
   action: (fd: FormData) => Promise<void>;
   /** "room" or the head's role for a private line. */
@@ -40,6 +41,8 @@ export function TalkBar({
   typeLabel?: string;
   /** The text box's id (one per bar on the screen). */
   fieldId?: string;
+  /** Sent from the room sheet: the page comes back to the room, not to Home. */
+  backToRoom?: boolean;
 }) {
   const [text, setText] = useState("");
   const [clientId, setClientId] = useState(newId);
@@ -74,6 +77,7 @@ export function TalkBar({
       <form ref={form} action={action} className="hq-compose-wrap" onSubmit={() => setTimeout(sent, 0)}>
         <input type="hidden" name="clientId" value={clientId} />
         <input type="hidden" name="chat" value={chat} />
+        {backToRoom && <input type="hidden" name="back" value="room" />}
         {pickTo && picks.map((r) => <input key={r} type="hidden" name="to" value={r} />)}
         {reply && <input type="hidden" name="replyTo" value={reply.id} />}
         {reply && (

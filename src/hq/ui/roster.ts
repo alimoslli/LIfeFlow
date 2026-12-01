@@ -5,7 +5,7 @@ import type { HqRole } from "@/server/db/schema";
  * Who is on the team (owner, 2026-11-29; ONE-SCREEN.md, VOICE.md rule 11, the approved v12 desks). The one place for titles, names, pictures, colours and the plain line on what each one does: the room shows
  * titles only, the Team page adds names. Each head's team are the people working under them, one plain line each.
  *
- * `role` ties a head to its department in HQ's records (missions, cards, its private line). The Chief of Staff has none (it answers from HQ itself). An empty seat has none either: hiring
+ * `role` ties a head to its department in HQ's records (missions, cards, its private line). Duet, the Chief of Staff, has none (it works in the Claude app). An empty seat has none either: hiring
  * one is a card the owner says yes to (PRODUCT.md "Hiring a new agent"), so the seat shows without Talk or Message.
  * Colours: eight clear hues, no green (owner), each well over 3:1 on the night sky (tests/unit/hq-roster.test.ts); the
  * office lights a head's team dots in it.
@@ -40,18 +40,18 @@ export const COO: TeamHead = {
 };
 
 /**
- * The Chief of Staff (owner, 2026-11-30): reads his words first and answers from HQ itself within seconds
- * (services/hq-staff.ts). Not a chat with a department, so no `role`: no missions, no private line, no key.
+ * Duet, the Chief of Staff (owner, 2026-12-01): works with him in the Claude app, not inside HQ (HQ's own quick-answer
+ * helper is retired). Not a chat with a department, so no `role`: no missions, no private line, no controls.
  */
 export const STAFF: TeamHead = {
   key: "staff",
   pic: "staff",
   role: null,
-  title: "Chief of Staff",
-  name: "Claire Bennett",
+  title: "Duet, Chief of Staff",
+  name: "Duet",
   icon: "chat",
   fill: "#ffe08a",
-  job: "Reads what you say first, answers right away, and hands real work to the right head with a clear brief.",
+  job: "Works with you in the Claude app.",
   team: [],
 };
 

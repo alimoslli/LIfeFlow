@@ -24,7 +24,7 @@ export type AiDoor =
   | "gmail_filing"
   | "plaid_sync"
   | "tidy_button"
-  /** The Chief of Staff answering the owner in HQ's meeting room (services/hq-staff.ts). */
+  /** Retired (2026-12-01): HQ's own quick-answer helper. Old usage rows keep this door. */
   | "hq_room";
 
 /** Who a paid call is for. Required by every paid-call function, so none can run without a user and an entrance. */

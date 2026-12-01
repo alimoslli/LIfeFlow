@@ -11,6 +11,8 @@
  *   inbox prints the owner's messages first (THE OWNER SAID ...) with the exact say command to answer each.
  * desk <missionId> --pin <16 hex>: prints that desk task's first prompt from HQ's own record (ADR 0030; a task started from
  *   HQ runs it), and refuses if the task changed since the owner read it and tapped Start.
+ * goal set "<text>" --target N [--now N] [--next "<next step>"] | goal clear: this week's goal on HQ's Home (hidden when none).
+ * note add --said "<words>" --source ali|duet --status passed|built|waiting | note done <id>: what Duet passed to the COO.
  * mission update <id> --claim: this chat takes the mission (a desk task's first prompt sends it; ADR 0029 addendum 2).
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -388,6 +390,44 @@ export function buildRequest(
         body: { type: "brief", body: text, ...(needsYou !== undefined ? { needsYou } : {}), ...(extra.sessionId ? { sessionId: extra.sessionId } : {}) },
       };
     }
+    case "goal set": {
+      // This week's goal on HQ's Home: goal set "<text>" --target 10 --now 4 --next "<next step>".
+      const title = p.positional.slice(2).join(" ") || one(p, "title") || "";
+      const num = (name: string, fallback?: number) => {
+        const v = one(p, name);
+        if (v === undefined && fallback !== undefined) return fallback;
+        if (!v || !/^\d{1,6}$/.test(v)) throw new Error(`--${name} must be a whole number`);
+        return Number(v);
+      };
+      if (!title.trim()) throw new Error('Usage: goal set "<the goal>" --target N [--now N] [--next "<next step>"]');
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "goal",
+          action: "set",
+          title,
+          target: num("target"),
+          done: num("now", 0),
+          ...(one(p, "next") && one(p, "next") !== "true" ? { nextStep: one(p, "next") } : {}),
+        },
+      };
+    }
+    case "goal clear":
+      return { method: "POST" as const, path: "/api/hq/report", body: { type: "goal", action: "clear" } };
+    case "note add": {
+      // A note Duet passed to the COO: note add --said "<words>" --source ali|duet --status passed|built|waiting.
+      const source = one(p, "source");
+      const status = one(p, "status");
+      if (source !== "ali" && source !== "duet") throw new Error("--source must be ali or duet");
+      if (status !== "passed" && status !== "built" && status !== "waiting") throw new Error("--status must be passed, built or waiting");
+      return { method: "POST" as const, path: "/api/hq/report", body: { type: "note", action: "add", said: need("said"), source, status } };
+    }
+    case "note done": {
+      const id = p.positional[2];
+      if (!id || !UUID_RE.test(id)) throw new Error("Usage: note done <note id>");
+      return { method: "POST" as const, path: "/api/hq/report", body: { type: "note", action: "done", id } };
+    }
     case "errors":
       return { method: "GET" as const, path: "/api/hq/errors", body: undefined };
     case "activity": {
@@ -590,7 +630,7 @@ async function main() {
   const argv = process.argv.slice(2);
   const p = parseArgs(argv);
   const [a, b] = p.positional;
-  const cmd = a === "mission" || a === "content" || a === "room" || a === "spend" ? `${a} ${b ?? ""}`.trim() : a;
+  const cmd = a === "mission" || a === "content" || a === "room" || a === "spend" || a === "goal" || a === "note" ? `${a} ${b ?? ""}`.trim() : a;
   const quiet = !!p.flags.quiet;
   const rawBase = process.env.HQ_URL?.trim();
   const base = safeHqBase(rawBase);

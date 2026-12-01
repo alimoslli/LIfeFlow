@@ -19,6 +19,7 @@ import {
   updateMission,
   type HqActor,
 } from "@/server/services/hq";
+import { addDuetNote, clearGoal, finishDuetNote, setGoal } from "@/server/services/hq-home";
 import { createContent, recordMetrics, updateContent } from "@/server/services/hq-marketing";
 import { holdRoomMessage, postAgentMessage, releaseRoomMessage, RoomForbidden, roomSender } from "@/server/services/hq-room";
 import { ACKS, ROOM, RULES } from "@/server/hq/wording";
@@ -47,6 +48,23 @@ const body = z.discriminatedUnion("type", [
   // Headquarters room messages (Track 1 step 1): the sender comes from the key, never from the body.
   z.object({ type: z.literal("say") }).passthrough(),
   z.object({ type: z.literal("room"), action: z.enum(["hold", "release"]), id: z.string().max(64), reason: z.string().max(400).optional() }),
+  // HQ's Home (2026-12-01): this week's goal and the notes Duet passed on, written by the COO.
+  z.object({
+    type: z.literal("goal"),
+    action: z.enum(["set", "clear"]),
+    title: z.string().max(200).optional(),
+    target: z.number().optional(),
+    done: z.number().optional(),
+    nextStep: z.string().max(400).nullish(),
+  }),
+  z.object({
+    type: z.literal("note"),
+    action: z.enum(["add", "done"]),
+    said: z.string().max(1000).optional(),
+    source: z.string().max(20).optional(),
+    status: z.string().max(20).optional(),
+    id: z.string().max(64).optional(),
+  }),
   // A head's spend (rulebook step 5): set aside before a paid step, then settled with what it cost or released.
   z.object({
     type: z.literal("spend"),
@@ -97,7 +115,10 @@ export async function POST(req: Request) {
     if (bad) throw new HttpError(400, "Body must be JSON");
     const parsed = body.safeParse(json);
     if (!parsed.success)
-      throw new HttpError(400, "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, say, room, spend, import).");
+      throw new HttpError(
+        400,
+        "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, say, room, goal, note, spend, import).",
+      );
     const b = parsed.data as Record<string, unknown> & { type: string };
     let sessionId: string | null = null;
     if (typeof b.sessionId === "string" && b.sessionId) {
@@ -206,6 +227,31 @@ export async function POST(req: Request) {
               ? await holdRoomMessage(db, by, b.id as string, (b.reason as string | undefined) ?? "")
               : await releaseRoomMessage(db, by, b.id as string);
           return NextResponse.json({ ok: true, id: m.id, held: m.held, note: m.held ? ROOM.heldByHand : ROOM.released });
+        }
+        case "goal": {
+          if (b.action === "clear") {
+            await clearGoal(db);
+            return NextResponse.json({ ok: true });
+          }
+          return NextResponse.json({
+            ok: true,
+            ...(await setGoal(db, {
+              title: (b.title as string) ?? "",
+              target: b.target as number,
+              done: (b.done as number) ?? 0,
+              nextStep: (b.nextStep as string | null) ?? null,
+            })),
+          });
+        }
+        case "note": {
+          if (b.action === "done") {
+            await finishDuetNote(db, (b.id as string) ?? "");
+            return NextResponse.json({ ok: true });
+          }
+          return NextResponse.json({
+            ok: true,
+            ...(await addDuetNote(db, { said: (b.said as string) ?? "", source: (b.source as string) ?? "", status: (b.status as string) ?? "" })),
+          });
         }
         case "spend": {
           // Only a key tied to a head spends: the budget is that head's, never one a body names.

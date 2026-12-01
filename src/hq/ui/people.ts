@@ -10,7 +10,7 @@ export const ROOM_TITLE = Object.fromEntries(HQ_ROLES.map((r) => [r, headOf(r).t
 export const ROOM_ICON = Object.fromEntries(HQ_ROLES.map((r) => [r, headOf(r).icon])) as Record<HqRole, PixelName>;
 
 export const titleOf = (from: HqRoomFrom): string =>
-  from === "owner" ? "You" : from === "system" ? "Headquarters" : from === "staff" ? STAFF.title : ROOM_TITLE[from];
+  from === "owner" ? "You" : from === "system" ? "Headquarters" : from === "staff" ? "Duet" : ROOM_TITLE[from];
 export const iconOf = (from: HqRoomFrom): PixelName =>
   from === "owner" ? "person" : from === "system" ? "today" : from === "staff" ? STAFF.icon : ROOM_ICON[from];
 /** A face chip's picture: the owner's own, or the head's. HQ's own notes have none (they keep the pixel sun). */

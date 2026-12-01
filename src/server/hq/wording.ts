@@ -136,11 +136,9 @@ export const RULES = {
 } as const;
 
 /** The office's own words for a seat no one is in yet (owner, 2026-11-29: a desk always says something useful). */
-/** The Chief of Staff's desk: it has no chat or missions, so its lines are fixed, true statements of how it works. */
+/** Duet, the Chief of Staff: works with him in the Claude app, so the desk has one fixed, true line and no controls. */
 export const STAFF_DESK = {
-  line: "Answers what you say in the room",
-  next: "Wakes the moment you write",
-  sheet: "Write in the meeting room and they answer within seconds. Real work goes to the right head with a clear brief.",
+  line: "Works with you in the Claude app",
 } as const;
 
 export const OFFICE = {

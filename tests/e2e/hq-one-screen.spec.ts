@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { pool } from "./helpers";
-import { ASK, bigTargets, CATCH_UP, noSideScroll, seedRoom, signInOwner, spoken, stubSpeech } from "./hq-room-helpers";
+import { ASK, bigTargets, noSideScroll, seedRoom, signInOwner, spoken, stubSpeech } from "./hq-room-helpers";
 
 // HQ is one screen on a laptop (ONE-SCREEN.md, Track 1 step 4): what needs him and the office on the left, the meeting
 // room beside them with its message box at its foot; a desk opens as a card in the middle. The box is always open and
@@ -15,21 +15,18 @@ for (const scheme of ["light", "dark"] as const) {
     await signInOwner(page);
     await seedRoom();
     await page.goto("/hq");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 thing needs you");
-    await expect(page.getByText(CATCH_UP)).toBeVisible();
+    await expect(page.getByTestId("weather-line")).toContainText("One thing needs you");
     await expect(page.getByTestId("needs-you").getByRole("heading", { name: ASK })).toBeVisible();
-    const office = page.getByTestId("needs-you");
-    const room = page.getByRole("region", { name: "Meeting room" });
-    await expect(room.locator(".hq-body", { hasText: "Fixed now. Nothing for you." })).toBeVisible();
-    // the room sits beside what needs him, in view with it
-    const o = (await office.boundingBox())!;
-    const r = (await room.boundingBox())!;
-    expect(r.x).toBeGreaterThan(o.x + o.width);
-    expect(r.y).toBeLessThan(800);
+    // Home is one calm column; the meeting room is a sheet one tap from the replies, with its own message box.
+    await expect(page.getByTestId("replies")).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
     await bigTargets(page);
     await page.waitForTimeout(800);
     expect(await spoken(page)).toEqual([]);
+    await page.getByTestId("open-room").click();
+    const room = page.getByTestId("room-sheet");
+    await expect(room.locator(".hq-body", { hasText: "Fixed now. Nothing for you." })).toBeVisible();
+    await expect(page.locator(".hq-talkbar")).toHaveCount(1);
 
     await page.getByRole("radio", { name: "Voice" }).click();
     await page.reload();
@@ -37,6 +34,7 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await spoken(page)).toEqual([]);
     await page.locator(".hq-voice").first().getByRole("button", { name: "Play voice note" }).click();
     expect(await spoken(page)).toHaveLength(1);
+    await page.goto("/hq");
 
     // Team is its own page: every desk, full width, no room and no Talk bar.
     await page.getByRole("navigation", { name: "Headquarters pages" }).getByRole("link", { name: "Team" }).click();
@@ -52,14 +50,14 @@ test("a laptop: Reply, type, Send; and a desk opens as a card", async ({ page })
   await stubSpeech(page);
   await signInOwner(page);
   await seedRoom();
-  await page.goto("/hq");
+  await page.goto("/hq?room=1");
   await page.waitForTimeout(500);
   await page.locator(".hq-bubble", { hasText: "A new check catches it first." }).getByRole("button", { name: "Reply to CTO" }).click();
   await expect(page.getByTestId("replying")).toContainText("Replying to CTO");
   await expect(page.getByTestId("to-row").getByRole("button", { name: "CTO" })).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Your message to the room").fill("Shouldn't take long, thanks.");
   await page.getByRole("button", { name: "Send" }).click();
-  await page.waitForURL(/\/hq\?done=/);
+  await page.waitForURL(/\/hq\?room=1&done=/);
   const mine = page.getByTestId("room-mine").last();
   await expect(mine).toContainText("Shouldn't take long, thanks.");
   await expect(mine).toContainText("A new check catches it first.");

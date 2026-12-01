@@ -2218,6 +2218,36 @@ export const hqSettings = pgTable("hq_settings", {
 /** Level 1 decision rights. Never-delegated items (deploys, features, design, money, publishing, messages…) aren't switches. */
 export type HqDelegations = { fixOrder: boolean; researchTopics: boolean; postingTimes: boolean };
 
+/**
+ * This week's goal on HQ's Home (owner, 2026-12-01): one row (id "goal"), set by the COO with `hq.ts goal set`, hidden when
+ * there is none. `done` and `target` are whole numbers the COO writes; HQ never counts them itself.
+ */
+export const hqGoal = pgTable("hq_goal", {
+  id: text("id").primaryKey().default("goal"),
+  title: text("title").notNull(),
+  target: integer("target").notNull(),
+  done: integer("done").notNull().default(0),
+  nextStep: text("next_step"),
+  updatedAt: updatedAt(),
+});
+
+/** What Duet (the Chief of Staff, in the Claude app) passed to the COO, copied in by the COO from the shared doc. */
+export const HQ_NOTE_SOURCES = ["ali", "duet"] as const;
+export const HQ_NOTE_STATUSES = ["passed", "built", "waiting"] as const;
+export type HqNoteStatus = (typeof HQ_NOTE_STATUSES)[number];
+export const hqDuetNotes = pgTable(
+  "hq_duet_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    said: text("said").notNull(),
+    source: text("source").$type<(typeof HQ_NOTE_SOURCES)[number]>().notNull(),
+    status: text("status").$type<HqNoteStatus>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("hq_duet_notes_created_idx").on(t.createdAt)],
+);
+
 /** The COO's brief to the CEO after each round (company.md, "The brief"). Plain text, newest shown on the Office. */
 export const hqBriefs = pgTable(
   "hq_briefs",
@@ -2239,7 +2269,7 @@ export const hqBriefs = pgTable(
  * services/hq-room.ts.
  */
 export type HqRoomChat = "room" | HqRole;
-/** "staff": the Chief of Staff, who answers his words from HQ itself (services/hq-staff.ts), not a chat with a department. */
+/** "staff": the old in-HQ Chief of Staff helper (retired 2026-12-01; old messages keep it), not a chat with a department. */
 export type HqRoomFrom = HqRole | "owner" | "system" | "staff";
 export const HQ_ROOM_KINDS = ["text", "card", "reply", "system"] as const;
 export type HqRoomKind = (typeof HQ_ROOM_KINDS)[number];
