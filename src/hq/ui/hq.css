@@ -2030,3 +2030,71 @@ html:has(.hq-sheet-layer) {
     margin-inline: auto;
   }
 }
+
+/* Open an agent's Claude Code chat: quiet beside other buttons, 44 px high, never over anything (owner, 2026-12-01) */
+.hq-chat-open {
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.hq-chat-open:active {
+  transform: scale(0.97);
+}
+.hq-chat-open-big {
+  width: 100%;
+  min-height: 3.5rem;
+  margin-top: 0.875rem;
+  font-size: 1.1875rem;
+  color: var(--hq-ink);
+  background: linear-gradient(180deg, var(--hq-talk-a), var(--hq-talk-b));
+  box-shadow: 0 10px 30px -10px rgb(247 185 85 / 0.7);
+}
+.hq-reply-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.hq-ask-chat {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+.hq-who-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  align-items: center;
+  margin: 0 0 0 0.75rem;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.hq-mate-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3125rem;
+  min-height: 2.75rem;
+  color: inherit;
+}
+.hq-now-link {
+  display: block;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hq-ship-chat {
+  flex: none;
+}

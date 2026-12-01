@@ -84,6 +84,7 @@ export function RoomFeed({
   markSeen = false,
   compact = false,
   latestId = "latest",
+  chats,
 }: {
   items: FeedItem[];
   tz: string;
@@ -94,6 +95,8 @@ export function RoomFeed({
   compact?: boolean;
   /** The id of the feed's end, which a send comes back to (one per feed on the screen). */
   latestId?: string;
+  /** Message id to the chat that sent it (agents only, chats HQ knows): their name above a bubble opens it. */
+  chats?: Record<string, string>;
 }) {
   const [mode] = useMode(chat);
   useEffect(() => {
@@ -119,7 +122,7 @@ export function RoomFeed({
             {r.label}
           </li>
         ) : (
-          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} canReply={!compact} />
+          <FeedRow key={r.key} item={r.item} first={r.first} last={r.last} mode={mode} canReply={!compact} chat={chats?.[r.item.id] ?? null} />
         ),
       )}
       <li id={latestId} aria-hidden className="hq-latest" />
@@ -151,7 +154,21 @@ function SentTo({ to }: { to: NonNullable<FeedMessage["to"]> }) {
   );
 }
 
-function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first: boolean; last: boolean; mode: ShowMode; canReply: boolean }) {
+function FeedRow({
+  item,
+  first,
+  last,
+  mode,
+  canReply,
+  chat,
+}: {
+  item: FeedItem;
+  first: boolean;
+  last: boolean;
+  mode: ShowMode;
+  canReply: boolean;
+  chat: string | null;
+}) {
   if (item.type === "checkin" && !item.body)
     return (
       <li className="hq-note" data-testid="room-checkin">
@@ -199,7 +216,22 @@ function FeedRow({ item, first, last, mode, canReply }: { item: FeedItem; first:
     <li className="hq-row" data-mine={mine ? "" : undefined} data-from={item.from} data-testid={mine ? "room-mine" : "room-message"}>
       {!mine && (last ? <Avatar from={item.from} /> : <span className="hq-avatar-gap" aria-hidden />)}
       <div className="hq-group">
-        {!mine && first && <span className="hq-who">{titleOf(item.from)}</span>}
+        {!mine &&
+          first &&
+          (chat ? (
+            <a
+              href={chat}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hq-who-link"
+              data-testid="room-who-chat"
+              aria-label={`Open the ${titleOf(item.from)}'s chat`}
+            >
+              {titleOf(item.from)}
+            </a>
+          ) : (
+            <span className="hq-who">{titleOf(item.from)}</span>
+          ))}
         {mine || mode === "text" ? (
           <TextBubble
             id={item.id}

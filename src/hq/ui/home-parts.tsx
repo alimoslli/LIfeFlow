@@ -10,6 +10,8 @@ import type { SinceLine } from "@/server/hq/types";
 import type { FeedMessage } from "@/server/services/hq-room-feed";
 import type { Desk } from "@/server/services/hq-office";
 import type { DuetNote, HqBusiness, HqGoal } from "@/server/services/hq-home";
+import { chatForMessage, knownChatUrl, type ChatLinks } from "@/server/hq/chat-links";
+import { OpenChat } from "./chat-open";
 import { Listen } from "./listen";
 import { faceOf, titleOf } from "./people";
 import { COO, HEADS } from "./roster";
@@ -77,24 +79,32 @@ function Face({ from, size = 28 }: { from: Parameters<typeof faceOf>[0]; size?: 
   return src ? <Image src={src} alt="" width={size} height={size} className="hq-face-sm" style={{ width: size, height: size }} /> : null;
 }
 
-export function RepliesCard({ replies, fresh, tz, now }: { replies: FeedMessage[]; fresh: number; tz: string; now: Date }) {
+export function RepliesCard({ replies, fresh, tz, now, chats }: { replies: FeedMessage[]; fresh: number; tz: string; now: Date; chats: ChatLinks }) {
   void tz;
   return (
     <section aria-labelledby="replies-title" data-testid="replies">
       <SectionHead id="replies-title" title="Replies to you" more={fresh > 0 ? `${fresh} new` : undefined} />
       <div className="hq-card hq-replies">
         {replies.length === 0 && <p className="hq-small">No new replies.</p>}
-        {replies.map((m) => (
-          <div key={m.id} className="hq-reply" data-testid="reply">
-            <Face from={m.from} />
-            <div className="hq-bub">
-              <small>
-                {titleOf(m.from)} · {agoLine(m.at, now)}
-              </small>
-              {m.body}
+        {replies.map((m) => {
+          const chat = chatForMessage(chats, m.from, m.sessionId);
+          return (
+            <div key={m.id} className="hq-reply" data-testid="reply">
+              <Face from={m.from} />
+              <div className="hq-bub">
+                <small>
+                  {titleOf(m.from)} · {agoLine(m.at, now)}
+                </small>
+                {m.body}
+                {chat && (
+                  <div className="hq-reply-foot">
+                    <OpenChat url={chat} label="Open chat" testId="reply-open-chat" />
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         <Link href="/hq?room=1" scroll={false} className="hq-open-room" data-testid="open-room">
           Open the meeting room
         </Link>
@@ -215,7 +225,7 @@ export function GoalCard({ goal }: { goal: HqGoal }) {
 
 export type LiveLine = SinceLine & { live: boolean };
 
-export function LiveSince({ lines, tz }: { lines: LiveLine[]; tz: string }) {
+export function LiveSince({ lines, tz, chats }: { lines: LiveLine[]; tz: string; chats: ChatLinks }) {
   const time = (d: Date) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(d);
   return (
     <section aria-labelledby="live-title" data-testid="live-since">
@@ -245,6 +255,11 @@ export function LiveSince({ lines, tz }: { lines: LiveLine[]; tz: string }) {
             <span className="hq-pill" data-kind={l.live ? "live" : "done"}>
               {l.live ? "Live" : "Done"}
             </span>
+            {knownChatUrl(chats, l.sessionId) && (
+              <span className="hq-ship-chat">
+                <OpenChat url={knownChatUrl(chats, l.sessionId)!} testId="since-open-chat" />
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -265,7 +280,7 @@ const SHORT: Record<string, string> = {
 };
 
 /** Your team right now: the COO and the heads, ringed when working and dimmed when asleep, with who is doing what. */
-export function TeamNow({ desks, moving }: { desks: Record<string, Desk> | null; moving: string | null }) {
+export function TeamNow({ desks, moving, chats }: { desks: Record<string, Desk> | null; moving: string | null; chats: ChatLinks }) {
   const people = [COO, ...HEADS].filter((h) => h.role);
   const working = people.filter((h) => desks?.[h.role!]?.working);
   return (
@@ -283,6 +298,20 @@ export function TeamNow({ desks, moving }: { desks: Record<string, Desk> | null;
         <ul className="hq-mates">
           {people.map((h) => {
             const d = desks?.[h.role!];
+            // A working face opens the chat doing the work; anyone else opens their desk on Team.
+            const live = d?.working ? (chats.byRole[h.role!]?.live != null ? chats.byRole[h.role!]!.url : null) : null;
+            const inner = (
+              <>
+                <span className="hq-ring">
+                  <Image src={`/hq/people/${h.pic}.webp`} alt="" width={48} height={48} />
+                </span>
+                <span>{SHORT[h.key] ?? h.title}</span>
+                <span className="sr-only">
+                  {d?.working ? ", working" : d?.asleep ? ", asleep" : ", ready"}
+                  {live ? ", opens its chat" : ", opens their desk"}
+                </span>
+              </>
+            );
             return (
               <li
                 key={h.key}
@@ -291,11 +320,15 @@ export function TeamNow({ desks, moving }: { desks: Record<string, Desk> | null;
                 data-asleep={d?.asleep ? "" : undefined}
                 data-testid={`mate-${h.key}`}
               >
-                <span className="hq-ring">
-                  <Image src={`/hq/people/${h.pic}.webp`} alt="" width={48} height={48} />
-                </span>
-                <span>{SHORT[h.key] ?? h.title}</span>
-                <span className="sr-only">{d?.working ? ", working" : d?.asleep ? ", asleep" : ", ready"}</span>
+                {live ? (
+                  <a href={live} target="_blank" rel="noopener noreferrer" className="hq-mate-link" data-testid={`mate-chat-${h.key}`}>
+                    {inner}
+                  </a>
+                ) : (
+                  <Link href={`/hq/team?desk=${h.key}`} scroll={false} className="hq-mate-link" data-testid={`mate-desk-${h.key}`}>
+                    {inner}
+                  </Link>
+                )}
               </li>
             );
           })}
@@ -307,7 +340,15 @@ export function TeamNow({ desks, moving }: { desks: Record<string, Desk> | null;
               ? "Nobody is working right now."
               : working.slice(0, 3).map((h) => (
                   <span key={h.key} className="hq-now-row">
-                    <b>{SHORT[h.key] ?? h.title}</b> {desks[h.role!].line}
+                    {chats.byRole[h.role!]?.live != null ? (
+                      <a href={chats.byRole[h.role!]!.url} target="_blank" rel="noopener noreferrer" className="hq-now-link" data-testid={`now-chat-${h.key}`}>
+                        <b>{SHORT[h.key] ?? h.title}</b> {desks[h.role!].line}
+                      </a>
+                    ) : (
+                      <>
+                        <b>{SHORT[h.key] ?? h.title}</b> {desks[h.role!].line}
+                      </>
+                    )}
                   </span>
                 ))}
         </p>
