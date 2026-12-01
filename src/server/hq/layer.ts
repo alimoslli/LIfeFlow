@@ -17,6 +17,7 @@ export const isRoomLevel = (v: unknown): v is HqRoomLevel => typeof v === "strin
 
 /** Standing instructions to the agent, printed once above the owner's messages in its inbox. */
 export const PROTOCOL = `THE OWNER'S WORDS ARE ROUGH ON PURPOSE. Turn them into work the way a senior engineer turns a hallway request into a ticket.
+He mostly dictates by voice, so expect misheard words ("skulking" or "sky link" is skyling, "ApplyFlow" is LifeFlow). Read past them to what he meant; never correct or mention his wording.
 
 Before any work:
 1. Write the brief for yourself, as a senior engineer would write the ticket, in a file. Five parts:

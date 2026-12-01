@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { pool } from "./helpers";
-import { ASK, bigTargets, CATCH_UP, noSideScroll, recStarts, seedRoom, signInOwner, spoken, stubDictation, stubSpeech } from "./hq-room-helpers";
+import { ASK, bigTargets, CATCH_UP, noSideScroll, seedRoom, signInOwner, spoken, stubSpeech } from "./hq-room-helpers";
 
 // HQ is one screen on a laptop (ONE-SCREEN.md, Track 1 step 4): what needs him and the office on the left, the meeting
-// room beside them with Talk at its foot; a desk opens as a card in the middle. A click on Talk listens hands-free and
+// room beside them with its message box at its foot; a desk opens as a card in the middle. The box is always open and
 // he sends with one tap. Nothing plays or listens on its own.
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -47,25 +47,17 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("a laptop: Reply, click Talk, Done talking, Send; and a desk opens as a card", async ({ page }) => {
+test("a laptop: Reply, type, Send; and a desk opens as a card", async ({ page }) => {
   test.setTimeout(90_000);
   await stubSpeech(page);
-  await stubDictation(page, "Shouldn't take long, thanks.");
   await signInOwner(page);
   await seedRoom();
   await page.goto("/hq");
   await page.waitForTimeout(500);
-  expect(await recStarts(page)).toBe(0);
   await page.locator(".hq-bubble", { hasText: "A new check catches it first." }).getByRole("button", { name: "Reply to CTO" }).click();
   await expect(page.getByTestId("replying")).toContainText("Replying to CTO");
   await expect(page.getByTestId("to-row").getByRole("button", { name: "CTO" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Talk" }).click();
-  await expect(page.getByRole("button", { name: "Done talking" })).toBeVisible();
-  await expect(page.getByLabel("Your message to the room")).toHaveValue("Shouldn't take long, thanks.");
-  await page.getByRole("button", { name: "Done talking" }).click();
-  // Nothing sends on its own when he stops talking.
-  await page.waitForTimeout(500);
-  expect(page.url()).not.toContain("done=");
+  await page.getByLabel("Your message to the room").fill("Shouldn't take long, thanks.");
   await page.getByRole("button", { name: "Send" }).click();
   await page.waitForURL(/\/hq\?done=/);
   const mine = page.getByTestId("room-mine").last();

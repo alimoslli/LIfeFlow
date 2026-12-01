@@ -13,7 +13,7 @@ import { HqError, decideApproval } from "@/server/services/hq";
 import { postOwnerMessage, recipientsOf } from "@/server/services/hq-room";
 import { setTrust } from "@/server/services/hq-layer";
 import { openAiStaff, staffReply } from "@/server/services/hq-staff";
-import { wakeFor } from "@/server/services/hq-wake";
+import { wakeFor, wakeRoleFor } from "@/server/services/hq-wake";
 import { pause, resume, setBudget, type PauseTarget } from "@/server/services/hq-rules";
 
 /*
@@ -93,7 +93,7 @@ export async function sayAction(fd: FormData) {
           }
           // Anything that still needs a person on the team (work handed over, a private line, picked heads, or no
           // instant answer) wakes the COO's chat now, when the owner has set that up. It never throws.
-          if (!handled) await wakeFor(getDb(), message.id);
+          if (!handled) await wakeFor(getDb(), message.id, wakeRoleFor(chat));
         });
       if (chat !== "room") return SENT.privately(ROOM_TITLE[chat]);
       return picked ? SENT.picked(picked.map((r) => ROOM_TITLE[r])) : SENT.room;

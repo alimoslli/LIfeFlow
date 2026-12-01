@@ -1,11 +1,13 @@
 import type { Database } from "../db/client";
+import type { HqRole } from "../db/schema";
+import { isHqRole } from "../hq/team";
 import { rateLimit } from "../rate-limit";
 import { FIRE_BETA, FIRE_URL_RE, type FireConfig } from "./hq-desk-start";
 
 /**
  * Waking a chat when the owner's words need someone (owner, 2026-11-30: "the replies can't be automatic, I need an
  * actual reply"). His message is saved either way; this only pokes the owner's own "HQ wake" scheduled task through its
- * API trigger so the COO's chat reads its inbox now instead of at its next pass. The fire text is only the message's id:
+ * API trigger so the COO's chat reads its inbox now instead of at its next pass. The fire text is only the message's id and the head it is for:
  * the chat reads his words (and the Chief of Staff's brief) from HQ itself, so nothing in the poke can change what runs.
  * It uses the owner's Claude subscription like any chat, never a paid API key.
  *
@@ -28,9 +30,17 @@ export function wakeConfig(env: Record<string, string | undefined> = process.env
 export type WakeResult = "sent" | "off" | "limited" | "refused" | "unreachable";
 
 /** Pokes the wake task for one of his messages. Never throws: a wake that fails only means the chat reads it later. */
-export async function wakeFor(db: Database, messageId: string, opts: { config?: FireConfig | null; fetch?: typeof fetch } = {}): Promise<WakeResult> {
+/** Who a message is for: the head on a private line, the COO for the room. */
+export const wakeRoleFor = (chat: string): HqRole => (chat !== "room" && isHqRole(chat) ? chat : "assistant");
+
+export async function wakeFor(
+  db: Database,
+  messageId: string,
+  role: HqRole,
+  opts: { config?: FireConfig | null; fetch?: typeof fetch } = {},
+): Promise<WakeResult> {
   const config = opts.config === undefined ? wakeConfig() : opts.config;
-  if (!config || !UUID.test(messageId)) return "off";
+  if (!config || !UUID.test(messageId) || !isHqRole(role)) return "off";
   try {
     const limit = await rateLimit(db, "hq-wake", WAKES_PER_HOUR, 3600);
     if (!limit.allowed) return "limited";
@@ -42,7 +52,8 @@ export async function wakeFor(db: Database, messageId: string, opts: { config?: 
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ text: messageId }),
+      // The id and who it is for: the woken chat reads HQ as that head (HQ_AS_ROLE) and answers there.
+      body: JSON.stringify({ text: `${messageId} ${role}` }),
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
