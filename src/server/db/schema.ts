@@ -2270,7 +2270,12 @@ export const hqConnectorLinks = pgTable(
     revokedAt: tstz("revoked_at"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("hq_connector_links_hash_uq").on(t.tokenHash)],
+  (t) => [
+    uniqueIndex("hq_connector_links_hash_uq").on(t.tokenHash),
+    uniqueIndex("hq_connector_links_one_live")
+      .on(sql`(true)`)
+      .where(sql`${t.revokedAt} is null`),
+  ],
 );
 
 /** The COO's brief to the CEO after each round (company.md, "The brief"). Plain text, newest shown on the Office. */

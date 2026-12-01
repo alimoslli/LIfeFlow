@@ -382,7 +382,8 @@ export function DuetNotes({ notes, tz, now }: { notes: DuetNote[]; tz: string; n
             <div className="hq-note-tx">
               {n.said}
               <span className="hq-note-st">
-                {n.source === "ali" ? "You said it" : "I suggest"} · {agoLine(n.at, now)} · {NOTE_STATE[n.status].text}
+                {n.via === "connector" ? (n.source === "ali" ? "Duet reports Ali said" : "Duet suggests") : n.source === "ali" ? "You said it" : "I suggest"} ·{" "}
+                {agoLine(n.at, now)} · {NOTE_STATE[n.status].text}
               </span>
             </div>
             <span className="hq-pill" data-kind={n.status}>

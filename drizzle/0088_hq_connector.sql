@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS "hq_connector_links" (
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "hq_connector_links_hash_uq" ON "hq_connector_links" USING btree ("token_hash");
 --> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "hq_connector_links_one_live" ON "hq_connector_links" USING btree ((true)) WHERE "revoked_at" IS NULL;
+--> statement-breakpoint
 ALTER TABLE "hq_duet_notes" ADD COLUMN IF NOT EXISTS "urgency" text DEFAULT 'normal' NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "hq_duet_notes" ADD COLUMN IF NOT EXISTS "via" text;

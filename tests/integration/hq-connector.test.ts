@@ -19,6 +19,7 @@ import {
 } from "@/server/db/schema";
 import { createApproval, createHqKey, createMission, updateMission } from "@/server/services/hq";
 import { CONNECTOR_LIMITS, connectorStatus, createConnectorLink, revokeConnectorLink } from "@/server/services/hq-connector";
+import { listDuetNotes } from "@/server/services/hq-home";
 import { postAgentMessage, postOwnerMessage } from "@/server/services/hq-room";
 import { card } from "../hq-fixtures";
 import { makeUser } from "../helpers";
@@ -137,6 +138,29 @@ describe("the door", () => {
     const over = await tool(s, "add_note_for_coo", { text: "one too many", source: "duet" });
     expect(over.isError).toBe(true);
     expect(over.text).toMatch(/too many/i);
+  });
+
+  it("refuses a batch, so a limit always counts one tool call per request", async () => {
+    const s = await link();
+    const r = await call(s, [
+      { jsonrpc: "2.0", id: 1, method: "ping" },
+      { jsonrpc: "2.0", id: 2, method: "ping" },
+    ]);
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error: { code: number } }).error.code).toBe(-32600);
+  });
+
+  it("lets only one live link exist, even for two clicks at once", async () => {
+    const results = await Promise.allSettled([createConnectorLink(db(), admin), createConnectorLink(db(), admin), createConnectorLink(db(), admin)]);
+    expect(results.every((x) => x.status === "fulfilled")).toBe(true);
+    const rows = await db().select().from(hqConnectorLinks);
+    expect(rows).toHaveLength(3);
+    expect(rows.filter((x) => !x.revokedAt)).toHaveLength(1);
+    await expect(
+      db()
+        .insert(hqConnectorLinks)
+        .values({ tokenHash: "x".repeat(64), createdByEmail: "a@b.c" }),
+    ).rejects.toThrow();
   });
 
   it("counts a well-shaped wrong link against its address, a badly shaped one against nothing", async () => {
@@ -260,9 +284,17 @@ describe("add_note_for_coo", () => {
       };
     const box = await read(coo);
     expect(box.duetNotes).toHaveLength(1);
-    expect(box.duetNotes![0]).toMatchObject({ from: "duet", claims: "ali said", urgency: "high", said: "Ali said: make the waitlist page faster." });
+    expect(box.duetNotes![0]).toMatchObject({
+      from: "duet",
+      claims: "Duet reports Ali said",
+      urgency: "high",
+      said: "Duet reports Ali said: Ali said: make the waitlist page faster.",
+    });
     expect(box.duetNotesNote).toMatch(/never Ali's yes/);
     expect((await read(cto)).duetNotes).toBeUndefined();
+    // Every place that shows it frames it as Duet reporting, never as his own words.
+    expect((await tool(s, "duet_notes")).text).toMatch(/Duet reports Ali said \[passed\]: Duet reports Ali said: Ali said: make/);
+    expect((await listDuetNotes(db(), 5))[0]).toMatchObject({ via: "connector", source: "ali" });
 
     // The notes list shows it as a note, still waiting; the COO marking it built takes it out of its inbox.
     const [row] = await db().select().from(hqDuetNotes);

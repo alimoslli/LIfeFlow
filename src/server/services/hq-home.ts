@@ -176,11 +176,11 @@ export async function clearGoal(db: Database): Promise<void> {
   await db.delete(hqGoal).where(eq(hqGoal.id, "goal"));
 }
 
-export type DuetNote = { id: string; said: string; source: "ali" | "duet"; status: HqNoteStatus; at: string };
+export type DuetNote = { id: string; said: string; source: "ali" | "duet"; via: "connector" | null; status: HqNoteStatus; at: string };
 
 export async function listDuetNotes(db: Database, limit = 3): Promise<DuetNote[]> {
   const rows = await timed(db, (tx) => tx.select().from(hqDuetNotes).orderBy(desc(hqDuetNotes.createdAt)).limit(limit));
-  return rows.map((n) => ({ id: n.id, said: scrubHqText(n.said), source: n.source, status: n.status, at: n.createdAt.toISOString() }));
+  return rows.map((n) => ({ id: n.id, said: scrubHqText(n.said), source: n.source, via: n.via, status: n.status, at: n.createdAt.toISOString() }));
 }
 
 export async function addDuetNote(

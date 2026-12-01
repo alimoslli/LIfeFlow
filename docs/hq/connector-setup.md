@@ -26,4 +26,4 @@ Duet reads HQ through one private link, added to Claude as a custom connector. T
 - A wrong, old or revoked link gets the same plain "Not found". Nothing tells which.
 - At most 120 uses an hour, and 20 notes an hour. Each use leaves one line in HQ's activity log with no content ("Claude read HQ: what_needs_ali", "Claude left a note for the COO (high)"). Reads are written once per tool every 5 minutes.
 - Revoke any time with **Revoke** in the same place. If the link might have leaked, press **Make a new link** and update the connector in Claude.
-- The link is part of the address, so it can show in the host's request logs. Treat the logs as private and rotate the link if you ever share them.
+- The link is part of the address, so it can show in the host's request logs. If a log ever leaks, or the link is pasted anywhere it shouldn't be, press Revoke and make a new link (Make a new link replaces the old one at once). Only one link can be live at a time; send one message per request (batches are refused).

@@ -51,14 +51,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ secret: string
       },
     };
 
-    const batch = Array.isArray(body);
-    const replies = [];
-    for (const m of batch ? (body as unknown[]).slice(0, 10) : [body]) {
-      const r = await handleMessage(m, rt);
-      if (r) replies.push(r);
-    }
-    if (!replies.length) return new NextResponse(null, { status: 202, headers: NO_STORE });
-    return NextResponse.json(batch ? replies : replies[0], { headers: NO_STORE });
+    // One message per request (spec 2025-06-18 dropped batching), so every limit counts one tool call per request.
+    if (Array.isArray(body))
+      return NextResponse.json(
+        { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Send one message per request." } },
+        { status: 400, headers: NO_STORE },
+      );
+    const reply = await handleMessage(body, rt);
+    if (!reply) return new NextResponse(null, { status: 202, headers: NO_STORE });
+    return NextResponse.json(reply, { headers: NO_STORE });
   } catch (e) {
     return errorResponse(e);
   }

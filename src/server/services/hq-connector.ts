@@ -49,6 +49,8 @@ export async function connectorStatus(db: Database): Promise<ConnectorStatus> {
 /** Makes the link (the secret is returned once and never stored). A link already there is revoked in the same step. */
 export async function createConnectorLink(db: Database, admin: Admin): Promise<{ id: string; secret: string }> {
   return db.transaction(async (tx) => {
+    // Two clicks at once take turns; the partial unique index below is the backstop.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hq_connector_link'))`);
     const old = await tx
       .update(hqConnectorLinks)
       .set({ revokedAt: new Date() })
@@ -199,11 +201,16 @@ export async function teamNow(db: Database): Promise<string> {
   return [...lines, ...(live.length ? ["Busy right now:", ...live] : [])].join("\n");
 }
 
+/** What a note's label says. A note left through the connector is always Duet's report, never Ali's own words or his yes. */
+const FRAME = { ali: "Duet reports Ali said: ", duet: "Duet suggests: " } as const;
+export const noteLabel = (n: { source: "ali" | "duet"; via: "connector" | null }) =>
+  n.via === "connector" ? FRAME[n.source].replace(/: $/, "") : n.source === "ali" ? "Ali said" : "Duet suggests";
+
 /** The notes between Duet, Ali and the COO, newest first. */
 export async function duetNotes(db: Database): Promise<string> {
   const notes = await listDuetNotes(db, 10);
   if (!notes.length) return "No notes yet.";
-  return notes.map((n) => `- ${when(n.at)} ${n.source === "ali" ? "Ali said" : "Duet suggests"} [${n.status}]: ${clip(n.said, 400)}`).join("\n");
+  return notes.map((n) => `- ${when(n.at)} ${noteLabel(n)} [${n.status}]: ${clip(n.said, 400)}`).join("\n");
 }
 
 /** Duet's one write: a note for the COO. Saved as from Duet, waiting for the COO, never treated as Ali's yes. */
@@ -212,7 +219,7 @@ export async function addNoteForCoo(db: Database, input: { text: unknown; source
   if (urgency !== "low" && urgency !== "normal" && urgency !== "high") throw new HqError("urgency must be low, normal or high.");
   const source = input.source === undefined || input.source === null ? "duet" : input.source;
   if (source !== "ali" && source !== "duet") throw new HqError("source must be ali (his own words) or duet (your idea).");
-  if (typeof input.text !== "string") throw new HqError("The note needs words, at most 400 characters.");
+  if (typeof input.text !== "string") throw new HqError("The note needs words, at most 370 characters.");
   const [{ open }] = await timed(db, (tx) =>
     tx
       .select({ open: sql<number>`count(*)::int` })
@@ -220,7 +227,12 @@ export async function addNoteForCoo(db: Database, input: { text: unknown; source
       .where(and(eq(hqDuetNotes.via, "connector"), eq(hqDuetNotes.status, "passed"))),
   );
   if (open >= OPEN_CONNECTOR_NOTES_MAX) throw new HqError("The COO still has plenty of your notes to read. Try again after it has caught up.");
-  const note = await addDuetNote(db, { said: scrubHqText(input.text), source, status: "passed", urgency, via: "connector" });
+  const body = scrubHqText(input.text)
+    .replace(/^(?:duet (?:reports ali said|suggests)\s*:\s*)/i, "")
+    .trim();
+  if (!body || body.length > 370) throw new HqError("The note needs words, at most 370 characters.");
+  const said = FRAME[source] + body;
+  const note = await addDuetNote(db, { said, source, status: "passed", urgency, via: "connector" });
   await logConnectorUse(db, "add_note_for_coo", urgency);
   return `Saved (note ${note.id}). The COO will see it in its inbox as from Duet. It is not Ali's yes.`;
 }
@@ -239,7 +251,7 @@ export async function connectorNotesForCoo(db: Database) {
   return rows.map((n) => ({
     id: n.id,
     from: "duet" as const,
-    claims: n.source === "ali" ? ("ali said" as const) : ("duet suggests" as const),
+    claims: noteLabel({ source: n.source, via: n.via }),
     urgency: n.urgency,
     said: scrubHqText(n.said),
     at: n.createdAt.toISOString(),
@@ -308,11 +320,11 @@ export const CONNECTOR_TOOLS: readonly ConnectorTool[] = [
     name: "add_note_for_coo",
     title: "Leave a note for the COO",
     description:
-      "Leave a short note for the COO (max 400 characters). It shows in the COO's inbox marked as from Duet. It is never Ali's yes: use source 'ali' only for his own words, 'duet' for your own idea. The COO reads it on its next pass.",
+      "Leave a short note for the COO (max 370 characters; it is saved starting with 'Duet reports Ali said:' or 'Duet suggests:'). It shows in the COO's inbox marked as from Duet. It is never Ali's yes: use source 'ali' only for his own words, 'duet' for your own idea. The COO reads it on its next pass.",
     inputSchema: {
       type: "object",
       properties: {
-        text: { type: "string", maxLength: 400, description: "The note, short and plain." },
+        text: { type: "string", maxLength: 370, description: "The note, short and plain." },
         source: { type: "string", enum: ["ali", "duet"], description: "ali = his own words; duet = your suggestion." },
         urgency: { type: "string", enum: ["low", "normal", "high"], description: "How soon the COO should look. Default normal." },
       },
