@@ -6,12 +6,15 @@ import { notifyAskDue, notifyAskNo, notifyAskShown } from "@/components/jarvis/n
 import { LiveVoice, VoiceButton } from "@/components/jarvis/voice-call";
 import { AllFive } from "@/components/skylings/all-five";
 import { cheerSkylings } from "@/components/skylings/night";
+import { prefersReducedMotion } from "@/components/motion/gsap";
 import { SkyButton } from "@/components/skylings/sky-button";
 import { useSkyling } from "@/components/skylings/use-skyling";
 import { CompanionGlyph } from "@/components/sky/companion-glyph";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import type { PixelName } from "@/components/pixel/art";
 import { celebrate } from "@/components/motion/burst";
+import { doCloudAction } from "@/app/(app)/jarvis/actions";
+import { respondAction } from "@/app/(app)/jarvis/proactive-actions";
 import { FormError, Input } from "@/components/ui/field";
 import { BirthdayField } from "@/components/ui/birthday-field";
 import { Sheet } from "@/components/ui/sheet";
@@ -22,6 +25,10 @@ import { ASSISTANT_STYLES, nameAtStart, type AssistantStyle } from "@/lib/assist
 import { AGE_LINE, BIRTHDAY_NEEDED, birthDateProblem } from "@/lib/birthday";
 import { COMPANIONS, companionOf, ownsNight, SKY_CHOICE, SKY_CHOICE_LABEL, type CompanionChoice, type CompanionKey } from "@/lib/companions";
 import type { ClockData } from "@/lib/day-clock";
+import type { FirstProof } from "@/lib/first-proof";
+import type { SetupAsk } from "@/lib/first-questions";
+import type { FirstIdea } from "@/server/services/setup-idea";
+import { lookAtStop, stopHref } from "@/lib/today-stop";
 import type { LifeStage } from "@/lib/life";
 import type { TodayMode } from "@/lib/theme";
 import { turnOnPush } from "@/lib/push-client";
@@ -31,7 +38,7 @@ import { connectCanvasFeedAction } from "@/app/(app)/settings/integrations/actio
 import { saveWelcomeAction } from "@/app/(onboarding)/welcome/actions";
 import { AskBar } from "./day-plan";
 import { TodayOwner, TodayReplyCard, useTodayChat } from "./today-chat";
-import { finishSetupAction, saveSchedulePhotoAction } from "./setup-actions";
+import { answerSetupQuestionAction, finishSetupAction, noteFirstRunAction, saveSchedulePhotoAction } from "./setup-actions";
 import type { ScheduleProposal } from "@/server/services/schedule-photo";
 import "./setup-today.css";
 
@@ -46,7 +53,7 @@ import "./setup-today.css";
  * Every server rule of the old welcome is kept (the birthday, under 13, the saved progress, the fixed return from Google and
  * Microsoft); the one new rule is that setup can't finish without a connection (setup-first.ts). Nothing is invented.
  */
-type Step = "meet" | "about" | "connect" | "landed" | "learn" | "notify";
+type Step = "meet" | "about" | "connect" | "landed" | "curious" | "ask" | "you" | "read" | "learn" | "idea" | "notify";
 export type SetupSaved = {
   companion: CompanionChoice | null;
   name: string;
@@ -87,6 +94,10 @@ export function SetupToday({
   mode,
   userId,
   aiOk,
+  proof,
+  asks,
+  inferred,
+  idea,
 }: {
   clock: ClockData;
   saved: SetupSaved;
@@ -95,14 +106,34 @@ export function SetupToday({
   mode: TodayMode;
   userId: string;
   aiOk: boolean;
+  /** What the first connection put on the sky, worked out from the saved records (lib/first-proof.ts); null before one has landed. */
+  proof: FirstProof | null;
+  /** The curious questions still worth asking (frames 4 to 6): none already answered, at most three, every one skippable. */
+  asks: SetupAsk[];
+  /** What fills their week, read from what the first connection brought (classes, shifts), for asking it after the sky lands. */
+  inferred: LifeStage | null;
+  /** One real thing the sky can do now (a booking, with Undo), offered once before setup ends; null when there is nothing real. */
+  idea: FirstIdea | null;
 }) {
   const router = useRouter();
   const { reply } = useTodayChat();
-  const [stepNow, setStep] = useState<Step>(sources.first ? "landed" : saved.birthDate && saved.lifeStage ? "connect" : saved.companion ? "about" : "meet");
+  const [stepNow, setStep] = useState<Step>(
+    sources.first ? "landed" : saved.birthDate && (saved.lifeStage || saved.companion) ? "connect" : saved.companion ? "about" : "meet",
+  );
+  // a waitlist person already gave their birthday (first-run spec B4): only the skyling comes before the connection, and their name and
+  // what fills their week are asked after the sky lands, filled in from it
+  const [skipAbout] = useState(!!saved.birthDate && !saved.lifeStage);
   // a connection that landed (Canvas, a picture, or coming back from Google, Microsoft or the bank) means the week is on the wheel
   const step: Step = sources.first && (stepNow === "meet" || stepNow === "about" || stepNow === "connect") ? "landed" : stepNow;
   const [sheet, setSheet] = useState<null | "meet" | "about" | "connect">(null);
   const [landed, setLanded] = useState<string | null>(null);
+  // the proof beat (spec B2): "Looking at your week" for a moment, then the one line our code worked out from what was saved
+  // the questions as they were when setup reached them: saving an answer refreshes the page, and the list must not shrink under them
+  const [frozen, setFrozen] = useState<SetupAsk[] | null>(null);
+  const queue = frozen ?? asks;
+  const [askAt, setAskAt] = useState(0);
+  const [held, setHeld] = useState(true);
+  const [late, setLate] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // the skyling: the one picked (kept on the account as they go), or whoever's moment it is
@@ -122,13 +153,40 @@ export function SetupToday({
   const cleanYou = yourName.trim().replace(/\s+/g, " ");
   const [birthDate, setBirthDate] = useState(saved.birthDate);
   const [stage, setStage] = useState<LifeStage | null>(saved.lifeStage);
+  // what fills their week: what they picked, else (for a waitlist person, asked after the sky lands) what the connection brought
+  const week = stage ?? (skipAbout ? inferred : null);
+  const afterAsks: Step = skipAbout ? "you" : "read";
   const typed = birthDate ? birthDateProblem(birthDate, clock.today) : null;
   const birthProblem = typed === AGE_LINE ? null : typed;
   const [busy, setBusy] = useState(false);
   // the last beat: where notifications stand on this device when it's due ("needs-install": an iPhone outside the installed app)
   const [ask, setAsk] = useState<"off" | "needs-install">("off");
 
+  const ideaBtn = useRef<HTMLButtonElement>(null);
   const [aiOn, setAiOn] = useState(aiOk);
+  // the one real thing before setup ends: held as it was offered (doing it refreshes the page, and the idea is then gone from it)
+  const ideaSeen = useRef(false);
+  const [offer, setOffer] = useState<FirstIdea | null>(null);
+  const [did, setDid] = useState<{ text: string; id?: string; undone?: boolean } | null>(null);
+  const doIdea = async (at: DOMRect | undefined) => {
+    if (!offer) return;
+    setBusy(true);
+    setError(null);
+    const r = await doCloudAction(offer.ref).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setError(r?.error ?? "That didn't work. Try again, or go on without it.");
+    celebrate(at, "small", "Done");
+    cheerSkylings();
+    setDid({ text: r.message ?? "Done.", id: r.undo });
+  };
+  const undoIdea = async () => {
+    if (!did?.id) return;
+    setBusy(true);
+    const r = await respondAction(did.id, "undo").catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setError(r?.error ?? "That didn't work. Try again.");
+    setDid({ text: "Undone. Nothing was changed.", undone: true });
+  };
 
   const open = (s: "meet" | "about" | "connect") => {
     setError(null);
@@ -142,7 +200,7 @@ export function SetupToday({
     setBusy(false);
     if (!r?.ok) return setError(r?.error ?? "Couldn't save. Try again.");
     setSheet(null);
-    setStep("about");
+    setStep(skipAbout ? "connect" : "about");
     router.refresh();
   };
   const saveAbout = async () => {
@@ -152,14 +210,14 @@ export function SetupToday({
       assistant: { name: cleanName || undefined, style, companion: companion ?? undefined },
       name: cleanYou || undefined,
       birthDate,
-      lifeStage: stage ?? undefined,
+      lifeStage: week ?? undefined,
     });
     setBusy(false);
     // under 13: the account is locked and Today sends them to the one calm line (nothing to retry)
     if (r?.error === AGE_LINE) return router.refresh();
     if (!r?.ok) return setError(r?.error ?? "Couldn't save. Try again.");
     setSheet(null);
-    setStep("connect");
+    setStep(step === "you" ? "read" : "connect");
     router.refresh();
   };
   const landedBy = (msg: string | null) => {
@@ -184,6 +242,16 @@ export function SetupToday({
   // "Go to my sky": the one calm ask for notifications first (owner, 2026-11-16: the old welcome ended on it), only where
   // they can come and are off, and at most twice on a device; everywhere else straight to the sky
   const leave = async () => {
+    setError(null);
+    // one real thing done first (spec B5), offered once and only when the sky really has one
+    if (idea && !ideaSeen.current) {
+      ideaSeen.current = true;
+      setOffer(idea);
+      return setStep("idea");
+    }
+    return afterIdea();
+  };
+  const afterIdea = async () => {
     setBusy(true);
     setError(null);
     const due = await notifyAskDue();
@@ -213,25 +281,49 @@ export function SetupToday({
   };
 
   const first = cleanYou.split(" ")[0] || "there";
+  useEffect(() => {
+    if (step !== "landed") return;
+    const a = setTimeout(() => setHeld(false), 1300);
+    const b = setTimeout(() => setLate(true), 6000);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, [step]);
+  const reading = step === "landed" && (held || (!proof && !late));
+  // timing the first run (spec B7): the step they are on, and when the proof line was shown. Names and times only.
+  useEffect(() => {
+    void noteFirstRunAction(step);
+  }, [step]);
+  useEffect(() => {
+    if (step === "landed" && !reading) void noteFirstRunAction("proof");
+  }, [step, reading]);
+  const named = proof && proof.kind !== "none" ? proof : null;
+  // the sky turns to the stop the line names, a moment after the line is said
+  useEffect(() => {
+    if (step !== "landed" || reading || !named?.stopId) return;
+    const t = setTimeout(() => lookAtStop(stopHref(named.stopId!)), 700);
+    return () => clearTimeout(t);
+  }, [step, reading, named?.stopId]);
   const note = (() => {
     switch (step) {
       case "meet":
         return {
-          at: "Step 1 of 3",
+          at: `Step 1 of ${skipAbout ? 2 : 3}`,
           text: "Hi, I'm one of the skylings who live in this sky. One of us will sit on top of yours. Want to meet us?",
           button: "Meet the skylings",
           go: () => open("meet"),
           // picking one is the only part that isn't needed: without a pick it's Ray, and Settings has the others
           later: () => {
             setError(null);
-            setStep("about");
+            setStep(skipAbout ? "connect" : "about");
           },
         };
       case "about":
         return { at: "Step 2 of 3", text: `I'm ${who}. What should I call you, and when's your birthday?`, button: "About you", go: () => open("about") };
       case "connect":
         return {
-          at: "Step 3 of 3",
+          at: `Step ${skipAbout ? 2 : 3} of ${skipAbout ? 2 : 3}`,
           text: back
             ? `${back.provider === "google" ? "Google" : "Outlook"} ${BACK_TEXT[back.result] ?? "didn't connect."}`
             : `Hi ${first}. I need one thing on your sky before we start: something real from your week. A picture of your schedule is the quickest.`,
@@ -239,13 +331,80 @@ export function SetupToday({
           go: () => open("connect"),
         };
       case "landed":
+        if (reading)
+          return { text: `Looking at your week.${named?.counts ? ` ${named.counts}.` : ""} Seeing how they fit.`, button: null, go: () => undefined };
+        return named
+          ? {
+              at: "What I noticed",
+              text: named.line,
+              button: "Show me",
+              go: () => {
+                if (named.stopId) lookAtStop(stopHref(named.stopId));
+                setStep(queue.length ? "curious" : afterAsks);
+              },
+            }
+          : {
+              text: landed ?? FIRST_LINE[sources.first ?? ""] ?? "That's on your sky.",
+              button: "Continue",
+              go: () => setStep(queue.length ? "curious" : afterAsks),
+            };
+      case "curious":
         return {
-          text: `${landed ?? FIRST_LINE[sources.first ?? ""] ?? "That's on your sky."} Look up, ${first}: that's your week. Want to see how to read it?`,
+          at: "Two quick questions",
+          text: "Now I'm curious about you. Your answers help me plan around your life. Skip any you like.",
+          button: "Sure, ask me",
+          go: () => {
+            setFrozen(asks);
+            setStep("ask");
+          },
+          later: () => setStep(afterAsks),
+          laterLabel: "Not now",
+        };
+      case "ask":
+        return null;
+      case "you": {
+        // asked after the sky lands, filled in from it: one tap when it's right, the sheet when it isn't (or when nothing could be read)
+        const words = week === "student" ? "classes" : week === "working" ? "work" : week === "both" ? "classes and a job" : null;
+        return cleanYou && words
+          ? {
+              at: "One last thing",
+              text: `I have you as ${cleanYou}, with ${words} filling your week. Is that right?`,
+              button: "Yes, that's right",
+              go: () => void saveAbout(),
+              later: () => open("about"),
+              laterLabel: "Change it",
+            }
+          : {
+              at: "One last thing",
+              text: "What should I call you, and what fills your week?",
+              button: "About you",
+              go: () => open("about"),
+            };
+      }
+      case "read":
+        return {
+          text: `Look up, ${first}: that's your week. Want to see how to read it?`,
           button: "Show me how to read it",
           go: () => setStep("learn"),
         };
       case "learn":
         return null;
+      case "idea":
+        return did
+          ? {
+              text: did.text,
+              button: "Go on",
+              go: () => void afterIdea(),
+              ...(did.id && !did.undone ? { later: () => void undoIdea(), laterLabel: "Undo" } : {}),
+            }
+          : {
+              at: "One thing, done",
+              text: `${offer?.headline ?? ""}. ${offer?.why ?? ""} Want me to do that for you?`.replace(/\.\.+/g, "."),
+              button: offer?.label ?? "Do it",
+              go: () => void doIdea(ideaBtn.current?.getBoundingClientRect()),
+              later: () => void afterIdea(),
+              laterLabel: "Not now",
+            };
       case "notify":
         return ask === "needs-install"
           ? {
@@ -264,8 +423,17 @@ export function SetupToday({
   })();
 
   const cloud =
-    reply && step !== "landed" ? (
+    reply && step !== "landed" && step !== "read" ? (
       <TodayReplyCard name={who} refresh={() => router.refresh()} fill />
+    ) : step === "ask" && queue[askAt] ? (
+      <AskStep
+        key={queue[askAt].key}
+        ask={queue[askAt]}
+        at={`${askAt + 1} of ${queue.length}`}
+        who={who}
+        glyph={drawn}
+        onNext={() => (askAt + 1 < queue.length ? setAskAt(askAt + 1) : setStep(afterAsks))}
+      />
     ) : step === "learn" ? (
       <Learn who={who} glyph={drawn} onFinish={leave} busy={busy} error={error} />
     ) : (
@@ -278,14 +446,22 @@ export function SetupToday({
           error={step === "meet" || step === "about" ? null : error}
         >
           <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-            <SkyButton onClick={note.go} loading={step === "notify" && busy} skyling={drawn ?? "dawn"} size="sm">
-              {note.button}
-            </SkyButton>
+            {note.button && (
+              <SkyButton
+                onClick={note.go}
+                ref={step === "idea" ? ideaBtn : undefined}
+                loading={(step === "notify" || step === "idea") && busy}
+                skyling={drawn ?? "dawn"}
+                size="sm"
+              >
+                {note.button}
+              </SkyButton>
+            )}
             {"later" in note && note.later && (
               <button
                 type="button"
                 onClick={note.later}
-                disabled={step === "notify" && busy}
+                disabled={(step === "notify" || step === "idea") && busy}
                 className="min-h-11 rounded-full px-3 text-sm font-medium text-muted hover:text-text"
               >
                 {"laterLabel" in note ? note.laterLabel : "Pick later"}
@@ -302,7 +478,12 @@ export function SetupToday({
       <TodayOwner userId={userId} />
       <section aria-label="Your day" className="-mx-5 sm:-mx-8 md:mx-0">
         {/* connecting and landing: opened into the week, so what came in lands on its day; learning: folded back to turn and open */}
-        <DayClock data={clock} mode={mode} companion={companion} open={step === "landed" ? true : step === "learn" || step === "notify" ? false : undefined}>
+        <DayClock
+          data={clock}
+          mode={mode}
+          companion={companion}
+          open={step === "landed" || step === "read" ? true : step === "learn" || step === "idea" || step === "notify" ? false : undefined}
+        >
           <div className="max-md:hidden" data-testid="setup-note-wide">
             {cloud}
           </div>
@@ -363,7 +544,7 @@ export function SetupToday({
               onChange={(e) => setYourName(e.target.value)}
               // a keyboard's Enter continues, once everything needed is filled in
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !busy && cleanYou && stage && birthDate && !birthProblem) void saveAbout();
+                if (e.key === "Enter" && !busy && cleanYou && week && birthDate && !birthProblem) void saveAbout();
               }}
               maxLength={80}
               autoComplete="given-name"
@@ -389,16 +570,16 @@ export function SetupToday({
                   key={value}
                   type="button"
                   role="radio"
-                  aria-checked={stage === value}
+                  aria-checked={week === value}
                   onClick={() => setStage(value)}
                   className={cn(
                     "flex min-h-11 flex-col items-start gap-1 rounded-2xl px-4 py-3.5 text-left transition-all active:scale-[0.98]",
-                    stage === value ? "bg-gradient-to-b from-dawn-1 to-dawn-2 text-ink-night shadow-lift ring-2 ring-dawn-3" : "bg-surface-2",
+                    week === value ? "bg-gradient-to-b from-dawn-1 to-dawn-2 text-ink-night shadow-lift ring-2 ring-dawn-3" : "bg-surface-2",
                   )}
                 >
                   <PixelIcon name={icon} className="h-6 w-6" />
                   <span className="text-[1rem] font-medium">{label}</span>
-                  <span className={cn("text-xs", stage === value ? "text-ink-night/75" : "text-muted")}>{hint}</span>
+                  <span className={cn("text-xs", week === value ? "text-ink-night/75" : "text-muted")}>{hint}</span>
                 </button>
               ))}
             </div>
@@ -407,7 +588,7 @@ export function SetupToday({
           <SkyButton
             onClick={saveAbout}
             loading={busy}
-            disabled={!cleanYou || !stage || !birthDate || !!birthProblem}
+            disabled={!cleanYou || !week || !birthDate || !!birthProblem}
             skyling={drawn ?? "dawn"}
             className="w-full justify-between pl-6"
           >
@@ -418,7 +599,7 @@ export function SetupToday({
       <Sheet open={sheet === "connect" && step !== "landed"} onClose={() => setSheet(null)} title="Your first connection">
         <ConnectSheet
           who={who}
-          stage={stage}
+          stage={week}
           sources={sources}
           aiOn={aiOn}
           onAllowed={() => setAiOn(true)}
@@ -442,6 +623,67 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Words already said on this screen (module scope: each note is said once, then it is simply there). */
+const SPOKEN = new Set<string>();
+let READY = false;
+/** An easy speaking pace: about 130 ms a word, never more than 2.8 s for a whole note, so the button (always there) never waits long. */
+const WORD_MS = 130;
+const NOTE_MAX_MS = 2800;
+
+/**
+ * The skyling speaks (first-run spec B6, owner's yes 2026-12-01): the first time a note appears its words come in one by one
+ * at an easy pace while the skyling thinks, then it waves on the last word. A tap shows it all. Reduced motion shows the words
+ * whole (the little think and wave still play: the skyling's reactions are the one motion that stays). No sound. The words are
+ * always in the page, only their opacity changes, so nothing depends on the animation finishing.
+ */
+function useSpoken(text: string) {
+  const words = useMemo(() => text.split(" "), [text]);
+  const [p, setP] = useState<{ text: string; n: number; phase: "think" | "wave" | null } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // before the page has loaded, and for a note said before, the whole line shows; a new note starts empty at once
+  const quiet = !READY || SPOKEN.has(text);
+  const cur = p?.text === text ? p : null;
+  const shown = cur ? cur.n : quiet ? words.length : 0;
+  useEffect(() => {
+    READY = true;
+    if (SPOKEN.has(text)) return;
+    const reduce = prefersReducedMotion();
+    let n = 0;
+    const per = Math.min(WORD_MS, NOTE_MAX_MS / words.length);
+    const done = () => {
+      SPOKEN.add(text);
+      setP({ text, n: words.length, phase: "wave" });
+      timer.current = setTimeout(() => setP({ text, n: words.length, phase: null }), 900);
+    };
+    const tick = () => {
+      n++;
+      if (n >= words.length) return done();
+      setP({ text, n, phase: "think" });
+      timer.current = setTimeout(tick, per);
+    };
+    // after a beat, so the page's first paint is whole and loading never disagrees with it
+    timer.current = setTimeout(() => {
+      if (reduce) {
+        setP({ text, n: words.length, phase: "think" });
+        timer.current = setTimeout(done, 500);
+      } else {
+        setP({ text, n: 0, phase: "think" });
+        timer.current = setTimeout(tick, per);
+      }
+    }, 0);
+    return () => clearTimeout(timer.current);
+  }, [text, words.length]);
+  const skip = () => {
+    if (!cur || cur.n >= words.length) return;
+    clearTimeout(timer.current);
+    SPOKEN.add(text);
+    setP({ text, n: words.length, phase: null });
+  };
+  // the picture: thinking while the words come, a wave at the end, then it settles
+  const pose = cur?.phase === "think" ? "think" : cur?.phase === "wave" ? "wave" : null;
+  return { words, shown, skip, pose, frame: pose === "think" ? shown % 3 : 0 } as const;
+}
+
 /** The skyling's note where its note always sits on Today: its picture, its name and its words, with the next step under them. */
 function SkylingNote({
   glyph,
@@ -459,19 +701,34 @@ function SkylingNote({
   error: string | null;
   children?: ReactNode;
 }) {
+  const say = useSpoken(text);
   return (
     <section
       aria-label={`From ${who}`}
+      onClick={say.skip}
       className="lf-reply flex items-start gap-3 rounded-[1.5rem] bg-surface px-4 py-3 shadow-soft ring-1 ring-border/60 max-md:max-h-full max-md:overflow-y-auto"
     >
-      <CompanionGlyph companion={glyph} night={ownsNight(glyph)} pose="celebrate" frame={3} className="lf-breathe mt-0.5 h-12 w-12 shrink-0" />
+      <CompanionGlyph
+        companion={glyph}
+        night={ownsNight(glyph)}
+        pose={say.pose ?? "celebrate"}
+        frame={say.pose ? say.frame : 3}
+        className="lf-breathe mt-0.5 h-12 w-12 shrink-0"
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <p className="flex items-baseline justify-between gap-3 text-xs font-medium text-muted">
           <span>{who}</span>
           {at && <span data-testid="setup-step">{at}</span>}
         </p>
+        {/* every word is in the page from the start (a screen reader reads the whole line); the words only fade in, one by one,
+            the first time the note is said. A tap shows the rest. */}
         <p data-testid="setup-words" className="text-[0.9375rem] leading-snug [overflow-wrap:anywhere]">
-          {text}
+          {say.words.map((w, i) => (
+            <span key={i} className={i < say.shown ? "opacity-100 transition-opacity duration-150" : "opacity-0"}>
+              {w}
+              {i < say.words.length - 1 ? " " : ""}
+            </span>
+          ))}
         </p>
         {children}
         {error && <FormError message={error} />}
@@ -951,6 +1208,66 @@ function PhotoWay({ who, aiOn, onAllowed, onSaved }: { who: string; aiOn: boolea
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * One curious question (frames 4 to 6): the skyling asks, they tap an answer or say it in their own words, or skip. An answer is
+ * saved as their own memory (services/setup-questions.ts) and shows in What the skyling knows. Never required.
+ */
+function AskStep({ ask, at, who, glyph, onNext }: { ask: SetupAsk; at: string; who: string; glyph: CompanionKey | null; onNext: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = async (answer: string) => {
+    const a = answer.trim();
+    if (!a || busy) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await answerSetupQuestionAction(ask.key, a);
+    setBusy(false);
+    if (!r?.ok) return setProblem(r?.error ?? "That didn't save. Try again, or skip it.");
+    cheerSkylings();
+    onNext();
+  };
+  return (
+    <SkylingNote glyph={glyph} who={who} at={at} text={ask.ask} error={problem}>
+      <p className="-mt-1 text-sm text-text-2">{ask.hint}</p>
+      {ask.choices && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={ask.ask}>
+          {ask.choices.map((c) => (
+            <button
+              key={c}
+              type="button"
+              disabled={busy}
+              onClick={() => save(c)}
+              className="min-h-11 rounded-full bg-accent-soft px-3 text-sm font-medium text-accent transition-transform active:scale-95 disabled:opacity-60"
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      <Input
+        aria-label={ask.choices ? "Or in your own words" : ask.ask}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") void save(text);
+        }}
+        maxLength={200}
+        placeholder={ask.placeholder}
+        className="min-h-11"
+      />
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        <SkyButton onClick={() => save(text)} loading={busy} disabled={!text.trim()} skyling={glyph ?? "dawn"} size="sm">
+          Save
+        </SkyButton>
+        <button type="button" onClick={onNext} disabled={busy} className="min-h-11 rounded-full px-3 text-sm font-medium text-muted hover:text-text">
+          Skip
+        </button>
+      </div>
+    </SkylingNote>
   );
 }
 

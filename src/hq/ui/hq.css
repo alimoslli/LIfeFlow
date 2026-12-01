@@ -1,0 +1,2100 @@
+/* Headquarters on his phone (owner, 2026-11-29; v6 pictures). The app's look: the sky for this hour behind frosted glass,
+   Fraunces titles, Geist words, pixel icons. Colours follow the theme tokens, so it reads in light and dark. One screen
+   (ONE-SCREEN.md): what needs him, the office and the meeting room, with the Type / Talk bar docked at the bottom; no
+   dock, no tabs. A laptop puts the room beside the office. Only transform and opacity move. */
+
+.hq-app {
+  --hq-ink: #13213d;
+  --hq-mine: #dbe8fb;
+  --hq-ask: #fbf6ea;
+  --hq-talk-a: #ffe08a;
+  --hq-talk-b: #f7b955;
+  --hq-badge: #c93c37;
+  --hq-bar-h: 4.25rem;
+  min-height: 100dvh;
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+.hq-main {
+  min-width: 0;
+  padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 2.5rem);
+}
+/* a focused or scrolled-to control never ends up under the Type / Talk bar */
+.hq-main :is(button, a, textarea, input) {
+  scroll-margin-bottom: calc(var(--hq-bar-h) + 1.5rem);
+}
+
+/* words */
+.hq-h1 {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.hq-h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.hq-lead {
+  margin-top: 0.5rem;
+  font-size: 1.0625rem;
+  color: var(--text-2, var(--text));
+}
+.hq-body {
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.hq-small {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.hq-quiet {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  color: var(--muted);
+}
+.hq-notice {
+  margin: 0.75rem 0;
+  border-radius: 1rem;
+  padding: 0.625rem 0.875rem;
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+.hq-notice[data-error] {
+  color: var(--danger);
+}
+
+/* cards */
+.hq-card {
+  display: block;
+  border-radius: 1.5rem;
+  padding: 1rem;
+  background: var(--surface);
+  background-image: var(--glass-gloss);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+.hq-ask {
+  background: var(--hq-ask);
+  background-image: none;
+  color: var(--hq-ink);
+}
+.hq-ask .hq-small {
+  color: #4a5a78;
+}
+.hq-ask-title {
+  margin-top: 0.375rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* buttons: every target at least 44 px */
+.hq-btn-main,
+.hq-btn-ghost,
+.hq-type,
+.hq-talk,
+.hq-link-btn {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0 1.25rem;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  transition: transform 0.12s ease;
+}
+.hq-btn-main:active,
+.hq-btn-ghost:active,
+.hq-type:active,
+.hq-talk:active,
+.hq-play:active {
+  transform: scale(0.97);
+}
+.hq-btn-main:disabled,
+.hq-btn-ghost:disabled {
+  opacity: 0.6;
+}
+.hq-btn-main {
+  background: #1f3b73;
+  color: #fff;
+}
+.hq-btn-ghost {
+  border: 2px solid var(--hq-ink);
+  color: var(--hq-ink);
+  background: transparent;
+}
+.hq-link-btn {
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  background: #1f3b73;
+  color: #fff;
+}
+.hq-input {
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid #b8c4d8;
+  background: #fff;
+  color: var(--hq-ink);
+  padding: 0.625rem 0.875rem;
+  font-size: 1rem;
+  resize: none;
+}
+
+/* play */
+.hq-play {
+  display: inline-flex;
+  flex: none;
+  height: 2.75rem;
+  width: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--hq-ink);
+  box-shadow: 0 1px 3px rgb(15 26 42 / 0.25);
+  transition: transform 0.12s ease;
+}
+.hq-play-big {
+  height: 3.5rem;
+  width: 3.5rem;
+}
+.hq-wave {
+  display: inline-flex;
+  height: 1.75rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+}
+.hq-bar {
+  display: block;
+  height: 100%;
+  width: 3px;
+  flex: none;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.4;
+  transition: opacity 0.15s linear;
+}
+.hq-bar[data-on] {
+  opacity: 1;
+}
+.hq-len {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Type and Talk */
+.hq-talkbar {
+  position: fixed;
+  inset: auto 0.75rem calc(env(safe-area-inset-bottom) + 0.75rem);
+  z-index: 29;
+}
+.hq-talkbar::before {
+  content: "";
+  position: absolute;
+  inset: -1.5rem -0.75rem -12rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--bg) 1.5rem);
+}
+.hq-talk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0.625rem;
+}
+.hq-type {
+  min-height: 3.5rem;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.hq-talk {
+  min-height: 3.5rem;
+  background: linear-gradient(180deg, var(--hq-talk-a), var(--hq-talk-b));
+  color: var(--hq-ink);
+  font-size: 1.1875rem;
+  box-shadow: 0 10px 30px -10px rgb(247 185 85 / 0.7);
+}
+.hq-talk[aria-pressed="true"] {
+  outline: 3px solid var(--hq-talk-b);
+  outline-offset: 3px;
+}
+.hq-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+  border-radius: 1.5rem;
+  padding: 0.5rem;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  box-shadow: var(--shadow-lift, var(--shadow));
+}
+.hq-send {
+  display: inline-flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #1f3b73;
+  color: #fff;
+}
+.hq-send:disabled {
+  opacity: 0.45;
+}
+
+/* the meeting room */
+/* The room's heading scrolls with the room: it never sits over a message, and the first message is never cut off
+   under it (ONE-SCREEN.md polish). */
+.hq-room-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.hq-room-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hq-back {
+  display: inline-flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.hq-mode {
+  display: flex;
+  flex: none;
+  border-bottom: 2px solid var(--border-strong, var(--border));
+}
+.hq-mode-opt {
+  position: relative;
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 3.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.5rem 0.5rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hq-mode-opt[aria-checked="true"] {
+  color: var(--text);
+}
+.hq-mode-sun {
+  position: absolute;
+  bottom: -0.5rem;
+  opacity: 0;
+  transform: translateY(0.25rem);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.hq-mode-opt[aria-checked="true"] .hq-mode-sun {
+  opacity: 1;
+  transform: none;
+}
+
+.hq-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.hq-time {
+  margin: 0.75rem 0 0.25rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.hq-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  margin: 0.25rem 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.hq-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.hq-row[data-mine] {
+  justify-content: flex-end;
+}
+.hq-avatar,
+.hq-avatar-gap {
+  display: inline-flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+.hq-avatar {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.hq-group {
+  display: flex;
+  min-width: 0;
+  max-width: min(86%, 34rem);
+  flex-direction: column;
+  align-items: flex-start;
+}
+.hq-row[data-mine] .hq-group {
+  align-items: flex-end;
+}
+.hq-who {
+  margin: 0.5rem 0 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.hq-bubble {
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 1.25rem;
+  padding: 0.625rem 0.875rem;
+  background: var(--surface);
+  background-image: var(--glass-gloss);
+  box-shadow: var(--shadow);
+}
+.hq-row[data-mine] .hq-bubble {
+  background: var(--hq-mine);
+  background-image: none;
+  color: var(--hq-ink);
+  border-bottom-right-radius: 0.375rem;
+}
+.hq-card-bubble {
+  background: var(--hq-ask);
+  background-image: none;
+  color: var(--hq-ink);
+}
+.hq-card-bubble .hq-small {
+  color: #4a5a78;
+}
+/* The words take the bubble's whole width; listen and reply sit under them at the end (owner, 2026-11-29: bubbles wrapped every few words). */
+.hq-text-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  column-gap: 0.25rem;
+}
+.hq-text-row > .hq-body {
+  flex: 1 1 100%;
+}
+.hq-text-row > .hq-speaker,
+.hq-text-row > .hq-reply-btn {
+  margin-top: -0.25rem;
+}
+.hq-speaker {
+  display: inline-flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: -0.5rem -0.75rem -0.5rem 0;
+  border-radius: 999px;
+  color: var(--muted);
+}
+.hq-speaker[aria-pressed="true"] {
+  color: var(--accent);
+}
+.hq-voice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: min(15rem, 60vw);
+}
+.hq-readit {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: -0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hq-quote {
+  display: block;
+  margin-bottom: 0.5rem;
+  border-left: 3px solid #3a66b0;
+  border-radius: 0.75rem;
+  padding: 0.375rem 0.625rem;
+  background: rgb(58 102 176 / 0.12);
+  font-size: 0.875rem;
+}
+.hq-quote-who {
+  display: block;
+  font-weight: 700;
+}
+.hq-latest {
+  height: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hq-btn-main,
+  .hq-btn-ghost,
+  .hq-type,
+  .hq-talk,
+  .hq-play,
+  .hq-mode-sun,
+  .hq-bar {
+    transition: none;
+  }
+}
+
+/* Replies (Track 1 step 3): the Reply button on the team's bubbles, his receipts, and "Replying to …" in the bar */
+.hq-speaker:has(+ .hq-reply-btn) {
+  margin-right: 0;
+}
+.hq-voice-row .hq-reply-btn {
+  margin: -0.5rem -0.5rem -0.5rem 0;
+}
+.hq-reply-btn[aria-pressed="true"] {
+  color: var(--accent);
+}
+.hq-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.25rem 0.5rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.hq-receipt[data-receipt="answered"] {
+  color: var(--accent);
+}
+.hq-replying {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.5rem;
+  border-left: 4px solid var(--hq-talk-b);
+  border-radius: 1.25rem;
+  padding: 0.375rem 0.25rem 0.375rem 0.875rem;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  box-shadow: var(--shadow);
+}
+.hq-replying .hq-speaker {
+  margin: 0;
+}
+.hq-replying-text {
+  display: block;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.hq-replying-who {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.hq-replying-body {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+}
+.hq-missed {
+  margin: 0 0 0.5rem 0.75rem;
+}
+
+/* Holding Talk on the phone (v6 phone-recording): the words as he says them, let go to send, left to drop, up for
+   hands-free. The Talk button stays under his finger; the rest of the screen dims behind. */
+.hq-talk {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hq-talkbar[data-rec] .hq-compose-wrap,
+.hq-talkbar[data-rec] .hq-type {
+  visibility: hidden;
+}
+.hq-talkbar[data-rec="free"] .hq-talk-row {
+  visibility: hidden;
+}
+.hq-talkbar[data-rec="hold"] .hq-talk {
+  transform: scale(1.04);
+  outline: 6px solid color-mix(in srgb, var(--hq-talk-b) 45%, transparent);
+  outline-offset: 6px;
+}
+.hq-recording {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: calc(env(safe-area-inset-top) + 1.5rem) 1rem calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 1.75rem);
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  pointer-events: none;
+}
+.hq-talkbar[data-rec="free"] .hq-recording {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 1.25rem);
+  pointer-events: auto;
+}
+.hq-rec-clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.hq-rec-clock svg {
+  color: var(--hq-talk-b);
+}
+.hq-rec-words {
+  max-height: 40vh;
+  overflow-y: auto;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.hq-rec-hint {
+  color: var(--muted);
+}
+.hq-rec-wave {
+  display: flex;
+  height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.hq-rec-wave > span {
+  display: block;
+  height: 100%;
+  width: 5px;
+  border-radius: 3px;
+  background: var(--hq-talk-b);
+  transform: scaleY(0.35);
+  animation: hq-rec-bar 0.9s ease-in-out infinite alternate;
+}
+@keyframes hq-rec-bar {
+  to {
+    transform: scaleY(1);
+  }
+}
+.hq-rec-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0.75rem 0.625rem;
+}
+.hq-rec-lock {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+.hq-rec-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.hq-rec-send {
+  align-self: end;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.hq-rec-target {
+  display: inline-flex;
+  height: 3.5rem;
+  width: 3.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  border: 2px solid var(--border-strong, var(--border));
+  background: var(--surface);
+  transition: transform 0.12s ease;
+}
+:is(.hq-rec-lock, .hq-rec-drop)[data-on] .hq-rec-target {
+  border-color: var(--hq-talk-b);
+  transform: scale(1.12);
+}
+.hq-rec-free {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0.625rem;
+}
+.hq-rec-btn {
+  min-height: 3.5rem;
+  padding: 0 1rem;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hq-rec-wave > span {
+    animation: none;
+  }
+  .hq-rec-target,
+  .hq-talkbar[data-rec="hold"] .hq-talk {
+    transition: none;
+    transform: none;
+  }
+}
+.hq-talkbar[data-rec] {
+  z-index: 31;
+}
+.hq-dm-title {
+  flex: 1 1 auto;
+}
+.hq-dm-title .hq-room-title {
+  display: block;
+}
+.hq-dm-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   HQ is one screen (owner, 2026-11-29; ONE-SCREEN.md, Track 1 step 4): Needs you, What's moving, the office and the
+   meeting room, top to bottom, with Talk docked; a desk or the work list opens as a sheet. No decoration. */
+.hq-catchup-top {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+.hq-top {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.hq-needs > * + * {
+  margin-top: 0.875rem;
+}
+.hq-needs .hq-h1 {
+  font-size: 2rem;
+}
+.hq-needs .hq-lead {
+  margin-top: 0.25rem;
+}
+.hq-answers {
+  display: flex;
+  gap: 0.375rem;
+}
+.hq-answers > * {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .hq-answers > * {
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+.hq-section-h {
+  margin: 1.5rem 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+
+/* the office: the owner and the COO at the head, the eight heads below in two columns */
+.hq-office-head,
+.hq-office-floor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.hq-office-floor {
+  margin-top: 0.75rem;
+}
+.hq-desk {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 1.5rem;
+  padding: 0.5rem 0.625rem 0.75rem;
+  text-align: center;
+  color: inherit;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: transform 0.12s ease;
+}
+a.hq-desk:active {
+  transform: scale(0.97);
+}
+.hq-desk[data-you] {
+  background: color-mix(in srgb, var(--hq-talk-a) 16%, color-mix(in srgb, var(--surface) 70%, transparent));
+}
+.hq-desk-pic {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 11rem;
+  aspect-ratio: 1;
+}
+.hq-desk-img {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+.hq-desk:not([data-working]) .hq-desk-img,
+.hq-person:not([data-working]) .hq-desk-img {
+  opacity: 0.62;
+  filter: saturate(0.7);
+}
+/* a working desk breathes a soft warm glow, and its screen light flickers gently */
+.hq-desk-glow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 196 110 / 0.6), rgb(255 196 110 / 0) 100%);
+  opacity: 0;
+}
+.hq-desk-pic::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 35%;
+  top: 22%;
+  height: 22%;
+  width: 30%;
+  border-radius: 40%;
+  background: radial-gradient(closest-side, rgb(200 228 255 / 0.45), rgb(200 228 255 / 0));
+  opacity: 0;
+  pointer-events: none;
+}
+[data-working] > .hq-desk-pic .hq-desk-glow,
+[data-working] .hq-person-pic .hq-desk-glow {
+  opacity: 0.85;
+  animation: hq-breathe 3.6s ease-in-out infinite alternate;
+}
+[data-working] > .hq-desk-pic::after {
+  animation: hq-flicker 2.6s steps(6, end) infinite;
+}
+@keyframes hq-breathe {
+  from {
+    opacity: 0.5;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+@keyframes hq-flicker {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  55% {
+    opacity: 0.4;
+  }
+  80% {
+    opacity: 0.55;
+  }
+}
+.hq-desk-title {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.hq-desk-line {
+  display: -webkit-box;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+[data-working] > .hq-desk-line {
+  color: var(--text);
+}
+/* An off desk's next run, under what they're on (owner, 2026-11-29). */
+.hq-desk-next {
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.hq-typed > span {
+  animation: hq-letter 0.18s ease-out backwards;
+}
+@keyframes hq-letter {
+  from {
+    opacity: 0;
+  }
+}
+.hq-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 0.375rem;
+}
+.hq-dot {
+  height: 7px;
+  width: 7px;
+  border-radius: 999px;
+  background: var(--border-strong, var(--border));
+}
+.hq-dot[data-on] {
+  box-shadow: 0 0 6px currentColor;
+}
+
+/* the meeting room under the office */
+.hq-room {
+  margin-top: 2rem;
+}
+.hq-room > .hq-room-head .hq-room-title {
+  font-size: 1.5rem;
+}
+/* a send comes back to the feed's end, which then sits just above Talk, never under it */
+.hq-latest {
+  scroll-margin-top: calc(100dvh - var(--hq-bar-h) - env(safe-area-inset-bottom) - 3rem);
+}
+.hq-app:has(.hq-room .hq-talkbar[data-open]) .hq-main {
+  padding-bottom: calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 12rem);
+}
+.hq-face {
+  display: block;
+  border-radius: 999px;
+  object-fit: cover;
+}
+.hq-avatar {
+  overflow: hidden;
+}
+.hq-avatar .hq-face {
+  height: 100%;
+  width: 100%;
+}
+.hq-mine-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.hq-sent-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.hq-sent-faces {
+  display: inline-flex;
+}
+.hq-sent-faces .hq-face {
+  height: 1.25rem;
+  width: 1.25rem;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.hq-sent-faces .hq-face + .hq-face {
+  margin-left: -0.375rem;
+}
+
+/* the To: row above the text box: Everyone, or the heads he picks */
+.hq-to {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+  overflow-x: auto;
+  border-radius: 1.5rem;
+  padding: 0.25rem 0.5rem;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  box-shadow: var(--shadow);
+  scrollbar-width: none;
+}
+.hq-to-label {
+  flex: none;
+  padding-right: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.hq-to-chip {
+  display: inline-flex;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
+}
+.hq-to-chip .hq-face {
+  height: 2rem;
+  width: 2rem;
+}
+.hq-to-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  opacity: 1;
+}
+.hq-to-all {
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* a sheet over the screen: a person, or the work list */
+html:has(.hq-sheet-layer) {
+  overflow: hidden;
+}
+.hq-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.hq-sheet-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(8 18 38 / 0.5);
+  animation: hq-fade-in 0.2s ease-out backwards;
+}
+.hq-sheet {
+  position: relative;
+  display: flex;
+  height: calc(100dvh - env(safe-area-inset-top) - 1rem);
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 1.75rem 1.75rem 0 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-lift, var(--shadow));
+  transform-origin: 50% 100%;
+  animation: hq-zoom-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.hq-sheet-layer[data-closing] .hq-sheet {
+  animation: hq-zoom-out 0.18s ease-in forwards;
+}
+.hq-sheet-layer[data-closing] .hq-sheet-dim {
+  animation: hq-fade-out 0.18s ease-in forwards;
+}
+@keyframes hq-zoom-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.94);
+  }
+}
+@keyframes hq-zoom-out {
+  to {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.94);
+  }
+}
+@keyframes hq-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hq-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.hq-sheet-top {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: 0.75rem 0.75rem 0;
+}
+.hq-sheet-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1rem calc(env(safe-area-inset-bottom) + 1rem);
+}
+.hq-sheet-h {
+  font-size: 1.75rem;
+}
+.hq-sheet .hq-talkbar {
+  position: sticky;
+  inset: auto;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 1rem;
+  padding: 0.75rem 0 0.25rem;
+  background: var(--bg);
+}
+.hq-sheet .hq-talkbar::before {
+  display: none;
+}
+.hq-person-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.hq-person-pic {
+  width: 8.5rem;
+  flex: none;
+}
+.hq-person-name {
+  margin-top: 0.125rem;
+  font-weight: 600;
+}
+.hq-person > section {
+  margin-top: 1.25rem;
+}
+.hq-person > section > .hq-body,
+.hq-person > section > .hq-small {
+  margin-top: 0.25rem;
+}
+.hq-steps,
+.hq-team-list {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+}
+.hq-steps > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+.hq-steps > li > .hq-small {
+  flex: none;
+}
+.hq-team-list > li {
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+}
+.hq-person-team .hq-dots {
+  justify-content: flex-start;
+}
+.hq-person-chat .hq-room-head {
+  margin-bottom: 0.25rem;
+}
+
+/* the work list */
+.hq-work-section {
+  margin-top: 1.25rem;
+}
+.hq-work-list {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.625rem;
+}
+.hq-work-item {
+  display: flex;
+  min-height: 4rem;
+  align-items: center;
+  gap: 0.875rem;
+}
+.hq-work-item .hq-h2 {
+  overflow-wrap: anywhere;
+}
+.hq-work-face {
+  height: 2.5rem;
+  width: 2.5rem;
+  flex: none;
+}
+.hq-work-more {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-top: 1.25rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* a laptop: the room beside the office, the sheet as a card in the middle */
+@media (min-width: 1024px) {
+  .hq-main {
+    padding: 1.5rem 2.5rem 2rem;
+  }
+  .hq-one {
+    display: grid;
+    max-width: 80rem;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
+    column-gap: 2.5rem;
+    margin: 0 auto;
+  }
+  .hq-top,
+  .hq-pages,
+  .hq-team-main {
+    grid-column: 1 / -1;
+  }
+  .hq-one-main {
+    grid-column: 1;
+  }
+  .hq-room {
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    max-height: calc(100dvh - 2rem);
+    grid-column: 2;
+    grid-row: 3;
+    flex-direction: column;
+    align-self: start;
+    margin-top: 0;
+  }
+  .hq-room > .hq-feed,
+  .hq-room > .hq-quiet {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 0 0.25rem 0.5rem;
+  }
+  .hq-room .hq-talkbar {
+    position: relative;
+    inset: auto;
+    margin-top: 0.75rem;
+  }
+  .hq-talkbar::before {
+    display: none;
+  }
+  .hq-app:has(.hq-room .hq-talkbar[data-open]) .hq-main {
+    padding-bottom: 2rem;
+  }
+  .hq-latest {
+    scroll-margin-top: 0;
+  }
+  .hq-sheet-layer {
+    align-items: center;
+  }
+  .hq-sheet {
+    height: auto;
+    max-height: 88dvh;
+    width: min(40rem, 92vw);
+    border-radius: 1.75rem;
+    transform-origin: 50% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-working] > .hq-desk-pic .hq-desk-glow,
+  [data-working] .hq-person-pic .hq-desk-glow,
+  [data-working] > .hq-desk-pic::after,
+  .hq-typed > span,
+  .hq-sheet,
+  .hq-sheet-dim,
+  .hq-sheet-layer[data-closing] .hq-sheet,
+  .hq-sheet-layer[data-closing] .hq-sheet-dim {
+    animation: none;
+  }
+  a.hq-desk,
+  .hq-to-chip {
+    transition: none;
+  }
+}
+
+/* the rulebook on a head's sheet (step 5): the slips line, and Hold on / Carry on in one tap */
+.hq-person-rules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1.25rem;
+  padding: 0.75rem 0.875rem;
+  background: var(--surface);
+}
+.hq-person-rules > div {
+  flex: 1 1 12rem;
+}
+.hq-person-rules .hq-btn-ghost,
+.hq-person-rules .hq-btn-main {
+  max-width: 100%;
+  text-align: center;
+}
+/* everyone is paused: one calm line above the screen, with the way back */
+.hq-holding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.875rem;
+  padding: 0.75rem 1rem;
+}
+
+/* the layer (LAYER.md): tags on a team message, the question that needs him, "Sent as" and a done's picture */
+.hq-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.hq-tag[data-tag="ask"] {
+  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  background: #1f3b73;
+  color: #fff;
+}
+.hq-tag[data-tag="done"] {
+  color: var(--accent);
+}
+.hq-question .hq-text-row,
+.hq-question .hq-voice-row {
+  color: var(--hq-ink);
+}
+.hq-q-reply {
+  margin-top: 0.5rem;
+}
+.hq-brief {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+  border-left: 3px solid #3a66b0;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: rgb(58 102 176 / 0.12);
+}
+.hq-brief-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+/* Its own ink and face: a <pre> otherwise takes the app's code-block colours and vanished in light mode. */
+.hq-brief-text {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hq-thumb {
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow);
+}
+.hq-thumb-img {
+  display: block;
+  height: 6rem;
+  width: 6rem;
+  object-fit: cover;
+}
+.hq-questions {
+  margin-top: 0.75rem;
+}
+.hq-questions-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.hq-q-text {
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.hq-person-trust {
+  display: grid;
+  gap: 0.5rem;
+}
+.hq-trust {
+  display: grid;
+  gap: 0.25rem;
+  border-radius: 1.25rem;
+  padding: 0.25rem;
+  background: var(--surface);
+}
+.hq-trust-opt {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-radius: 1rem;
+  padding: 0.25rem 0.875rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hq-trust-opt[aria-checked="true"] {
+  color: var(--text);
+  background: rgb(58 102 176 / 0.16);
+}
+.hq-trust-opt .hq-mode-sun {
+  position: static;
+  flex: none;
+}
+.hq-trust-opt[aria-checked="true"] .hq-mode-sun {
+  opacity: 1;
+  transform: none;
+}
+
+/* On a head's sheet the ghost button sits on the page's own surface, not the cream ask card, so it takes the page's ink (it was dark on dark at night). */
+.hq-person-rules .hq-btn-ghost {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   Two pages (owner, 2026-11-30): Home runs the business, Team is one swipe to the side. The words sit on a horizon line
+   and a small sun rises under the page he's on, like the app's own horizon tabs. */
+.hq-pages {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  border-bottom: 2px solid var(--border-strong, var(--border));
+}
+.hq-page-tab {
+  position: relative;
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding-bottom: 0.375rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hq-page-tab[aria-current="page"] {
+  color: var(--text);
+}
+.hq-page-tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  bottom: -0.4375rem;
+  left: 50%;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--sun, #f5b62e);
+  transform: translateX(-50%);
+}
+.hq-page-count {
+  display: inline-flex;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--sun, #f5b62e);
+  padding: 0 0.375rem;
+  font-size: 0.8125rem;
+  color: #1c1917;
+}
+/* the page he swiped to comes in from its side (transform and opacity only; still under reduced motion) */
+.hq-one[data-page="team"] > .hq-one-main {
+  animation: hq-page-from-right 0.22s ease-out;
+}
+/* never the room: Talk is fixed to the window, and a moving parent would carry it along */
+.hq-one[data-page="home"] > .hq-one-main {
+  animation: hq-page-from-left 0.22s ease-out;
+}
+@keyframes hq-page-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+@keyframes hq-page-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hq-one[data-page] > .hq-one-main {
+    animation: none;
+  }
+}
+/* the slide never widens the page (no side scroll while a page comes in) */
+.hq-one[data-page] {
+  overflow-x: clip;
+}
+.hq-team-main .hq-lead {
+  margin-bottom: 1rem;
+}
+
+/* Home's three numbers (owner, 2026-11-30): spend, people, app health. One big line each, a small one under it. */
+/* each fact on its own line, so a narrow tile never breaks one in the middle */
+
+/* Smaller desks, a try-out he flips on Team (owner, 2026-11-30): each desk a short row, picture left, words right. */
+.hq-desks-switch {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  border: 2px solid var(--border-strong, var(--border));
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+.hq-one[data-desks="small"] .hq-office-head,
+.hq-one[data-desks="small"] .hq-office-floor {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.hq-one[data-desks="small"] .hq-office-floor {
+  margin-top: 0.5rem;
+}
+.hq-one[data-desks="small"] .hq-desk {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: center;
+  align-content: center;
+  padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+  text-align: left;
+}
+.hq-one[data-desks="small"] .hq-desk-pic {
+  grid-row: 1 / span 4;
+  width: 4.5rem;
+}
+.hq-one[data-desks="small"] .hq-desk > :not(.hq-desk-pic) {
+  grid-column: 2;
+  margin-top: 0;
+}
+.hq-one[data-desks="small"] .hq-dots {
+  justify-content: flex-start;
+}
+@media (min-width: 1024px) {
+  .hq-one[data-desks="small"] .hq-office-head,
+  .hq-one[data-desks="small"] .hq-office-floor {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   The new Home (owner, 2026-12-01, from the approved picture): the logo with "Headquarters" under it, the sky reading the
+   business, then Needs you, replies, the business in four tiles, the week's goal, what went live, the team and Duet's
+   notes. The message box stays docked at the bottom. Colours are the theme's tokens (light and dark); bars are one colour
+   with today's the darkest; health says its state in a word as well as a dot. Only transform and opacity move. */
+.hq-brand {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+.hq-brand-sub {
+  padding-left: 3.125rem; /* under the wordmark: the mark's 2.25rem and the lockup's gap */
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-2, var(--muted));
+}
+.hq-page-working {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--success);
+}
+.hq-home > * + * {
+  margin-top: 1.25rem;
+}
+.hq-home > .hq-notice {
+  margin-top: 0;
+}
+.hq-weather-kicker {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.hq-weather-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  color: var(--text-2, var(--muted));
+}
+.hq-weather-h1 {
+  margin: 0.25rem 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+.hq-weather[data-weather="storm"] .hq-weather-h1 {
+  color: var(--danger);
+}
+.hq-weather-p {
+  max-width: 24rem;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.hq-weather-p b {
+  font-weight: 650;
+}
+.hq-listen {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  padding: 0 0.875rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.hq-listen-len {
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.hq-sec {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0.25rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2, var(--muted));
+}
+.hq-sec-more {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.hq-sec-link {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--text);
+  font-weight: 600;
+}
+.hq-badge {
+  display: inline-grid;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  border-radius: 999px;
+  padding: 0 0.375rem;
+  background: var(--hq-badge);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.hq-needs > * + * {
+  margin-top: 0.75rem;
+}
+.hq-needs > .hq-sec {
+  margin-top: 0;
+}
+.hq-face-sm {
+  flex: none;
+  border-radius: 999px;
+  object-fit: cover;
+  object-position: top;
+  background: var(--surface);
+}
+.hq-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.hq-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+.hq-bub {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1;
+  border-radius: 0.25rem 1rem 1rem 1rem;
+  padding: 0.5625rem 0.75rem;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hq-bub small {
+  display: block;
+  margin-bottom: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-2, var(--muted));
+}
+.hq-open-room {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.25rem;
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--text);
+}
+.hq-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+.hq-tile {
+  display: flex;
+  min-height: 8.25rem;
+  min-width: 0;
+  flex-direction: column;
+  border-radius: 1.25rem;
+  padding: 0.8125rem 0.8125rem 0.6875rem;
+  background: var(--surface);
+  background-image: var(--glass-gloss);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: var(--text);
+}
+.hq-tile-lbl {
+  font-size: 0.8125rem;
+  color: var(--text-2, var(--muted));
+}
+.hq-tile-big {
+  margin-top: 0.25rem;
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hq-tile-big small {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-2, var(--muted));
+}
+.hq-tile-sub {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--text-2, var(--muted));
+}
+.hq-tile-sub b {
+  color: var(--text);
+  font-weight: 650;
+}
+.hq-tile-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  margin-top: 0.5rem;
+  font-size: 1.25rem;
+}
+.hq-tile-status i {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--warning);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 22%, transparent);
+}
+.hq-tile-status[data-ok] i {
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 22%, transparent);
+}
+.hq-tile-status[data-bad] i {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.hq-spark {
+  display: flex;
+  height: 1.875rem;
+  align-items: flex-end;
+  gap: 3px;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+.hq-spark i {
+  min-height: 3px;
+  flex: 1;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--accent);
+  opacity: 0.4;
+}
+.hq-spark i[data-now] {
+  background: var(--text);
+  opacity: 1;
+}
+.hq-meter {
+  display: flex;
+  height: 0.5rem;
+  margin-top: auto;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.hq-goal .hq-meter {
+  margin-top: 0.625rem;
+}
+.hq-meter i {
+  border-radius: 4px;
+  background: var(--text);
+}
+.hq-goal-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.hq-goal-t {
+  font-size: 1rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.hq-goal-n {
+  margin-left: auto;
+  flex: none;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.hq-steps {
+  display: flex;
+  gap: 4px;
+  margin-top: 0.625rem;
+}
+.hq-steps i {
+  height: 0.625rem;
+  flex: 1;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.hq-steps i[data-done] {
+  background: linear-gradient(180deg, var(--hq-talk-a), var(--hq-talk-b));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent) inset;
+}
+.hq-goal-s {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--text-2, var(--muted));
+}
+.hq-ships {
+  padding-block: 0.5rem;
+}
+.hq-ship {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.125rem;
+}
+.hq-ship-pic {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.hq-ship-t {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.hq-ship-m {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--text-2, var(--muted));
+}
+.hq-pill {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.125rem;
+  border-radius: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: var(--success-soft);
+  color: var(--success);
+}
+.hq-pill[data-kind="waiting"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.hq-pill[data-kind="passed"] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text-2, var(--text));
+}
+.hq-mates {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.625rem 0;
+}
+.hq-mate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3125rem;
+  font-size: 0.75rem;
+  color: var(--text-2, var(--muted));
+}
+.hq-ring {
+  display: block;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 999px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.hq-ring img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  border: 2px solid var(--bg);
+  object-fit: cover;
+  object-position: top;
+  background: var(--surface);
+}
+.hq-mate[data-working] .hq-ring {
+  background: conic-gradient(var(--hq-talk-b), var(--hq-talk-a), var(--hq-talk-b));
+  box-shadow: 0 0 14px rgb(247 185 85 / 0.65);
+}
+.hq-mate[data-working] {
+  color: var(--text);
+  font-weight: 600;
+}
+.hq-mate[data-asleep] .hq-ring img {
+  filter: saturate(0.3) brightness(0.92);
+}
+.hq-now {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed color-mix(in srgb, var(--text) 18%, transparent);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.hq-now-row {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.hq-now b {
+  font-weight: 650;
+}
+.hq-moving-link {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.25rem;
+  color: var(--text);
+}
+.hq-moving-t {
+  flex: none;
+  font-weight: 650;
+}
+.hq-moving-l {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.hq-duet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.hq-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.375rem 0;
+}
+.hq-note-tx {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.hq-note-st {
+  display: block;
+  margin-top: 0.1875rem;
+  font-size: 0.75rem;
+  color: var(--text-2, var(--muted));
+}
+/* the message box: docked to the window's bottom on Home (the room's own sheet carries its own) */
+.hq-app:has(.hq-dock .hq-talkbar[data-open]) .hq-main {
+  padding-bottom: calc(var(--hq-bar-h) + env(safe-area-inset-bottom) + 12rem);
+}
+.hq-roomsheet .hq-room-head {
+  margin-top: 0.25rem;
+}
+@media (min-width: 1024px) {
+  .hq-one[data-page="home"] {
+    display: block;
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+  .hq-dock .hq-talkbar {
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+}
+
+/* Open an agent's Claude Code chat: quiet beside other buttons, 44 px high, never over anything (owner, 2026-12-01) */
+.hq-chat-open {
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.hq-chat-open:active {
+  transform: scale(0.97);
+}
+.hq-chat-open-big {
+  width: 100%;
+  min-height: 3.5rem;
+  margin-top: 0.875rem;
+  font-size: 1.1875rem;
+  color: var(--hq-ink);
+  background: linear-gradient(180deg, var(--hq-talk-a), var(--hq-talk-b));
+  box-shadow: 0 10px 30px -10px rgb(247 185 85 / 0.7);
+}
+.hq-reply-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.hq-ask-chat {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+.hq-who-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  align-items: center;
+  margin: 0 0 0 0.75rem;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.hq-mate-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3125rem;
+  min-height: 2.75rem;
+  color: inherit;
+}
+.hq-now-link {
+  display: block;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hq-ship-chat {
+  flex: none;
+}

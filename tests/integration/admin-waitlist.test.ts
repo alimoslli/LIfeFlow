@@ -66,7 +66,7 @@ describe("the waitlist in HQ", () => {
     expect(await waitlistPlace(db(), a.id)).toBe(1);
     release();
     await mover;
-    expect(await accepting).toEqual({ accepted: 1, already: 0 });
+    expect(await accepting).toMatchObject({ accepted: 1, already: 0 });
   });
 
   it("shows the line in order with true places, even when searching", async () => {
@@ -93,9 +93,9 @@ describe("the waitlist in HQ", () => {
     await expect(acceptFromWaitlist(db(), admin, [a.id, b.id], false)).rejects.toThrow(AdminError);
     expect(await waitlistPlace(db(), a.id)).toBe(1);
 
-    expect(await acceptFromWaitlist(db(), admin, [a.id, b.id], true)).toEqual({ accepted: 2, already: 0 });
+    expect(await acceptFromWaitlist(db(), admin, [a.id, b.id], true)).toMatchObject({ accepted: 2, already: 0 });
     expect(await waitlistPlace(db(), c.id)).toBe(1);
-    expect(await acceptFromWaitlist(db(), admin, [a.id, b.id], true)).toEqual({ accepted: 0, already: 2 });
+    expect(await acceptFromWaitlist(db(), admin, [a.id, b.id], true)).toMatchObject({ accepted: 0, already: 2 });
 
     const logged = await db()
       .select({ target: adminActions.targetUserId, meta: adminActions.metadata })
@@ -112,7 +112,7 @@ describe("the waitlist in HQ", () => {
     const other = await makeAdmin();
     const [demo] = await line("Demo");
     await db().update(users).set({ accountKind: "demo" }).where(eq(users.id, demo.id));
-    expect(await acceptFromWaitlist(db(), admin, [admin.id, other.id, demo.id], true)).toEqual({ accepted: 0, already: 3 });
+    expect(await acceptFromWaitlist(db(), admin, [admin.id, other.id, demo.id], true)).toMatchObject({ accepted: 0, already: 3 });
     const [row] = await db().select({ access: users.access }).from(users).where(eq(users.id, demo.id));
     expect(row.access).toBe("waiting");
     await expect(acceptFromWaitlist(db(), admin, ["not-an-id"], true)).rejects.toThrow("Nobody was chosen.");

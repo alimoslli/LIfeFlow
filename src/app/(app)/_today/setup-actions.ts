@@ -1,9 +1,12 @@
 "use server";
 import { mutate, type ActionState } from "@/server/actions";
+import { withCurrentUser } from "@/server/auth/current-user";
+import { noteFirstRun } from "@/server/services/first-run-timing";
 import { keptSchema } from "@/server/services/schedule-photo";
 import { setUpSchedule } from "@/server/services/schedule-setup";
 import { ServiceError } from "@/server/services/errors";
 import { finishSetup } from "@/server/services/setup-first";
+import { answerSetupAsk } from "@/server/services/setup-questions";
 
 /**
  * Setup in the app. The picture was read into a proposal (api/setup/schedule); this saves only what the person kept, through
@@ -32,4 +35,23 @@ export async function finishSetupAction(): Promise<ActionState> {
   return mutate("onboarding.completed", async (s, u) => {
     await finishSetup(s, u.timezone || "UTC");
   });
+}
+
+/**
+ * One answer to a first-minute question ("What's your story?", "What usually goes wrong in your week?", what they are working
+ * toward). Saved as the person's own memory; never required, and setup finishes without any of them.
+ */
+export async function answerSetupQuestionAction(key: string, answer: string): Promise<ActionState> {
+  return mutate("onboarding.question", async (s) => {
+    await answerSetupAsk(s, { key, answer });
+  });
+}
+
+/**
+ * First-run timing (spec B7): the client says which step setup is on, or that the proof line was shown. Numbers only, written
+ * with no page refresh (so it never redraws Today), and never able to fail setup.
+ */
+export async function noteFirstRunAction(mark: string): Promise<void> {
+  if (typeof mark !== "string" || mark.length > 20) return;
+  await withCurrentUser((s) => noteFirstRun(s, mark)).catch(() => {});
 }

@@ -3,7 +3,8 @@ import { addDaysStr, dayOfWeek, formatIn, localDateOf, localToInstant } from "@/
 
 /**
  * The COO's scheduled rounds (owner, 2026-11-07: rounds run on their schedule only; "goodnight" starts nothing), plus the COO's
- * light pass every 2 hours from 8 AM to 10 PM (owner, 2026-11-07, later: "always there doing something like a real COO"). These
+ * pass twice a day, at 8 AM and 6 PM (owner, 2026-11-30: fewer checks that find nothing; an hourly watcher and his own
+ * messages wake the COO in between. It was every 2 hours from 2026-11-07). These
  * match the scheduled tasks in docs/hq/round-prompts.md (a unit test compares them). HQ never starts a round: it only reads the
  * COO's check-ins to know one is running, and shows each room as ready (on duty) or asleep, with when it next wakes.
  */
@@ -41,7 +42,7 @@ export const ROUND_SCHEDULE: readonly Round[] = [
     hours: [3],
     minute: 23,
     cron: "CRON_TZ=America/Los_Angeles 23 3 * * 1",
-    roles: ["assistant", "researcher"],
+    roles: ["assistant", "researcher", "finance"],
   },
   {
     kind: "marketing",
@@ -56,9 +57,9 @@ export const ROUND_SCHEDULE: readonly Round[] = [
     kind: "pass",
     name: "COO pass",
     days: [0, 1, 2, 3, 4, 5, 6],
-    hours: [8, 10, 12, 14, 16, 18, 20, 22],
+    hours: [8, 18],
     minute: 13,
-    cron: "CRON_TZ=America/Los_Angeles 13 8-22/2 * * *",
+    cron: "CRON_TZ=America/Los_Angeles 13 8,18 * * *",
     roles: ["assistant"],
   },
 ];

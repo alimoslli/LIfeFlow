@@ -70,6 +70,10 @@ export function AdminNav({ email, counts }: { email: string; counts: { feedback:
             </Link>
           </div>
         </div>
+        {/* The new one-screen Headquarters (owner, 2026-11-30: "how can I go to HQ from the app?"). */}
+        <Link href="/hq" className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[0.9375rem] font-semibold text-accent-text">
+          Open the new HQ
+        </Link>
         <nav
           aria-label="Admin"
           className="lf-hscroll -mx-4 mt-1 flex items-center overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden"
@@ -105,7 +109,13 @@ export function AdminNav({ email, counts }: { email: string; counts: { feedback:
             <span className="text-[0.625rem] tracking-[0.2em] text-brass-ink uppercase">Headquarters</span>
           </span>
         </Link>
-        <nav aria-label="Admin" className="mt-7 flex flex-col gap-1 overflow-y-auto">
+        <Link
+          href="/hq"
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[0.9375rem] font-semibold text-accent-text"
+        >
+          Open the new HQ
+        </Link>
+        <nav aria-label="Admin" className="mt-4 flex flex-col gap-1 overflow-y-auto">
           {ITEMS.map((i) => {
             const on = i.on(path);
             return (

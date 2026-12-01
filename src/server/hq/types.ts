@@ -97,7 +97,7 @@ export type DecisionThread = {
   lifecycle: Lifecycle | null;
 };
 
-export type SinceLine = { text: string; at: Date; href: string | null; commitUrl: string | null; role: HqRole | null };
+export type SinceLine = { text: string; at: Date; href: string | null; commitUrl: string | null; role: HqRole | null; sessionId?: string | null };
 export type SinceLooked = {
   since: Date;
   fixed: SinceLine[];

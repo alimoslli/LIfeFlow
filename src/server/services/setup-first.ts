@@ -46,6 +46,27 @@ export async function firstConnection(scope: UserScope): Promise<FirstConnection
   return null;
 }
 
+/**
+ * What fills their week, read from what the first connection really brought (first-run spec B4: asked after the sky lands,
+ * filled in from it): classes only is a student, shifts only is a worker, both is both. Nothing to read from (the bank alone, a
+ * plan or two) is null and they are asked. Never a guess about anything else.
+ */
+export async function inferLifeStage(scope: UserScope): Promise<"student" | "working" | "both" | null> {
+  const [classes, shifts] = await series(
+    () =>
+      scope.tx
+        .select({ id: courses.id })
+        .from(courses)
+        .where(and(eq(courses.userId, scope.userId), isNull(courses.archivedAt)))
+        .limit(1),
+    () => scope.tx.select({ id: workShifts.id }).from(workShifts).where(eq(workShifts.userId, scope.userId)).limit(1),
+  );
+  if (classes.length && shifts.length) return "both";
+  if (classes.length) return "student";
+  if (shifts.length) return "working";
+  return null;
+}
+
 export async function requireFirstConnection(scope: UserScope) {
   const got = await firstConnection(scope);
   if (!got) throw new ServiceError(FIRST_CONNECTION_NEEDED);

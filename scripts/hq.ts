@@ -5,8 +5,14 @@
  * mission add|update: --desk-prompt "..." | --desk-prompt-file f.txt puts it on the CEO's desk with that first prompt (ADR 0029).
  * approval (decision card, ADR 0028): --role R --kind K --title T --why W --change C (1-5x) --on-yes Y --on-no N --effort small|medium|large
  *   --risk R --recommend X --preview shot.png[:Label] (1-4x); revise: --revise <thread|id> --changed "..." + the same fields; after a yes: --start <id> --mission <id>
+ * say "words" [--chat room|<role>] [--reply <messageId>]: a room message as this key's head (the voice check holds report-like ones for the COO).
+ *   Levels (the layer): --level question|heads_up|understood|done; understood needs --brief-file <path> (the brief you wrote for yourself) and
+ *   --reply-to <his message id>; done may carry --picture <hq file id>; --reply-to is the same as --reply.
+ *   inbox prints the owner's messages first (THE OWNER SAID ...) with the exact say command to answer each.
  * desk <missionId> --pin <16 hex>: prints that desk task's first prompt from HQ's own record (ADR 0030; a task started from
  *   HQ runs it), and refuses if the task changed since the owner read it and tapped Start.
+ * goal set "<text>" --target N [--now N] [--next "<next step>"] | goal clear: this week's goal on HQ's Home (hidden when none).
+ * note add --said "<words>" --source ali|duet --status passed|built|waiting | note done <id>: what Duet passed to the COO.
  * mission update <id> --claim: this chat takes the mission (a desk task's first prompt sends it; ADR 0029 addendum 2).
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -14,6 +20,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { deskPin, firstPrompt } from "../src/server/hq/desk";
+import { isRoomLevel, trustLine } from "../src/server/hq/layer";
 
 export type Parsed = { positional: string[]; flags: Record<string, string[]> };
 
@@ -101,6 +108,14 @@ export function sessionIdFromEnv(env: Record<string, string | undefined>): strin
   return m ? `session_${m[1]}` : null;
 }
 
+/**
+ * The chat to speak as when HQ woke this one for a message to a head (HQ_AS_ROLE, owner 2026-12-01): a woken chat is new, so
+ * HQ doesn't know it; it reads and answers as that head's mapped chat, the way the company key allows (migration 0085).
+ */
+export function chatForRole(chats: { id: string; role: string | null }[] | undefined, role: string): string | null {
+  return (chats ?? []).find((c) => c.role === role)?.id ?? null;
+}
+
 export type UsageFile = { fiveHourPct?: number; sevenDayPct?: number; sevenDayResetsAt?: string; readAt?: string };
 
 /** The status line's saved readings. Null when missing, malformed or older than 6 hours. */
@@ -163,8 +178,41 @@ export function inboxSummary(j: {
   revisions?: { id: string; threadId: string | null; version: number; title: string; decisionNote: string | null }[];
   needsRewrite?: { id: string; title: string }[];
   approvedWithoutMission?: { id: string; title: string }[];
+  held?: { id: string; from: string; body: string; reasons?: { fix: string }[]; note?: string | null }[];
+  messages?: {
+    id: string;
+    type: string;
+    chat: string;
+    body: string;
+    replyTo?: { from: string; body: string } | null;
+    answerWith: string;
+    brief?: string | null;
+  }[];
+  paused?: { scope: string; note: string } | null;
+  protocol?: string | null;
+  trust?: string | null;
 }): string[] {
   const out: string[] = [];
+  // Held by the owner (rulebook step 5): stop at this safe point. Reading and checking in still work.
+  if (j.paused) out.push(`PAUSED: ${j.paused.note} Stop work now. Only say "Sure, holding." in the room if you haven't yet.`);
+  // The standing instructions for his words (the layer), once, above the first of them, with this head's trust setting.
+  if (j.protocol && (j.messages ?? []).length > 0) {
+    out.push(j.protocol);
+    if (j.trust) out.push(j.trust === "quiet" ? trustLine("quiet") : trustLine("everything"));
+  }
+  // The owner's own words, first: answer each in one to three short sentences, like a person (VOICE.md).
+  for (const m of j.messages ?? []) {
+    out.push(
+      `THE OWNER SAID ${m.type === "private" ? "to you, just you two" : "in the room"}: "${m.body}" (${m.id})${m.replyTo ? `, answering ${m.replyTo.from}: "${m.replyTo.body}"` : ""}. Answer with: ${m.answerWith}${j.protocol ? " (your first answer is the understood one: add --level understood --brief-file <file>, as above)" : ""}`,
+    );
+    // The Chief of Staff already turned his words into a brief for you: work from it, and say so in your first answer.
+    if (m.brief) out.push(`THE CHIEF OF STAFF'S BRIEF for ${m.id} (yours to do; correct it in your own brief if it is wrong):\n${m.brief}`);
+  }
+  // Room messages the voice check held (the COO's key only): say each again simpler, or let it out as it is.
+  for (const h of j.held ?? [])
+    out.push(
+      `SAY IT SIMPLER: ${h.from} wrote "${h.body}" (${h.id}). ${h.note ?? (h.reasons ?? []).map((r) => r.fix).join(" ")} Send it with: say --rewrite ${h.id} "..." (or room release ${h.id}).`,
+    );
   for (const r of j.revisions ?? [])
     out.push(
       `REVISION ASKED: "${r.title}" (v${r.version}, thread ${r.threadId ?? r.id}). The owner's note: ${r.decisionNote ?? "(none)"}. Send v${r.version + 1} with: approval --revise ${r.threadId ?? r.id} --changed "..." plus every card field.`,
@@ -342,6 +390,44 @@ export function buildRequest(
         body: { type: "brief", body: text, ...(needsYou !== undefined ? { needsYou } : {}), ...(extra.sessionId ? { sessionId: extra.sessionId } : {}) },
       };
     }
+    case "goal set": {
+      // This week's goal on HQ's Home: goal set "<text>" --target 10 --now 4 --next "<next step>".
+      const title = p.positional.slice(2).join(" ") || one(p, "title") || "";
+      const num = (name: string, fallback?: number) => {
+        const v = one(p, name);
+        if (v === undefined && fallback !== undefined) return fallback;
+        if (!v || !/^\d{1,6}$/.test(v)) throw new Error(`--${name} must be a whole number`);
+        return Number(v);
+      };
+      if (!title.trim()) throw new Error('Usage: goal set "<the goal>" --target N [--now N] [--next "<next step>"]');
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "goal",
+          action: "set",
+          title,
+          target: num("target"),
+          done: num("now", 0),
+          ...(one(p, "next") && one(p, "next") !== "true" ? { nextStep: one(p, "next") } : {}),
+        },
+      };
+    }
+    case "goal clear":
+      return { method: "POST" as const, path: "/api/hq/report", body: { type: "goal", action: "clear" } };
+    case "note add": {
+      // A note Duet passed to the COO: note add --said "<words>" --source ali|duet --status passed|built|waiting.
+      const source = one(p, "source");
+      const status = one(p, "status");
+      if (source !== "ali" && source !== "duet") throw new Error("--source must be ali or duet");
+      if (status !== "passed" && status !== "built" && status !== "waiting") throw new Error("--status must be passed, built or waiting");
+      return { method: "POST" as const, path: "/api/hq/report", body: { type: "note", action: "add", said: need("said"), source, status } };
+    }
+    case "note done": {
+      const id = p.positional[2];
+      if (!id || !UUID_RE.test(id)) throw new Error("Usage: note done <note id>");
+      return { method: "POST" as const, path: "/api/hq/report", body: { type: "note", action: "done", id } };
+    }
     case "errors":
       return { method: "GET" as const, path: "/api/hq/errors", body: undefined };
     case "activity": {
@@ -436,15 +522,98 @@ export function buildRequest(
       if (!/^[0-9a-f]{16}$/.test(one(p, "pin") ?? "")) throw new Error("--pin is required: the 16 hex characters the start from HQ gave");
       return { method: "GET" as const, path: `/api/hq/inbox?mission=${id}`, body: undefined };
     }
+    case "say": {
+      // A room message (Track 1 step 1). Who sent it comes from the key on the server, never from here.
+      const words = one(p, "text") ?? p.positional.slice(1).join(" ");
+      if (!words.trim() || words === "true") throw new Error('Usage: say "what you want to say" [--chat room|<role>] [--reply <id>] [--client-id X]');
+      const rewrite = one(p, "rewrite");
+      const level = one(p, "level");
+      if (level !== undefined && !isRoomLevel(level)) throw new Error("--level must be question, heads_up, understood or done");
+      const briefFile = one(p, "brief-file");
+      if (level === "understood" && !briefFile)
+        throw new Error("understood needs --brief-file <path>: the brief you wrote for yourself (goal, context, done means, limits, open questions)");
+      if (briefFile && level !== "understood") throw new Error("--brief-file goes only with --level understood");
+      if (one(p, "picture") && level !== "done") throw new Error("--picture goes only with --level done");
+      if (briefFile && !extra.readFile) throw new Error("Can't read files here");
+      const brief = briefFile ? extra.readFile!(briefFile) : undefined;
+      if (rewrite)
+        return {
+          method: "POST" as const,
+          path: "/api/hq/report",
+          body: { type: "say", rewrite, text: words, ...(extra.sessionId ? { sessionId: extra.sessionId } : {}) },
+        };
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "say",
+          text: words,
+          ...(one(p, "chat") ? { chat: one(p, "chat") } : {}),
+          ...(one(p, "reply") || one(p, "reply-to") ? { replyTo: one(p, "reply-to") ?? one(p, "reply") } : {}),
+          ...(level ? { level } : {}),
+          ...(brief !== undefined ? { brief } : {}),
+          ...(one(p, "picture") ? { pictureId: one(p, "picture") } : {}),
+          ...(one(p, "approval") ? { approvalId: one(p, "approval") } : {}),
+          ...(one(p, "mission") ? { missionId: one(p, "mission") } : {}),
+          ...(one(p, "client-id") ? { clientId: one(p, "client-id") } : {}),
+          ...(extra.sessionId ? { sessionId: extra.sessionId } : {}),
+        },
+      };
+    }
+    case "room hold":
+    case "room release": {
+      const id = p.positional[2] ?? "";
+      if (!UUID_RE.test(id)) throw new Error("Usage: room hold <messageId> --reason TEXT | room release <messageId>");
+      const action = cmd === "room hold" ? "hold" : "release";
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "room",
+          action,
+          id,
+          ...(action === "hold" ? { reason: need("reason") } : {}),
+          ...(extra.sessionId ? { sessionId: extra.sessionId } : {}),
+        },
+      };
+    }
+    case "spend reserve":
+    case "spend settle":
+    case "spend release": {
+      // A paid step (rulebook step 5): set aside before it starts, settle with what it cost, or release if it never ran.
+      // The budget is the key's head's, never one named here. --key is this step's own id, so a retry never counts twice.
+      const action = cmd.slice("spend ".length);
+      const key = need("key");
+      const centsRaw = one(p, "cents");
+      const cents = centsRaw == null ? undefined : Number(centsRaw);
+      if (action !== "release" && (cents == null || !Number.isInteger(cents) || cents < 0))
+        throw new Error(`Usage: spend ${action} --key <id> --cents <whole number>${action === "reserve" ? " [--note TEXT] [--ttl SECONDS]" : ""}`);
+      const ttl = one(p, "ttl");
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "spend",
+          action,
+          key,
+          ...(action !== "release" ? { cents } : {}),
+          ...(action === "reserve" && one(p, "note") ? { note: one(p, "note") } : {}),
+          ...(action === "reserve" && ttl ? { ttlSeconds: Number(ttl) } : {}),
+          ...(extra.sessionId ? { sessionId: extra.sessionId } : {}),
+        },
+      };
+    }
     case "inbox": {
       const q = new URLSearchParams();
       if (one(p, "role")) q.set("role", one(p, "role")!);
       if (one(p, "since")) q.set("since", one(p, "since")!);
+      // Which chat is asking, so a shared key gets the owner's words for the head its chat is mapped to (never another's line).
+      if (extra.sessionId) q.set("session", extra.sessionId);
       return { method: "GET" as const, path: `/api/hq/inbox${q.size ? `?${q}` : ""}`, body: undefined };
     }
     default:
       throw new Error(
-        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, inbox, import.`,
+        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, spend reserve|settle|release, inbox, import.`,
       );
   }
 }
@@ -461,7 +630,7 @@ async function main() {
   const argv = process.argv.slice(2);
   const p = parseArgs(argv);
   const [a, b] = p.positional;
-  const cmd = a === "mission" || a === "content" ? `${a} ${b ?? ""}`.trim() : a;
+  const cmd = a === "mission" || a === "content" || a === "room" || a === "spend" || a === "goal" || a === "note" ? `${a} ${b ?? ""}`.trim() : a;
   const quiet = !!p.flags.quiet;
   const rawBase = process.env.HQ_URL?.trim();
   const base = safeHqBase(rawBase);
@@ -473,7 +642,19 @@ async function main() {
     process.exit(1);
   }
   try {
-    const sessionId = sessionIdFromEnv(process.env);
+    let sessionId = sessionIdFromEnv(process.env);
+    const asRole = process.env.HQ_AS_ROLE?.trim();
+    if (asRole) {
+      if (!/^[a-z]{2,20}$/.test(asRole)) throw new Error("HQ_AS_ROLE must be a head's role, like assistant or developer.");
+      const r = await fetch(`${base}/api/hq/inbox`, {
+        headers: { authorization: `Bearer ${process.env.HQ_KEY ?? "lfq_proxy"}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!r.ok) throw new Error(`HQ said ${r.status} when looking up the ${asRole} chat.`);
+      const found = chatForRole(((await r.json()) as { chats?: { id: string; role: string | null }[] }).chats, asRole);
+      if (!found) throw new Error(`No chat in HQ is mapped to ${asRole}. Ask the owner to map one in Headquarters settings.`);
+      sessionId = found;
+    }
     let req: { method: "GET" | "POST"; path: string; body: unknown };
     if (cmd === "import") {
       const file = p.positional[1];
@@ -516,8 +697,10 @@ async function main() {
     });
     const text = await res.text();
     if (!res.ok) {
-      if (!quiet) console.error(`HQ said ${res.status}: ${text.slice(0, 200)}`);
-      process.exit(quiet ? 0 : 1);
+      // Paused (423) or over budget (402) always stops the caller, even with --quiet: the work must not go on.
+      const stop = res.status === 423 || res.status === 402;
+      if (!quiet || stop) console.error(`HQ said ${res.status}: ${text.slice(0, 200)}`);
+      process.exit(quiet && !stop ? 0 : 1);
     }
     if (!quiet) {
       // Error text is posted by anyone through the public error endpoint, so the agent reading it is told it is data.
@@ -525,6 +708,14 @@ async function main() {
       if (cmd === "desk") {
         console.log(deskTaskPrompt(JSON.parse(text), p.positional[1], one(p, "pin") ?? ""));
         return;
+      }
+      if (cmd === "say") {
+        try {
+          const r = JSON.parse(text) as { held?: boolean; reasons?: { fix: string }[] };
+          if (r.held) console.log(`HELD for the COO, not shown: ${(r.reasons ?? []).map((x) => x.fix).join(" ")}`);
+        } catch {
+          /* the raw JSON below is still printed */
+        }
       }
       if (cmd === "inbox") {
         try {

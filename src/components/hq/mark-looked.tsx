@@ -1,9 +1,9 @@
 "use client";
 import { useEffect } from "react";
 
-const cookie = (name: string, value: string, maxAge: number) => {
+const cookie = (name: string, value: string, maxAge: number, path: string) => {
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${name}=${value}; Path=/admin; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+  document.cookie = `${name}=${value}; Path=${path}; Max-Age=${maxAge}; SameSite=Lax${secure}`;
 };
 
 /**
@@ -12,13 +12,13 @@ const cookie = (name: string, value: string, maxAge: number) => {
  * 2 hours). When the owner leaves the page it writes the time they looked and lets the visit's window go, so the next
  * visit starts from now. Hiding the tab (another tab, another app) only writes the time: coming back is the same visit.
  */
-export function MarkLooked({ name, visitName, visitValue }: { name: string; visitName: string; visitValue: string }) {
+export function MarkLooked({ name, visitName, visitValue, path = "/admin" }: { name: string; visitName: string; visitValue: string; path?: string }) {
   useEffect(() => {
-    if (!document.cookie.split("; ").some((c) => c.startsWith(`${visitName}=`))) cookie(visitName, visitValue, 2 * 60 * 60);
-    const looked = () => cookie(name, String(Date.now()), 60 * 60 * 24 * 365);
+    if (!document.cookie.split("; ").some((c) => c.startsWith(`${visitName}=`))) cookie(visitName, visitValue, 2 * 60 * 60, path);
+    const looked = () => cookie(name, String(Date.now()), 60 * 60 * 24 * 365, path);
     const leave = () => {
       looked();
-      cookie(visitName, "", 0);
+      cookie(visitName, "", 0, path);
     };
     const onHide = () => {
       if (document.visibilityState === "hidden") looked();
@@ -33,6 +33,6 @@ export function MarkLooked({ name, visitName, visitValue }: { name: string; visi
       document.removeEventListener("visibilitychange", onHide);
       leave();
     };
-  }, [name, visitName, visitValue]);
+  }, [name, visitName, visitValue, path]);
   return null;
 }

@@ -74,6 +74,8 @@ export type UserPreferences = {
   starsClaimedAt?: string;
   /** Idea clouds tapped, a count per cloud (lib/idea-clouds), never the message text: a tapped one counts as used. */
   ideaTaps?: Partial<Record<string, number>>;
+  /** First-run timing (services/first-run-timing.ts): when setup opened, when the proof line was shown, the last step reached. Times and a step name only. */
+  firstRun?: { startedAt?: string; proofAt?: string; step?: string };
   studyTime?: "morning" | "afternoon" | "evening" | "night";
   weekStartsOn?: 0 | 1;
   currency?: string;
@@ -362,7 +364,7 @@ export const authChallenges = pgTable(
   "auth_challenges",
   {
     id: text("id").primaryKey(),
-    purpose: text("purpose").$type<"passkey-register" | "passkey-login" | "passkey-unlock" | "apple" | "google" | "oauth-link">().notNull(),
+    purpose: text("purpose").$type<"passkey-register" | "passkey-login" | "passkey-unlock" | "apple" | "google" | "oauth-link" | "hq-handoff">().notNull(),
     challenge: text("challenge").notNull(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     expiresAt: tstz("expires_at").notNull(),
@@ -1944,7 +1946,8 @@ export const pendingActions = pgTable(
 
 /** The five HQ employees. The founder is the owner, not a row. */
 /** The seven departments (AI Lab added 2026-11-21) plus the COO ("assistant", the head manager the CEO talks to; company.md). */
-export const HQ_ROLES = ["developer", "designer", "researcher", "marketing", "qa", "support", "assistant", "ailab"] as const;
+/** "finance" is the CFO (hired 2026-11-30): spend, budgets and the plan to keep usage down. */
+export const HQ_ROLES = ["developer", "designer", "researcher", "marketing", "qa", "support", "assistant", "ailab", "finance"] as const;
 export type HqRole = (typeof HQ_ROLES)[number];
 export type HqLink = { label: string; url: string };
 export type HqSource = "owner" | "agent" | "import";
@@ -2109,6 +2112,16 @@ export const hqKeys = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
     tokenHash: text("token_hash").notNull(),
+    /**
+     * The head this key belongs to (migration 0077), so a room message's sender comes from the key, never from what the
+     * message says. Null: a shared team key (the sender is then the owner's mapping of the chat, never the COO).
+     */
+    role: text("role").$type<HqRole>(),
+    /**
+     * A shared key (no role) that speaks as the head of the chat that is calling (migration 0085; owner, 2026-11-30): the
+     * cloud environment gives every chat the same key, so without this no chat could answer him in the room.
+     */
+    speaksForChat: boolean("speaks_for_chat").notNull().default(false),
     createdByEmail: text("created_by_email").notNull(),
     lastUsedAt: tstz("last_used_at"),
     revokedAt: tstz("revoked_at"),
@@ -2207,6 +2220,36 @@ export const hqSettings = pgTable("hq_settings", {
 /** Level 1 decision rights. Never-delegated items (deploys, features, design, money, publishing, messages…) aren't switches. */
 export type HqDelegations = { fixOrder: boolean; researchTopics: boolean; postingTimes: boolean };
 
+/**
+ * This week's goal on HQ's Home (owner, 2026-12-01): one row (id "goal"), set by the COO with `hq.ts goal set`, hidden when
+ * there is none. `done` and `target` are whole numbers the COO writes; HQ never counts them itself.
+ */
+export const hqGoal = pgTable("hq_goal", {
+  id: text("id").primaryKey().default("goal"),
+  title: text("title").notNull(),
+  target: integer("target").notNull(),
+  done: integer("done").notNull().default(0),
+  nextStep: text("next_step"),
+  updatedAt: updatedAt(),
+});
+
+/** What Duet (the Chief of Staff, in the Claude app) passed to the COO, copied in by the COO from the shared doc. */
+export const HQ_NOTE_SOURCES = ["ali", "duet"] as const;
+export const HQ_NOTE_STATUSES = ["passed", "built", "waiting"] as const;
+export type HqNoteStatus = (typeof HQ_NOTE_STATUSES)[number];
+export const hqDuetNotes = pgTable(
+  "hq_duet_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    said: text("said").notNull(),
+    source: text("source").$type<(typeof HQ_NOTE_SOURCES)[number]>().notNull(),
+    status: text("status").$type<HqNoteStatus>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("hq_duet_notes_created_idx").on(t.createdAt)],
+);
+
 /** The COO's brief to the CEO after each round (company.md, "The brief"). Plain text, newest shown on the Office. */
 export const hqBriefs = pgTable(
   "hq_briefs",
@@ -2219,4 +2262,169 @@ export const hqBriefs = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("hq_briefs_created_idx").on(t.createdAt)],
+);
+
+/**
+ * Headquarters room messages (owner, 2026-11-29; migration 0077): the group chat ("room") and each head's private line
+ * (chat = that head's role). The team's and the owner's own words only, never an app user's content. A message from an
+ * agent that fails the voice check (hq/voice-check.ts) is kept `held` for the COO and never shown. Reached only through
+ * services/hq-room.ts.
+ */
+export type HqRoomChat = "room" | HqRole;
+/** "staff": the old in-HQ Chief of Staff helper (retired 2026-12-01; old messages keep it), not a chat with a department. */
+export type HqRoomFrom = HqRole | "owner" | "system" | "staff";
+export const HQ_ROOM_KINDS = ["text", "card", "reply", "system"] as const;
+export type HqRoomKind = (typeof HQ_ROOM_KINDS)[number];
+/** What an agent's message is for (the layer, migration 0084): a question needs him; the rest are marked in the room. */
+export const HQ_ROOM_LEVELS = ["question", "heads_up", "understood", "done"] as const;
+export type HqRoomLevel = (typeof HQ_ROOM_LEVELS)[number];
+export const hqRoomMessages = pgTable(
+  "hq_room_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    chat: text("chat").$type<HqRoomChat>().notNull(),
+    /** Who said it: set by the server from the key (or the owner's session), never from a message body. */
+    fromRole: text("from_role").$type<HqRoomFrom>().notNull(),
+    kind: text("kind").$type<HqRoomKind>().notNull(),
+    body: text("body").notNull(),
+    replyTo: uuid("reply_to").references((): AnyPgColumn => hqRoomMessages.id, { onDelete: "set null" }),
+    approvalId: uuid("approval_id").references(() => hqApprovals.id, { onDelete: "set null" }),
+    missionId: uuid("mission_id").references(() => hqMissions.id, { onDelete: "set null" }),
+    sessionId: text("session_id"),
+    /** The sender's own id for this message, so a retry stores one row (unique per chat). */
+    clientId: text("client_id"),
+    held: boolean("held").notNull().default(false),
+    /** The voice check's reasons (codes, comma separated) or the COO's or owner's note. */
+    heldReason: text("held_reason"),
+    releasedAt: tstz("released_at"),
+    releasedBy: text("released_by").$type<"owner" | "assistant">(),
+    /** The words as first sent, kept when the COO says it simpler. */
+    rewrittenFrom: text("rewritten_from"),
+    /** When an agent's inbox first carried this owner message (his bubble's "Seen"). Never set on the team's own words. */
+    pickedUpAt: tstz("picked_up_at"),
+    /** His room message's To: row (Track 1 step 4): the heads it is for. Null is everyone; the COO always gets a copy. */
+    recipients: text("recipients").array().$type<HqRole[]>(),
+    /** The layer (migration 0084): what this message is for. Null on old messages and his own. */
+    level: text("level").$type<HqRoomLevel>(),
+    /** The brief the agent wrote for itself (max 4,000), only with `understood`; shown behind "Sent as". */
+    brief: text("brief"),
+    /** A question is open until this is set: his reply to it, or the same head's later reply to it. */
+    answeredAt: tstz("answered_at"),
+    /** A picture for a `done` (an hq_files id). */
+    pictureId: uuid("picture_id").references(() => hqFiles.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("hq_room_messages_client_uq").on(t.chat, t.clientId),
+    index("hq_room_messages_owner_idx")
+      .on(t.chat, t.createdAt)
+      .where(sql`from_role = 'owner'`),
+    index("hq_room_messages_reply_idx")
+      .on(t.replyTo)
+      .where(sql`reply_to IS NOT NULL`),
+    index("hq_room_messages_chat_idx").on(t.chat, t.createdAt),
+    index("hq_room_messages_held_idx")
+      .on(t.createdAt)
+      .where(sql`held`),
+    index("hq_room_messages_open_question_idx")
+      .on(t.createdAt)
+      .where(sql`level = 'question' AND answered_at IS NULL AND NOT held`),
+  ],
+);
+
+export const HQ_TRUSTS = ["everything", "quiet"] as const;
+export type HqTrust = (typeof HQ_TRUSTS)[number];
+/** What each head tells him (migration 0084), set by the owner on its sheet. No row is "everything". */
+export const hqHeadSettings = pgTable("hq_head_settings", {
+  role: text("role").$type<HqRole>().primaryKey(),
+  trust: text("trust").$type<HqTrust>().notNull().default("everything"),
+  updatedByEmail: text("updated_by_email"),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * Headquarters rulebook core (owner, 2026-11-29; RULEBOOK.md 1, 9 and the ladder; migration 0080). Owner operations data
+ * like the other hq_* tables, reached only through services/hq-rules.ts.
+ */
+export const HQ_PAUSE_SCOPES = ["company", "agent"] as const;
+export type HqPauseScope = (typeof HQ_PAUSE_SCOPES)[number];
+
+/** A pause and its resume: the row is the log. One open row per scope (company, or one head). */
+export const hqPauses = pgTable(
+  "hq_pauses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scope: text("scope").$type<HqPauseScope>().notNull(),
+    /** The head, for an agent pause; null for the company. */
+    role: text("role").$type<HqRole>(),
+    reason: text("reason").notNull(),
+    byKind: text("by_kind").$type<"owner" | "auto">().notNull(),
+    byEmail: text("by_email"),
+    resumedAt: tstz("resumed_at"),
+    resumedByEmail: text("resumed_by_email"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("hq_pauses_open_uq")
+      .on(t.scope, sql`coalesce(${t.role}, '')`)
+      .where(sql`resumed_at IS NULL`),
+    index("hq_pauses_created_idx").on(t.createdAt),
+  ],
+);
+
+/** Each head's monthly budget in cents, set by the owner. No row or null: off (spend is still recorded). */
+export const hqBudgets = pgTable("hq_budgets", {
+  role: text("role").$type<HqRole>().primaryKey(),
+  monthlyCents: integer("monthly_cents"),
+  updatedByEmail: text("updated_by_email"),
+  updatedAt: updatedAt(),
+});
+
+export const HQ_SPEND_STATES = ["held", "settled", "released"] as const;
+export type HqSpendState = (typeof HQ_SPEND_STATES)[number];
+
+/** A head's spend: set aside before a paid step, then settled with what it cost or released (the ai-gate pattern). */
+export const hqSpend = pgTable(
+  "hq_spend",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    role: text("role").$type<HqRole>().notNull(),
+    /** The UTC month it counts in, "2026-11". */
+    month: text("month").notNull(),
+    /** The head's own key for this paid step, so a retry never counts twice. */
+    key: text("key").notNull(),
+    cents: integer("cents").notNull(),
+    state: text("state").$type<HqSpendState>().notNull(),
+    note: text("note"),
+    /** A hold nobody settles counts as used from here on. */
+    expiresAt: tstz("expires_at").notNull(),
+    settledAt: tstz("settled_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("hq_spend_key_uq").on(t.role, t.key), index("hq_spend_month_idx").on(t.role, t.month)],
+);
+
+export const HQ_LADDER = ["warning", "pause", "revoke", "retire"] as const;
+export type HqLadderStep = (typeof HQ_LADDER)[number];
+export const HQ_SEVERITIES = ["minor", "serious", "critical"] as const;
+export type HqSeverity = (typeof HQ_SEVERITIES)[number];
+
+/** The consequence log: append only (the database refuses an update or a delete). */
+export const hqConsequences = pgTable(
+  "hq_consequences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The head it is about; null when no head could be told (a shared key). */
+    role: text("role").$type<HqRole>(),
+    /** Which rule, as a short code (budget, paused, voice, no_head). */
+    rule: text("rule").notNull(),
+    step: text("step").$type<HqLadderStep>().notNull(),
+    severity: text("severity").$type<HqSeverity>().notNull(),
+    /** Plain words from HQ's own wording, never an app user's content. */
+    detail: text("detail").notNull(),
+    decidedBy: text("decided_by").$type<"auto" | "owner" | "coo">().notNull(),
+    byEmail: text("by_email"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("hq_consequences_role_idx").on(t.role, t.createdAt)],
 );

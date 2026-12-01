@@ -97,7 +97,7 @@ describe("the team", () => {
     vi.setSystemTime(new Date("2026-11-10T10:00:00Z"));
   });
   afterEach(() => vi.useRealTimers());
-  it("has the COO and seven departments, in order", () => {
+  it("has the COO and eight departments, in order (the CFO was hired 2026-11-30)", () => {
     expect(EMPLOYEES.map((e) => [e.role, e.title])).toEqual([
       ["assistant", "COO"],
       ["developer", "Engineering"],
@@ -107,8 +107,9 @@ describe("the team", () => {
       ["qa", "Quality & Security"],
       ["support", "Customer Success"],
       ["ailab", "AI Lab"],
+      ["finance", "Finance"],
     ]);
-    expect(EMPLOYEES.filter((e) => !e.ownChat).map((e) => e.role)).toEqual(["researcher", "qa", "support"]);
+    expect(EMPLOYEES.filter((e) => !e.ownChat).map((e) => e.role)).toEqual(["researcher", "qa", "support", "finance"]);
     expect(EMPLOYEES.find((e) => e.role === "assistant")?.chatTitle).toBe("LF COO");
   });
 
@@ -212,7 +213,7 @@ describe("the team", () => {
     await recordCheckin(db(), { sessionId: COS, status: "idle", summary: "Pass: 2 errors became fixes" });
     const s = await officeSnapshot(db());
     const card = (r: string) => s.employees.find((e) => e.role === r)!;
-    expect(card("assistant")).toMatchObject({ state: "ready", line: "Next check-in 2:13 PM · Last: Pass: 2 errors became fixes" });
+    expect(card("assistant")).toMatchObject({ state: "ready", line: "Next check-in 6:13 PM · Last: Pass: 2 errors became fixes" });
     expect(card("qa")).toMatchObject({ state: "ready", line: "On call · next round Thu 3:07 AM" });
     expect(card("researcher")).toMatchObject({ state: "ready", line: "On call · next round Thu 3:07 AM" });
     expect(card("designer").state).toBe("offline"); // no chat connected: never "ready"

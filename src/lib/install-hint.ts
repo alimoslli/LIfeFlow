@@ -1,0 +1,72 @@
+/**
+ * Whether the two steps to add LifeFlow to the Home Screen can work on this device (owner, 2026-12-01, "Home Screen first").
+ * Only an iPhone in Safari itself, not installed yet: other iPhone browsers and the in-app browsers of Instagram, TikTok,
+ * Facebook and the like have no such Share step, and Android and desktop have their own install prompt.
+ */
+export function iphoneSafariCanInstall(ua: string, installed: boolean): boolean {
+  if (installed) return false;
+  if (!/iPhone|iPod/.test(ua)) return false;
+  if (!/Safari\//.test(ua) || !/Version\//.test(ua)) return false; // web views and in-app browsers leave these out or add their own
+  if (
+    /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo|Instagram|FBAN|FBAV|FB_IAB|FBIOS|TikTok|musical_ly|BytedanceWebview|Line\/|Snapchat|Twitter|LinkedInApp|Pinterest|MicroMessenger/i.test(
+      ua,
+    )
+  )
+    return false;
+  return true;
+}
+
+export type InAppApp = "Instagram" | "TikTok" | "Facebook" | "Messenger" | "Snapchat" | "LinkedIn" | "X";
+export type InAppBrowser = { app: InAppApp; os: "ios" | "android"; browser: "Safari" | "Chrome"; steps: string[] };
+
+/**
+ * The in-app browser a phone visitor is inside (owner, 2026-12-01, the Instagram bridge), or null in a real browser, on a
+ * desktop or in an installed app. Order matters: Messenger's user agent also says Facebook.
+ */
+export function inAppBrowser(ua: string): InAppBrowser | null {
+  const os = /iPhone|iPod|iPad/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : null;
+  if (!os) return null;
+  let app: InAppApp | null = null;
+  if (/Instagram/i.test(ua)) app = "Instagram";
+  else if (/TikTok|musical_ly|Bytedance/i.test(ua)) app = "TikTok";
+  else if (/Messenger|FBAN\/Orca/i.test(ua)) app = "Messenger";
+  else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) app = "Facebook";
+  else if (/Snapchat/i.test(ua)) app = "Snapchat";
+  else if (/LinkedInApp/i.test(ua)) app = "LinkedIn";
+  else if (/Twitter/i.test(ua)) app = "X";
+  if (!app) return null;
+  const browser = os === "ios" ? "Safari" : "Chrome";
+  return { app, os, browser, steps: inAppSteps(app, os, browser) };
+}
+
+/** The plain steps to leave each app's own browser. Where an app's menu varies, the wording stays general and "Copy link" always works. */
+export function inAppSteps(app: InAppApp, os: "ios" | "android", browser: "Safari" | "Chrome"): string[] {
+  switch (app) {
+    case "Instagram":
+    case "TikTok":
+      return ["Tap the ••• menu at the top right.", "Tap Open in external browser."];
+    case "Facebook":
+    case "Messenger":
+      return ["Tap the ••• menu at the top right.", `Tap Open in ${browser} (or Open in external browser).`];
+    case "Snapchat":
+      return ["Tap the ⋮ or ••• menu at the top right.", `Tap Open in ${browser} (or Open in browser).`];
+    case "LinkedIn":
+      return [os === "ios" ? "Tap the compass icon at the bottom right." : "Tap the ⋮ menu at the top right.", `Tap Open in ${browser} (or Open in browser).`];
+    case "X":
+      return [os === "ios" ? "Tap the Share icon." : "Tap the ⋮ menu at the top right.", `Tap Open in ${browser} (or Open in browser).`];
+  }
+}
+
+const KEY = "lf_home_screen_later";
+export const homeScreenLater = () => {
+  try {
+    return localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+export const rememberHomeScreenLater = () => {
+  try {
+    localStorage.setItem(KEY, "1");
+  } catch {}
+};
