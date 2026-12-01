@@ -1,7 +1,9 @@
 {
   "enabledPlugins": {
     "everything-claude-code@everything-claude-code": true,
-    "agent-skills@addy-agent-skills": true
+    "agent-skills@addy-agent-skills": true,
+    "humanizer@humanizer": true,
+    "impeccable@impeccable": true
   },
   "extraKnownMarketplaces": {
     "everything-claude-code": {
@@ -14,6 +16,20 @@
       "source": {
         "source": "github",
         "repo": "addyosmani/agent-skills"
+      }
+    },
+    "humanizer": {
+      "source": {
+        "source": "github",
+        "repo": "blader/humanizer",
+        "ref": "a32f24407364c74c812b43c15926d638bee1e072"
+      }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable",
+        "ref": "2fc5e1459efbbf06d92c7306517c286bf12490cf"
       }
     }
   },
@@ -32,6 +48,10 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/hq-live.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
           }
         ]
       }
@@ -42,6 +62,10 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/hq-live.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
           }
         ]
       }
@@ -52,6 +76,41 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/hq-live.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "TaskUpdate|TodoWrite",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
           }
         ]
       }
