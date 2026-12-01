@@ -9,6 +9,7 @@ import { askOnToday, TodayOwner, TodayReplyCard, useTodayChat } from "@/app/(app
 import { isAppPath, viewAtName } from "@/lib/app-routes";
 import { desktop } from "./bridge";
 import { useMoments } from "./use-moments";
+import { DesktopVoice } from "./desktop-voice";
 
 const DRAG_PX = 4;
 
@@ -24,6 +25,10 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
   const [open, setOpen] = useState(false);
   const places = [...new Set((reply?.tools ?? []).flatMap((t) => (t.status === "ok" && t.viewAt && isAppPath(t.viewAt) ? [t.viewAt] : [])))];
   const [text, setText] = useState("");
+  // live voice: started from the mic in the bubble or "Talk to <name>" in the menu bar, both a tap by the person
+  const { aiConsent } = useShell();
+  const [talking, setTalking] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const refresh = useCallback(() => router.refresh(), [router]);
   // a star or sun the app earned (anywhere) plays here, next to the character
@@ -36,6 +41,26 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
     const t = window.setTimeout(() => skylingDoes("wave", 2400), 600);
     return () => window.clearTimeout(t);
   }, []);
+  useEffect(() => desktop()?.setName(name), [name]);
+  const startTalk = useCallback(async () => {
+    setOpen(true);
+    setVoiceNote(null);
+    if (!aiConsent) return setVoiceNote(`Allow ${name} to use AI in LifeFlow's settings first, then talk.`);
+    const mic = await (desktop()?.armMic() ?? Promise.resolve({ ok: true }));
+    if (!mic.ok) return setVoiceNote(mic.reason ?? "Microphone access is off for LifeFlow.");
+    setTalking(true);
+  }, [aiConsent, name]);
+  // the menu bar's "Talk to <name>" (the shell armed the mic when it was clicked)
+  const talkMenu = useRef(startTalk);
+  useEffect(() => {
+    talkMenu.current = async () => {
+      setOpen(true);
+      setVoiceNote(null);
+      if (!aiConsent) return setVoiceNote(`Allow ${name} to use AI in LifeFlow's settings first, then talk.`);
+      setTalking(true);
+    };
+  });
+  useEffect(() => desktop()?.onTalk(() => void talkMenu.current()), []);
   // click-through: the window takes the mouse only over the character and the bubble
   useEffect(() => {
     desktop()?.setInteractive(false);
@@ -99,6 +124,23 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
                 ))}
               </div>
             )}
+            {voiceNote && (
+              <p className="px-1 text-sm text-text-2" role="alert" data-testid="desktop-voice-note">
+                {voiceNote}
+              </p>
+            )}
+            {talking && (
+              <DesktopVoice
+                name={name}
+                refresh={refresh}
+                onEnd={(error) => {
+                  setTalking(false);
+                  setVoiceNote(error);
+                  // it says goodbye with a wave when a call ends well
+                  if (!error) skylingDoes("wave", 1600);
+                }}
+              />
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -115,6 +157,17 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
                 placeholder={`Message ${name}…`}
                 className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted"
               />
+              <button
+                type="button"
+                onClick={() => void startTalk()}
+                disabled={busy || talking}
+                aria-label={`Talk to ${name}`}
+                title={`Talk to ${name}`}
+                data-testid="desktop-mic"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-text disabled:opacity-40"
+              >
+                <PixelIcon name="voice" className="h-4 w-4" />
+              </button>
               <button
                 type="submit"
                 disabled={busy || !text.trim()}

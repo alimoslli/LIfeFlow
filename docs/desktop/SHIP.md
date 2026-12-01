@@ -10,7 +10,7 @@ The build talks to `https://lifeflowweb.com`. The windows are `/desktop/...` pag
 - Apple Developer Program membership (about $99 a year), in the owner's or the company's name.
 - A "Developer ID Application" certificate (Xcode, Settings, Accounts, Manage Certificates) exported as a .p12, kept as a GitHub secret (`MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD`).
 - Notarization: an app-specific password or App Store Connect API key (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`).
-- In `desktop/package.json` set `build.mac.identity` to the certificate, `hardenedRuntime: true`, an entitlements file, and `notarize: true`; electron-builder then signs and notarizes in the same workflow.
+- In `desktop/package.json` set `build.mac.identity` to the certificate, `hardenedRuntime: true`, the entitlements file already in `desktop/build/entitlements.mac.plist` (the microphone for live voice), and `notarize: true`; electron-builder then signs and notarizes in the same workflow.
 - Auto update (later): electron-updater with releases on GitHub; not part of this first build.
 - Windows (later): same pages and shell; needs an EV or standard code-signing certificate and an NSIS target.
 

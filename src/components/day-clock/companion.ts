@@ -13,7 +13,7 @@ export type Pose = "idle" | "walk" | "celebrate" | "sleep" | Activity;
  * stretches in the morning, reads through your class, sips coffee on your shift, thinks while it works on your answer and
  * looks surprised at a clash. Always from your real day, never random (skylings/activity.ts picks one).
  */
-export type Activity = "wave" | "stretch" | "read" | "sip" | "think" | "surprised";
+export type Activity = "wave" | "stretch" | "read" | "sip" | "think" | "surprised" | "talk" | "listen";
 type Pixel = [x: number, y: number, col: string];
 
 const INK = "#262320";
@@ -34,7 +34,7 @@ type Frame = {
   /** "wave" raises one arm with its hand high, "stretch" both, "mug" holds a mug, "book" a book, "chin" a hand to the chin */
   arms: number | "up" | "wave" | "stretch" | "mug" | "book" | "chin";
   eyes: "open" | "closed" | "happy" | "content" | "squeeze" | "focus" | "look" | "big";
-  mouth?: "open" | "tiny" | "smile" | "line" | "o" | "yawn" | "hmm";
+  mouth?: "open" | "tiny" | "smile" | "line" | "soft" | "o" | "yawn" | "hmm";
   /** brows: both raised (surprised) or the right one (thinking) */
   brows?: "up" | "one";
   crouch?: boolean;
@@ -92,6 +92,19 @@ export const FRAMES: Record<Pose, Frame[]> = {
     { lift: 0, feet: [0, 0], arms: 0, eyes: "look", mouth: "hmm", brows: "one", dots: 1 },
     { lift: 0, feet: [0, 0], arms: 0, eyes: "look", mouth: "hmm", brows: "one", dots: 2 },
     { lift: 0, feet: [0, 0], arms: 0, eyes: "look", mouth: "hmm", brows: "one", dots: 3 },
+  ],
+  // LifeFlow for Mac's live voice (owner, 2026-12-01): while it talks the mouth is the frame, picked by how loud the voice it
+  // is playing is right now (closed, a little open, open, wide; never the clock); while you speak it listens, calm, a hand
+  // at its chin, and blinks now and then
+  talk: [
+    { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "smile" },
+    { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "tiny" },
+    { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "open" },
+    { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "o" },
+  ],
+  listen: [
+    { lift: 0, feet: [0, 0], arms: "chin", eyes: "open", mouth: "soft" },
+    { lift: 0, feet: [0, 0], arms: "chin", eyes: "closed", mouth: "soft" },
   ],
   surprised: [
     { lift: -2, feet: [0, 0], arms: "up", eyes: "big", mouth: "o", brows: "up", bang: true },

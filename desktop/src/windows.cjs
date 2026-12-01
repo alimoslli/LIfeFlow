@@ -1,8 +1,9 @@
 "use strict";
 const path = require("node:path");
-const { BrowserWindow, screen, session, shell, ipcMain } = require("electron");
+const { BrowserWindow, screen, session, shell, ipcMain, systemPreferences } = require("electron");
 const { ORIGIN, PARTITION, isWindowUrl, appUrl, TEST } = require("./config.cjs");
 const { clampToWorkArea, cornerOf, WIDGET_SIZES, snap, settle } = require("./geometry.cjs");
+const { createMicGate } = require("./mic.cjs");
 const prefs = require("./prefs.cjs");
 
 /**
@@ -110,7 +111,9 @@ function create(kind) {
     ...b,
     transparent: true,
     frame: false,
-    hasShadow: false,
+    // a widget has the system's own shadow, which macOS draws from the shape of what is painted (the page's rounded window), so
+    // the edge and the shadow always match; the skyling is a character on the desktop and has none
+    hasShadow: !k.clickThrough,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -135,6 +138,10 @@ function create(kind) {
   if (k.clickThrough) win.setIgnoreMouseEvents(true, { forward: true });
   lockNavigation(win);
   win.once("ready-to-show", () => win.showInactive());
+  // the shadow follows the painted shape: draw it again when the page has painted or the window changed size
+  const reshadow = () => !win.isDestroyed() && win.invalidateShadow?.();
+  win.webContents.on("did-finish-load", () => setTimeout(reshadow, 300));
+  win.on("resize", reshadow);
   // after a drag the window lands on the grid, clear of the others, and the place is remembered
   let settling;
   const remember = () => {
@@ -149,7 +156,7 @@ function create(kind) {
   win.on("moved", remember);
   win.on("closed", () => {
     clearTimeout(settling);
-    open.delete(kind);
+    if (open.get(kind) === win) open.delete(kind);
   });
   void win.loadURL(urlOf(kind));
   open.set(kind, win);
@@ -186,7 +193,9 @@ function show(kind) {
 function hide(kind) {
   prefs.write({ [kind]: false });
   const w = open.get(kind);
-  if (w) w.close();
+  // forgotten at once: a window that is closing must never be handed out again (a size picked right after "Off" once reloaded a destroyed one)
+  open.delete(kind);
+  if (w && !w.isDestroyed()) w.close();
 }
 const isShown = (kind) => open.has(kind) && !open.get(kind).isDestroyed();
 const get = (kind) => open.get(kind);
@@ -203,11 +212,39 @@ function reloadAll() {
   for (const w of open.values()) w.webContents.reloadIgnoringCache();
 }
 
-/** The windows ask for nothing: camera, microphone, location, notifications and the rest are all refused. */
+const mic = createMicGate({ origin: ORIGIN });
+
+/**
+ * Every permission is refused, except the microphone for the skyling's own window right after the person tapped the mic
+ * (mic.cjs). The camera, location, notifications and the rest are never allowed.
+ */
 function lockPermissions() {
   const ses = session.fromPartition(PARTITION);
-  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-  ses.setPermissionCheckHandler(() => false);
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => callback(mic.request(permission, details, wc.getURL())));
+  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => mic.check(permission, requestingOrigin, details));
+}
+
+/** The person tapped the mic (in the bubble or the menu bar): allow the microphone once, and ask macOS the first time, in plain words. */
+async function armMic() {
+  if (process.platform === "darwin") {
+    const status = systemPreferences.getMediaAccessStatus("microphone");
+    if (status === "denied" || status === "restricted")
+      return { ok: false, reason: "Microphone access is off for LifeFlow. Turn it on in System Settings, Privacy and Security, Microphone." };
+    if (status === "not-determined" && !(await systemPreferences.askForMediaAccess("microphone")))
+      return { ok: false, reason: "LifeFlow needs the microphone to hear you. You can turn it on in System Settings, Privacy and Security, Microphone." };
+  }
+  mic.arm();
+  return { ok: true };
+}
+
+/** "Talk to <name>" from the menu bar: shows the skyling, arms the mic and tells its window to start the call. */
+async function talk() {
+  const w = show("skyling");
+  const armed = await armMic();
+  if (!armed.ok) return;
+  const start = () => !w.isDestroyed() && w.webContents.send("lf:talk");
+  if (w.webContents.isLoading()) w.webContents.once("did-finish-load", () => setTimeout(start, 400));
+  else start();
 }
 
 function registerIpc() {
@@ -238,6 +275,29 @@ function registerIpc() {
     const url = appUrl(p);
     if (url) void shell.openExternal(url);
   });
+  // only the skyling's own page may ask for the microphone
+  ipcMain.handle("lf:mic-arm", (e) => {
+    let path = "";
+    try {
+      const u = new URL(e.senderFrame?.url ?? "");
+      path = u.origin === ORIGIN ? u.pathname : "";
+    } catch {
+      /* not a page of ours */
+    }
+    return path === "/desktop/skyling" ? armMic() : { ok: false, reason: "Not available here." };
+  });
+  ipcMain.on("lf:name", (e, name) => {
+    const w = kindOf(e);
+    if (!w || w.isDestroyed() || typeof name !== "string") return;
+    const clean = name
+      .replace(/[^\p{L}\p{N} '\-]/gu, "")
+      .trim()
+      .slice(0, 40);
+    if (clean && clean !== prefs.read().skylingName) {
+      prefs.write({ skylingName: clean });
+      onNameChange();
+    }
+  });
   ipcMain.on("lf:hide-me", (e) => {
     const w = kindOf(e);
     const kind = [...open.entries()].find(([, v]) => v === w)?.[0];
@@ -248,5 +308,28 @@ function registerIpc() {
 function setSignedOutHandler(fn) {
   onSignedOut = fn;
 }
+let onNameChange = () => {};
+function setNameHandler(fn) {
+  onNameChange = fn;
+}
 
-module.exports = { create, show, forgetPlaces, setSize, sizeNameOf, hide, isShown, get, closeAll, restore, reloadAll, registerIpc, setSignedOutHandler, KINDS };
+module.exports = {
+  create,
+  show,
+  forgetPlaces,
+  setSize,
+  sizeNameOf,
+  hide,
+  isShown,
+  get,
+  closeAll,
+  restore,
+  reloadAll,
+  registerIpc,
+  setSignedOutHandler,
+  setNameHandler,
+  talk,
+  armMic,
+  mic,
+  KINDS,
+};

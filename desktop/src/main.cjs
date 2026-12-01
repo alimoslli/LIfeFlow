@@ -13,6 +13,7 @@ const prefs = require("./prefs.cjs");
 let tray = null;
 let connectWin = null;
 let signedIn = false;
+let lastMenu = null;
 
 function trayIcon() {
   const img = nativeImage.createFromPath(path.join(__dirname, "..", "assets", "icon.png"));
@@ -54,6 +55,7 @@ async function afterSignIn() {
 
 async function signOut() {
   await auth.signOut();
+  prefs.write({ skylingName: "" });
   signedIn = false;
   showConnect();
   buildMenu();
@@ -99,27 +101,27 @@ function buildMenu() {
     ],
   });
   const login = app.getLoginItemSettings().openAtLogin;
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      toggle("skyling", "Show skyling"),
-      widget("wheel", "Wheel"),
-      widget("timeline", "Timeline"),
-      { type: "separator" },
-      { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },
-      {
-        label: "Start at login",
-        type: "checkbox",
-        checked: login,
-        click: (m) => {
-          app.setLoginItemSettings({ openAtLogin: m.checked });
-          buildMenu();
-        },
+  lastMenu = Menu.buildFromTemplate([
+    toggle("skyling", "Show skyling"),
+    { label: `Talk to ${prefs.read().skylingName || "your skyling"}`, enabled: signedIn, click: () => void windows.talk() },
+    widget("wheel", "Wheel"),
+    widget("timeline", "Timeline"),
+    { type: "separator" },
+    { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },
+    {
+      label: "Start at login",
+      type: "checkbox",
+      checked: login,
+      click: (m) => {
+        app.setLoginItemSettings({ openAtLogin: m.checked });
+        buildMenu();
       },
-      { type: "separator" },
-      signedIn ? { label: "Sign out", click: () => void signOut() } : { label: "Connect LifeFlow…", click: showConnect },
-      { label: "Quit LifeFlow", role: "quit" },
-    ]),
-  );
+    },
+    { type: "separator" },
+    signedIn ? { label: "Sign out", click: () => void signOut() } : { label: "Connect LifeFlow…", click: showConnect },
+    { label: "Quit LifeFlow", role: "quit" },
+  ]);
+  tray.setContextMenu(lastMenu);
 }
 
 async function onLink(url) {
@@ -144,6 +146,7 @@ else app.setAsDefaultProtocolClient("lifeflow");
 app.whenReady().then(async () => {
   if (process.platform === "darwin") app.dock?.hide();
   windows.registerIpc();
+  windows.setNameHandler(buildMenu);
   windows.setSignedOutHandler(() => {
     // a page found the session gone (signed out elsewhere, expired): back to Connect
     signedIn = false;
@@ -159,7 +162,7 @@ app.whenReady().then(async () => {
   else showConnect();
   if (TEST) {
     // tests have no browser and no operating system to hand over a link: they read the address and deliver the link themselves
-    globalThis.__lifeflow = { auth, windows, onLink, afterSignIn, signOut, state: () => ({ signedIn, ORIGIN, APP_URL }), showConnect };
+    globalThis.__lifeflow = { menu: () => lastMenu, auth, windows, onLink, afterSignIn, signOut, state: () => ({ signedIn, ORIGIN, APP_URL }), showConnect };
   }
   // opened by a lifeflow:// link on the very first start (Windows and Linux put it in argv)
   const link = process.argv.find((a) => a.startsWith("lifeflow://"));

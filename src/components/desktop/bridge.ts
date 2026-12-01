@@ -13,6 +13,15 @@ export type DesktopBridge = {
   openInBrowser(path: string): void;
   /** Puts this window away (it comes back from the menu bar). */
   hide(): void;
+  /**
+   * The person tapped the mic: the shell allows the window the microphone, once, for a few seconds, and asks macOS for access
+   * the first time. Nothing else is ever allowed (not the camera, not another page). `ok` false says why in plain words.
+   */
+  armMic(): Promise<{ ok: boolean; reason?: string }>;
+  /** "Talk to <name>" in the menu bar: the shell has already armed the mic; the window starts the call. Returns how to stop listening. */
+  onTalk(listener: () => void): () => void;
+  /** Tells the shell the skyling's name, for the menu bar's "Talk to <name>". */
+  setName(name: string): void;
 };
 /** One thing the app really earned (src/server/services/desktop-moments.ts). */
 export type DesktopMoment = { id: string; kind: "star" | "sun"; size: "small" | "big"; label?: string; at: string };

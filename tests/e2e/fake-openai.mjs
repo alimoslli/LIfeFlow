@@ -200,6 +200,22 @@ http
     res.on("error", () => {});
     req.on("error", () => {});
     if (req.method === "GET") return res.end("ok");
+    // the live voice call (WebRTC): the page posts its offer here with the short-lived client secret and gets an answer back. The
+    // answer is a placeholder: the desktop tests replace the browser's peer connection with a scripted one (desktop/tests/fake-realtime.js),
+    // so what this proves is the page, the session route, the AI gate and the tool relay, never a real model or a real call.
+    if (req.url?.includes("/realtime/calls")) {
+      const cors = {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "authorization, content-type",
+        "access-control-allow-methods": "POST, OPTIONS",
+      };
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, cors);
+        return res.end();
+      }
+      res.writeHead(req.headers.authorization === "Bearer ek_e2e_test" ? 201 : 401, { ...cors, "content-type": "application/sdp" });
+      return res.end("v=0\r\ns=fake\r\n");
+    }
     let raw = "";
     req.on("data", (c) => (raw += c));
     req.on("end", () => {

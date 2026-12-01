@@ -1,0 +1,135 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LiveVoice, type VoicePhase } from "@/components/jarvis/voice-call";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
+import { skylingDoes, skylingMouthSet } from "@/components/skylings/activity";
+import { prefersReducedMotion } from "@/components/motion/gsap";
+import { UNDOABLE_TOOLS } from "@/components/jarvis/suggestions";
+import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
+import { isAppPath, viewAtName } from "@/lib/app-routes";
+import { desktop } from "./bridge";
+import { mouthFrame, poseForPhase, VOICE_SILENCE_MS } from "./voice-poses";
+
+type Saved = { callId: string; name: string; summary: string; viewAt?: string; undone?: boolean };
+type Ask = { actionId: string; summary: string; status: "pending" | "working" | "done" | "cancelled" | "failed"; result?: string };
+
+/**
+ * Talking with the skyling from LifeFlow for Mac (ADR 0036): the app's own live voice (`LiveVoice`: the same session route,
+ * ephemeral client secret, AI gate, limits and consent as the chat), in the skyling's bubble. While it plays its voice the
+ * skyling's mouth follows the audio level, while you speak it listens, its words show as captions, and what its tools save
+ * lands here with Undo and a way to open it in LifeFlow, as in the chat.
+ */
+export function DesktopVoice({ name, onEnd, refresh }: { name: string; onEnd: (error: string | null) => void; refresh: () => void }) {
+  const [caption, setCaption] = useState("");
+  const [heard, setHeard] = useState("");
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const [asks, setAsks] = useState<Ask[]>([]);
+  const conversation = useRef<string | null>(null);
+  const reduced = useRef(false);
+  const lastMouth = useRef(0);
+
+  useEffect(() => {
+    reduced.current = prefersReducedMotion();
+    skylingDoes("think");
+    return () => {
+      skylingMouthSet(0);
+      skylingDoes(null);
+    };
+  }, []);
+
+  const onPhase = useCallback((phase: VoicePhase) => {
+    const pose = poseForPhase(phase);
+    if (pose) skylingDoes(pose);
+    if (phase !== "speaking") skylingMouthSet(0);
+  }, []);
+  const onLevel = useCallback((them: number) => {
+    // still frames under reduced motion: at most four changes a second
+    const now = performance.now();
+    if (reduced.current && now - lastMouth.current < 250) return;
+    lastMouth.current = now;
+    skylingMouthSet(mouthFrame(them, reduced.current));
+  }, []);
+
+  const undo = async (t: Saved) => {
+    if (!conversation.current) return;
+    const r = await undoChatToolsAction(conversation.current, [t.callId]).catch(() => null);
+    if (r?.ok) {
+      setSaved((l) => l.map((x) => (x.callId === t.callId ? { ...x, undone: true } : x)));
+      refresh();
+    }
+  };
+  const decide = async (a: Ask, decision: "confirm" | "cancel") => {
+    const mark = (p: Partial<Ask>) => setAsks((l) => l.map((x) => (x.actionId === a.actionId ? { ...x, ...p } : x)));
+    mark({ status: "working" });
+    const res = await fetch(`/api/jarvis/actions/${a.actionId}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision }),
+    }).catch(() => null);
+    const data = ((await res?.json().catch(() => null)) ?? {}) as { status?: string; message?: string };
+    if (res?.ok && data.status === "executed") {
+      mark({ status: "done", result: data.message ?? "Done." });
+      refresh();
+    } else mark({ status: data.status === "cancelled" ? "cancelled" : "failed", result: data.message ?? "That didn't go through." });
+  };
+
+  return (
+    <div className="flex flex-col gap-2" data-testid="desktop-voice">
+      <LiveVoice
+        module="home"
+        assistantName={name}
+        conversationId={null}
+        silenceEndMs={VOICE_SILENCE_MS}
+        onPhase={onPhase}
+        onLevel={onLevel}
+        onCaption={(text) => setCaption(text)}
+        onSaved={(t) => setSaved((l) => [...l, t])}
+        onConversation={(id) => (conversation.current = id)}
+        onLine={(role, text) => (role === "user" ? setHeard(text) : setCaption(text))}
+        onTool={() => undefined}
+        onConfirmation={(actionId, summary) => setAsks((l) => [...l, { actionId, summary, status: "pending" }])}
+        onEnd={onEnd}
+      />
+      {heard && (
+        <p className="px-1 text-xs text-muted" data-testid="desktop-heard">
+          You: {heard}
+        </p>
+      )}
+      {caption && (
+        <p className="max-h-24 overflow-y-auto px-1 text-[0.9375rem] leading-snug" aria-live="polite" data-testid="desktop-caption">
+          {caption}
+        </p>
+      )}
+      {saved.map((t) => (
+        <div key={t.callId} className="lf-rows flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm" data-testid="desktop-saved">
+          <span className="min-w-0 flex-1 truncate">{t.undone ? "Took that back." : t.summary || "Saved."}</span>
+          {!t.undone && (UNDOABLE_TOOLS as readonly string[]).includes(t.name) && (
+            <button type="button" onClick={() => void undo(t)} className="lf-sb lf-sb-app lf-sb-sm">
+              <PixelIcon name="undo" className="h-4 w-4" /> Undo
+            </button>
+          )}
+          {!t.undone && t.viewAt && isAppPath(t.viewAt) && (
+            <button type="button" onClick={() => desktop()?.openInBrowser(t.viewAt!)} className="lf-sb lf-sb-app lf-sb-sm">
+              Open {viewAtName(t.viewAt)}
+            </button>
+          )}
+        </div>
+      ))}
+      {asks.map((a) => (
+        <div key={a.actionId} className="flex flex-col gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm" data-testid="desktop-confirm">
+          <span>{a.result ?? a.summary}</span>
+          {a.status === "pending" && (
+            <span className="flex gap-2">
+              <button type="button" onClick={() => void decide(a, "confirm")} className="lf-sb lf-sb-sun lf-sb-sm">
+                Confirm
+              </button>
+              <button type="button" onClick={() => void decide(a, "cancel")} className="lf-sb lf-sb-app lf-sb-sm">
+                Cancel
+              </button>
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

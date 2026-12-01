@@ -13,7 +13,7 @@ import { statusWord } from "./status";
 import type { JarvisModule } from "./types";
 
 /** listening = waiting for you; hearing = you are talking (or it still thinks you are); thinking = working on the answer. */
-type Phase = "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "ended" | "error";
+export type VoicePhase = "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "ended" | "error";
 
 /** Realtime errors that are harmless races (an empty commit after Done, a second response request). */
 const BENIGN = new Set(["input_audio_buffer_commit_empty", "conversation_already_has_active_response", "response_cancel_not_active"]);
@@ -60,6 +60,16 @@ export type LiveVoiceEvents = {
   onConfirmation: (actionId: string, summary: string) => void;
   /** The call ended; `error` says why if it failed. */
   onEnd: (error: string | null) => void;
+  /** LifeFlow for Mac: what the call is doing now (the skyling's pose follows it). */
+  onPhase?: (phase: VoicePhase) => void;
+  /** LifeFlow for Mac: how loud the voice being played (and yours) is right now, 0 to 1, every frame while the call runs. */
+  onLevel?: (them: number, me: number) => void;
+  /** LifeFlow for Mac: the skyling's words as they come (the whole line so far), final when the line is finished. */
+  onCaption?: (text: string, final: boolean) => void;
+  /** LifeFlow for Mac: a tool saved something (its record, with the one-line summary and where to see it). */
+  onSaved?: (t: { callId: string; name: string; summary: string; viewAt?: string }) => void;
+  /** LifeFlow for Mac: the call ends by itself after this long with nothing said by either side. */
+  silenceEndMs?: number;
 };
 
 /**
@@ -75,7 +85,7 @@ export function LiveVoice({
   ...events
 }: { module: JarvisModule; assistantName: string; conversationId: string | null } & LiveVoiceEvents) {
   const router = useRouter();
-  const [phase, setPhase] = useState<Phase>("connecting");
+  const [phase, setPhaseState] = useState<VoicePhase>("connecting");
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [tool, setTool] = useState<string | null>(null);
@@ -87,6 +97,11 @@ export function LiveVoice({
   useEffect(() => {
     cb.current = { ...events, onTool: (n) => (setTool(n), events.onTool(n)) };
   });
+
+  const setPhase = useCallback((p: VoicePhase) => {
+    setPhaseState(p);
+    cb.current.onPhase?.(p);
+  }, []);
 
   const orb = useRef<HTMLSpanElement>(null);
   const live = useRef({
@@ -105,6 +120,8 @@ export function LiveVoice({
     stats: { responses: 0, toolCalls: 0, toolErrors: 0, confirmations: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, usage: false },
     ended: false,
     mutated: false,
+    caption: "",
+    lastActive: 0,
   });
 
   const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -141,7 +158,7 @@ export function LiveVoice({
       setPhase(reason ? "error" : "ended");
       cb.current.onEnd(reason ?? null);
     },
-    [router],
+    [router, setPhase],
   );
 
   useEffect(() => {
@@ -170,6 +187,7 @@ export function LiveVoice({
         if (!res.ok) throw new Error(r.error ?? "Tool failed");
         if (r.ok) l.mutated = true;
         else if (!r.confirmation) l.stats.toolErrors++;
+        if (r.ok && !r.confirmation) cb.current.onSaved?.({ callId, name, summary: String(r.summary ?? ""), viewAt: r.viewAt });
         if (r.confirmation) {
           l.stats.confirmations++;
           cb.current.onConfirmation(r.confirmation.actionId, r.confirmation.summary);
@@ -182,6 +200,7 @@ export function LiveVoice({
     }
 
     async function onEvent(ev: { type: string; [k: string]: unknown }) {
+      if (ev.type !== "error") l.lastActive = performance.now();
       switch (ev.type) {
         case "input_audio_buffer.speech_started":
           setNote(null);
@@ -196,9 +215,13 @@ export function LiveVoice({
           break;
         case "response.output_audio_transcript.delta":
           setPhase("speaking");
+          l.caption += String(ev.delta ?? "");
+          cb.current.onCaption?.(l.caption, false);
           break;
         case "response.output_audio_transcript.done":
           saveLine("assistant", String(ev.transcript ?? ""));
+          cb.current.onCaption?.(String(ev.transcript ?? l.caption), true);
+          l.caption = "";
           break;
         case "response.function_call_arguments.done":
           setPhase("thinking");
@@ -244,7 +267,9 @@ export function LiveVoice({
 
         const res = await post("/api/jarvis/voice/session", { module, conversationId: startConversation });
         if (!res.ok) throw new PlainError(await serverWords(res, "Couldn't start the call. Try again in a moment."));
-        const s = await jsonOf<{ voiceSessionId: string; conversationId: string; clientSecret: string; maxSeconds: number } & Record<string, never>>(res);
+        const s = await jsonOf<
+          { voiceSessionId: string; conversationId: string; clientSecret: string; maxSeconds: number; callUrl?: string } & Record<string, never>
+        >(res);
         if (!s) throw new Error("bad reply");
         if (cancelled) return;
         l.conversationId = s.conversationId;
@@ -269,12 +294,15 @@ export function LiveVoice({
           } catch {}
         };
         dc.onopen = () => {
-          l.started = performance.now();
+          l.started = l.lastActive = performance.now();
           setPhase("listening");
           l.timer = window.setInterval(() => {
             const secs = Math.round((performance.now() - l.started) / 1000);
             setSeconds(secs);
             if (secs >= s.maxSeconds) hangUp();
+            // nothing said by either side for a while: the call ends by itself (LifeFlow for Mac)
+            const quiet = cb.current.silenceEndMs;
+            if (quiet && performance.now() - l.lastActive > quiet) hangUp();
           }, 1000);
         };
         pc.onconnectionstatechange = () => {
@@ -283,7 +311,7 @@ export function LiveVoice({
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        const answer = await fetch(REALTIME_URL, {
+        const answer = await fetch(s.callUrl ?? REALTIME_URL, {
           method: "POST",
           body: offer.sdp,
           headers: { Authorization: `Bearer ${s.clientSecret}`, "Content-Type": "application/sdp" },
@@ -297,7 +325,9 @@ export function LiveVoice({
     })();
 
     function animateOrb(remote: MediaStream, local: MediaStream) {
-      if (!orb.current || prefersReducedMotion()) return;
+      // the orb breathes with the voices unless motion is reduced; the skyling's mouth (LifeFlow for Mac) always follows the level
+      const wantsLevel = !!cb.current.onLevel;
+      if (!wantsLevel && (!orb.current || prefersReducedMotion())) return;
       const ctx = new AudioContext();
       l.ctx = ctx;
       const meter = (stream: MediaStream) => {
@@ -309,9 +339,12 @@ export function LiveVoice({
       };
       const them = meter(remote);
       const me = meter(local);
-      const setScale = gsap.quickTo(orb.current, "scale", { duration: 0.18, ease: "power2.out" });
+      const breathe = !!orb.current && !prefersReducedMotion();
+      const setScale = breathe ? gsap.quickTo(orb.current, "scale", { duration: 0.18, ease: "power2.out" }) : null;
       const tick = () => {
-        setScale(1 + Math.min(0.35, Math.max(them(), me() * 0.6) * 1.6));
+        const [a, b] = [them(), me()];
+        setScale?.(1 + Math.min(0.35, Math.max(a, b * 0.6) * 1.6));
+        cb.current.onLevel?.(a, b);
         l.raf = requestAnimationFrame(tick);
       };
       tick();

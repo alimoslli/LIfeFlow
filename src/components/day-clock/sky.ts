@@ -283,7 +283,7 @@ function lineHitsBox(x1: number, y1: number, x2: number, y2: number, l: number, 
 const overlaps = (a: Tile, x: number, y: number, w: number, h: number) => Math.abs(a.x - x) < (a.w + w) / 2 + 6 && Math.abs(a.y - y) < (a.h + h) / 2 + 6;
 
 /** The poses that still move with reduced motion: its reactions to the page (owner, 2026-11-12). */
-const REACTIONS = new Set<string>(["wave", "think", "surprised"]);
+const REACTIONS = new Set<string>(["wave", "think", "surprised", "talk", "listen"]);
 
 export function createSky(root: HTMLElement, reduce: boolean) {
   const svgQ = root.querySelector<SVGSVGElement>("[data-dc=dome]");
@@ -647,7 +647,13 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     if (liftAt.key !== `${W}|${H}`) liftAt = { key: `${W}|${H}`, y: Math.max(0, root.getBoundingClientRect().top + window.scrollY) };
     const lift = full && W < 768 ? liftAt.y : 0;
     const box = full
-      ? { l: lerp(0, win.x, k), r: lerp(0, win.x, k), t: lerp(-lift, win.y, k), b: lerp(hyC + 64, win.y + win.h, k), rad: lerp(lift ? 0 : 24, win.r, k) }
+      ? {
+          l: lerp(0, win.x, k),
+          r: lerp(0, win.x, k),
+          t: lerp(-lift, win.y, k),
+          b: lerp(hyC + 64, win.y + win.h, k),
+          rad: lerp(lift || root.dataset.bleed === "true" ? 0 : 24, win.r, k),
+        }
       : { l: win.x, r: win.x, t: win.y, b: win.y + win.h, rad: win.r };
     const hp = clamp(((hy - box.t) / (box.b - box.t)) * 100, 0, 100);
     Object.assign(bg.style, {

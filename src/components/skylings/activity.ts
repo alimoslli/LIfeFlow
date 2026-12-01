@@ -26,3 +26,16 @@ export function onSkylingDoes(fn: () => void) {
   window.addEventListener(EVENT, fn);
   return () => window.removeEventListener(EVENT, fn);
 }
+
+/**
+ * The mouth frame of a talking skyling (0 closed to 3 wide), set from the level of the voice it is playing (live voice on
+ * LifeFlow for Mac). The sprite draws the "talk" pose's frame with this number, so the mouth follows the audio, not a clock.
+ */
+let mouth = 0;
+export function skylingMouthSet(frame: number) {
+  const f = Math.max(0, Math.min(3, Math.round(frame)));
+  if (f === mouth || typeof window === "undefined") return;
+  mouth = f;
+  window.dispatchEvent(new Event(EVENT));
+}
+export const skylingMouth = () => mouth;

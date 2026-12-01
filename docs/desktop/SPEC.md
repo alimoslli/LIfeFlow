@@ -22,4 +22,7 @@ A small app that keeps the person's own skyling on their screen, with the day's 
 - Reduced motion: reactions still play, nothing else moves.
 
 ## Out of scope now
-Windows and Linux builds, code signing and notarization, auto update, a Dock icon, voice, widgets in the system's own widget gallery, any new AI path.
+Windows and Linux builds, code signing and notarization, auto update, a Dock icon, widgets in the system's own widget gallery, any new AI path.
+
+## Added 2026-12-01 (ADR 0036 addendum)
+The page is the widget (one corner radius, the sky to every edge), ticking and opening stops from the widgets with the app's own actions and Undo, changes showing everywhere within seconds, and live voice with the skyling's mouth following its audio (microphone only, only after a tap).

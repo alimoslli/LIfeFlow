@@ -168,7 +168,15 @@ export async function startVoiceSession(user: SessionUser, module: JarvisModule 
     conversationId: conversation.id,
     // Shorter calls while LifeFlow is in testing (see TESTING_LIMITS).
     maxSeconds,
+    // Only a model server on this same machine (the end-to-end tests' stand-in) is ever called at another address; the real call always goes to OpenAI.
+    callUrl: localCallUrl(e.OPENAI_BASE_URL),
   };
+}
+
+/** The call address on a local test server, or undefined for the real service (the browser then uses OpenAI's own). */
+export function localCallUrl(base: string | undefined | null): string | undefined {
+  if (!base || !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(base)) return undefined;
+  return `${base.replace(/\/+$/, "")}/realtime/calls`;
 }
 
 async function ownedConversation(user: SessionUser, conversationId: string) {

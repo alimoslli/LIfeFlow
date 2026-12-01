@@ -7,7 +7,7 @@
   "author": "LifeFlow",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/unit/shell.test.cjs",
+    "test": "node --test tests/unit/shell.test.cjs tests/unit/voice.test.cjs",
     "pack": "npx --yes electron-builder@26 --mac zip --publish never"
   },
   "build": {
@@ -34,8 +34,11 @@
         "zip"
       ],
       "extendInfo": {
-        "LSUIElement": true
-      }
+        "LSUIElement": true,
+        "NSMicrophoneUsageDescription": "LifeFlow uses the microphone only when you tap the mic to talk with your skyling. It never listens otherwise."
+      },
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
     }
   },
   "devDependencies": {

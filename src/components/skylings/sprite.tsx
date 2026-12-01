@@ -5,7 +5,7 @@ import { prefersReducedMotion } from "@/components/motion/gsap";
 import { CompanionGlyph } from "@/components/sky/companion-glyph";
 import { useShell } from "@/components/shell/app-shell";
 import { FRAMES, type Pose } from "@/components/day-clock/companion";
-import { onSkylingDoes, skylingDoing } from "./activity";
+import { onSkylingDoes, skylingDoing, skylingMouth } from "./activity";
 import type { CompanionKey } from "@/lib/companions";
 import { cn } from "@/lib/utils";
 import "./skylings.css";
@@ -75,7 +75,14 @@ export function SkylingSprite({
   } else if (doing) {
     // slower than a walk: a page turns, a sip, a thought, every second or so
     pose = doing;
-    frame = Math.floor(tick / (doing === "wave" ? 2 : 6)) % FRAMES[doing].length;
+    frame =
+      doing === "talk"
+        ? skylingMouth()
+        : doing === "listen"
+          ? tick > 0 && tick % 26 === 0
+            ? 1
+            : 0
+          : Math.floor(tick / (doing === "wave" ? 2 : 6)) % FRAMES[doing].length;
   } else if (busy) {
     pose = "walk";
     frame = tick % 4;
@@ -85,7 +92,13 @@ export function SkylingSprite({
   }
 
   return (
-    <span className={cn("lf-sprite inline-block", className)} onClick={still ? undefined : () => setHopAt(tickRef.current)} aria-hidden>
+    <span
+      className={cn("lf-sprite inline-block", className)}
+      data-pose={pose}
+      data-frame={frame}
+      onClick={still ? undefined : () => setHopAt(tickRef.current)}
+      aria-hidden
+    >
       <CompanionGlyph companion={companion} night={night} pose={pose} frame={frame} className="lf-pixel h-full w-full" />
     </span>
   );

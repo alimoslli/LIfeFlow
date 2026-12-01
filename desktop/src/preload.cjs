@@ -8,4 +8,11 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
   dragEnd: () => ipcRenderer.send("lf:drag-end"),
   openInBrowser: (path) => ipcRenderer.send("lf:open", String(path)),
   hide: () => ipcRenderer.send("lf:hide-me"),
+  armMic: () => ipcRenderer.invoke("lf:mic-arm"),
+  onTalk: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on("lf:talk", handler);
+    return () => ipcRenderer.removeListener("lf:talk", handler);
+  },
+  setName: (name) => ipcRenderer.send("lf:name", String(name).slice(0, 40)),
 });

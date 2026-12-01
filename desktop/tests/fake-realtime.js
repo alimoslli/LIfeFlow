@@ -1,0 +1,113 @@
+/**
+ * A scripted stand-in for the browser's WebRTC peer connection, for LifeFlow for Mac's tests only (never shipped, never a model).
+ * It is injected into the skyling's window before the page runs. Everything else is real: the page's own live voice code, the
+ * session route with its AI gate, hold and limits, the tool relay (/api/jarvis/voice/tool) and the records it saves. What the
+ * stub does is what a realtime call would do on the wire:
+ *   you speak (speech_started, transcript) -> the model asks for a tool -> the page runs it on the server and sends the result
+ *   -> the model answers aloud: a noise voice whose loudness rises and falls, with its words arriving as they are "spoken".
+ * window.__fakeVoice = { said: string[], toolArgs: object } is read by the tests.
+ */
+(() => {
+  const cfg = () => window.__fakeVoiceScript ?? {};
+  window.__fakeVoice = { said: [], sent: [], started: 0 };
+
+  class FakeChannel {
+    readyState = "connecting";
+    onopen = null;
+    onmessage = null;
+    close() {
+      this.readyState = "closed";
+    }
+    emit(ev) {
+      this.onmessage?.({ data: JSON.stringify(ev) });
+    }
+    send(raw) {
+      const msg = JSON.parse(raw);
+      window.__fakeVoice.sent.push(msg.type);
+      if (msg.type === "response.create") this.answer();
+    }
+    answer() {
+      const words = (cfg().answer ?? "Done. I added it to your list.").split(" ");
+      const gain = window.__fakeVoice.gain;
+      let i = 0;
+      let said = "";
+      const levels = [0.9, 0.12, 0.5, 0.0, 0.9, 0.25];
+      const timer = setInterval(() => {
+        if (gain) gain.gain.value = levels[i % levels.length];
+        if (i < words.length) {
+          said += (i ? " " : "") + words[i];
+          this.emit({ type: "response.output_audio_transcript.delta", delta: (i ? " " : "") + words[i] });
+        }
+        i++;
+        if (i > words.length + 2) {
+          clearInterval(timer);
+          if (gain) gain.gain.value = 0;
+          this.emit({ type: "response.output_audio_transcript.done", transcript: said });
+          window.__fakeVoice.said.push(said);
+          this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
+        }
+      }, 280);
+    }
+    script() {
+      const c = cfg();
+      const at = (ms, fn) => setTimeout(fn, ms);
+      at(400, () => this.emit({ type: "input_audio_buffer.speech_started" }));
+      at(1500, () => this.emit({ type: "input_audio_buffer.speech_stopped" }));
+      at(1600, () =>
+        this.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: c.heard ?? "Add a to-do called Call the dentist." }),
+      );
+      if (c.silent) return;
+      at(1800, () => {
+        this.emit({
+          type: "response.function_call_arguments.done",
+          call_id: c.callId ?? `call_fake_${Date.now()}`,
+          name: c.tool ?? "create_tasks",
+          arguments: JSON.stringify(c.args ?? { tasks: [{ title: "Call the dentist" }] }),
+        });
+        this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
+      });
+    }
+  }
+
+  class FakePeer {
+    connectionState = "new";
+    onconnectionstatechange = null;
+    ontrack = null;
+    createDataChannel() {
+      this.channel = new FakeChannel();
+      return this.channel;
+    }
+    addTrack() {}
+    async createOffer() {
+      return { type: "offer", sdp: "v=0\r\n" };
+    }
+    async setLocalDescription() {}
+    async setRemoteDescription() {
+      const ctx = new AudioContext();
+      const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(gain).connect(dest);
+      src.start();
+      window.__fakeVoice.gain = gain;
+      window.__fakeVoice.started++;
+      this.connectionState = "connected";
+      setTimeout(() => {
+        this.ontrack?.({ streams: [dest.stream] });
+        this.channel.readyState = "open";
+        this.channel.onopen?.();
+        this.channel.script();
+      }, 50);
+    }
+    close() {
+      this.connectionState = "closed";
+    }
+  }
+  window.RTCPeerConnection = FakePeer;
+})();
