@@ -28,8 +28,10 @@ function startConnect() {
 async function handleDeepLink(raw) {
   const link = parseDeepLink(raw);
   const p = pending;
-  pending = null; // one try per start: a wrong or replayed link never works twice
-  if (!link || !p || Date.now() - p.at > PENDING_MS || link.state !== p.state) return false;
+  // a stray lifeflow://auth link (a web page can open one) with the wrong state, or with nothing pending, changes nothing
+  if (!link || !p || link.state !== p.state) return false;
+  pending = null; // the matching link gets one try: it never works twice
+  if (Date.now() - p.at > PENDING_MS) return false;
   let res;
   try {
     res = await fetch(`${ORIGIN}/api/desktop/exchange`, {

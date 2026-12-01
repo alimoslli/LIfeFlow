@@ -15,7 +15,7 @@ import { registerUser } from "../src/server/services/accounts";
 import { createEvent } from "../src/server/services/calendar";
 import { createTask } from "../src/server/services/tasks";
 
-const TZ = "America/New_York";
+const TZ = process.env.DESKTOP_TZ ?? "America/New_York";
 const hhmm = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
 
 async function main() {

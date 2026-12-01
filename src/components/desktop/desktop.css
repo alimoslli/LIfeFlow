@@ -55,3 +55,7 @@
 .lf-desk-body .dc {
   height: 100%;
 }
+/* the wheel window is the wheel: the Today panel's note under it stays on Today */
+.lf-desk-window[data-view="wheel"] .dc-foot {
+  display: none;
+}

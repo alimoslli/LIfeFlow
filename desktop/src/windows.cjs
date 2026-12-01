@@ -1,6 +1,6 @@
 "use strict";
 const path = require("node:path");
-const { BrowserWindow, screen, shell, ipcMain } = require("electron");
+const { BrowserWindow, screen, session, shell, ipcMain } = require("electron");
 const { ORIGIN, PARTITION, isWindowUrl, appUrl, TEST } = require("./config.cjs");
 const { clampToWorkArea, cornerOf } = require("./geometry.cjs");
 const prefs = require("./prefs.cjs");
@@ -8,7 +8,7 @@ const prefs = require("./prefs.cjs");
 const KINDS = {
   skyling: { path: "/desktop/skyling", size: { width: 380, height: 560 }, corner: "bottom-right", level: "floating", clickThrough: true },
   wheel: { path: "/desktop/wheel", size: { width: 400, height: 640 }, corner: "top-left", level: "floating", clickThrough: false },
-  timeline: { path: "/desktop/timeline", size: { width: 720, height: 440 }, corner: "top-right", level: "floating", clickThrough: false },
+  timeline: { path: "/desktop/timeline", size: { width: 720, height: 440 }, corner: "top-left", afterX: 416, level: "floating", clickThrough: false },
 };
 
 const open = new Map(); // kind -> BrowserWindow
@@ -20,31 +20,47 @@ function startBounds(kind) {
   const k = KINDS[kind];
   const saved = prefs.read().bounds[kind];
   const base = saved ? { ...saved, width: k.size.width, height: k.size.height } : cornerOf(screen.getPrimaryDisplay().workArea, k.size, k.corner);
+  if (!saved && k.afterX) base.x += k.afterX; // first time: beside the wheel, never over it
   return clampToWorkArea(base, workAreas());
 }
 
 /** Every window is one of LifeFlow's own /desktop pages. Anything else (a link, a stop, the chat) opens in the person's browser. */
 function lockNavigation(win) {
-  const out = (raw) => {
-    if (new URL(raw).origin === ORIGIN) return void shell.openExternal(raw);
-    // a link to anywhere else is never opened inside the app
-    if (/^https:/.test(raw)) void shell.openExternal(raw);
+  const parse = (raw) => {
+    try {
+      return new URL(raw);
+    } catch {
+      return null;
+    }
   };
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  // only LifeFlow's own address or another https page opens (in the person's browser); anything else (file:, lifeflow:, javascript:) is dropped
+  const out = (raw) => {
+    const u = parse(raw);
+    if (!u) return;
+    if (u.origin === ORIGIN || u.protocol === "https:") void shell.openExternal(u.href);
+  };
+  const wc = win.webContents;
+  wc.setWindowOpenHandler(({ url }) => {
     out(url);
     return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (e, url) => {
+  // the main frame and every subframe: nothing but LifeFlow's own /desktop pages ever loads in a window
+  const guard = (e, url) => {
     if (isWindowUrl(url)) return;
     e.preventDefault();
-    if (new URL(url).pathname === "/login") return onSignedOut();
+    // a subframe is only stopped: it never signs the app out or opens anything
+    if (e.isMainFrame === false) return;
+    if (parse(url)?.pathname === "/login") return onSignedOut();
     if (!TEST) out(url);
-  });
-  win.webContents.on("will-redirect", (e, url) => {
+  };
+  wc.on("will-navigate", guard);
+  wc.on("will-frame-navigate", guard);
+  wc.on("will-redirect", (e, url) => {
     if (isWindowUrl(url)) return;
     e.preventDefault();
-    if (new URL(url).pathname === "/login") onSignedOut();
+    if (parse(url)?.pathname === "/login") onSignedOut();
   });
+  wc.on("will-attach-webview", (e) => e.preventDefault());
 }
 
 function create(kind) {
@@ -122,7 +138,15 @@ function reloadAll() {
   for (const w of open.values()) w.webContents.reloadIgnoringCache();
 }
 
+/** The windows ask for nothing: camera, microphone, location, notifications and the rest are all refused. */
+function lockPermissions() {
+  const ses = session.fromPartition(PARTITION);
+  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  ses.setPermissionCheckHandler(() => false);
+}
+
 function registerIpc() {
+  lockPermissions();
   const kindOf = (e) => BrowserWindow.fromWebContents(e.sender);
   ipcMain.on("lf:interactive", (e, on) => {
     const w = kindOf(e);

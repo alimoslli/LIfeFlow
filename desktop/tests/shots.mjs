@@ -1,0 +1,193 @@
+// Pictures of LifeFlow for Mac over a drawn Mac-like desktop, day and night, at 2x.
+//   LIFEFLOW_URL=http://localhost:3190 E2E_DATABASE_URL=... SHOTS_DIR=... xvfb-run -a -s "-screen 0 1440x900x24" node desktop/tests/shots.mjs
+// Each window is captured on its own with a transparent background (what the Mac shows through), then composited here.
+import { _electron as electron, chromium } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const desktopDir = path.resolve(here, "..");
+const repo = path.resolve(desktopDir, "..");
+const electronPath = createRequire(path.join(desktopDir, "package.json"))("electron");
+const BASE = process.env.LIFEFLOW_URL ?? "http://localhost:3190";
+const OUT = process.env.SHOTS_DIR ?? path.join(tmpdir(), "lifeflow-mac-shots");
+mkdirSync(OUT, { recursive: true });
+const W = 1440;
+const H = 900;
+
+const LOOKS = {
+  day: {
+    tz: "Europe/Athens",
+    sky: "linear-gradient(180deg,#9cc4ec 0%,#c9defa 45%,#e9e4dc 100%)",
+    hill: "#e4e8ee",
+    bar: "rgba(235,242,250,.72)",
+    text: "#152643",
+  },
+  night: {
+    tz: "America/New_York",
+    sky: "linear-gradient(180deg,#0f1c33 0%,#1d3358 55%,#34476b 100%)",
+    hill: "#26385b",
+    bar: "rgba(24,38,66,.7)",
+    text: "#f2f6fb",
+  },
+};
+
+const seed = (tz) =>
+  JSON.parse(
+    execFileSync("npx", ["tsx", "scripts/desktop-seed.ts"], {
+      cwd: repo,
+      env: { ...process.env, DESKTOP_TZ: tz, DESKTOP_EMAIL: `shots-${Date.now()}@example.com` },
+    })
+      .toString()
+      .trim()
+      .split("\n")
+      .pop(),
+  );
+const earn = (userId, kind, what) =>
+  execFileSync("psql", [
+    process.env.E2E_DATABASE_URL,
+    "-c",
+    `begin; select set_config('app.user_id', '${userId}', true); insert into sky_rewards (user_id, kind, key) values ('${userId}', '${kind}', '${what}:${crypto.randomUUID()}'); commit;`,
+  ]);
+
+async function windowAt(app, part, ms = 30_000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const w = app.windows().find((x) => x.url().includes(part));
+    if (w) return w;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`no window ${part}`);
+}
+
+async function signIn(app, browser, user) {
+  const connect = await windowAt(app, "connect.html");
+  await connect.getByTestId("connect").click();
+  const url = await app.evaluate(() => globalThis.__lifeflow.auth.lastConnectUrl.value);
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const links = [];
+  page.on("request", (r) => r.url().startsWith("lifeflow://") && links.push(r.url()));
+  await page.goto(url);
+  await page.waitForURL(/\/login/);
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password").fill(user.password);
+  await page.locator("form button[type=submit]").first().click();
+  await page.waitForURL(/\/desktop\/connect/);
+  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByText("Done. You can close this tab").waitFor();
+  await app.evaluate(
+    (_, l) => globalThis.__lifeflow.onLink(l),
+    links.find((l) => l.startsWith("lifeflow://auth?code=")),
+  );
+  await ctx.close();
+}
+
+const boundsOf = (app, part) =>
+  app.evaluate(
+    ({ BrowserWindow }, p) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().includes(p))
+        ?.getBounds(),
+    part,
+  );
+
+/** The desktop picture: a drawn wallpaper, a menu bar, a Dock, and the given window pictures where the windows really were. */
+function desktopHtml(look, items) {
+  const l = LOOKS[look];
+  const dock = Array.from(
+    { length: 7 },
+    (_, i) => `<i style="background:${i === 3 ? "#f5a623" : look === "day" ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.18)"}"></i>`,
+  ).join("");
+  return `<!doctype html><meta charset="utf-8"><style>
+  *{box-sizing:border-box}body{margin:0;width:${W}px;height:${H}px;position:relative;overflow:hidden;background:${l.sky};font:13px -apple-system,system-ui,sans-serif;color:${l.text}}
+  .hill{position:absolute;left:-10%;right:-10%;bottom:-62%;height:100%;border-radius:50%;background:${l.hill};opacity:.85}
+  .bar{position:absolute;left:0;right:0;top:0;height:25px;background:${l.bar};backdrop-filter:blur(20px);display:flex;align-items:center;gap:18px;padding:0 14px}
+  .bar b{font-weight:700}.bar span.r{margin-left:auto}
+  .dock{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:7px;border-radius:22px;background:${l.bar};display:flex;gap:10px}
+  .dock i{width:52px;height:52px;border-radius:13px;display:block}
+  img{position:absolute}
+  </style><div class="hill"></div><div class="bar"><b>LifeFlow</b><span>File</span><span>Edit</span><span>View</span><span class="r">Tue 1:50 PM</span></div><div class="dock">${dock}</div>
+  ${items.map((it) => `<img src="${it.src}" style="left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px">`).join("")}`;
+}
+
+async function compose(browser, look, name, items) {
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2 });
+  await page.setContent(desktopHtml(look, items));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(OUT, `desk-${look}-${name}.png`) });
+  await page.close();
+}
+
+const dataUrl = (buf) => `data:image/png;base64,${buf.toString("base64")}`;
+
+async function run(look) {
+  const user = seed(LOOKS[look].tz);
+  const browser = await chromium.launch();
+  const app = await electron.launch({
+    executablePath: electronPath,
+    args: [desktopDir, "--no-sandbox", "--force-device-scale-factor=2", `--user-data-dir=${mkdtempSync(path.join(tmpdir(), "lf-ud-"))}`],
+    env: { ...process.env, LIFEFLOW_URL: BASE, LIFEFLOW_TEST: "1" },
+  });
+  try {
+    await signIn(app, browser, user);
+    await app.evaluate(() => {
+      globalThis.__lifeflow.windows.show("wheel");
+      globalThis.__lifeflow.windows.show("timeline");
+    });
+    const sky = await windowAt(app, "/desktop/skyling");
+    const wheel = await windowAt(app, "/desktop/wheel");
+    const line = await windowAt(app, "/desktop/timeline");
+    await sky.getByTestId("desktop-character").waitFor();
+    await wheel.waitForTimeout(2500);
+    const at = { sky: await boundsOf(app, "/desktop/skyling"), wheel: await boundsOf(app, "/desktop/wheel"), line: await boundsOf(app, "/desktop/timeline") };
+    const shot = async (page) => dataUrl(await page.screenshot({ omitBackground: true }));
+    const item = (b, src) => ({ src, x: b.x, y: b.y, w: b.width, h: b.height });
+
+    const skyAlone = await shot(sky);
+    const wheelPic = await shot(wheel);
+    const linePic = await shot(line);
+    await compose(browser, look, "skyling", [item(at.sky, skyAlone)]);
+    await compose(browser, look, "wheel", [item(at.wheel, wheelPic)]);
+    await compose(browser, look, "timeline", [item(at.line, linePic)]);
+    await compose(browser, look, "all", [item(at.wheel, wheelPic), item(at.line, linePic), item(at.sky, skyAlone)]);
+
+    // the chat with an answer (the fake model)
+    await sky.getByTestId("desktop-character").click();
+    await sky.getByLabel(/^Message /).fill("What is next today?");
+    await sky.getByRole("button", { name: "Send" }).click();
+    await sky.getByText("Hello from the test model").waitFor();
+    await sky.waitForTimeout(2600);
+    const chat = await shot(sky);
+    await compose(browser, look, "chat", [item(at.sky, chat)]);
+    await compose(browser, look, "all-chat", [item(at.wheel, wheelPic), item(at.line, linePic), item(at.sky, chat)]);
+    await sky.getByTestId("desktop-character").click();
+
+    // a star burst: the app earns a star; the skyling cheers and the star pops beside it
+    await sky.evaluate(() => {
+      window.__c = [];
+      document.addEventListener("lf:celebrate", (e) => window.__c.push(e.detail));
+    });
+    await sky.waitForTimeout(1500);
+    earn(user.userId, "star", "task");
+    await sky.waitForFunction(() => window.__c.length > 0, null, { timeout: 15_000 });
+    await sky.waitForTimeout(500);
+    await compose(browser, look, "star", [item(at.sky, await shot(sky))]);
+    // and the sun, the big one
+    earn(user.userId, "sun", "milestone");
+    await sky.waitForFunction(() => window.__c.some((m) => m.size === "big"), null, { timeout: 15_000 });
+    await sky.waitForTimeout(1100);
+    await compose(browser, look, "sun", [item(at.sky, await shot(sky))]);
+    writeFileSync(path.join(OUT, `desk-${look}-bounds.json`), JSON.stringify(at));
+  } finally {
+    await app.close();
+    await browser.close();
+  }
+}
+
+for (const look of Object.keys(LOOKS)) await run(look);
+console.log("done", OUT);

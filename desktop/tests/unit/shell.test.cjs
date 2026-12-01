@@ -38,3 +38,27 @@ test("a first window opens in a corner of the work area", () => {
   assert.deepEqual(cornerOf(screen, { width: 380, height: 560 }, "bottom-right"), { x: 1044, y: 249, width: 380, height: 560 });
   assert.deepEqual(cornerOf(screen, { width: 400, height: 640 }, "top-left"), { x: 16, y: 41, width: 400, height: 640 });
 });
+
+test("a packaged build ignores the address override and test mode", () => {
+  const Module = require("node:module");
+  const load = Module._load;
+  const file = require.resolve("../../src/config.cjs");
+  const withApp = (isPackaged) => {
+    Module._load = (request, ...rest) => (request === "electron" ? { app: { isPackaged } } : load(request, ...rest));
+    process.env.LIFEFLOW_URL = "http://evil.example";
+    process.env.LIFEFLOW_TEST = "1";
+    delete require.cache[file];
+    try {
+      return require(file);
+    } finally {
+      Module._load = load;
+      delete require.cache[file];
+    }
+  };
+  const packaged = withApp(true);
+  assert.equal(packaged.ORIGIN, "https://lifeflowweb.com");
+  assert.equal(packaged.TEST, false);
+  const dev = withApp(false);
+  assert.equal(dev.ORIGIN, "http://evil.example");
+  assert.equal(dev.TEST, true);
+});

@@ -127,6 +127,8 @@ describe("LifeFlow for Mac", () => {
     await page.getByText("Done. You can close this tab").waitFor();
     const link = links.find((l) => l.startsWith("lifeflow://auth?code="));
     assert.ok(link);
+    // a stray lifeflow://auth link (any web page can open one) neither signs in nor clears the pending sign-in
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.auth.handleDeepLink("lifeflow://auth?code=stray&state=wrongwrongwrong")), false);
     await app.evaluate((_, l) => globalThis.__lifeflow.onLink(l), link);
     await windowAt(app, "/desktop/skyling");
     assert.equal(await app.evaluate(() => globalThis.__lifeflow.state().signedIn), true);
@@ -181,7 +183,44 @@ describe("LifeFlow for Mac", () => {
       await w.waitForTimeout(1500);
       await w.screenshot({ path: path.join(SHOTS, `mac-${kind}.png`), omitBackground: true });
       assert.ok((await w.locator("[data-testid=day-clock]").count()) === 1);
+      // nothing is cut by the window's edge: every visible piece of text sits wholly inside the window
+      const cut = await w.evaluate(() => {
+        const out = [];
+        const W = window.innerWidth;
+        const H = window.innerHeight;
+        for (const el of document.querySelectorAll("main *")) {
+          const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+          if (!own || el.closest(".sr-only,[hidden],[aria-hidden=true]")) continue;
+          const cs = getComputedStyle(el);
+          if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.5) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5)
+            out.push(
+              `${el.textContent.trim().slice(0, 40)} ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)} in ${W}x${H}`,
+            );
+        }
+        return out;
+      });
+      assert.deepEqual(cut, [], `${kind}: text cut by the window edge`);
     }
+  });
+
+  it("a window can't be made to load anything but LifeFlow's own pages, and is refused every permission", async () => {
+    const win = await windowAt(app, "/desktop/skyling");
+    await win.evaluate((u) => {
+      const f = document.createElement("iframe");
+      f.src = u;
+      document.body.append(f);
+    }, `${BASE}/login`);
+    await win.waitForTimeout(1500);
+    assert.equal(
+      win.frames().some((f) => f.url().includes("/login")),
+      false,
+      "a subframe navigation to another page is stopped",
+    );
+    assert.equal(await win.evaluate(() => Notification.requestPermission()), "denied");
+    assert.equal(await win.evaluate(() => navigator.permissions.query({ name: "geolocation" }).then((p) => p.state)), "denied");
   });
 
   it("signing out ends the session at the server and goes back to Connect", async () => {
