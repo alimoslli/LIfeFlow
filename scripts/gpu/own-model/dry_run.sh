@@ -182,6 +182,11 @@ open(W + "/turns.txt", "w").write(f"answers by turn {dict(sorted(by_turn.items()
 sys.exit(0 if any(t >= 2 for t in by_turn) and chat and not left and order_ok else 1)
 PY
 
+# ---- the base model is one switch (owner, 2026-12-01): no model name written into the training night, the list loads,
+# and a model our one-GPU scripts cannot handle is refused before anything is set up
+grep -nE "Qwen/|qwen38|skyling-27b|qwen3_coder" scripts/gpu/own-model/train_night.sh | grep -v "BASE_MODEL:-" > "$W/names.log" && bad "train_night.sh names a model itself (see $W/names.log)" || ok "train_night.sh takes its model from base-models.sh"
+( . scripts/gpu/own-model/base-models.sh && base_model qwen38-27b && base_model_ready && ! (base_model ergo && base_model_ready 2> /dev/null) ) && ok "base-models.sh: qwen38-27b ready, ergo refused" || bad "base-models.sh"
+
 # ---- the trainer on a tiny copy of the big model (optional: needs torch, transformers, peft and the model's small files)
 if [ -n "$TRAIN_PY" ] && [ -n "${TINY_MODEL:-}" ] && [ -s "$W/train.jsonl" ]; then
   "$TRAIN_PY" scripts/gpu/chat-train/train_big.py --tiny --model "$TINY_MODEL" --data "$W/train.jsonl" --smoke-data "$W/train.jsonl" --smoke 2 \

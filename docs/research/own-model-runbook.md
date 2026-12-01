@@ -109,7 +109,7 @@ Then one command, unattended (fresh box: it sets itself up):
 
 ```
 git clone -q --depth 3 -b claude/skill-router-pilot https://github.com/alimoslli/LIfeFlow.git /root/job/boot
-cp /root/job/boot/scripts/gpu/own-model/train_night.sh /workspace/ownmodel/night1/
+cp /root/job/boot/scripts/gpu/own-model/train_night.sh /root/job/boot/scripts/gpu/own-model/base-models.sh /workspace/ownmodel/night1/
 nohup sh /workspace/ownmodel/night1/train_night.sh <training minutes> <hard stop, UTC, like 14:30> > /workspace/ownmodel/night1/train_night.log 2>&1 &
 ```
 
@@ -220,7 +220,7 @@ forgets some of the old.
 
 ## Files
 
-`scripts/gpu/own-model/`: `dry_run.sh`, `gen_box.sh`, `train_night.sh`, `runplan.sh`, the rule, reminder and card files.
+`scripts/gpu/own-model/`: `dry_run.sh`, `gen_box.sh`, `train_night.sh`, `base-models.sh` (which open model; `BASE_MODEL=<name>`), `runplan.sh`, the rule, reminder and card files.
 `scripts/gpu/chat-train/`: `train_big.py` (the trainer), `speed_verdict.py`.
 `scripts/gpu/chat-data/`: `build_alive_questions.py` (the bank), `messages/voice-*.json`, `generate.ts`, `load-life.ts`,
 `filter.py`, `qc_export.py`, `make_trainset.py`.

@@ -15,6 +15,12 @@ TAG="${TAG:-n$(date -u +%m%d%H)}"   # the scores of this run on the board (a lab
 # of an earlier round's trained part to start from: a second round on more examples builds on the first instead of starting over.
 T=/workspace/ownmodel; N=$T/${NIGHT:-night1}; L=/root/job; REPO=$L/LIfeFlow
 mkdir -p $N
+# BASE_MODEL picks the open model (base-models.sh; default the one every score so far is on). A model our one-GPU scripts
+# cannot handle stops here, before setup, and before the box costs more than a minute.
+# The script is copied to storage and run from there, so the list is looked for beside it first (copy both), then in the code.
+for BM in "$(dirname "$0")/base-models.sh" $L/boot/scripts/gpu/own-model/base-models.sh $REPO/scripts/gpu/own-model/base-models.sh; do [ -f "$BM" ] && break; done
+[ -f "$BM" ] || { echo "FAILED: base-models.sh not found; copy it beside train_night.sh"; exit 1; }
+. "$BM"; base_model "${BASE_MODEL:-qwen38-27b}" || exit 1; base_model_ready || exit 1
 START=$(date +%s); END=$(date -u -d "$STOP_AT" +%s); ST=$N/status.txt; : > $ST
 export PATH=$L/node-v22.23.5-linux-x64/bin:$PATH
 step() { echo "STEP $1 $(date -u +%H:%M:%S)" | tee -a $T/steps.log; }
@@ -38,8 +44,8 @@ if [ ! -d $REPO/.git ]; then
   mkdir -p $L/models
   (python3 -m venv $L/venv && $L/venv/bin/pip install -q vllm peft accelerate > $N/pip.log 2>&1 && echo ok > $L/vllm.ready) &
   (python3 -m venv $L/hfenv && $L/hfenv/bin/pip install -q huggingface_hub > $N/pip-hf.log 2>&1 \
-    && $L/hfenv/bin/hf download Qwen/Qwen3.8-27B --exclude "original/*" --exclude "metal/*" --local-dir /dev/shm/qwen38-27b > $N/dl.log 2>&1 \
-    && date -u +%H:%M:%S > /dev/shm/qwen38-27b.ready) &
+    && $L/hfenv/bin/hf download $HF_ID --exclude "original/*" --exclude "metal/*" --local-dir /dev/shm/$SHORT > $N/dl.log 2>&1 \
+    && date -u +%H:%M:%S > /dev/shm/$SHORT.ready) &
   git clone -q --depth 3 -b claude/skill-router-pilot https://github.com/alimoslli/LIfeFlow.git $REPO || fail "could not fetch the code"
   (DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql gcc g++ python3.12-dev > $N/apt.log 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql gcc g++ python3.12-dev >> $N/apt.log 2>&1)
    service postgresql start; sleep 3
@@ -49,8 +55,8 @@ if [ ! -d $REPO/.git ]; then
    cd $REPO && npm ci --ignore-scripts --no-audit --no-fund > $N/npm.log 2>&1 \
      && TEST_DATABASE_URL=postgresql://budgetflow:budgetflow_dev@localhost:5432/budgetflow_test_d npm run db:migrate:test > $N/migrate.log 2>&1 \
      && su postgres -c "psql -c \"alter role budgetflow nosuperuser nobypassrls\"" && echo ok > $L/app.ready) > $N/app-setup.log 2>&1 &
-  W=0; while [ ! -f $L/vllm.ready ] || [ ! -f /dev/shm/qwen38-27b.ready ]; do sleep 5; W=$((W + 1)); [ $W -gt 240 ] && fail "the libraries or the model did not arrive in 20 minutes"; done
-  ln -sfn /dev/shm/qwen38-27b $L/models/qwen38-27b
+  W=0; while [ ! -f $L/vllm.ready ] || [ ! -f /dev/shm/$SHORT.ready ]; do sleep 5; W=$((W + 1)); [ $W -gt 240 ] && fail "the libraries or the model did not arrive in 20 minutes"; done
+  ln -sfn /dev/shm/$SHORT $L/models/$SHORT
 else
   cd $REPO && git fetch -q --depth 3 origin claude/skill-router-pilot && git reset -q --hard FETCH_HEAD
   pkill -f "[v]llm serve"; sleep 2; pkill -f "[V]LLM::EngineCore"
@@ -80,8 +86,8 @@ N0=0; until [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounit
 
 # The box has 413 GB of memory: the trained model is written to memory (/dev/shm) instead of disk, and the base model is read
 # from there too when a copy was put there beforehand. That saves minutes of disk time twice.
-BASE=$L/models/qwen38-27b; [ -f /dev/shm/qwen38-27b.ready ] && BASE=/dev/shm/qwen38-27b
-mkdir -p /dev/shm/skyling-27b && ln -sfn /dev/shm/skyling-27b $L/models/skyling-27b
+BASE=$L/models/$SHORT; [ -f /dev/shm/$SHORT.ready ] && BASE=/dev/shm/$SHORT
+mkdir -p /dev/shm/$SKYLING && ln -sfn /dev/shm/$SKYLING $L/models/$SKYLING
 RESERVE=24   # minutes kept before the hard stop for merging, serving and scoring
 TRAINER="$L/venv/bin/python scripts/gpu/chat-train/train_big.py"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
@@ -113,7 +119,7 @@ fi
 run_train() {
   # shellcheck disable=SC2046
   $TRAINER --data $N/train.jsonl $([ -s $N/train.jsonl ] || echo "--smoke-data $T/gen1/train-new.jsonl --smoke 2 --wait-minutes 20") \
-    --model $BASE --adapter $N/adapter --out /dev/shm/skyling-27b --epochs "${EPOCHS:-2}" --resume --save-minutes 4 ${INIT:+--init-adapter $INIT} \
+    --model $BASE --adapter $N/adapter --out /dev/shm/$SKYLING --epochs "${EPOCHS:-2}" --resume --save-minutes 4 ${INIT:+--init-adapter $INIT} \
     --max-minutes "$1" --until $(( END - RESERVE * 60 )) > $N/train.log 2>&1
 }
 # never train into the hard stop
@@ -146,7 +152,7 @@ eval|$TAG-trained-full-day4|--no-retry --exam day|$CARDS
 PLAN
 W=0; until [ -f $L/app.ready ]; do sleep 5; W=$((W + 1)); [ $W -gt 36 ] && fail "the app side of the box was not ready for scoring (see $N/app-setup.log, npm.log, migrate.log); the trained part is saved in $N/adapter"; done
 step "score the trained model, $(left) minutes left"
-sh scripts/gpu/own-model/runplan.sh skyling-27b $(( $(left) - 1 )) "--max-model-len 65536 --reasoning-parser qwen3 --tool-call-parser qwen3_coder" $N/plan-trained.txt > $N/evals.log 2>&1
+sh scripts/gpu/own-model/runplan.sh $SKYLING $(( $(left) - 1 )) "$VLLM_FLAGS" $N/plan-trained.txt > $N/evals.log 2>&1
 grep "^RESULT $TAG-" $T/board.txt | cut -c1-230 >> $ST
 note "ALL DONE in $(( ($(date +%s) - START) / 60 )) minutes"
 step "train night done"
