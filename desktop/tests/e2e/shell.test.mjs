@@ -150,7 +150,8 @@ describe("LifeFlow for Mac", () => {
     await win.getByLabel(/^Message /).fill("What is next today?");
     await win.getByRole("button", { name: "Send" }).click();
     await win.getByTestId("today-reply").waitFor();
-    await win.getByTestId("today-reply-body").locator("p").first().waitFor();
+    // the app's own reply card, with the model's real stream (the fake one: never a paid model)
+    await win.getByText("Hello from the test model").waitFor();
     await win.waitForTimeout(500);
     await win.screenshot({ path: path.join(SHOTS, "mac-skyling-chat.png"), omitBackground: true });
   });

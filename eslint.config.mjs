@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // LifeFlow for Mac is its own plain-Node package (ADR 0036)
+    "desktop/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

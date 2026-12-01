@@ -364,7 +364,9 @@ export const authChallenges = pgTable(
   "auth_challenges",
   {
     id: text("id").primaryKey(),
-    purpose: text("purpose").$type<"passkey-register" | "passkey-login" | "passkey-unlock" | "apple" | "google" | "oauth-link" | "hq-handoff" | "desktop-code">().notNull(),
+    purpose: text("purpose")
+      .$type<"passkey-register" | "passkey-login" | "passkey-unlock" | "apple" | "google" | "oauth-link" | "hq-handoff" | "desktop-code">()
+      .notNull(),
     challenge: text("challenge").notNull(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     expiresAt: tstz("expires_at").notNull(),

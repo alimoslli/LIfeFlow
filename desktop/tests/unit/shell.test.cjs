@@ -1,0 +1,40 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
+const { makePkce, parseDeepLink } = require("../../src/pkce.cjs");
+const { clampToWorkArea, cornerOf } = require("../../src/geometry.cjs");
+
+test("PKCE: the challenge is the S256 hash of the verifier, and every start is new", () => {
+  const a = makePkce();
+  assert.equal(a.challenge, createHash("sha256").update(a.verifier).digest("base64url"));
+  assert.match(a.challenge, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(a.verifier, makePkce().verifier);
+});
+
+test("deep link: only lifeflow://auth with a code and a state", () => {
+  assert.deepEqual(parseDeepLink("lifeflow://auth?code=abc&state=xyz"), { code: "abc", state: "xyz" });
+  assert.equal(parseDeepLink("lifeflow://other?code=abc&state=xyz"), null);
+  assert.equal(parseDeepLink("https://auth?code=abc&state=xyz"), null);
+  assert.equal(parseDeepLink("lifeflow://auth?code=abc"), null);
+  assert.equal(parseDeepLink("lifeflow://auth?code=" + "a".repeat(101) + "&state=x"), null);
+  assert.equal(parseDeepLink("not a url"), null);
+});
+
+const screen = { x: 0, y: 25, width: 1440, height: 800 }; // below a 25 px menu bar
+test("a window is kept inside the work area (never under the menu bar or the Dock)", () => {
+  assert.deepEqual(clampToWorkArea({ x: 100, y: 0, width: 380, height: 560 }, [screen]), { x: 100, y: 25, width: 380, height: 560 });
+  assert.deepEqual(clampToWorkArea({ x: 1300, y: 600, width: 380, height: 560 }, [screen]), { x: 1060, y: 265, width: 380, height: 560 });
+  assert.deepEqual(clampToWorkArea({ x: -500, y: 100, width: 380, height: 560 }, [screen]), { x: 0, y: 100, width: 380, height: 560 });
+});
+
+test("it follows the display the window is mostly on, and a vanished display brings it back", () => {
+  const second = { x: 1440, y: 0, width: 1920, height: 1080 };
+  assert.equal(clampToWorkArea({ x: 1600, y: 100, width: 380, height: 560 }, [screen, second]).x, 1600);
+  assert.equal(clampToWorkArea({ x: 1600, y: 100, width: 380, height: 560 }, [screen]).x, 1060);
+});
+
+test("a first window opens in a corner of the work area", () => {
+  assert.deepEqual(cornerOf(screen, { width: 380, height: 560 }, "bottom-right"), { x: 1044, y: 249, width: 380, height: 560 });
+  assert.deepEqual(cornerOf(screen, { width: 400, height: 640 }, "top-left"), { x: 16, y: 41, width: 400, height: 640 });
+});
