@@ -70,3 +70,22 @@ export const rememberHomeScreenLater = () => {
     localStorage.setItem(KEY, "1");
   } catch {}
 };
+
+/**
+ * A link that leaves an app's own browser in one tap (owner, 2026-12-01: "there's a way inside Instagram to go from the
+ * Instagram subpage to ..."). On iPhone (iOS 17 and later) the `x-safari-https://` form opens the page in Safari; on Android an
+ * `intent://` link opens it in Chrome, falling back to the page itself. Only https pages; anything else gives null.
+ */
+export function openOutsideHref(os: "ios" | "android", url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  // https only (plain http just for this computer's own test server).
+  const local = u.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
+  if (u.protocol !== "https:" && !local) return null;
+  if (os === "ios") return `x-safari-${u.href}`;
+  return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.slice(0, -1)};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`;
+}

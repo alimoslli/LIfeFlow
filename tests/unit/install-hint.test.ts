@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iphoneSafariCanInstall, inAppBrowser } from "@/lib/install-hint";
+import { iphoneSafariCanInstall, inAppBrowser, openOutsideHref } from "@/lib/install-hint";
 
 const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 const INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21E236 Instagram 330.0.0.0";
@@ -47,4 +47,19 @@ describe("iphoneSafariCanInstall", () => {
   it.each([INSTAGRAM, INSTAGRAM_SAFARISTRING, TIKTOK, FACEBOOK, CHROME_IOS, ANDROID, MAC])("is false for %s", (ua) =>
     expect(iphoneSafariCanInstall(ua, false)).toBe(false),
   );
+});
+
+describe("leaving an app's own browser in one tap", () => {
+  it("opens Safari on iPhone and Chrome on Android, keeping the invite code", () => {
+    expect(openOutsideHref("ios", "https://lifeflowweb.com/?invite=abc123")).toBe("x-safari-https://lifeflowweb.com/?invite=abc123");
+    expect(openOutsideHref("android", "https://lifeflowweb.com/signup?invite=abc123")).toBe(
+      "intent://lifeflowweb.com/signup?invite=abc123#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Flifeflowweb.com%2Fsignup%3Finvite%3Dabc123;end",
+    );
+  });
+  it("only for real https pages", () => {
+    expect(openOutsideHref("ios", "javascript:alert(1)")).toBeNull();
+    expect(openOutsideHref("ios", "http://lifeflowweb.com/")).toBeNull();
+    expect(openOutsideHref("ios", "not a url")).toBeNull();
+    expect(openOutsideHref("ios", "http://localhost:3100/waitlist")).toBe("x-safari-http://localhost:3100/waitlist");
+  });
 });

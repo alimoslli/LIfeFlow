@@ -5,7 +5,6 @@ import { getSessionUser } from "@/server/auth/current-user";
 import { googleSignInConfig } from "@/server/auth/google-signin";
 import { getDb } from "@/server/db/client";
 import { inviterFor } from "@/server/services/invites";
-import { OpenInBrowser } from "@/components/auth/open-in-browser";
 import { AuthForm } from "../auth-form";
 
 export const metadata: Metadata = { title: "Create account" };
@@ -16,7 +15,6 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const inviter = invite ? await inviterFor(getDb(), invite) : null;
   return (
     <>
-      <OpenInBrowser tone="app" className="mb-5 rounded-2xl bg-accent-soft p-4 text-text" />
       <AuthForm
         mode="signup"
         apple={!!appleConfig()}
