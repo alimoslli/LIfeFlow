@@ -167,6 +167,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           </nav>
         </header>
 
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-5 empty:hidden sm:px-8"></div>
+
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-6xl flex-1 px-5 pt-4 sm:px-8 lg:flex lg:items-center lg:pt-0 lg:pb-24">
           <div className="pointer-events-auto flex flex-col lg:max-w-[33rem]">
             {inviter && (

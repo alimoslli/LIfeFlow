@@ -4,7 +4,8 @@ import { isHqRole } from "@/server/hq/team";
 import { errorResponse, HttpError } from "@/server/http";
 import { authenticateHq } from "@/server/hq/request";
 import { agentInbox, getMission, normalizeSessionId } from "@/server/services/hq";
-import { listHeldMessages, ownerMessagesFor, roomSender } from "@/server/services/hq-room";
+import { CONNECTOR_NOTES_NOTE, connectorNotesForCoo } from "@/server/services/hq-connector";
+import { headMessagesFor, listHeldMessages, ownerMessagesFor, roomSender } from "@/server/services/hq-room";
 import { ROOM } from "@/server/hq/wording";
 import { PROTOCOL } from "@/server/hq/layer";
 import { trustOf } from "@/server/services/hq-layer";
@@ -46,6 +47,8 @@ export async function GET(req: Request) {
     // A key the owner let speak for its chat (migration 0085) is that chat's head here too.
     const me = await roomSender(getDb(), key, session);
     const messages = await ownerMessagesFor(getDb(), me);
+    // Hand-offs and blockers other heads addressed to this head (shown once).
+    const fromHeads = await headMessagesFor(getDb(), me);
     // The layer (LAYER.md): the standing instructions ride with his words, and the head's own trust setting, only for a key
     // tied to a head (never a shared key, and never the `role` the request names).
     const trust = me ? await trustOf(getDb(), me) : null;
@@ -62,6 +65,8 @@ export async function GET(req: Request) {
             createdAt: m.createdAt,
           }))
         : undefined;
+    // Duet's notes left through the HQ connector, for the COO's own key only (never a shared one, never another head).
+    const duet = me === "assistant" ? await connectorNotesForCoo(getDb()) : null;
     // Reading always works while paused (RULEBOOK 9.3: the state is kept); the inbox says so first.
     const { pause, shared } = await pauseForKey(getDb(), key, session);
     return NextResponse.json({
@@ -75,9 +80,11 @@ export async function GET(req: Request) {
       controls: r.controls,
       chats: r.chats,
       messages,
+      fromHeads,
       protocol: me && messages.length > 0 ? PROTOCOL : null,
       trust,
       ...(held ? { held, heldNote: ROOM.saySimpler } : {}),
+      ...(duet?.length ? { duetNotes: duet, duetNotesNote: CONNECTOR_NOTES_NOTE } : {}),
     });
   } catch (e) {
     return errorResponse(e);

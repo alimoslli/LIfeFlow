@@ -1,12 +1,12 @@
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { hqApprovals, hqBriefs, hqChats, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomLevel } from "../db/schema";
-import { isHqRole } from "../hq/team";
+import { hqApprovals, hqBriefs, hqRoomMessages, type HqRole, type HqRoomChat, type HqRoomFrom, type HqRoomLevel } from "../db/schema";
+import { isBetweenLevel } from "../hq/layer";
 import type { ApprovalStatus } from "../hq/types";
 import { timed, type Tx } from "../hq/validate";
 import { checkVoice } from "../hq/voice-check";
 import { scrubHqText } from "./hq";
-import { listRoomMessages, shownInRoom, type RoomMessage } from "./hq-room";
+import { listRoomMessages, shownToOwner, type RoomMessage } from "./hq-room";
 import { openQuestionsIn, type OpenQuestion } from "./hq-layer";
 
 /**
@@ -32,6 +32,8 @@ export type FeedMessage = {
   to: HqRole[] | null;
   /** The layer (LAYER.md): what the team's message is for. Null on old messages and his own. */
   level: HqRoomLevel | null;
+  /** A hand-off, blocker, disagreement or win: the head it is for ("CTO → Marketing"). Null on every other message. */
+  toHead: HqRole | null;
   /** An `understood`'s brief, behind "Sent as". */
   brief: string | null;
   /** A question: whether he or its head has answered it. */
@@ -75,12 +77,16 @@ export function checkinLine(summary: string | null | undefined): string | null {
   return checkVoice(s).ok ? s : null;
 }
 
-/** The meeting room, oldest first: messages out in the room, the heads' latest check-ins and the cards they asked. */
+/**
+ * The meeting room as he sees it, oldest first (owner, 2026-12-01: only what changes something): his words, what the team
+ * says to him, hand-offs, blockers, disagreements and wins between heads, and the cards they asked. A head's check-in is
+ * progress, so it stays out (the type remains for the person's own line).
+ */
 export async function roomFeed(db: Database, now: Date = new Date(), opts: { limit?: number } = {}): Promise<FeedItem[]> {
   const limit = Math.min(Math.max(opts.limit ?? 60, 1), 200);
   const since = new Date(now.getTime() - ROOM_WINDOW_MS);
-  const messages = await listRoomMessages(db, "room", { limit });
-  const { cards, checkins } = await timed(db, async (tx) => {
+  const messages = await listRoomMessages(db, "room", { limit, ownerView: true });
+  const { cards } = await timed(db, async (tx) => {
     const cardRows = await tx
       .select({ id: hqApprovals.id, role: hqApprovals.role, title: hqApprovals.title, status: hqApprovals.status, createdAt: hqApprovals.createdAt })
       .from(hqApprovals)
@@ -88,13 +94,7 @@ export async function roomFeed(db: Database, now: Date = new Date(), opts: { lim
       .where(and(isNotNull(hqApprovals.why), isNull(hqApprovals.supersededAt), gte(hqApprovals.createdAt, since)))
       .orderBy(desc(hqApprovals.createdAt))
       .limit(20);
-    const chatRows = await tx
-      .select({ role: hqChats.role, summary: hqChats.summary, at: hqChats.lastCheckinAt })
-      .from(hqChats)
-      .where(and(isNotNull(hqChats.role), isNotNull(hqChats.lastCheckinAt), gte(hqChats.lastCheckinAt, since), ne(hqChats.status, "archived")))
-      .orderBy(desc(hqChats.lastCheckinAt))
-      .limit(20);
-    return { cards: cardRows, checkins: chatRows };
+    return { cards: cardRows };
   });
   const items: FeedItem[] = await messageItems(db, "room", messages);
   // A card already posted in the room as its own bubble isn't shown twice.
@@ -102,16 +102,6 @@ export async function roomFeed(db: Database, now: Date = new Date(), opts: { lim
   for (const c of cards) {
     if (posted.has(c.id)) continue;
     items.push({ type: "card", id: `card:${c.id}`, from: c.role, ask: scrubHqText(c.title), status: c.status, at: c.createdAt.toISOString() });
-  }
-  // One check-in per head: the newest.
-  const seen = new Set<HqRole>();
-  for (const c of checkins) {
-    if (!c.role || !isHqRole(c.role) || seen.has(c.role) || !c.at) continue;
-    seen.add(c.role);
-    // Only a line a person would say reaches the room. A bare "checked in" says nothing (owner, 2026-11-30: remove them);
-    // who is working is on the Team page.
-    const body = checkinLine(c.summary);
-    if (body) items.push({ type: "checkin", id: `checkin:${c.role}:${c.at.getTime()}`, from: c.role, body, at: c.at.toISOString() });
   }
   items.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   return items.slice(-limit);
@@ -149,6 +139,7 @@ async function messageItems(db: Database, chat: HqRoomChat, messages: RoomMessag
       receipt: m.from !== "owner" ? null : answered.has(m.id) ? "answered" : m.pickedUpAt ? "seen" : "sent",
       to: m.from === "owner" ? m.recipients : null,
       level: m.level,
+      toHead: m.from !== "owner" && isBetweenLevel(m.level) ? (m.recipients?.[0] ?? null) : null,
       brief: m.level === "understood" ? m.brief : null,
       answered: m.level === "question" && m.answeredAt !== null,
       sessionId: m.from === "owner" ? null : m.sessionId,
@@ -169,7 +160,7 @@ async function quotesFor(tx: Tx, chat: HqRoomChat, ids: string[]) {
 /** One head's private line with him ("Just you two"), oldest first: their messages only. */
 export async function privateFeed(db: Database, role: HqRole, opts: { limit?: number } = {}): Promise<FeedItem[]> {
   const limit = Math.min(Math.max(opts.limit ?? 60, 1), 200);
-  return messageItems(db, role, await listRoomMessages(db, role, { limit }));
+  return messageItems(db, role, await listRoomMessages(db, role, { limit, ownerView: true }));
 }
 
 export type NeedsYou = { id: string; from: HqRole; ask: string; why: string; recommendation: string; createdAt: string };
@@ -227,7 +218,7 @@ export async function roomUnread(db: Database, since: Date): Promise<number> {
         and(
           eq(hqRoomMessages.chat, "room"),
           eq(hqRoomMessages.held, false),
-          shownInRoom("room"),
+          shownToOwner("room"),
           ne(hqRoomMessages.fromRole, "owner"),
           gte(sql`coalesce(${hqRoomMessages.releasedAt}, ${hqRoomMessages.createdAt})`, since),
         ),

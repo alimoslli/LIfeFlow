@@ -111,7 +111,7 @@ export function RoomFeed({
   if (items.length === 0)
     return (
       <p className="hq-quiet" data-testid="room-empty">
-        {chat === "room" ? "Nobody's said anything yet. The team posts here as they work." : "Nothing here yet. Say something and it reaches just them."}
+        {chat === "room" ? LAYER.roomEmpty : "Nothing here yet. Say something and it reaches just them."}
       </p>
     );
   return (
@@ -206,6 +206,7 @@ function FeedRow({
   const openQuestion = layer?.level === "question" && !layer.answered;
   const extras: Extras = {
     level: layer?.level ?? null,
+    toHead: layer?.toHead ?? null,
     open: !!openQuestion,
     answered: !!layer?.answered,
     brief: layer?.brief ?? null,
@@ -294,7 +295,15 @@ function ReplyButton({ reply }: { reply: NonNullable<Reply> }) {
 }
 
 /** What the layer adds to a team message (LAYER.md): its level, whether a question is still open, the brief and the picture. */
-type Extras = { level: FeedMessage["level"]; open: boolean; answered: boolean; brief: string | null; pictureId: string | null; from: FeedItem["from"] };
+type Extras = {
+  level: FeedMessage["level"];
+  toHead: FeedMessage["toHead"];
+  open: boolean;
+  answered: boolean;
+  brief: string | null;
+  pictureId: string | null;
+  from: FeedItem["from"];
+};
 
 const bubbleClass = (x: Extras, voice = false) =>
   `hq-bubble${voice ? " hq-voice" : ""}${x.open ? " hq-card-bubble hq-question" : ""}${x.level ? ` hq-level-${x.level.replace("_", "-")}` : ""}`;
@@ -310,12 +319,26 @@ function LevelTag({ x }: { x: Extras }) {
         ? LAYER.headsUpTag
         : x.level === "done"
           ? LAYER.doneTag
-          : null;
+          : x.level === "hand_off"
+            ? LAYER.handOffTag
+            : x.level === "blocked"
+              ? LAYER.blockedTag
+              : x.level === "disagreement"
+                ? LAYER.disagreementTag
+                : x.level === "win"
+                  ? LAYER.winTag
+                  : null;
   if (!word) return null;
   return (
     <span className="hq-tag" data-tag={x.open ? "ask" : x.level} data-testid="level-tag">
-      {x.level === "done" && <PixelIcon name="check" className="h-4 w-4" />}
+      {(x.level === "done" || x.level === "win") && <PixelIcon name="check" className="h-4 w-4" />}
       {word}
+      {x.toHead && (
+        <span className="hq-tag-to" data-testid="level-to">
+          {" · "}
+          {titleOf(x.from)} → {titleOf(x.toHead)}
+        </span>
+      )}
     </span>
   );
 }

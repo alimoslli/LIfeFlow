@@ -1477,7 +1477,7 @@ export function scrubHqText(raw: string): string {
     raw
       .replace(/\bhttps?:\/\/\S+/gi, "[link]")
       .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
-      .replace(/\b(?:sk|pk|rk|ek|whsec|lfq|lfh)[-_][A-Za-z0-9_-]{8,}/g, "[secret]")
+      .replace(/\b(?:sk|pk|rk|ek|whsec|lfq|lfc|lfh)[-_][A-Za-z0-9_-]{8,}/g, "[secret]")
       .replace(/\bBearer\s+(?=[A-Za-z0-9._~+/-]*\d)[A-Za-z0-9._~+/-]{8,}=*/g, "[secret]")
       .replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, "[secret]")
       // Long key-like runs need a letter and a digit, so paths and words stay; 40 characters with "/" or "+" is a cloud secret.

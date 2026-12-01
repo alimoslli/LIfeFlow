@@ -14,12 +14,14 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const { invite } = await searchParams;
   const inviter = invite ? await inviterFor(getDb(), invite) : null;
   return (
-    <AuthForm
-      mode="signup"
-      apple={!!appleConfig()}
-      google={!!googleSignInConfig()}
-      invite={inviter ? invite?.trim().toLowerCase() : undefined}
-      notice={inviter ? { text: `${inviter.firstName} invited you to LifeFlow.`, tone: "info" } : undefined}
-    />
+    <>
+      <AuthForm
+        mode="signup"
+        apple={!!appleConfig()}
+        google={!!googleSignInConfig()}
+        invite={inviter ? invite?.trim().toLowerCase() : undefined}
+        notice={inviter ? { text: `${inviter.firstName} invited you to LifeFlow.`, tone: "info" } : undefined}
+      />
+    </>
   );
 }

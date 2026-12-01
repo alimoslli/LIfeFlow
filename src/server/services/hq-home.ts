@@ -176,19 +176,25 @@ export async function clearGoal(db: Database): Promise<void> {
   await db.delete(hqGoal).where(eq(hqGoal.id, "goal"));
 }
 
-export type DuetNote = { id: string; said: string; source: "ali" | "duet"; status: HqNoteStatus; at: string };
+export type DuetNote = { id: string; said: string; source: "ali" | "duet"; via: "connector" | null; status: HqNoteStatus; at: string };
 
 export async function listDuetNotes(db: Database, limit = 3): Promise<DuetNote[]> {
   const rows = await timed(db, (tx) => tx.select().from(hqDuetNotes).orderBy(desc(hqDuetNotes.createdAt)).limit(limit));
-  return rows.map((n) => ({ id: n.id, said: scrubHqText(n.said), source: n.source, status: n.status, at: n.createdAt.toISOString() }));
+  return rows.map((n) => ({ id: n.id, said: scrubHqText(n.said), source: n.source, via: n.via, status: n.status, at: n.createdAt.toISOString() }));
 }
 
-export async function addDuetNote(db: Database, input: { said: string; source: string; status: string }): Promise<{ id: string }> {
+export async function addDuetNote(
+  db: Database,
+  input: { said: string; source: string; status: string; urgency?: "low" | "normal" | "high"; via?: "connector" },
+): Promise<{ id: string }> {
   const said = cleanLine(String(input.said ?? ""));
   if (!said || said.length > 400) throw new HqError("The note needs words, at most 400 characters.");
   if (input.source !== "ali" && input.source !== "duet") throw new HqError("--source must be ali or duet.");
   if (input.status !== "passed" && input.status !== "built" && input.status !== "waiting") throw new HqError("--status must be passed, built or waiting.");
-  const [row] = await db.insert(hqDuetNotes).values({ said, source: input.source, status: input.status }).returning({ id: hqDuetNotes.id });
+  const [row] = await db
+    .insert(hqDuetNotes)
+    .values({ said, source: input.source, status: input.status, urgency: input.urgency ?? "normal", via: input.via ?? null })
+    .returning({ id: hqDuetNotes.id });
   return row;
 }
 

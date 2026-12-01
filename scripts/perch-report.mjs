@@ -1,48 +1,120 @@
 #!/usr/bin/env node
 // Perch reporter: what this agent is doing, in one short line, sent to your Perch.
-// (The same reporter as the Perch plug-in, kept here so every LifeFlow chat has it: github.com/alimoslli/Perch, plugin/hooks/report.mjs.
-//  Change it there first, then copy it over.)
 //
 // What is sent: the agent's id, its state (working, needs you, done), a short step line, how many tasks it has
 // finished, how many helpers are out, and times. The step line is a file's NAME, a command's own one-line
 // description, or a fixed phrase. Never a message, a command, a file's contents, or a path.
 //
 // It needs no packages. It never throws and never prints: a failure just means one report is missed.
-import { readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { createReadStream, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 const STEP_EVERY_MS = 15_000;
+/** How often the chat's name is looked up again (a chat can be renamed). */
+const TITLE_EVERY_MS = 10 * 60_000;
+/** Your Perch. PERCH_URL can point somewhere else. */
+export const PERCH_HOME = "https://perch-ali-b745.vercel.app";
+/** Where Perch for Mac keeps the key you pasted into Live reports. */
+const MAC_KEY = join(homedir(), "Library", "Application Support", "Perch", "key");
 
-/** One step, said plainly. Only names and fixed phrases. */
+/** Where to report, or null to stay quiet. */
+export function perchUrl(env) {
+  const base = String(env.PERCH_URL || PERCH_HOME).replace(/\/+$/, "");
+  return /^https:\/\//.test(base) ? base : null;
+}
+
+/** The key to send. In a cloud chat the key is added on the way out, so none is kept here. On a Mac it is the one
+ *  saved in Perch for Mac (or PERCH_KEY). Anywhere else without a key there is nothing to send. */
+export function perchKey(env, readMacKey = () => readFileSync(MAC_KEY, "utf8")) {
+  if (env.PERCH_KEY) return env.PERCH_KEY.trim();
+  if (env.CLAUDE_CODE_REMOTE_SDK_URL || env.CLAUDE_CODE_REMOTE) return "added-on-the-way-out";
+  try {
+    return readMacKey().trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** One step, said the way a person would: what kind of work, never a file's name or a command. */
 export function stepLine(tool, input = {}) {
-  const file = (p) => (typeof p === "string" && p ? basename(p).slice(0, 60) : "a file");
+  const kind = (p) => {
+    const ext = typeof p === "string" ? (p.split(".").pop() ?? "").toLowerCase() : "";
+    if (["png", "jpg", "jpeg", "gif", "webp", "heic", "svg"].includes(ext)) return "picture";
+    if (["pdf", "docx", "doc", "pptx", "xlsx", "csv"].includes(ext)) return "document";
+    if (["md", "txt", "rst"].includes(ext)) return "notes";
+    if (["mp4", "mov", "mp3", "wav", "m4a"].includes(ext)) return "media";
+    return "code";
+  };
   switch (tool) {
     case "Read":
-      return `Reading ${file(input.file_path)}`;
+      return {
+        picture: "Looking at a picture",
+        document: "Reading a document",
+        notes: "Reading notes",
+        media: "Checking a recording",
+        code: "Reading the code",
+      }[kind(input.file_path)];
     case "Edit":
     case "MultiEdit":
     case "Write":
     case "NotebookEdit":
-      return `Changing ${file(input.file_path ?? input.notebook_path)}`;
+      return { picture: "Making a picture", document: "Writing a document", notes: "Writing notes", media: "Editing a recording", code: "Writing code" }[
+        kind(input.file_path ?? input.notebook_path)
+      ];
     case "Bash":
       return typeof input.description === "string" && input.description ? clean(input.description) : "Running a command";
     case "Grep":
     case "Glob":
-      return "Searching the project";
+      return "Searching the code";
     case "WebSearch":
+      return "Researching online";
     case "WebFetch":
-      return "Looking something up";
+      return "Reading a web page";
     case "Agent":
     case "Task":
-      return "Sent a helper";
+      return input.description ? `Sent a helper: ${short(input.description)}` : "Sent a helper";
+    case "Skill":
+      return "Following a playbook";
     case "TaskCreate":
     case "TaskUpdate":
     case "TodoWrite":
-      return "Updating its plan";
+      return "Planning the next steps";
     default:
       return typeof tool === "string" && tool.startsWith("mcp__") ? `Using ${tool.split("__")[1]?.replace(/_/g, " ") ?? "a connector"}` : "Working";
   }
+}
+
+/** A task or helper name, cleaned and kept short. */
+const short = (text) => clean(String(text ?? "")).slice(0, 60);
+
+/** Keeps track of the chat's own to-do list and the jobs it gave its helpers: the most telling words it has. */
+export function notePlan(n, tool, input = {}) {
+  const tasks = { ...(n.tasks ?? {}) };
+  if (tool === "TaskCreate") {
+    n.made = (n.made ?? 0) + 1;
+    tasks[String(n.made)] = short(input.activeForm || input.subject);
+  }
+  if (tool === "TaskUpdate") {
+    const id = String(input.taskId ?? "");
+    if (input.activeForm || input.subject) tasks[id] = short(input.activeForm || input.subject);
+    if (input.status === "in_progress" && tasks[id]) {
+      n.task = tasks[id];
+      n.taskId = id;
+    }
+    if ((input.status === "completed" || input.status === "deleted") && n.taskId === id) {
+      n.task = "";
+      n.taskId = "";
+    }
+  }
+  if (tool === "TodoWrite" && Array.isArray(input.todos)) {
+    const now = input.todos.find((t) => t?.status === "in_progress");
+    n.task = now ? short(now.activeForm || now.content) : "";
+  }
+  if ((tool === "Agent" || tool === "Task") && input.description) n.jobs = [...(n.jobs ?? []), short(input.description)].slice(-5);
+  // Only the last 30 task names are kept, on this computer, to name the one being worked on.
+  n.tasks = Object.fromEntries(Object.entries(tasks).slice(-30));
 }
 
 /** Keeps a line short and free of links, emails, long numbers and anything shaped like a key. */
@@ -58,25 +130,72 @@ export function clean(text) {
     .slice(0, 80);
 }
 
+/** The chat's name as Claude Code keeps it in the chat's record: the name you gave it, else the one Claude gave it.
+ *  Only lines that carry a name are looked at; nothing else in the record is read into the report. */
+export async function chatTitle(path) {
+  if (typeof path !== "string" || !path) return "";
+  let custom = "",
+    ai = "",
+    summary = "";
+  try {
+    const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
+    for await (const line of lines) {
+      if (!line.includes('title"') && !line.includes('"summary"')) continue;
+      let j;
+      try {
+        j = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (j.type === "custom-title" && typeof j.customTitle === "string") custom = j.customTitle;
+      else if (j.type === "ai-title" && typeof j.aiTitle === "string") ai = j.aiTitle;
+      else if (j.type === "summary" && typeof j.summary === "string") summary = j.summary;
+    }
+  } catch {
+    return "";
+  }
+  return clean(custom || ai || summary).slice(0, 48);
+}
+
 /** A cloud session's own id, from the address the session reports to (…/sessions/cse_XXX → session_XXX). */
 export function cloudId(env) {
   const m = /\/sessions\/(?:cse|session)_([A-Za-z0-9]{10,64})(?:[/?#]|$)/.exec(env.CLAUDE_CODE_REMOTE_SDK_URL ?? "");
   return m ? `session_${m[1]}` : null;
 }
 
+/** The local day, so eggs start over each morning. */
+export const dayOf = (ms) => new Date(ms).toDateString();
+
+/** A short fingerprint of a to-do's words, so the same to-do is counted once without keeping its words. */
+export function fingerprint(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
 /** Takes what the agent just did and the notes kept so far, and gives the new notes and whether to report now. */
 export function next(notes, event, now) {
-  const n = { state: "done", line: "", eggs: 0, total: 0, helpers: 0, since: now, sentAt: 0, done: [], ...notes };
+  const n = { state: "done", line: "", eggs: 0, total: 0, helpers: 0, since: now, sentAt: 0, done: [], day: dayOf(now), ...notes };
   let send = false;
   switch (event.hook_event_name) {
     case "UserPromptSubmit":
-      Object.assign(n, { state: "working", line: "On it", eggs: 0, total: 0, helpers: 0, since: now, done: [] });
+      n.task = "";
+      n.turnOver = false;
+      // Eggs are kept for the day, across messages, so a long day of work shows.
+      if (n.day !== dayOf(now)) Object.assign(n, { eggs: 0, total: 0, done: [], day: dayOf(now) });
+      Object.assign(n, { state: "working", line: "On it", since: now });
       send = true;
       break;
     case "PreToolUse": {
       const wasWorking = n.state === "working";
       n.state = "working";
       n.line = stepLine(event.tool_name, event.tool_input);
+      const before = n.task;
+      notePlan(n, event.tool_name, event.tool_input ?? {});
+      if (n.task !== before) send = true;
       if (event.tool_name === "Agent" || event.tool_name === "Task") {
         n.helpers += 1;
         send = true;
@@ -88,26 +207,38 @@ export function next(notes, event, now) {
       const input = event.tool_input ?? {};
       if (event.tool_name === "TaskUpdate" && input.status === "completed" && input.taskId != null && !n.done.includes(String(input.taskId))) {
         n.done.push(String(input.taskId));
-        n.eggs = n.done.length;
+        n.eggs += 1;
         n.line = "Finished a task";
         send = true;
       }
       if (event.tool_name === "TodoWrite" && Array.isArray(input.todos)) {
-        const finished = input.todos.filter((t) => t?.status === "completed").length;
-        if (finished !== n.eggs || input.todos.length !== n.total) {
-          n.eggs = finished;
+        // A finished to-do is one egg, once, known by a short fingerprint of its words (the words are never sent).
+        for (const t of input.todos) {
+          if (t?.status !== "completed") continue;
+          const key = "todo:" + fingerprint(String(t.content ?? t.activeForm ?? ""));
+          if (!n.done.includes(key)) {
+            n.done.push(key);
+            n.eggs += 1;
+            n.line = "Finished a task";
+            send = true;
+          }
+        }
+        if (input.todos.length !== n.total) {
           n.total = input.todos.length;
-          n.line = "Updating its plan";
           send = true;
         }
       }
       break;
     }
     case "SubagentStop":
-      if (n.helpers > 0) {
-        n.helpers -= 1;
-        send = true;
-      }
+      // A helper coming back with its work done is a finished task too.
+      if (n.helpers > 0) n.helpers -= 1;
+      n.jobs = (n.jobs ?? []).slice(1);
+      n.eggs += 1;
+      n.line = "A helper finished";
+      send = true;
+      // The chat's own turn ended while helpers worked on: it is done when the last one comes back.
+      if (n.turnOver && n.helpers === 0) Object.assign(n, { state: "done", line: "", task: "", jobs: [], turnOver: false });
       break;
     case "Notification":
       // Only "it needs your OK" counts. A plain "waiting for you" is what done already says.
@@ -118,7 +249,10 @@ export function next(notes, event, now) {
       }
       break;
     case "Stop":
-      Object.assign(n, { state: "done", line: "", helpers: 0 });
+      // Helpers sent to work in the background keep going after the chat's own turn ends: it stays working for them.
+      if (n.helpers > 0)
+        Object.assign(n, { state: "working", line: n.helpers === 1 ? "A helper is still working" : `${n.helpers} helpers still working`, turnOver: true });
+      else Object.assign(n, { state: "done", line: "", helpers: 0, task: "", jobs: [], turnOver: false });
       send = true;
       break;
   }
@@ -127,8 +261,9 @@ export function next(notes, event, now) {
 }
 
 async function main() {
-  const base = (process.env.PERCH_URL ?? "").replace(/\/+$/, "");
-  if (!/^https:\/\//.test(base)) return;
+  const base = perchUrl(process.env);
+  const key = perchKey(process.env);
+  if (!base || !key) return;
   let event;
   try {
     event = JSON.parse(readFileSync(0, "utf8"));
@@ -146,6 +281,12 @@ async function main() {
   } catch {}
   const now = Date.now();
   const result = next(notes, event, now);
+  // The chat's name, so Perch can say which chat a bird is. Looked up now and then, not on every step.
+  if (result.send && (!result.notes.title || now - (result.notes.titleAt ?? 0) >= TITLE_EVERY_MS)) {
+    const title = await chatTitle(event.transcript_path);
+    if (title) result.notes.title = title;
+    result.notes.titleAt = now;
+  }
   try {
     writeFileSync(file, JSON.stringify(result.notes));
   } catch {}
@@ -157,16 +298,17 @@ async function main() {
     app: "Claude Code",
     where: cloud ? "cloud" : "computer",
     project: typeof event.cwd === "string" ? basename(event.cwd).slice(0, 60) : "",
+    title: n.title ?? "",
     state: n.state,
     line: n.line,
+    task: n.task ?? "",
+    jobs: (n.jobs ?? []).slice(0, 3),
     eggs: n.eggs,
     total: n.total,
     helpers: n.helpers,
     since: n.since,
     at: now,
   };
-  // In a cloud session the key is added on the way out, so none is kept here. On your own computer it is PERCH_KEY.
-  const key = process.env.PERCH_KEY || "added-on-the-way-out";
   await fetch(`${base}/api/report`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },

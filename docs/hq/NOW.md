@@ -20,7 +20,7 @@ One page for anyone who needs to know where things stand: Ali, his Chief of Staf
 - Plain words to Ali: short, no jargon, what was checked and what wasn't, and the one thing needed from him.
 
 ## Live today
-- Headquarters has two pages, Home and Team, with a swipe between them. The new Home (Ali's yes on the picture, Dec 1): the sky reads the business, what needs him, replies, four numbers, this week's goal, what went live, who's working, and Duet's notes.
+- Headquarters has two pages, Home and Team, with a swipe between them. The Home was refocused (Ali's yes, Dec 1: "what they completed and what's next"): the sky headline, what needs him, then one card per department with Done, Now and Next and an Open chat button, then replies, the four numbers, this week's goal, what went live, the team faces and Duet's notes. The meeting room now shows only hand-offs, blockers, disagreements and wins between heads (who to whom), plus what is said to him. Built on `claude/hq-refocus`, not merged yet.
 - Writing to someone in Headquarters wakes their chat, which answers within a minute or two (needs the new wake task text, Dec 1).
 - The message box is always open; Ali dictates with his keyboard's microphone. The Talk button is gone.
 - HQ's own quick-answer helper is retired (Dec 1). Claude Duet is the Chief of Staff.

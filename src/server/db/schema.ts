@@ -2246,10 +2246,38 @@ export const hqDuetNotes = pgTable(
     said: text("said").notNull(),
     source: text("source").$type<(typeof HQ_NOTE_SOURCES)[number]>().notNull(),
     status: text("status").$type<HqNoteStatus>().notNull(),
+    /** How soon the COO should look (migration 0088): only a note left through the connector sets it. */
+    urgency: text("urgency").$type<(typeof HQ_NOTE_URGENCIES)[number]>().notNull().default("normal"),
+    /** Where it came from: null for the ones the COO copied in, "connector" for Duet's own, left through the HQ connector. */
+    via: text("via").$type<"connector">(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index("hq_duet_notes_created_idx").on(t.createdAt)],
+);
+
+export const HQ_NOTE_URGENCIES = ["low", "normal", "high"] as const;
+
+/**
+ * The one link Claude Duet reads HQ through (owner, 2026-12-01; docs/hq/connector-setup.md): a secret in the address of the
+ * connector, shown once, only its hash kept. Owner operations data, no RLS, reached only through services/hq-connector.ts.
+ */
+export const hqConnectorLinks = pgTable(
+  "hq_connector_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull(),
+    createdByEmail: text("created_by_email").notNull(),
+    lastUsedAt: tstz("last_used_at"),
+    revokedAt: tstz("revoked_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("hq_connector_links_hash_uq").on(t.tokenHash),
+    uniqueIndex("hq_connector_links_one_live")
+      .on(sql`(true)`)
+      .where(sql`${t.revokedAt} is null`),
+  ],
 );
 
 /** The COO's brief to the CEO after each round (company.md, "The brief"). Plain text, newest shown on the Office. */
@@ -2278,8 +2306,14 @@ export type HqRoomFrom = HqRole | "owner" | "system" | "staff";
 export const HQ_ROOM_KINDS = ["text", "card", "reply", "system"] as const;
 export type HqRoomKind = (typeof HQ_ROOM_KINDS)[number];
 /** What an agent's message is for (the layer, migration 0084): a question needs him; the rest are marked in the room. */
-export const HQ_ROOM_LEVELS = ["question", "heads_up", "understood", "done"] as const;
+export const HQ_ROOM_LEVELS = ["question", "heads_up", "understood", "done", "hand_off", "blocked", "disagreement", "win"] as const;
 export type HqRoomLevel = (typeof HQ_ROOM_LEVELS)[number];
+/**
+ * The four kinds of agent-to-agent message that change something for another head (owner, 2026-12-01: the room shows only
+ * these). They carry who they are for (`recipients`, one head); the first four levels are the ones that reach him.
+ */
+export const HQ_BETWEEN_LEVELS = ["hand_off", "blocked", "disagreement", "win"] as const;
+export type HqBetweenLevel = (typeof HQ_BETWEEN_LEVELS)[number];
 export const hqRoomMessages = pgTable(
   "hq_room_messages",
   {

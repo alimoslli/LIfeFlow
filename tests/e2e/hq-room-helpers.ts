@@ -28,19 +28,20 @@ export async function seedRoom() {
   const cardId = await insertCard({ role: "marketing", kind: "publish", title: ASK, createdAt: new Date(Date.now() - 50 * 60_000).toISOString() });
   const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
   const cto = await pool.query(
-    `insert into hq_room_messages (chat, from_role, kind, body, created_at) values
-       ('room', 'developer', 'text', 'My fault, the app''s chat broke for 10 minutes.', $1),
-       ('room', 'developer', 'text', 'Fixed now. Nothing for you.', $2) returning id`,
+    `insert into hq_room_messages (chat, from_role, kind, body, level, created_at) values
+       ('room', 'developer', 'text', 'My fault, the app''s chat broke for 10 minutes.', null, $1),
+       ('room', 'developer', 'text', 'Fixed now. Nothing for you.', 'win', $2) returning id`,
     [at(40), at(39)],
   );
   await pool.query(
     `insert into hq_room_messages (chat, from_role, kind, body, reply_to, created_at) values ('room', 'owner', 'reply', 'Thanks. Will it happen again?', $1, $2)`,
     [cto.rows[1].id, at(38)],
   );
+  // The room shows the team's words to him only (a reply to him, or a level): these two are replies and a done.
   await pool.query(
-    `insert into hq_room_messages (chat, from_role, kind, body, created_at) values
-       ('room', 'developer', 'text', 'Shouldn''t. A new check catches it first.', $1),
-       ('room', 'marketing', 'text', 'Got it, on it. I''ll cut the slow start before Monday.', $2)`,
+    `insert into hq_room_messages (chat, from_role, kind, body, reply_to, level, created_at) values
+       ('room', 'developer', 'reply', 'Shouldn''t. A new check catches it first.', (select id from hq_room_messages where from_role = 'owner' order by created_at desc limit 1), null, $1),
+       ('room', 'marketing', 'text', 'Got it, on it. I''ll cut the slow start before Monday.', (select id from hq_room_messages where from_role = 'owner' order by created_at desc limit 1), null, $2)`,
     [at(37), at(36)],
   );
   // A held message never shows anywhere.
