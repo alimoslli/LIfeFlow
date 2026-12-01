@@ -10,6 +10,7 @@ import { COMPANION_KEYS, companionOf, ownsNight } from "@/lib/companions";
 import { isAdminEmail } from "@/server/auth/admin";
 import { getAccountUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
+import { listPasskeys } from "@/server/auth/passkeys";
 import { inviteCodeFor } from "@/server/services/invites";
 import { canUseApp, waitlistPage } from "@/server/services/waitlist";
 import { assistantProfile } from "@/lib/assistant";
@@ -39,6 +40,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const db = getDb();
   const w = await waitlistPage(db, user.id);
+  const hasPasskey = (await listPasskeys(db, user.id)).length > 0;
   const admin = isAdminEmail(user.email);
   const preview = admin && sp.preview === "1";
   const firstName = user.name.split(" ")[0];
@@ -106,7 +108,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
 
         {!askBirthday && (
           <>
-            <HomeScreenAsk className={`${glass} wl-ticket`} />
+            <HomeScreenAsk className={`${glass} wl-ticket`} hasPasskey={hasPasskey} />
             {/* one way to move up, said plainly (owner, 2026-11-17: "its not obvious that if your friend joins u move up, too many boxes") */}
             <section className={`${glass} wl-ticket`} aria-labelledby="wl-move">
               <h2 id="wl-move" className={h2}>
