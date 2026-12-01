@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { NEW_KEY_COOKIE } from "./shared";
+import { NEW_CONNECTOR_COOKIE, NEW_KEY_COOKIE } from "./shared";
+import { createConnectorLink, revokeConnectorLink } from "@/server/services/hq-connector";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
 import { isHqRole } from "@/server/hq/team";
@@ -171,6 +172,30 @@ export async function createKeyAction(fd: FormData) {
       maxAge: 120,
     });
     return "Key created. Copy it now: it is shown once.";
+  });
+}
+
+/** "Connect Claude": one link for Claude Duet (replaces the old one). The secret rides to the next page load in a short cookie. */
+export async function createConnectorAction() {
+  const admin = await requireAdmin();
+  await run(to("/admin/hq/settings"), async () => {
+    const { secret } = await createConnectorLink(getDb(), admin);
+    (await cookies()).set(NEW_CONNECTOR_COOKIE, secret, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
+      path: "/admin/hq",
+      maxAge: 120,
+    });
+    return "Connector link created. Copy it now: it is shown once.";
+  });
+}
+
+export async function revokeConnectorAction() {
+  const admin = await requireAdmin();
+  await run(to("/admin/hq/settings"), async () => {
+    await revokeConnectorLink(getDb(), admin);
+    return "Claude can no longer read HQ.";
   });
 }
 

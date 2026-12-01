@@ -27,6 +27,7 @@ const PUBLIC = [
   "/api/hq/inbox",
   "/api/hq/errors",
   "/api/hq/files",
+  "/api/hq/mcp",
   "/api/integrations/plaid/webhook",
   "/api/cron/sync",
   "/api/cron/notify",

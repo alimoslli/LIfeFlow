@@ -4,6 +4,7 @@ import { isHqRole } from "@/server/hq/team";
 import { errorResponse, HttpError } from "@/server/http";
 import { authenticateHq } from "@/server/hq/request";
 import { agentInbox, getMission, normalizeSessionId } from "@/server/services/hq";
+import { CONNECTOR_NOTES_NOTE, connectorNotesForCoo } from "@/server/services/hq-connector";
 import { listHeldMessages, ownerMessagesFor, roomSender } from "@/server/services/hq-room";
 import { ROOM } from "@/server/hq/wording";
 import { PROTOCOL } from "@/server/hq/layer";
@@ -62,6 +63,8 @@ export async function GET(req: Request) {
             createdAt: m.createdAt,
           }))
         : undefined;
+    // Duet's notes left through the HQ connector, for the COO's own key only (never a shared one, never another head).
+    const duet = me === "assistant" ? await connectorNotesForCoo(getDb()) : null;
     // Reading always works while paused (RULEBOOK 9.3: the state is kept); the inbox says so first.
     const { pause, shared } = await pauseForKey(getDb(), key, session);
     return NextResponse.json({
@@ -78,6 +81,7 @@ export async function GET(req: Request) {
       protocol: me && messages.length > 0 ? PROTOCOL : null,
       trust,
       ...(held ? { held, heldNote: ROOM.saySimpler } : {}),
+      ...(duet?.length ? { duetNotes: duet, duetNotesNote: CONNECTOR_NOTES_NOTE } : {}),
     });
   } catch (e) {
     return errorResponse(e);

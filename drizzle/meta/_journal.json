@@ -540,6 +540,13 @@
       "when": 1800500000000,
       "tag": "0086_hq_home",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1800600000000,
+      "tag": "0087_hq_connector",
+      "breakpoints": true
     }
   ]
 }
