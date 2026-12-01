@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  * chat (/api/jarvis/chat: its limits, AI permission and saved conversation), the answer streams into a card under the bar,
  * and what it saves lands on the sky at once. "Open the chat" keeps the whole conversation one tap away.
  */
-type Tool = { callId: string; name: string; label: string; status: "running" | "ok" | "error"; summary?: string };
+type Tool = { callId: string; name: string; label: string; status: "running" | "ok" | "error"; summary?: string; viewAt?: string };
 type Confirm = { actionId: string; summary: string; status: "pending" | "working" | "done" | "cancelled" | "failed"; result?: string };
 export type TodayReply = {
   question: string;
@@ -135,6 +135,7 @@ export async function askOnToday(message: string, refresh: () => void) {
           label?: string;
           ok?: boolean;
           summary?: string;
+          viewAt?: string;
           actionId?: string;
           message?: string;
         };
@@ -159,7 +160,7 @@ export async function askOnToday(message: string, refresh: () => void) {
         else if (ev.type === "tool_end") {
           patch((r) => {
             const i = r.tools.findIndex((t) => t.callId === ev.callId);
-            if (i >= 0) r.tools[i] = { ...r.tools[i], status: ev.ok ? "ok" : "error", summary: ev.summary };
+            if (i >= 0) r.tools[i] = { ...r.tools[i], status: ev.ok ? "ok" : "error", summary: ev.summary, viewAt: ev.viewAt };
           });
           // only what saves something counts; Today redraws once, at the end, so nothing jumps while it streams (COO,
           // 2026-11-10: lookups showed "✓ Done" and a refresh after each made Today jump)

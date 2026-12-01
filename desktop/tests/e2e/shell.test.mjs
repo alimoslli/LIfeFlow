@@ -28,6 +28,13 @@ const seed = () =>
       .pop(),
   );
 
+// the app's own rows are behind row-level security: a write is made as the person, the way the app does it
+const earn = (kind, what) =>
+  execFileSync("psql", [
+    process.env.E2E_DATABASE_URL,
+    "-c",
+    `begin; select set_config('app.user_id', '${user.userId}', true); insert into sky_rewards (user_id, kind, key) values ('${user.userId}', '${kind}', '${what}:${crypto.randomUUID()}'); commit;`,
+  ]);
 let app;
 let user;
 let browser;
@@ -35,7 +42,7 @@ let browser;
 const launch = () =>
   electron.launch({
     executablePath: electronPath,
-    args: [desktopDir, "--no-sandbox", `--user-data-dir=${mkdtempSync(path.join(tmpdir(), "lf-ud-"))}`],
+    args: [desktopDir, "--no-sandbox", "--force-device-scale-factor=2", `--user-data-dir=${mkdtempSync(path.join(tmpdir(), "lf-ud-"))}`],
     env: { ...process.env, LIFEFLOW_URL: BASE, LIFEFLOW_TEST: "1" },
   });
 const windowAt = async (a, part, ms = 20_000) => {
@@ -148,6 +155,23 @@ describe("LifeFlow for Mac", () => {
     await win.screenshot({ path: path.join(SHOTS, "mac-skyling-chat.png"), omitBackground: true });
   });
 
+  it("a star the app earns (anywhere) makes the skyling cheer and plays the app's own star next to it", async () => {
+    const win = await windowAt(app, "/desktop/skyling");
+    await win.evaluate(() => {
+      window.__moments = [];
+      document.addEventListener("lf:celebrate", (e) => window.__moments.push(e.detail));
+    });
+    await win.waitForTimeout(1500); // the feed has its starting point
+    // a to-do ticked in LifeFlow earns a star row (the app's own record); here the row is written as the app writes it
+    earn("star", "task");
+    await win.waitForFunction(() => window.__moments.length > 0, null, { timeout: 15_000 });
+    assert.equal(await win.evaluate(() => window.__moments[0].size), "small");
+    await win.waitForTimeout(600);
+    await win.screenshot({ path: path.join(SHOTS, "mac-skyling-star.png"), omitBackground: true });
+    earn("sun", "milestone");
+    await win.waitForFunction(() => window.__moments.some((m) => m.size === "big"), null, { timeout: 15_000 });
+  });
+
   it("the wheel and the timeline open from the menu's own functions and show the real day", async () => {
     for (const kind of ["wheel", "timeline"]) {
       await app.evaluate((_, k) => globalThis.__lifeflow.windows.show(k), kind);
@@ -165,14 +189,21 @@ describe("LifeFlow for Mac", () => {
       return c[0]?.value;
     });
     assert.ok(token, "the session is a cookie in Electron's own store");
-    const asServer = () => fetch(`${BASE}/api/jarvis/chat`, { method: "POST", headers: { cookie: `bf_session=${token}`, "content-type": "application/json" }, body: "{}" });
+    const asServer = () =>
+      fetch(`${BASE}/api/jarvis/chat`, { method: "POST", headers: { cookie: `bf_session=${token}`, "content-type": "application/json" }, body: "{}" });
     assert.notEqual((await asServer()).status, 401);
     await app.evaluate(() => globalThis.__lifeflow.signOut());
     assert.equal(await app.evaluate(() => globalThis.__lifeflow.state().signedIn), false);
     assert.equal((await asServer()).status, 401, "the server no longer knows the session");
     await windowAt(app, "connect.html");
     await new Promise((r) => setTimeout(r, 800));
-    const shown = await app.evaluate(({ BrowserWindow }, base) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().startsWith(base)).map((w) => w.webContents.getURL()), BASE);
+    const shown = await app.evaluate(
+      ({ BrowserWindow }, base) =>
+        BrowserWindow.getAllWindows()
+          .filter((w) => w.webContents.getURL().startsWith(base))
+          .map((w) => w.webContents.getURL()),
+      BASE,
+    );
     assert.deepEqual(shown, []);
   });
 });

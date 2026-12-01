@@ -8,5 +8,4 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
   dragEnd: () => ipcRenderer.send("lf:drag-end"),
   openInBrowser: (path) => ipcRenderer.send("lf:open", String(path)),
   hide: () => ipcRenderer.send("lf:hide-me"),
-  onMoment: () => () => {},
 });

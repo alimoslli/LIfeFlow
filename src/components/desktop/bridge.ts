@@ -13,10 +13,9 @@ export type DesktopBridge = {
   openInBrowser(path: string): void;
   /** Puts this window away (it comes back from the menu bar). */
   hide(): void;
-  /** Hears when the feed saw something happen (a to-do ticked, a star claimed). */
-  onMoment(cb: (m: DesktopMoment) => void): () => void;
 };
-export type DesktopMoment = { kind: string; size: "small" | "big"; label?: string; at: string };
+/** One thing the app really earned (src/server/services/desktop-moments.ts). */
+export type DesktopMoment = { id: string; kind: "star" | "sun"; size: "small" | "big"; label?: string; at: string };
 
 declare global {
   interface Window {

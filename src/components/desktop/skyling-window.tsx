@@ -6,6 +6,7 @@ import { SkylingSprite } from "@/components/skylings/sprite";
 import { skylingDoes } from "@/components/skylings/activity";
 import { useShell } from "@/components/shell/app-shell";
 import { askOnToday, TodayOwner, TodayReplyCard, useTodayChat } from "@/app/(app)/_today/today-chat";
+import { isAppPath, viewAtName } from "@/lib/app-routes";
 import { desktop } from "./bridge";
 import { useMoments } from "./use-moments";
 
@@ -21,10 +22,14 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
   const router = useRouter();
   const { reply, busy } = useTodayChat();
   const [open, setOpen] = useState(false);
+  const places = [...new Set((reply?.tools ?? []).flatMap((t) => (t.status === "ok" && t.viewAt && isAppPath(t.viewAt) ? [t.viewAt] : [])))];
   const [text, setText] = useState("");
   const box = useRef<HTMLInputElement>(null);
   const refresh = useCallback(() => router.refresh(), [router]);
-  useMoments();
+  // a star or sun the app earned (anywhere) plays here, next to the character
+  const character = useRef<HTMLButtonElement>(null);
+  const where = useCallback(() => character.current?.getBoundingClientRect() ?? null, []);
+  useMoments({ at: where });
 
   // it says hello when it appears
   useEffect(() => {
@@ -84,6 +89,16 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
         <div className="w-full" {...hot} data-testid="desktop-bubble">
           <div className="lf-desktop-bubble flex flex-col gap-2 rounded-[1.5rem] bg-surface p-3 shadow-lift ring-1 ring-border/70">
             {reply && <TodayReplyCard name={name} refresh={refresh} />}
+            {/* a "show me" answer: where the change can be seen, in LifeFlow (tools return it as viewAt) */}
+            {places.length > 0 && (
+              <div className="flex flex-wrap gap-2" data-testid="desktop-places">
+                {places.map((href) => (
+                  <button key={href} type="button" onClick={() => desktop()?.openInBrowser(href)} className="lf-sb lf-sb-app lf-sb-sm">
+                    Open {viewAtName(href)}
+                  </button>
+                ))}
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -113,6 +128,7 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
         </div>
       )}
       <button
+        ref={character}
         type="button"
         aria-label={`${name}. Click to talk, drag to move.`}
         aria-expanded={open}
