@@ -1,8 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth/require-admin";
 import { getDb } from "@/server/db/client";
+import { sendYoureInEmails } from "@/server/services/youre-in";
 import {
   AdminError,
   acceptFromWaitlist,
@@ -159,7 +161,9 @@ export async function acceptWaitlistAction(fd: FormData) {
   await run(waitlistBack, async () => {
     const r = await acceptFromWaitlist(getDb(), admin, ids, field(fd, "confirm") === "yes");
     if (!r.accepted) return r.already ? "They were already in. Nothing changed." : "Nobody was let in.";
-    return `Let ${plural(r.accepted)} in.${r.already ? ` ${plural(r.already)} already had access.` : ""} Nobody was messaged.`;
+    // After the let-in has committed, and after this answer: a failed email never undoes it (it is reported and never retried blind).
+    after(() => sendYoureInEmails(getDb(), r.acceptedIds));
+    return `Let ${plural(r.accepted)} in.${r.already ? ` ${plural(r.already)} already had access.` : ""} Each one gets a "you're in" email.`;
   });
 }
 

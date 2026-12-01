@@ -70,7 +70,7 @@ test("the owner lets the next people in from HQ after confirming, and previews t
   // Without the box ticked the browser won't send it; ticked, she's let in and logged.
   await batch.getByRole("checkbox", { name: /Yes, let these 1 person in|Yes, let these 1/ }).check();
   await batch.getByRole("button", { name: "Let 1 person in" }).click();
-  await expect(op.getByRole("status").filter({ hasText: "Let 1 person in. Nobody was messaged." })).toBeVisible();
+  await expect(op.getByRole("status").filter({ hasText: 'Let 1 person in. Each one gets a "you\'re in" email.' })).toBeVisible();
   const [row] = (await pool.query<{ access: string; plan: string }>("select access, plan from users where id = $1", [id])).rows;
   expect(row).toEqual({ access: "in", plan: "free" });
   await expect(op.getByTestId("waitlist-history")).toContainText("Let in");

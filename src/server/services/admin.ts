@@ -765,7 +765,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * Lets the exact people the owner confirmed in (one, or a previewed batch of up to 100). Safe to retry: anyone already in
  * is reported, not changed. Each person let in gets an admin_actions row with the batch id, so history shows who and when.
- * App access only: never a plan, never a message (notices are prepared separately and not sent).
+ * App access only: never a plan. The "you're in" email is sent by the caller after this commits (`sendYoureInEmails`, in after()).
  */
 export async function acceptFromWaitlist(db: Database, actor: Admin, ids: string[], confirmed: boolean) {
   if (!confirmed) throw new AdminError("Tick the box to confirm. Nobody was let in.");
@@ -784,7 +784,7 @@ export async function acceptFromWaitlist(db: Database, actor: Admin, ids: string
     for (const id of accepted) {
       await log(tx, actor, "waitlist.accept", { id, email: byId.get(id)!.email }, { batch, size: accepted.length });
     }
-    return { accepted: accepted.length, already: already.length + (want.length - allowed.length) };
+    return { accepted: accepted.length, acceptedIds: accepted, already: already.length + (want.length - allowed.length) };
   });
 }
 
