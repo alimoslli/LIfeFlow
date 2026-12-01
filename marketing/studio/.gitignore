@@ -19,3 +19,7 @@ public/audio/olj_music.mp3
 
 # Critic face models (downloaded, see critic/README.md)
 critic/models/
+
+# Real-footage reels: footage, transcripts (people's own words), edits and renders stay out of git; originals live in Drive
+public/reel/
+reel/projects/

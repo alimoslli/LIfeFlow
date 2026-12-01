@@ -3,6 +3,7 @@ import { PROJECTS } from "./projects";
 import { metaOf, type Project } from "./projects/types";
 import { DIMS, type Format } from "./kit/util";
 import { loadFonts } from "./kit/fonts";
+import { Reel, reelSeconds, type ReelEdit } from "./reel/Reel";
 
 export const FPS = 30;
 type Props = { format: Format };
@@ -31,6 +32,17 @@ export function Root() {
   loadFonts();
   return (
     <>
+      {/* real-footage reels: the edit comes in as a prop (scripts/reel.mjs) */}
+      <Composition
+        id="reel"
+        component={Reel as unknown as React.FC<Record<string, unknown>>}
+        fps={FPS}
+        width={1080}
+        height={1920}
+        durationInFrames={FPS * 10}
+        defaultProps={{ edit: { id: "empty", cuts: [], words: [], outro: { line: "Your whole life on one screen.", gold: "screen." } } as ReelEdit }}
+        calculateMetadata={({ props }) => ({ durationInFrames: Math.max(1, frames(reelSeconds((props as { edit: ReelEdit }).edit))) })}
+      />
       {PROJECTS.flatMap((p) => [
         <Composition
           key={`${p.id}-full`}
