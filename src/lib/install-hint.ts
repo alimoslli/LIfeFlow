@@ -16,6 +16,47 @@ export function iphoneSafariCanInstall(ua: string, installed: boolean): boolean 
   return true;
 }
 
+export type InAppApp = "Instagram" | "TikTok" | "Facebook" | "Messenger" | "Snapchat" | "LinkedIn" | "X";
+export type InAppBrowser = { app: InAppApp; os: "ios" | "android"; browser: "Safari" | "Chrome"; steps: string[] };
+
+/**
+ * The in-app browser a phone visitor is inside (owner, 2026-12-01, the Instagram bridge), or null in a real browser, on a
+ * desktop or in an installed app. Order matters: Messenger's user agent also says Facebook.
+ */
+export function inAppBrowser(ua: string): InAppBrowser | null {
+  const os = /iPhone|iPod|iPad/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : null;
+  if (!os) return null;
+  let app: InAppApp | null = null;
+  if (/Instagram/i.test(ua)) app = "Instagram";
+  else if (/TikTok|musical_ly|Bytedance/i.test(ua)) app = "TikTok";
+  else if (/Messenger|FBAN\/Orca/i.test(ua)) app = "Messenger";
+  else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) app = "Facebook";
+  else if (/Snapchat/i.test(ua)) app = "Snapchat";
+  else if (/LinkedInApp/i.test(ua)) app = "LinkedIn";
+  else if (/Twitter/i.test(ua)) app = "X";
+  if (!app) return null;
+  const browser = os === "ios" ? "Safari" : "Chrome";
+  return { app, os, browser, steps: inAppSteps(app, os, browser) };
+}
+
+/** The plain steps to leave each app's own browser. Where an app's menu varies, the wording stays general and "Copy link" always works. */
+export function inAppSteps(app: InAppApp, os: "ios" | "android", browser: "Safari" | "Chrome"): string[] {
+  switch (app) {
+    case "Instagram":
+    case "TikTok":
+      return ["Tap the ••• menu at the top right.", "Tap Open in external browser."];
+    case "Facebook":
+    case "Messenger":
+      return ["Tap the ••• menu at the top right.", `Tap Open in ${browser} (or Open in external browser).`];
+    case "Snapchat":
+      return ["Tap the ⋮ or ••• menu at the top right.", `Tap Open in ${browser} (or Open in browser).`];
+    case "LinkedIn":
+      return [os === "ios" ? "Tap the compass icon at the bottom right." : "Tap the ⋮ menu at the top right.", `Tap Open in ${browser} (or Open in browser).`];
+    case "X":
+      return [os === "ios" ? "Tap the Share icon." : "Tap the ⋮ menu at the top right.", `Tap Open in ${browser} (or Open in browser).`];
+  }
+}
+
 const KEY = "lf_home_screen_later";
 export const homeScreenLater = () => {
   try {
