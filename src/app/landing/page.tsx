@@ -14,6 +14,7 @@ import type { CompanionKey } from "@/lib/companions";
 import { getDb } from "@/server/db/client";
 import { inviterFor } from "@/server/services/invites";
 import { accessSettings } from "@/server/services/waitlist";
+import { OpenInBrowser } from "@/components/auth/open-in-browser";
 import { DEFAULT_LAUNCH } from "@/lib/launch";
 
 /**
@@ -166,6 +167,10 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             </SkyLink>
           </nav>
         </header>
+
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-5 empty:hidden sm:px-8">
+          <OpenInBrowser className="max-w-md rounded-[1.5rem] bg-white/[0.1] p-5 text-white ring-1 ring-white/25 backdrop-blur-md" />
+        </div>
 
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-6xl flex-1 px-5 pt-4 sm:px-8 lg:flex lg:items-center lg:pt-0 lg:pb-24">
           <div className="pointer-events-auto flex flex-col lg:max-w-[33rem]">

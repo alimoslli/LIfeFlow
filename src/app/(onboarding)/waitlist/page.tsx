@@ -17,6 +17,7 @@ import { assistantProfile } from "@/lib/assistant";
 import { DEFAULT_LAUNCH } from "@/lib/launch";
 import { ConfirmEmail } from "./confirm-email";
 import { WaitlistBirthday } from "./waitlist-birthday";
+import { OpenInBrowser } from "@/components/auth/open-in-browser";
 import { HomeScreenAsk } from "./home-screen-ask";
 import { SkyExplainer } from "./sky-explainer";
 import { InviteShare } from "../../(app)/settings/invite/invite-share";
@@ -108,6 +109,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
 
         {!askBirthday && (
           <>
+            <OpenInBrowser className={`${glass} wl-ticket text-white`} />
             <HomeScreenAsk className={`${glass} wl-ticket`} hasPasskey={hasPasskey} />
             {/* one way to move up, said plainly (owner, 2026-11-17: "its not obvious that if your friend joins u move up, too many boxes") */}
             <section className={`${glass} wl-ticket`} aria-labelledby="wl-move">
