@@ -1305,7 +1305,8 @@ html:has(.hq-sheet-layer) {
   background: #1f3b73;
   color: #fff;
 }
-.hq-tag[data-tag="done"] {
+.hq-tag[data-tag="done"],
+.hq-tag[data-tag="win"] {
   color: var(--accent);
 }
 .hq-question .hq-text-row,
@@ -2097,4 +2098,71 @@ html:has(.hq-sheet-layer) {
 }
 .hq-ship-chat {
   flex: none;
+}
+
+/* department cards on Home: Done, Now, Next in three short lines (owner, 2026-12-01) */
+.hq-depts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.hq-dept-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.hq-dept-name {
+  min-width: 0;
+  flex: 1;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.hq-dept-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hq-dept-lines li {
+  display: grid;
+  grid-template-columns: 1rem 2.75rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.hq-dept-lines li > svg {
+  margin-top: 0.1875rem;
+}
+.hq-dept-k {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 0.1875rem;
+}
+.hq-dept-lines li[data-line="done"] > svg {
+  color: var(--accent);
+}
+.hq-dept-t {
+  overflow-wrap: anywhere;
+}
+.hq-dept-t small {
+  margin-left: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hq-tag-to {
+  font-weight: 600;
+}
+.hq-room-lead {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
 }

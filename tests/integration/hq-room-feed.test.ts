@@ -59,7 +59,7 @@ describe("Home", () => {
 });
 
 describe("the meeting room feed", () => {
-  it("weaves room messages, cards and check-ins in time order, and never shows a held message", async () => {
+  it("weaves his words and the cards in time order, and shows neither a held message, plain agent chatter nor a check-in", async () => {
     const t0 = Date.now() - 3_600_000;
     await card("Can I post it Monday 7:30 PM?", { at: new Date(t0) });
     const a = await postAgentMessage(
@@ -95,12 +95,13 @@ describe("the meeting room feed", () => {
         summary: "Status: 4/4 suites green; PR #12 merged",
       });
     const feed = await roomFeed(db());
-    expect(feed.map((f) => f.type)).toEqual(["card", "message", "message", "checkin"]);
+    expect(feed.map((f) => f.type)).toEqual(["card", "message"]);
     expect(feed[0]).toMatchObject({ type: "card", from: "marketing", ask: "Can I post it Monday 7:30 PM?", status: "pending" });
-    expect(feed[2]).toMatchObject({ from: "owner", quote: { from: "developer", body: "My fault, the app's chat broke for 10 minutes." } });
-    expect(feed[3]).toMatchObject({ type: "checkin", from: "designer", body: "Drew the new Home. Nothing for you yet." });
-    // A check-in that reads like a report isn't in the room at all (no bare "checked in" lines).
-    expect(feed.some((f) => f.from === "qa")).toBe(false);
+    // The CTO's plain line is not shown, but his reply to it still quotes it.
+    expect(feed[1]).toMatchObject({ from: "owner", quote: { from: "developer", body: "My fault, the app's chat broke for 10 minutes." } });
+    // Check-ins are progress: none reaches the room (owner, 2026-12-01).
+    expect(feed.some((f) => f.type === "checkin")).toBe(false);
+    expect(feed.some((f) => f.from === "qa" || f.from === "designer")).toBe(false);
     expect(JSON.stringify(feed)).not.toContain("CI green");
     expect(JSON.stringify(feed)).not.toContain("session_");
   });
@@ -128,7 +129,7 @@ describe("the Room tab's dot", () => {
   it("counts only the team's messages out in the room since he looked", async () => {
     const since = new Date(Date.now() - 60_000);
     await postAgentMessage(db(), { role: "developer", keyName: "k" }, { text: "Old news." }, new Date(Date.now() - 120_000));
-    await postAgentMessage(db(), { role: "developer", keyName: "k" }, { text: "Fixed now. Nothing for you." });
+    await postAgentMessage(db(), { role: "developer", keyName: "k" }, { text: "Fixed now. Nothing for you.", level: "done" });
     await postAgentMessage(db(), { role: "developer", keyName: "k" }, { text: "Status: CI green; PR #4 merged." });
     await postOwnerMessage(db(), owner, { text: "Thanks!" });
     expect(await roomUnread(db(), since)).toBe(1);

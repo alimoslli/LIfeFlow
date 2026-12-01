@@ -68,6 +68,7 @@ const msg = (o: Partial<FeedMessage>): FeedMessage => ({
   receipt: null,
   to: null,
   level: null,
+  toHead: null,
   brief: null,
   answered: false,
   pictureId: null,

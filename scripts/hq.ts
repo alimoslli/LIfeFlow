@@ -8,6 +8,8 @@
  * say "words" [--chat room|<role>] [--reply <messageId>]: a room message as this key's head (the voice check holds report-like ones for the COO).
  *   Levels (the layer): --level question|heads_up|understood|done; understood needs --brief-file <path> (the brief you wrote for yourself) and
  *   --reply-to <his message id>; done may carry --picture <hq file id>; --reply-to is the same as --reply.
+ *   Between heads (owner, 2026-12-01; the room shows only these): --level hand_off|blocked|disagreement|win --to <head role> (win may leave --to out), only
+ *   when it changes something for another head.
  *   inbox prints the owner's messages first (THE OWNER SAID ...) with the exact say command to answer each.
  * desk <missionId> --pin <16 hex>: prints that desk task's first prompt from HQ's own record (ADR 0030; a task started from
  *   HQ runs it), and refuses if the task changed since the owner read it and tapped Start.
@@ -20,7 +22,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { deskPin, firstPrompt } from "../src/server/hq/desk";
-import { isRoomLevel, trustLine } from "../src/server/hq/layer";
+import { isBetweenLevel, isRoomLevel, trustLine } from "../src/server/hq/layer";
 
 export type Parsed = { positional: string[]; flags: Record<string, string[]> };
 
@@ -528,7 +530,11 @@ export function buildRequest(
       if (!words.trim() || words === "true") throw new Error('Usage: say "what you want to say" [--chat room|<role>] [--reply <id>] [--client-id X]');
       const rewrite = one(p, "rewrite");
       const level = one(p, "level");
-      if (level !== undefined && !isRoomLevel(level)) throw new Error("--level must be question, heads_up, understood or done");
+      if (level !== undefined && !isRoomLevel(level))
+        throw new Error("--level must be question, heads_up, understood, done, hand_off, blocked, disagreement or win");
+      const toHead = one(p, "to");
+      if (toHead && !isBetweenLevel(level)) throw new Error("--to goes only with --level hand_off, blocked, disagreement or win");
+      if (isBetweenLevel(level) && !toHead && level !== "win") throw new Error(`--level ${level} needs --to <the head it is for, e.g. marketing>`);
       const briefFile = one(p, "brief-file");
       if (level === "understood" && !briefFile)
         throw new Error("understood needs --brief-file <path>: the brief you wrote for yourself (goal, context, done means, limits, open questions)");
@@ -551,6 +557,7 @@ export function buildRequest(
           ...(one(p, "chat") ? { chat: one(p, "chat") } : {}),
           ...(one(p, "reply") || one(p, "reply-to") ? { replyTo: one(p, "reply-to") ?? one(p, "reply") } : {}),
           ...(level ? { level } : {}),
+          ...(toHead ? { to: toHead } : {}),
           ...(brief !== undefined ? { brief } : {}),
           ...(one(p, "picture") ? { pictureId: one(p, "picture") } : {}),
           ...(one(p, "approval") ? { approvalId: one(p, "approval") } : {}),

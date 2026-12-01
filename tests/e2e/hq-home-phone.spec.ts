@@ -60,6 +60,22 @@ async function seedHome() {
     );
   // A new error kind today.
   await pool.query(`insert into error_reports (fingerprint, source, route, message, count) values ('home-1', 'server', '/api/x', 'boom', 3)`);
+  // Between heads: a hand-off and a blocker the room shows, and plain chatter it doesn't (the seeded CTO lines above are plain too).
+  await pool.query(
+    `insert into hq_room_messages (chat, from_role, kind, body, level, recipients, created_at) values
+       ('room', 'developer', 'text', 'The waitlist page is live. You can film it now.', 'hand_off', '{marketing}', now() - interval '3 minutes'),
+       ('room', 'designer', 'text', 'Design is waiting on Engineering for the Face ID screen.', 'blocked', '{developer}', now() - interval '2 minutes')`,
+  );
+  await pool.query(
+    `insert into hq_room_messages (chat, from_role, kind, body, created_at) values ('room', 'qa', 'text', 'Working through the checks now.', now() - interval '1 minute')`,
+  );
+  // Department work: Design (no chat of its own) has a task in progress and one waiting; the CTO has one waiting (its Now is its live line); nobody else has anything.
+  await pool.query(
+    `insert into hq_missions (role, title, status, source, priority) values
+       ('designer', 'Draw the Face ID screen', 'doing', 'agent', 'normal'),
+       ('designer', 'Draw the invite screen', 'todo', 'agent', 'normal'),
+       ('developer', 'Face ID sign-in', 'todo', 'agent', 'high')`,
+  );
   // Something that went live without needing a yes.
   await pool.query(
     `insert into hq_missions (role, title, status, progress, source, done_at, session_id) values ('developer', 'The message box is always open', 'done', 'Shipped', 'agent', now() - interval '20 minutes', '${CTO_CHAT}')`,
@@ -113,6 +129,31 @@ for (const scheme of ["light", "dark"] as const) {
     // Open chat: the card's head (CMO) has a chat, so the card has its quiet button beside the three answers.
     await opensChat(page.getByTestId("ask-open-chat"), CMO_CHAT);
     await expect(page.getByTestId("ask-open-chat")).toHaveText("Open CMO's chat");
+
+    // One card per department, below Needs you and above the numbers: Done, Now, Next, only with real records.
+    const depts = page.getByTestId("departments");
+    await expect(depts.locator("article")).toHaveCount(2);
+    const cto = page.getByTestId("dept-cto");
+    await expect(cto.locator('[data-line="done"]')).toContainText("Done. The sign-in page is ready for your look.");
+    await expect(cto.locator('[data-line="done"]')).toContainText("4 min ago");
+    await expect(cto.locator('[data-line="now"]')).toContainText("Moving HQ to its own address");
+    await expect(cto.locator('[data-line="next"]')).toContainText("Face ID sign-in");
+    const design = page.getByTestId("dept-design");
+    await expect(design.locator('[data-line="now"]')).toContainText("Draw the Face ID screen");
+    await expect(design.locator('[data-line="next"]')).toContainText("Draw the invite screen");
+    await expect(design.locator('[data-line="done"]')).toHaveCount(0);
+    await expect(page.getByTestId("dept-chat-design")).toHaveCount(0);
+    await expect(page.getByTestId("dept-qa")).toHaveCount(0);
+    await opensChat(page.getByTestId("dept-chat-cto"), CTO_CHAT);
+    const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+    expect(await top("departments")).toBeGreaterThan(await top("needs-you"));
+    expect(await top("tile-waitlist")).toBeGreaterThan(await top("departments"));
+
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      await depts.scrollIntoViewIfNeeded();
+      await depts.screenshot({ path: `${SHOTS}/departments-${scheme}.png` });
+    }
 
     // Replies to you, and the meeting room one tap away.
     const replies = page.getByTestId("replies");
@@ -194,7 +235,14 @@ for (const scheme of ["light", "dark"] as const) {
     // Each agent's name above a bubble opens that head's chat (CTO and CMO have one, the COO does not).
     await opensChat(page.getByTestId("room-who-chat").filter({ hasText: "CTO" }).first(), CTO_CHAT);
     await expect(page.getByTestId("room-who-chat").filter({ hasText: "COO" })).toHaveCount(0);
+    // The room shows only what changes something: the hand-off and the blocker with who they are for, never plain chatter.
+    const room = page.getByTestId("room-sheet");
+    await expect(room.getByTestId("bubble-hand_off")).toContainText("The waitlist page is live");
+    await expect(room.getByTestId("bubble-hand_off").getByTestId("level-to")).toContainText("CTO → CMO");
+    await expect(room.getByTestId("bubble-blocked").getByTestId("level-to")).toContainText("→ CTO");
+    await expect(room).not.toContainText("Working through the checks now");
     await expect(page.locator(".hq-talkbar")).toHaveCount(1);
+    await shot(page, `room-${scheme}`);
     await page.getByRole("button", { name: "Back to Headquarters" }).click();
     await page.waitForURL(/\/hq$/);
     await expect(page.locator(".hq-talkbar")).toHaveCount(1);
