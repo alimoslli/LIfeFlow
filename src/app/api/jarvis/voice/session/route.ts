@@ -36,7 +36,8 @@ export async function POST(req: Request) {
       if (e instanceof AiRefusedError) throw new HttpError(e.refusal.scope === "company" ? 503 : 429, e.message);
       console.error("[voice] session", e);
       const status = (e as { status?: number }).status;
-      throw new HttpError(503, status === 401 ? "Voice isn't available yet." : "Couldn't start a voice call right now. Try again in a moment.");
+      const off = status === 401 || (e instanceof Error && /isn't available/.test(e.message));
+      throw new HttpError(503, off ? "Voice isn't available yet." : "Couldn't start a voice call right now. Try again in a moment.");
     }
   } catch (e) {
     return errorResponse(e);

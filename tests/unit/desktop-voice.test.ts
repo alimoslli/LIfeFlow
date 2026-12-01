@@ -31,9 +31,9 @@ describe("the talking and listening poses", () => {
     }
   });
 
-  it("listening is calm: a hand at its chin, eyes open, then a blink", () => {
+  it("listening is calm: sound arcs beside its head, a soft mouth, eyes open, then a blink (nothing over its face)", () => {
     expect(FRAMES.listen.map((f) => f.eyes)).toEqual(["open", "closed"]);
-    expect(FRAMES.listen.every((f) => f.arms === "chin")).toBe(true);
+    expect(FRAMES.listen.every((f) => f.arms === 0 && f.ear === 2 && f.mouth === "soft")).toBe(true);
   });
 
   it("they are reactions of the page, so they play even asleep at night, and take the place of the day's pose", () => {

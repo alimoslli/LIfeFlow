@@ -112,8 +112,8 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
       <TodayOwner userId={userId} />
       {open && (
         <div className="w-full" {...hot} data-testid="desktop-bubble">
-          <div className="lf-desktop-bubble flex flex-col gap-2 rounded-[1.5rem] bg-surface p-3 shadow-lift ring-1 ring-border/70">
-            {reply && <TodayReplyCard name={name} refresh={refresh} />}
+          <div className="lf-desktop-bubble flex max-h-[calc(100dvh-10.5rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-[1.5rem] bg-surface p-3 shadow-lift ring-1 ring-border/70">
+            {reply && !talking && <TodayReplyCard name={name} refresh={refresh} />}
             {/* a "show me" answer: where the change can be seen, in LifeFlow (tools return it as viewAt) */}
             {places.length > 0 && (
               <div className="flex flex-wrap gap-2" data-testid="desktop-places">
@@ -141,42 +141,45 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
                 }}
               />
             )}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void send();
-              }}
-              className="lf-ask flex min-h-12 items-center gap-2 rounded-[1.25rem] bg-surface-2 py-1 pr-1.5 pl-4 focus-within:ring-2 focus-within:ring-accent"
-            >
-              <input
-                ref={box}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                maxLength={500}
-                aria-label={`Message ${name}`}
-                placeholder={`Message ${name}…`}
-                className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted"
-              />
-              <button
-                type="button"
-                onClick={() => void startTalk()}
-                disabled={busy || talking}
-                aria-label={`Talk to ${name}`}
-                title={`Talk to ${name}`}
-                data-testid="desktop-mic"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-text disabled:opacity-40"
+            {/* while it talks, the call is the bubble: typing waits until it ends */}
+            {!talking && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void send();
+                }}
+                className="lf-ask flex min-h-12 items-center gap-2 rounded-[1.25rem] bg-surface-2 py-1 pr-1.5 pl-4 focus-within:ring-2 focus-within:ring-accent"
               >
-                <PixelIcon name="voice" className="h-4 w-4" />
-              </button>
-              <button
-                type="submit"
-                disabled={busy || !text.trim()}
-                aria-label="Send"
-                className="lf-send flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.75rem]"
-              >
-                <PixelIcon name="send" className="h-4 w-4" />
-              </button>
-            </form>
+                <input
+                  ref={box}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  maxLength={500}
+                  aria-label={`Message ${name}`}
+                  placeholder={`Message ${name}…`}
+                  className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted"
+                />
+                <button
+                  type="button"
+                  onClick={() => void startTalk()}
+                  disabled={busy || talking}
+                  aria-label={`Talk to ${name}`}
+                  title={`Talk to ${name}`}
+                  data-testid="desktop-mic"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-text disabled:opacity-40"
+                >
+                  <PixelIcon name="voice" className="h-4 w-4" />
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy || !text.trim()}
+                  aria-label="Send"
+                  className="lf-send flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.75rem]"
+                >
+                  <PixelIcon name="send" className="h-4 w-4" />
+                </button>
+              </form>
+            )}
           </div>
         </div>
       )}

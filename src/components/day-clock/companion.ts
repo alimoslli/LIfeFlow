@@ -49,6 +49,8 @@ type Frame = {
   dots?: number;
   /** a "!" above the head */
   bang?: boolean;
+  /** listening: little sound arcs beside the head, one or two */
+  ear?: number;
 };
 /** idle 2 (the second a blink), walk 4, celebrate 4, sleep 2. */
 export const FRAMES: Record<Pose, Frame[]> = {
@@ -94,8 +96,8 @@ export const FRAMES: Record<Pose, Frame[]> = {
     { lift: 0, feet: [0, 0], arms: 0, eyes: "look", mouth: "hmm", brows: "one", dots: 3 },
   ],
   // LifeFlow for Mac's live voice (owner, 2026-12-01): while it talks the mouth is the frame, picked by how loud the voice it
-  // is playing is right now (closed, a little open, open, wide; never the clock); while you speak it listens, calm, a hand
-  // at its chin, and blinks now and then
+  // is playing is right now (closed, a little open, open, wide; never the clock); while you speak it listens, calm, with sound
+  // arcs beside its head, and blinks now and then
   talk: [
     { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "smile" },
     { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "tiny" },
@@ -103,8 +105,8 @@ export const FRAMES: Record<Pose, Frame[]> = {
     { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "o" },
   ],
   listen: [
-    { lift: 0, feet: [0, 0], arms: "chin", eyes: "open", mouth: "soft" },
-    { lift: 0, feet: [0, 0], arms: "chin", eyes: "closed", mouth: "soft" },
+    { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "soft", ear: 2 },
+    { lift: 0, feet: [0, 0], arms: 0, eyes: "closed", mouth: "soft", ear: 2 },
   ],
   surprised: [
     { lift: -2, feet: [0, 0], arms: "up", eyes: "big", mouth: "o", brows: "up", bang: true },
@@ -366,6 +368,26 @@ export function pixels(info: CompanionInfo, pose: Pose, frame: number, night: bo
       [12, ey + 4, "#e07a7a"],
     ],
   };
+  // listening: sound arcs to the right of the head
+  if (f.ear) {
+    const ax = S.R + 1;
+    const arcs: Pixel[] = [
+      [ax, t + 4, "#9fb6d8"],
+      [ax + 1, t + 5, "#9fb6d8"],
+      [ax + 1, t + 6, "#9fb6d8"],
+      [ax, t + 7, "#9fb6d8"],
+    ];
+    if (f.ear > 1)
+      arcs.push(
+        [ax + 2, t + 3, "#c4d3ea"],
+        [ax + 3, t + 4, "#c4d3ea"],
+        [ax + 3, t + 5, "#c4d3ea"],
+        [ax + 3, t + 6, "#c4d3ea"],
+        [ax + 3, t + 7, "#c4d3ea"],
+        [ax + 2, t + 8, "#c4d3ea"],
+      );
+    for (const [x, y, col] of arcs) put(x, y, col);
+  }
   if (f.book == null) for (const [x, y, col] of mouths[f.mouth ?? c.mouth]) put(x, y, col);
   if (eyes !== "closed" || pose === "idle") {
     const i = S.inset[7];

@@ -4,7 +4,7 @@
 // Each window is captured on its own with a transparent background (what the Mac shows through), then composited here.
 import { _electron as electron, chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -149,7 +149,13 @@ async function run(look) {
   const browser = await chromium.launch();
   const app = await electron.launch({
     executablePath: electronPath,
-    args: [desktopDir, "--no-sandbox", "--force-device-scale-factor=2", `--user-data-dir=${mkdtempSync(path.join(tmpdir(), "lf-ud-"))}`],
+    args: [
+      desktopDir,
+      "--no-sandbox",
+      "--force-device-scale-factor=2",
+      "--use-fake-device-for-media-stream",
+      `--user-data-dir=${mkdtempSync(path.join(tmpdir(), "lf-ud-"))}`,
+    ],
     env: { ...process.env, LIFEFLOW_URL: BASE, LIFEFLOW_TEST: "1" },
   });
   try {
@@ -221,6 +227,31 @@ async function run(look) {
     const chat = await shot(sky);
     await compose(browser, look, "chat", [item(at.sky, chat)]);
     await compose(browser, look, "all-chat", [item(at.wheel, wheelPic), item(at.line, linePic), item(at.sky, chat)]);
+    await sky.getByTestId("desktop-character").click();
+
+    // talking with it (live voice; the call's transport is the scripted stand-in, no model): listening to you, then talking
+    await sky.addInitScript(readFileSync(path.join(desktopDir, "tests/fake-realtime.js"), "utf8"));
+    await sky.reload();
+    await sky.getByTestId("desktop-character").waitFor();
+    await sky.waitForTimeout(1200);
+    await sky.getByTestId("desktop-character").click();
+    await sky.getByTestId("desktop-mic").click();
+    await sky.getByRole("group", { name: /^Talking with / }).waitFor({ timeout: 15_000 });
+    await sky.waitForFunction(() => document.querySelector(".lf-sprite")?.dataset.pose === "listen");
+    await sky.waitForTimeout(900);
+    await compose(browser, look, "voice-listen", [item(at.sky, await shot(sky))]);
+    await sky.getByTestId("desktop-caption").waitFor({ timeout: 20_000 });
+    await sky.waitForFunction(() => {
+      const el = document.querySelector(".lf-sprite");
+      return el?.dataset.pose === "talk" && Number(el.dataset.frame) >= 2;
+    });
+    await compose(browser, look, "voice-talk", [item(at.sky, await shot(sky))]);
+    await sky.getByTestId("desktop-saved").first().waitFor({ timeout: 20_000 });
+    await sky.waitForTimeout(2500);
+    await compose(browser, look, "voice-tool", [item(at.sky, await shot(sky))]);
+    await compose(browser, look, "all-voice", [item(at.wheel, wheelPic), item(at.line, linePic), item(at.sky, await shot(sky))]);
+    await sky.getByRole("button", { name: "End", exact: true }).click();
+    await sky.getByRole("group", { name: /^Talking with / }).waitFor({ state: "detached" });
     await sky.getByTestId("desktop-character").click();
 
     // a star burst: the app earns a star; the skyling cheers and the star pops beside it
