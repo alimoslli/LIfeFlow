@@ -213,7 +213,7 @@ describe("the team", () => {
     await recordCheckin(db(), { sessionId: COS, status: "idle", summary: "Pass: 2 errors became fixes" });
     const s = await officeSnapshot(db());
     const card = (r: string) => s.employees.find((e) => e.role === r)!;
-    expect(card("assistant")).toMatchObject({ state: "ready", line: "Next check-in 2:13 PM · Last: Pass: 2 errors became fixes" });
+    expect(card("assistant")).toMatchObject({ state: "ready", line: "Next check-in 6:13 PM · Last: Pass: 2 errors became fixes" });
     expect(card("qa")).toMatchObject({ state: "ready", line: "On call · next round Thu 3:07 AM" });
     expect(card("researcher")).toMatchObject({ state: "ready", line: "On call · next round Thu 3:07 AM" });
     expect(card("designer").state).toBe("offline"); // no chat connected: never "ready"

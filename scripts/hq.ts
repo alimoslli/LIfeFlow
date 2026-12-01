@@ -106,6 +106,14 @@ export function sessionIdFromEnv(env: Record<string, string | undefined>): strin
   return m ? `session_${m[1]}` : null;
 }
 
+/**
+ * The chat to speak as when HQ woke this one for a message to a head (HQ_AS_ROLE, owner 2026-12-01): a woken chat is new, so
+ * HQ doesn't know it; it reads and answers as that head's mapped chat, the way the company key allows (migration 0085).
+ */
+export function chatForRole(chats: { id: string; role: string | null }[] | undefined, role: string): string | null {
+  return (chats ?? []).find((c) => c.role === role)?.id ?? null;
+}
+
 export type UsageFile = { fiveHourPct?: number; sevenDayPct?: number; sevenDayResetsAt?: string; readAt?: string };
 
 /** The status line's saved readings. Null when missing, malformed or older than 6 hours. */
@@ -594,7 +602,19 @@ async function main() {
     process.exit(1);
   }
   try {
-    const sessionId = sessionIdFromEnv(process.env);
+    let sessionId = sessionIdFromEnv(process.env);
+    const asRole = process.env.HQ_AS_ROLE?.trim();
+    if (asRole) {
+      if (!/^[a-z]{2,20}$/.test(asRole)) throw new Error("HQ_AS_ROLE must be a head's role, like assistant or developer.");
+      const r = await fetch(`${base}/api/hq/inbox`, {
+        headers: { authorization: `Bearer ${process.env.HQ_KEY ?? "lfq_proxy"}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!r.ok) throw new Error(`HQ said ${r.status} when looking up the ${asRole} chat.`);
+      const found = chatForRole(((await r.json()) as { chats?: { id: string; role: string | null }[] }).chats, asRole);
+      if (!found) throw new Error(`No chat in HQ is mapped to ${asRole}. Ask the owner to map one in Headquarters settings.`);
+      sessionId = found;
+    }
     let req: { method: "GET" | "POST"; path: string; body: unknown };
     if (cmd === "import") {
       const file = p.positional[1];
