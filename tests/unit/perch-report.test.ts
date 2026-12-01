@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clean, cloudId, next, stepLine } from "../../scripts/perch-report.mjs";
+import { PERCH_HOME, clean, cloudId, next, perchUrl, stepLine } from "../../scripts/perch-report.mjs";
 
 describe("what a chat tells the owner's Perch (owner's yes, 2026-12-01)", () => {
   it("sends a file's name, a command's own description or a fixed phrase, never a path, a command or a message", () => {
@@ -17,6 +17,13 @@ describe("what a chat tells the owner's Perch (owner's yes, 2026-12-01)", () => 
     const line = clean("Email bob@example.com the link https://a.test/x?token=1 with key lfq_abcdefgh1234 and card 4111111111111111 " + "x".repeat(200));
     expect(line).not.toMatch(/example\.com|a\.test|abcdefgh|4111/);
     expect(line.length).toBeLessThanOrEqual(80);
+  });
+
+  it("a cloud chat opened before PERCH_URL was set still reports to the owner's Perch; elsewhere it needs PERCH_URL", () => {
+    expect(perchUrl({ CLAUDE_CODE_REMOTE: "true" })).toBe(PERCH_HOME);
+    expect(perchUrl({ PERCH_URL: "https://other.test/" })).toBe("https://other.test");
+    expect(perchUrl({})).toBeNull();
+    expect(perchUrl({ PERCH_URL: "http://plain.test" })).toBeNull();
   });
 
   it("reports under the cloud chat's own id", () => {

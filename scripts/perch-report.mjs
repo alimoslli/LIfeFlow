@@ -13,6 +13,14 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 const STEP_EVERY_MS = 15_000;
+/** The owner's Perch, used by cloud chats that started before PERCH_URL was set on the environment. */
+export const PERCH_HOME = "https://perch-ali-b745.vercel.app";
+
+/** Where to report: PERCH_URL, or in a cloud chat the owner's Perch (the cloud adds the key on the way out). Elsewhere nothing. */
+export function perchUrl(env) {
+  const base = String(env.PERCH_URL || (env.CLAUDE_CODE_REMOTE ? PERCH_HOME : "")).replace(/\/+$/, "");
+  return /^https:\/\//.test(base) ? base : null;
+}
 
 /** One step, said plainly. Only names and fixed phrases. */
 export function stepLine(tool, input = {}) {
@@ -127,8 +135,8 @@ export function next(notes, event, now) {
 }
 
 async function main() {
-  const base = (process.env.PERCH_URL ?? "").replace(/\/+$/, "");
-  if (!/^https:\/\//.test(base)) return;
+  const base = perchUrl(process.env);
+  if (!base) return;
   let event;
   try {
     event = JSON.parse(readFileSync(0, "utf8"));
