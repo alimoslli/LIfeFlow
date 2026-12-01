@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { HQ_SIGN_IN, hostRule, hqHostFrom } from "@/lib/hq-host";
 
 /**
  * Optimistic redirect for signed-out visitors. This only checks that a
@@ -38,10 +39,39 @@ const PUBLIC = [
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Headquarters on its own address (HQ_HOST, owner 2026-12-01): there only HQ's paths exist. Unset, none of this runs.
+  const rule = hostRule({
+    hqHost: hqHostFrom(),
+    host: req.headers.get("x-forwarded-host") ?? req.headers.get("host"),
+    pathname,
+    search: req.nextUrl.search,
+    signedIn: req.cookies.has("bf_session"),
+  });
+  if (rule) {
+    if (rule.kind === "notfound") return new NextResponse("Not found", { status: 404 });
+    if (rule.kind === "redirect-external") return NextResponse.redirect(rule.url, 307);
+    const url = req.nextUrl.clone();
+    if (rule.kind === "redirect") {
+      url.pathname = rule.path;
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    if (rule.kind === "rewrite") {
+      url.pathname = rule.path;
+      return NextResponse.rewrite(url);
+    }
+    // The sign-in page is not the app: no splash.
+    if (pathname === HQ_SIGN_IN) {
+      const headers = new Headers(req.headers);
+      headers.set("x-lf-landing", "1");
+      return NextResponse.next({ request: { headers } });
+    }
+    return NextResponse.next();
+  }
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
   if (!req.cookies.has("bf_session")) {
-    // Admin answers "not found" to everyone but the owner, signed out included (ADR 0022): requireAdmin() on each page does it.
-    if (pathname === "/admin" || pathname.startsWith("/admin/")) return NextResponse.next();
+    // Admin and Headquarters answer "not found" to everyone but the owner, signed out included (ADR 0022): requireAdmin() on each page does it.
+    if (pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/hq" || pathname.startsWith("/hq/")) return NextResponse.next();
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     if (pathname === "/") {
       // Signed-out visitors see the landing page at the same address. The header lets the root layout skip the app splash.

@@ -7,7 +7,11 @@ import { aiAllowed } from "@/lib/ai-consent";
 import { isCompanionChoice } from "@/lib/companions";
 import { canvasConnection } from "@/server/integrations/canvas";
 import { microsoftConfig } from "@/server/integrations/microsoft";
-import { firstConnection } from "@/server/services/setup-first";
+import { firstConnection, inferLifeStage } from "@/server/services/setup-first";
+import { firstProof } from "@/lib/first-proof";
+import { pileChip } from "@/lib/first-questions";
+import { setupAsks } from "@/server/services/setup-questions";
+import { firstIdea } from "@/server/services/setup-idea";
 import { SetupToday } from "./_today/setup-today";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { DayClock } from "@/components/day-clock/day-clock";
@@ -55,7 +59,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         () => canvasConnection(scope),
         () => firstConnection(scope),
       );
-      return { clock, list, canvas, first };
+      // the proof: worked out from what was just saved, by our code only (lib/first-proof.ts)
+      const proof = first ? firstProof(clock.items, clock.today, Math.floor((new Date().getTime() - clock.base) / 60_000)) : null;
+      // the curious questions: none already answered, and the first tap answer is the day this week really piles up on
+      const nowMin = Math.floor((new Date().getTime() - clock.base) / 60_000);
+      const asks = first ? await setupAsks(scope, me.preferences, pileChip(clock.items, clock.today, nowMin)) : [];
+      const inferred = first ? await inferLifeStage(scope) : null;
+      // one real thing to do before setup ends, only when the sky already has an idea with a fix
+      const idea = first ? await firstIdea(scope, user.timezone || "UTC", me.preferences) : null;
+      return { clock, list, canvas, first, proof, asks, inferred, idea };
     });
     const on = (provider: string) => (data.list.find((i) => i.provider === provider)?.status ?? "not_connected") !== "not_connected";
     return (
@@ -64,6 +76,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         mode={parseTodayMode((await cookies()).get(TODAY_COOKIE)?.value)}
         userId={me.id}
         aiOk={aiAllowed(me.preferences)}
+        proof={data.proof}
+        asks={data.asks}
+        inferred={data.inferred}
+        idea={data.idea}
         saved={{
           companion: isCompanionChoice(p.companion) ? p.companion : null,
           name: p.assistantName ?? "",

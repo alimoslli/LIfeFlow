@@ -48,6 +48,10 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/hq-live.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
           }
         ]
       }
@@ -58,6 +62,10 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/hq-live.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
           }
         ]
       }
@@ -68,6 +76,41 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/hq-live.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "TaskUpdate|TodoWrite",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
           }
         ]
       }

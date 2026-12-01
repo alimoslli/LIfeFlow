@@ -6,6 +6,7 @@ import { GrowthSection } from "../growth/section";
 import { HealthSection } from "../health/section";
 import { AdminTitle, Notice } from "../ui";
 import { AiUseSection } from "./ai-use";
+import { FirstRunSection } from "./first-run";
 
 export const metadata: Metadata = { title: "App" };
 
@@ -19,6 +20,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
       <Notice done={sp.done} error={sp.error} />
       <GrowthSection />
       <AiUseSection />
+      <FirstRunSection />
       <ErrorsSection />
       <HealthSection />
       <ActivitySection />

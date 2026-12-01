@@ -2,7 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Fingerprint, Loader2 } from "lucide-react";
-import { PasskeyCancelled, passkeyAutofillSupported, passkeysSupported, signInWithPasskey } from "./passkey-client";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
+import { standalone } from "@/lib/push-client";
+import { biometricName, PasskeyCancelled, passkeyAutofillSupported, passkeysSupported, signInWithPasskey } from "./passkey-client";
 
 /** Apple's logo (from Apple's Sign in with Apple guidelines), white on the black button. */
 function AppleLogo() {
@@ -57,11 +59,19 @@ export function SignInOptions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [supported, setSupported] = useState(false);
+  // Inside the installed Home Screen app (its own storage starts signed out) one tap with Face ID leads (owner, 2026-12-01).
+  const [installed, setInstalled] = useState(false);
+  const [bio, setBio] = useState("a passkey");
 
   useEffect(() => {
     if (mode !== "login" || !passkeysSupported()) return;
     let live = true;
-    const t = setTimeout(() => live && setSupported(true), 0);
+    const t = setTimeout(() => {
+      if (!live) return;
+      setSupported(true);
+      setInstalled(standalone());
+      setBio(biometricName());
+    }, 0);
     // Passkey suggestions in the email field's autofill (Safari, Chrome).
     void passkeyAutofillSupported().then((ok) => {
       if (!ok || !live) return;
@@ -122,7 +132,18 @@ export function SignInOptions({
           <GoogleLogo /> {verb} with Google
         </a>
       )}
-      {supported && (
+      {supported && installed && (
+        <button
+          type="button"
+          onClick={passkey}
+          disabled={busy}
+          data-testid="face-id-signin"
+          className="lf-sb lf-sb-sun order-first flex min-h-16 w-full items-center justify-center gap-2.5 text-[1.0625rem] disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <PixelIcon name="lock" className="h-6 w-6" />} Sign in with {bio}
+        </button>
+      )}
+      {supported && !installed && (
         <button
           type="button"
           onClick={passkey}

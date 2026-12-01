@@ -491,6 +491,55 @@
       "when": 1799500000000,
       "tag": "0076_answer_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1799600000000,
+      "tag": "0077_hq_room_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1799700000000,
+      "tag": "0078_hq_room_pickup",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1799800000000,
+      "tag": "0079_hq_room_recipients",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1799900000000,
+      "tag": "0080_hq_rulebook",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1800300000000,
+      "tag": "0084_hq_layer",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1800400000000,
+      "tag": "0085_hq_key_by_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1800500000000,
+      "tag": "0086_hq_home",
+      "breakpoints": true
     }
   ]
 }

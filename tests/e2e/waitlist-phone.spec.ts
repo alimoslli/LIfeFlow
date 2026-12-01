@@ -70,7 +70,7 @@ test("the owner lets the next people in from HQ after confirming, and previews t
   // Without the box ticked the browser won't send it; ticked, she's let in and logged.
   await batch.getByRole("checkbox", { name: /Yes, let these 1 person in|Yes, let these 1/ }).check();
   await batch.getByRole("button", { name: "Let 1 person in" }).click();
-  await expect(op.getByRole("status").filter({ hasText: "Let 1 person in. Nobody was messaged." })).toBeVisible();
+  await expect(op.getByRole("status").filter({ hasText: 'Let 1 person in. Each one gets a "you\'re in" email.' })).toBeVisible();
   const [row] = (await pool.query<{ access: string; plan: string }>("select access, plan from users where id = $1", [id])).rows;
   expect(row).toEqual({ access: "in", plan: "free" });
   await expect(op.getByTestId("waitlist-history")).toContainText("Let in");
@@ -106,7 +106,12 @@ test("a new sign-up goes straight to their place in line, birthday first; the ap
   // The invite card sits at the bottom, after the line and the rules.
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
   // The confirm card is a peer section, so its heading is an h2 too, and it comes first (it is the one thing to do here).
-  expect(headings).toEqual(["Confirm your email", "Every friend who joins moves you up.", "Try your sky while you wait"]);
+  // On an iPhone in Safari the Home Screen steps come right after it (home-screen-first-phone.spec.ts covers when they show).
+  expect(headings.filter((h) => h !== "Put LifeFlow on your Home Screen")).toEqual([
+    "Confirm your email",
+    "Every friend who joins moves you up.",
+    "Try your sky while you wait",
+  ]);
 
   // The confirm card: with no email service in the test run, "Send code" answers plainly; a wrong code says so.
   const card = page.getByRole("region", { name: "Confirm your email" });
