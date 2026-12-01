@@ -12,7 +12,15 @@ const prefs = require("./prefs.cjs");
 const KINDS = {
   skyling: { path: "/desktop/skyling", size: { width: 380, height: 560 }, corner: "bottom-right", level: "floating", clickThrough: true },
   wheel: { path: "/desktop/wheel", sizes: ["small", "large"], fallback: "large", corner: "top-left", level: "floating", clickThrough: false },
-  timeline: { path: "/desktop/timeline", sizes: ["medium", "large"], fallback: "medium", corner: "top-left", level: "floating", clickThrough: false },
+  timeline: {
+    path: "/desktop/timeline",
+    sizes: ["medium", "large"],
+    fallback: "medium",
+    corner: "top-left",
+    afterX: 380,
+    level: "floating",
+    clickThrough: false,
+  },
 };
 
 const open = new Map(); // kind -> BrowserWindow
@@ -51,6 +59,7 @@ function startBounds(kind) {
   const saved = prefs.read().bounds[kind];
   const size = sizeOf(kind);
   const base = saved ? { ...saved, ...size } : cornerOf(primaryArea(), size, k.corner);
+  if (!saved && k.afterX) base.x += k.afterX; // first time: beside where a large wheel sits, never over it
   return tidy(kind, clampToWorkArea(base, workAreas()));
 }
 
@@ -160,6 +169,14 @@ function setSize(kind, name) {
   void w.loadURL(urlOf(kind));
 }
 
+/** Forgets where the widgets were put, so they open in their first places again. */
+function forgetPlaces() {
+  const bounds = { ...prefs.read().bounds };
+  delete bounds.wheel;
+  delete bounds.timeline;
+  prefs.write({ bounds });
+}
+
 function show(kind) {
   prefs.write({ [kind]: true });
   const w = create(kind);
@@ -232,4 +249,4 @@ function setSignedOutHandler(fn) {
   onSignedOut = fn;
 }
 
-module.exports = { create, show, setSize, sizeNameOf, hide, isShown, get, closeAll, restore, reloadAll, registerIpc, setSignedOutHandler, KINDS };
+module.exports = { create, show, forgetPlaces, setSize, sizeNameOf, hide, isShown, get, closeAll, restore, reloadAll, registerIpc, setSignedOutHandler, KINDS };

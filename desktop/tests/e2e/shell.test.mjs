@@ -90,6 +90,8 @@ describe("LifeFlow for Mac", () => {
     await page.getByLabel("Password").fill(user.password);
     await page.locator("form button[type=submit]").first().click();
     await page.waitForURL(/\/desktop\/connect/);
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Connect" }).click();
     await page.getByText("Done. You can close this tab").waitFor();
     const link = links.find((l) => l.startsWith("lifeflow://auth?code="));
@@ -123,6 +125,8 @@ describe("LifeFlow for Mac", () => {
     await page.getByLabel("Password").fill(user.password);
     await page.locator("form button[type=submit]").first().click();
     await page.waitForURL(/\/desktop\/connect/);
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Connect" }).click();
     await page.getByText("Done. You can close this tab").waitFor();
     const link = links.find((l) => l.startsWith("lifeflow://auth?code="));

@@ -75,7 +75,7 @@ export function DesktopClock({
           </div>
           <button type="button" className="lf-desk-next" data-testid="desktop-next" onClick={() => open(next?.href ?? "/")}>
             <span className="lf-desk-next-tag">Next</span>
-            <span className="lf-desk-next-text">{next ? next.text.replace(/^Next:\s*/i, "").split(" · ")[0] : "Nothing planned yet"}</span>
+            <span className="lf-desk-next-text">{next ? next.text.replace(/^Next:\s*/i, "").split(/ · |, /)[0] : "Nothing planned yet"}</span>
           </button>
         </>
       ) : (

@@ -93,6 +93,9 @@ async function signIn(app, browser, user) {
   await page.getByLabel("Password").fill(user.password);
   await page.locator("form button[type=submit]").first().click();
   await page.waitForURL(/\/desktop\/connect/);
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(800);
+  console.log("connect page", page.url(), (await page.locator("body").innerText()).slice(0, 200).replace(/\n/g, " / "));
   await page.getByRole("button", { name: "Connect" }).click();
   await page.getByText("Done. You can close this tab").waitFor();
   await app.evaluate(
@@ -150,27 +153,57 @@ async function run(look) {
   });
   try {
     await signIn(app, browser, user);
-    await app.evaluate(() => {
-      globalThis.__lifeflow.windows.show("wheel");
-      globalThis.__lifeflow.windows.show("timeline");
-    });
+    const widget = (kind, size) =>
+      app.evaluate(
+        (_, [k, sz]) => {
+          globalThis.__lifeflow.windows.setSize(k, sz);
+          globalThis.__lifeflow.windows.show(k);
+        },
+        [kind, size],
+      );
     const sky = await windowAt(app, "/desktop/skyling");
-    const wheel = await windowAt(app, "/desktop/wheel");
-    const line = await windowAt(app, "/desktop/timeline");
     await sky.getByTestId("desktop-character").waitFor();
-    await wheel.waitForTimeout(2500);
-    const at = { sky: await boundsOf(app, "/desktop/skyling"), wheel: await boundsOf(app, "/desktop/wheel"), line: await boundsOf(app, "/desktop/timeline") };
     const shot = async (page) => dataUrl(await page.screenshot({ omitBackground: true }));
     // xvfb has no menu bar, so its work area starts at 0; on a Mac it starts under the 25 px bar
     const item = (b, src) => ({ src, x: b.x, y: Math.max(b.y, 41), w: b.width, h: b.height });
-
+    const grab = async (kind, size) => {
+      await widget(kind, size);
+      const page = await windowAt(app, `/desktop/${kind}`);
+      await page.waitForFunction((sz) => document.querySelector("main")?.dataset.size === sz, size);
+      await page.waitForTimeout(2200);
+      return { src: await shot(page), b: await boundsOf(app, `/desktop/${kind}`) };
+    };
     const skyAlone = await shot(sky);
-    const wheelPic = await shot(wheel);
-    const linePic = await shot(line);
-    await compose(browser, look, "skyling", [item(at.sky, skyAlone)]);
-    await compose(browser, look, "wheel", [item(at.wheel, wheelPic)]);
-    await compose(browser, look, "timeline", [item(at.line, linePic)]);
+    const at0 = { sky: await boundsOf(app, "/desktop/skyling") };
+    await compose(browser, look, "skyling", [item(at0.sky, skyAlone)]);
+
+    // each widget on its own, at each size, then together
+    const small = await grab("wheel", "small");
+    await compose(browser, look, "small", [item(small.b, small.src)]);
+    const medium = await grab("timeline", "medium");
+    await compose(browser, look, "medium", [item(medium.b, medium.src)]);
+    const timelineLarge = await grab("timeline", "large");
+    await compose(browser, look, "timeline-large", [item(timelineLarge.b, timelineLarge.src)]);
+    await app.evaluate(() => globalThis.__lifeflow.windows.hide("timeline"));
+    const large = await grab("wheel", "large");
+    await compose(browser, look, "large", [item(large.b, large.src)]);
+    // all together: the large wheel, the medium line and the skyling, each clear of the others, in their first places
+    await app.evaluate(() => {
+      globalThis.__lifeflow.windows.hide("wheel");
+      globalThis.__lifeflow.windows.hide("timeline");
+      globalThis.__lifeflow.windows.forgetPlaces();
+    });
+    const lineAgain = await grab("timeline", "medium");
+    const largeAgain = await grab("wheel", "large");
+    const at = { sky: at0.sky, wheel: largeAgain.b, line: lineAgain.b };
+    const wheelPic = largeAgain.src;
+    const linePic = lineAgain.src;
     await compose(browser, look, "all", [item(at.wheel, wheelPic), item(at.line, linePic), item(at.sky, skyAlone)]);
+    const smallAgain = await grab("wheel", "small");
+    await compose(browser, look, "all-small", [item(smallAgain.b, smallAgain.src), item(at.line, linePic), item(at.sky, skyAlone)]);
+    await widget("wheel", "large");
+    await windowAt(app, "/desktop/wheel");
+    await new Promise((r) => setTimeout(r, 1500));
 
     // the chat with an answer (the fake model)
     await sky.getByTestId("desktop-character").click();
