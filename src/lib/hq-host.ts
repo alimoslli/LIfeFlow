@@ -45,6 +45,7 @@ export function hostRule(opts: {
   }
   if (pathname === "/") return signedIn ? { kind: "rewrite", path: "/hq" } : { kind: "redirect", path: HQ_SIGN_IN };
   if (under(pathname, "/hq")) return signedIn ? { kind: "pass" } : { kind: "redirect", path: HQ_SIGN_IN };
-  if (under(pathname, HQ_SIGN_IN) || under(pathname, "/api/hq-auth") || under(pathname, "/api/hq") || under(pathname, "/_next")) return { kind: "pass" };
+  if (under(pathname, HQ_SIGN_IN) || under(pathname, "/api/hq-auth") || under(pathname, "/api/hq") || under(pathname, "/_next") || pathname === "/api/errors")
+    return { kind: "pass" };
   return { kind: "notfound" };
 }

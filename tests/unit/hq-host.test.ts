@@ -48,10 +48,13 @@ describe("the HQ host", () => {
       "/hqx",
       "/hq-handoff",
       "/api/hqx",
+      "/api/errorsx",
     ]) {
       expect(rule(HQ, p, true), p).toEqual({ kind: "notfound" });
       expect(rule(HQ, p, false), p).toEqual({ kind: "notfound" });
     }
+    // Browser errors from HQ still reach the error reports.
+    expect(rule(HQ, "/api/errors", false)).toEqual({ kind: "pass" });
   });
 });
 
