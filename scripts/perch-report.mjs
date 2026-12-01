@@ -183,10 +183,10 @@ export function next(notes, event, now) {
   switch (event.hook_event_name) {
     case "UserPromptSubmit":
       n.task = "";
-      n.jobs = [];
+      n.turnOver = false;
       // Eggs are kept for the day, across messages, so a long day of work shows.
       if (n.day !== dayOf(now)) Object.assign(n, { eggs: 0, total: 0, done: [], day: dayOf(now) });
-      Object.assign(n, { state: "working", line: "On it", helpers: 0, since: now });
+      Object.assign(n, { state: "working", line: "On it", since: now });
       send = true;
       break;
     case "PreToolUse": {
@@ -237,6 +237,8 @@ export function next(notes, event, now) {
       n.eggs += 1;
       n.line = "A helper finished";
       send = true;
+      // The chat's own turn ended while helpers worked on: it is done when the last one comes back.
+      if (n.turnOver && n.helpers === 0) Object.assign(n, { state: "done", line: "", task: "", jobs: [], turnOver: false });
       break;
     case "Notification":
       // Only "it needs your OK" counts. A plain "waiting for you" is what done already says.
@@ -247,7 +249,10 @@ export function next(notes, event, now) {
       }
       break;
     case "Stop":
-      Object.assign(n, { state: "done", line: "", helpers: 0, task: "", jobs: [] });
+      // Helpers sent to work in the background keep going after the chat's own turn ends: it stays working for them.
+      if (n.helpers > 0)
+        Object.assign(n, { state: "working", line: n.helpers === 1 ? "A helper is still working" : `${n.helpers} helpers still working`, turnOver: true });
+      else Object.assign(n, { state: "done", line: "", helpers: 0, task: "", jobs: [], turnOver: false });
       send = true;
       break;
   }
