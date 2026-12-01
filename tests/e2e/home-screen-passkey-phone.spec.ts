@@ -65,7 +65,11 @@ test("save Face ID on the waitlist card, then the icon signs in with one tap", a
   // the Home Screen icon: standalone, signed out
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("**/login");
-  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    // no quiet autofill sign-in here: the test taps the big button itself
+    PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+  });
   await page.goto("/login");
   const face = page.getByTestId("face-id-signin");
   await expect(face).toBeVisible();
