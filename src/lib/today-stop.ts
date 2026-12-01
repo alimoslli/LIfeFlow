@@ -4,6 +4,8 @@
  * carries `/?stop=<id>`; on Today it's a window event the day clock listens to, anywhere else a link that opens Today.
  */
 export const SHOW_STOP = "lf:show-stop";
+/** The same, but only turns the line to the stop and marks it (no card): the first-run proof, whose note must stay in view. */
+export const LOOK_STOP = "lf:look-stop";
 
 export const stopHref = (id: string) => `/?stop=${encodeURIComponent(id)}`;
 
@@ -18,5 +20,13 @@ export function showStop(href: string | undefined | null): boolean {
   const id = stopOf(href);
   if (!id || typeof window === "undefined" || !document.querySelector('[data-testid="day-clock"]')) return false;
   window.dispatchEvent(new CustomEvent(SHOW_STOP, { detail: id }));
+  return true;
+}
+
+/** Turns Today's line to the stop and marks it, without opening its card; false when the day clock isn't on the page. */
+export function lookAtStop(href: string | undefined | null): boolean {
+  const id = stopOf(href);
+  if (!id || typeof window === "undefined" || !document.querySelector('[data-testid="day-clock"]')) return false;
+  window.dispatchEvent(new CustomEvent(LOOK_STOP, { detail: id }));
   return true;
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { giveSomething, setupAbout, shown, signUp } from "./helpers";
+import { giveSomething, pastTheProof, setupAbout, shown, signUp } from "./helpers";
 
 test("core pages fit a phone screen without horizontal scrolling", async ({ page }) => {
   const email = await signUp(page, "Phone User", { onboarding: "stay" });
@@ -25,7 +25,7 @@ test("core pages fit a phone screen without horizontal scrolling", async ({ page
   await page.reload();
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible();
   await fits("the week lands");
-  await shown(page, "Show me how to read it").click();
+  await pastTheProof(page);
   await fits("read your sky");
   await shown(page, "Go to my sky").click();
   await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);

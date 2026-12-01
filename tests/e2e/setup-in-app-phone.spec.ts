@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { pool, queryAsUser, signUp, fillBirthday } from "./helpers";
+import { pool, queryAsUser, shown, signUp, fillBirthday } from "./helpers";
 
 // Setup in the app (owner, 2026-11-12): the new account lands on the real Today and the skyling walks them through it.
 test.use({
@@ -17,7 +17,7 @@ const SHOTS = process.env.SETUP_SHOTS; // set to a folder to write the pictures 
 async function shot(page: Page, name: string, dir = SHOTS) {
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
-  await page.waitForTimeout(700); // the motion settles
+  await page.waitForTimeout(3300); // the motion settles, and the skyling has finished saying its note
   await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
@@ -104,7 +104,10 @@ test("a new account sets up on Today, connects Canvas for real, sees the week la
 
   // landed: Canvas is connected for real and the week is on the wheel, opened
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible({ timeout: 30_000 });
-  await expect(note(page).getByText("Look up, Maya", { exact: false })).toBeVisible();
+  // the proof: the skyling reads the week, then says one real thing from the saved records, with its day and time
+  await expect(note(page).getByText("Looking at your week.", { exact: false })).toBeVisible();
+  await expect(note(page).getByTestId("setup-step")).toHaveText("What I noticed");
+  await expect(note(page).getByTestId("setup-words")).toContainText(/\d{1,2}:\d{2} (AM|PM)/);
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "timeline");
   await expect(page.getByRole("button", { name: /^Lab report 2/ }).first()).toBeAttached();
   await shot(page, "09-the-week-lands-on-the-wheel");
@@ -112,7 +115,25 @@ test("a new account sets up on Today, connects Canvas for real, sees the week la
   expect(canvas.status).toBe("connected");
 
   // learn: fold, turn, open and fold it again on their own sky, then finish
-  await note(page).getByRole("button", { name: "Show me how to read it" }).click();
+  // the proof's button turns the sky to the stop, then the skyling is curious: three questions, each skippable
+  await note(page).getByRole("button", { name: "Show me", exact: true }).click();
+  await expect(note(page).getByText("Now I'm curious about you.", { exact: false })).toBeVisible();
+  await shot(page, "09b-curious");
+  await note(page).getByRole("button", { name: "Sure, ask me" }).click();
+  await expect(note(page).getByTestId("setup-step")).toHaveText("1 of 3");
+  await expect(note(page).getByText("What's your story?")).toBeVisible();
+  await shot(page, "09c-your-story");
+  await note(page).getByLabel("What's your story?").fill("Second year, bio major, working toward vet school");
+  await note(page).getByRole("button", { name: "Save" }).click();
+  await expect(note(page).getByTestId("setup-step")).toHaveText("2 of 3");
+  await expect(note(page).getByText("What usually goes wrong in your week?")).toBeVisible();
+  await shot(page, "09d-what-goes-wrong");
+  await note(page).getByRole("button", { name: "Late nights" }).click(); // a tap answer saves at once
+  await expect(note(page).getByTestId("setup-step")).toHaveText("3 of 3");
+  await note(page).getByRole("button", { name: "Skip" }).click(); // the third is skipped: nothing saved for it
+  const known = await queryAsUser<{ source: string }>(email, "select source from memories order by created_at");
+  expect(known.map((k) => k.source)).toEqual(["user", "user"]);
+  await shown(page, "Show me how to read it").click();
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "clock");
   await shot(page, "10-read-your-sky");
   await page.getByRole("button", { name: /^Today\. Now / }).click();
@@ -151,7 +172,7 @@ test("a picture of a class schedule: read, checked with one tap, and it lands on
   await shot(page, "p2-check-what-was-found");
   await sheet.getByRole("button", { name: /^Add this to my sky/ }).click();
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible({ timeout: 30_000 });
-  await expect(note(page).getByText("Added 1 class.", { exact: false })).toBeVisible();
+  await expect(note(page).getByTestId("setup-words")).toContainText("BIO 110 is next");
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "timeline");
   await expect(page.getByRole("button", { name: /^BIO 110, / }).first()).toBeAttached();
   await shot(page, "p3-the-classes-land");
@@ -333,9 +354,9 @@ test("a phone browser's short window: every step's button is in view and uncover
   // the week is open with its tiles under it, and the note sits below them with its button
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "timeline");
-  await expect(n.getByTestId("setup-step")).toHaveCount(0); // the three things are done
-  await reachable(page, n.getByRole("button", { name: "Show me how to read it" }));
-  await n.getByRole("button", { name: "Show me how to read it" }).click();
+  await expect(n.getByTestId("setup-step")).not.toContainText("of 3"); // the three things are done
+  await reachable(page, n.getByRole("button", { name: /^(Show me|Continue)$/ }));
+  await past(n);
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "clock");
   await reachable(page, n.getByRole("button", { name: "Go to my sky" }));
   // opened again while learning: the hint says how to fold it back, and the finish is still there
@@ -383,9 +404,9 @@ test("on a laptop the note waits under the open week: the next step never disapp
   await sheet.getByLabel("Calendar Feed link").press("Enter");
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "timeline");
-  await reachable(page, under.getByRole("button", { name: "Show me how to read it" }));
+  await reachable(page, under.getByRole("button", { name: /^(Show me|Continue)$/ }));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/laptop-2-the-week-lands.png` });
-  await under.getByRole("button", { name: "Show me how to read it" }).click();
+  await past(under);
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "clock");
   await expect(under).toBeHidden();
   await reachable(page, wide.getByRole("button", { name: "Go to my sky" }));
@@ -407,6 +428,15 @@ async function landedAccount(page: Page) {
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible();
   return email;
 }
+/** Past the proof line and the curious beat ("Not now"), to "Show me how to read it", which it clicks. */
+async function past(scope: Locator) {
+  await scope.getByRole("button", { name: /^(Show me|Continue)$/ }).click();
+  const later = scope.getByRole("button", { name: "Not now" });
+  const read = scope.getByRole("button", { name: "Show me how to read it" });
+  await expect(later.or(read)).toBeVisible();
+  if (await later.isVisible()) await later.click();
+  await read.click();
+}
 const SHORT_PHONE = { viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 
 // The old welcome ended on one calm ask for notifications; setup on Today didn't ask at all (owner, 2026-11-16: add it).
@@ -417,7 +447,7 @@ test("setup's last beat asks for notifications once; Not now is remembered on th
   await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
   const email = await landedAccount(page);
   const n = note(page);
-  await n.getByRole("button", { name: "Show me how to read it" }).click();
+  await past(n);
   await n.getByRole("button", { name: "Go to my sky" }).click();
   await expect(page.locator(".dc-today[data-setup=notify]")).toBeVisible();
   await expect(n.getByTestId("setup-words")).toContainText("Want my check-ins as notifications?");
@@ -437,7 +467,7 @@ test("setup's last beat asks for notifications once; Not now is remembered on th
   await pool.query(`update users set preferences = preferences || '{"onboarding":"pending"}'::jsonb where email = $1`, [email]);
   await page.goto("/");
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible();
-  await n.getByRole("button", { name: "Show me how to read it" }).click();
+  await past(n);
   await n.getByRole("button", { name: "Go to my sky" }).click();
   await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);
   await ctx.close();
@@ -451,7 +481,7 @@ test("notifications the browser blocks never hold setup: it says so and lands on
   await landedAccount(page);
   // the week has opened; "Show me how to read it" folds it back, and the note is beside the wheel again
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "timeline");
-  await page.getByTestId("setup-note-open").getByRole("button", { name: "Show me how to read it" }).click();
+  await past(page.getByTestId("setup-note-open"));
   await expect(page.getByTestId("day-clock")).toHaveAttribute("data-state", "clock");
   const n = page.getByTestId("setup-note-wide");
   await n.getByRole("button", { name: "Go to my sky" }).click();
@@ -476,7 +506,7 @@ test("an iPhone outside the installed app is told the one step, and a device tha
   await page.addInitScript(() => Reflect.deleteProperty(window, "PushManager"));
   await landedAccount(page);
   const n = note(page);
-  await n.getByRole("button", { name: "Show me how to read it" }).click();
+  await past(n);
   await n.getByRole("button", { name: "Go to my sky" }).click();
   await expect(page.locator(".dc-today[data-setup=notify]")).toBeVisible();
   await expect(n.getByTestId("setup-words")).toContainText("tap Share, then Add to Home Screen");
@@ -495,8 +525,114 @@ test("an iPhone outside the installed app is told the one step, and a device tha
   const p2 = await plain.newPage();
   await p2.addInitScript(() => Reflect.deleteProperty(window, "PushManager"));
   await landedAccount(p2);
-  await note(p2).getByRole("button", { name: "Show me how to read it" }).click();
+  await past(note(p2));
   await note(p2).getByRole("button", { name: "Go to my sky" }).click();
   await expect(p2.locator(".dc-today[data-setup]")).toHaveCount(0);
   await plain.close();
+});
+
+// First-run spec B4 (owner's yes, 2026-12-01): a person from the waitlist already gave their birthday, so only the skyling comes
+// before the connection (two taps from the first note to it), and their name and what fills their week are asked after the sky
+// lands, filled in from it. The birthday stays required by the server before finishing.
+test("a waitlist person goes from the first note to the connection in 2 taps; name and week come after, filled in from the connection", async ({ page }) => {
+  const email = await signUp(page, "Maya Chen", { onboarding: "stay", ai: false });
+  await pool.query(`update users set preferences = preferences || '{"birthDate":"2005-04-12"}'::jsonb where email = $1`, [email]);
+  await page.goto("/");
+  await page.waitForURL((u) => u.pathname === "/");
+  await expect(note(page).getByTestId("setup-step")).toHaveText("Step 1 of 2");
+  await note(page).getByRole("button", { name: "Pick later" }).click(); // tap 1
+  await expect(note(page).getByTestId("setup-step")).toHaveText("Step 2 of 2");
+  await note(page).getByRole("button", { name: "Pick the first one" }).click(); // tap 2: the connection sheet
+  const sheet = page.getByRole("dialog", { name: "Your first connection" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Connect Canvas" }).click();
+  await sheet.getByLabel("Calendar Feed link").fill(FEED);
+  await sheet.getByRole("button", { name: "Connect Canvas" }).click();
+  await expect(note(page).getByTestId("setup-step")).toHaveText("What I noticed", { timeout: 30_000 });
+  await note(page).getByRole("button", { name: "Show me", exact: true }).click();
+  await note(page).getByRole("button", { name: "Not now" }).click();
+  // asked after the sky landed, and filled in: their name from the account, classes because Canvas brought classes
+  await expect(note(page).getByTestId("setup-step")).toHaveText("One last thing");
+  await expect(note(page).getByTestId("setup-words")).toContainText("I have you as Maya, with classes filling your week. Is that right?");
+  await shot(page, "14-one-last-thing");
+  await note(page).getByRole("button", { name: "Yes, that's right" }).click();
+  await shown(page, "Show me how to read it").click();
+  await shown(page, "Go to my sky").click();
+  await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);
+  const [row] = await queryAsUser<{ b: string; l: string }>(
+    email,
+    "select preferences->>'birthDate' as b, preferences->>'lifeStage' as l from users where email = $1",
+    [email],
+  );
+  expect(row).toEqual({ b: "2005-04-12", l: "student" });
+});
+
+// First-run spec B5 (owner's yes, 2026-12-01): before the notification ask, if the sky has a real idea with a fix, the skyling offers
+// it once; one tap does it, with Undo and a star. With nothing real the beat is skipped (every other test here goes straight on).
+test("one real thing done before setup ends: offered once, one tap does it, Undo takes it back", async ({ browser }) => {
+  const ctx = await browser.newContext(SHORT_PHONE);
+  const page = await ctx.newPage();
+  const email = await landedAccount(page);
+  await queryAsUser(
+    email,
+    `insert into assignments (user_id, course_id, title, kind, due_at, due_all_day, status, source, dedupe_key)
+     select u.id, c.id, 'Lab report 1', 'assignment', now() + interval '30 hours', false, 'todo', 'manual', 'e2e-lab-1'
+     from users u join courses c on c.user_id = u.id where u.email = $1`,
+    [email],
+  );
+  await page.goto("/");
+  await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible();
+  const n = note(page);
+  await past(n);
+  await n.getByRole("button", { name: "Go to my sky" }).click();
+  // the one real thing: from the sky's own idea (a due date and free time), named with its words
+  await expect(n.getByTestId("setup-step")).toHaveText("One thing, done");
+  await expect(n.getByTestId("setup-words")).toContainText("Lab report 1");
+  const events = () => queryAsUser<{ title: string }>(email, "select title from calendar_events");
+  expect(await events()).toEqual([]); // nothing is booked until they tap
+  await reachable(page, n.getByRole("button", { name: "Block an hour" }));
+  await shot(page, "15-one-thing-done");
+  await n.getByRole("button", { name: "Block an hour" }).click();
+  await expect(n.getByRole("button", { name: "Undo" })).toBeVisible();
+  expect((await events()).map((e) => e.title)).toEqual(["Work on Lab report 1"]);
+  await n.getByRole("button", { name: "Undo" }).click();
+  await expect(n.getByTestId("setup-words")).toContainText("Undone");
+  expect(await events()).toEqual([]);
+  // offered once: going on finishes setup (no notification ask is due in this browser), and it does not come back
+  await n.getByRole("button", { name: "Go on" }).click();
+  await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);
+  await ctx.close();
+});
+
+// First-run spec B6: the skyling speaks each note at an easy pace the first time; the button is there at once, a tap shows all of it,
+// a screen reader gets the whole line, and reduced motion shows it whole.
+test("the skyling speaks at its own pace: words arrive one by one, a tap shows all, reduced motion shows them whole", async ({ browser }) => {
+  const ctx = await browser.newContext(SHORT_PHONE);
+  const page = await ctx.newPage();
+  await signUp(page, "Maya Chen", { onboarding: "stay", ai: false });
+  await page.goto("/");
+  await page.waitForURL((u) => u.pathname === "/");
+  const n = note(page);
+  await n.getByRole("button", { name: "Pick later" }).click(); // the next note is new on this screen
+  const words = n.getByTestId("setup-words");
+  // the whole line is in the page for a screen reader from the first moment
+  await expect(words).toContainText("What should I call you, and when's your birthday?");
+  // the button never waits for the words
+  await expect(n.getByRole("button", { name: "About you" })).toBeVisible();
+  // some words are still to come, then a tap shows the rest at once
+  await expect.poll(() => words.locator("span.opacity-0").count(), { intervals: [25], timeout: 2000 }).toBeGreaterThan(0);
+  await words.click();
+  await expect(words.locator("span.opacity-0")).toHaveCount(0);
+  await ctx.close();
+
+  const calm = await browser.newContext({ ...SHORT_PHONE, reducedMotion: "reduce" });
+  const p2 = await calm.newPage();
+  await signUp(p2, "Maya Chen", { onboarding: "stay", ai: false });
+  await p2.goto("/");
+  await p2.waitForURL((u) => u.pathname === "/");
+  await note(p2).getByRole("button", { name: "Pick later" }).click();
+  // reduced motion: the words are whole at once
+  await expect(note(p2).getByTestId("setup-words").locator("span.opacity-0")).toHaveCount(0);
+  await expect(note(p2).getByTestId("setup-words")).toContainText("What should I call you");
+  await calm.close();
 });

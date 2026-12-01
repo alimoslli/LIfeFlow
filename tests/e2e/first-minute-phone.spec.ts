@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { queryAsUser, setupAbout, setupSkyling, shown, signUp } from "./helpers";
+import { pastTheProof, queryAsUser, setupAbout, setupSkyling, shown, signUp } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -23,7 +23,7 @@ test("the first minute: setup ends on Today with the told week on the sky, no to
   // the week lands: the sky has it, and setup goes on like after a connection
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: /^BIO 101, / }).first()).toBeAttached();
-  await shown(page, "Show me how to read it").click();
+  await pastTheProof(page);
 
   // 4. read your sky, then their own Today: no tour, the class on it
   await shown(page, "Go to my sky").click();

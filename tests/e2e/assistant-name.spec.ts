@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { COMPOSER, giveSomething, queryAsUser, setupAbout, setupSkyling, shown, signUp, whatUsersSee } from "./helpers";
+import { COMPOSER, giveSomething, pastTheProof, queryAsUser, setupAbout, setupSkyling, shown, signUp, whatUsersSee } from "./helpers";
 
 /**
  * The skyling has no fixed name. A new user who taps through setup without naming it (or picking one) meets Ray, the
@@ -74,7 +74,7 @@ test("a new user who never names the skyling never sees 'Jarvis'", async ({ page
   await page.reload();
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible();
   await expectNoJarvis(page, "setup: the week lands");
-  await shown(page, "Show me how to read it").click();
+  await pastTheProof(page);
   await expectNoJarvis(page, "setup: read your sky");
   await shown(page, "Go to my sky").click();
   await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);
