@@ -17,8 +17,9 @@ import { getControls } from "@/server/services/hq-marketing";
 import { safe } from "@/server/services/admin";
 import { Failed, adminTz, fmt } from "../../format";
 import { AdminTitle, Notice } from "../../ui";
-import { createKeyAction, importSeedAction, removeChatAction, revokeKeyAction, saveChatAction } from "../actions";
-import { NEW_KEY_COOKIE } from "../shared";
+import { createConnectorAction, createKeyAction, importSeedAction, revokeConnectorAction, removeChatAction, revokeKeyAction, saveChatAction } from "../actions";
+import { NEW_CONNECTOR_COOKIE, NEW_KEY_COOKIE } from "../shared";
+import { connectorStatus, connectorUrl } from "@/server/services/hq-connector";
 
 const RoleSelect = ({ id, value }: { id: string; value: string | null }) => (
   <Select id={id} name="role" defaultValue={value ?? ""}>
@@ -76,7 +77,7 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
   await requireAdmin();
   const sp = await searchParams;
   const db = getDb();
-  const [chats, keys, controls, rules] = await Promise.all([
+  const [chats, keys, controls, rules, connector] = await Promise.all([
     safe("hq-chats", () => listChats(db)),
     safe("hq-keys", () => listHqKeys(db)),
     safe("hq-controls", () => getControls(db)),
@@ -84,9 +85,12 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
       const [p, b, s, log] = await Promise.all([pauseState(db), budgets(db), spendThisMonth(db), listConsequences(db, { limit: 10 })]);
       return { pauses: p, budgets: b, spend: s, log };
     }),
+    safe("hq-connector", () => connectorStatus(db)),
   ]);
   const tz = await adminTz();
   const newKey = (await cookies()).get(NEW_KEY_COOKIE)?.value ?? null;
+  const newSecret = (await cookies()).get(NEW_CONNECTOR_COOKIE)?.value ?? null;
+  const newConnector = newSecret ? connectorUrl(newSecret) : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -217,6 +221,48 @@ export default async function HqSettings({ searchParams }: { searchParams: Promi
             <SubmitButton pendingText="Adding…">Add chat</SubmitButton>
           </div>
         </form>
+      </Section>
+
+      <Section
+        title="Connect Claude"
+        sub="One private link lets Claude Duet read HQ (and leave notes for the COO). It can't approve, merge or change anything else."
+      >
+        {newConnector && (
+          <div className="mb-4 rounded-2xl bg-accent-soft p-3.5" role="status">
+            <p className="text-sm font-medium text-text">Your connector link. It is shown once: copy it now and paste it into Claude.</p>
+            <p data-testid="hq-new-connector" className="mt-1.5 rounded-xl bg-surface px-3 py-2 font-mono text-[0.8125rem] break-all text-text select-all">
+              {newConnector}
+            </p>
+            <ClearOnce url="/admin/hq/key-seen" />
+          </div>
+        )}
+        {connector.ok && connector.data ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-text-2">
+              Connected link made {fmt(connector.data.createdAt, tz)} ·{" "}
+              {connector.data.lastUsedAt ? `last used ${fmt(connector.data.lastUsedAt, tz)}` : "never used"}
+            </p>
+            <div className="flex gap-2">
+              <form action={createConnectorAction}>
+                <SubmitButton variant="secondary" size="sm" pendingText="Replacing…">
+                  Make a new link
+                </SubmitButton>
+              </form>
+              <form action={revokeConnectorAction}>
+                <SubmitButton variant="secondary" size="sm" pendingText="Revoking…">
+                  Revoke
+                </SubmitButton>
+              </form>
+            </div>
+          </div>
+        ) : connector.ok ? (
+          <form action={createConnectorAction} className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-text-2">No link yet. Claude can&apos;t read HQ.</p>
+            <SubmitButton pendingText="Creating…">Connect Claude</SubmitButton>
+          </form>
+        ) : (
+          <Empty>{Failed()}</Empty>
+        )}
       </Section>
 
       <Section title="HQ keys" sub="Chats use a key to report in. Keep it as a secret on the cloud environment, never in a chat.">
