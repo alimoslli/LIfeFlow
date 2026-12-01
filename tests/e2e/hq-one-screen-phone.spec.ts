@@ -152,6 +152,16 @@ test("a desk opens that person as a sheet with their private chat; Close comes b
   await expect(sheet.getByRole("list", { name: "Their last steps" })).toContainText("Found why the sync stopped");
   await expect(sheet.getByText("Their team")).toBeVisible();
   await expect(sheet).toContainText("Sam Ortiz");
+  // The first thing in the sheet is their chat in Claude, above the private message box.
+  const open = sheet.getByTestId("person-open-chat");
+  await expect(open).toHaveText("Open Priya's chat");
+  await expect(open).toHaveAttribute("href", "https://claude.ai/code/session_01OneScreenCtoChat000000");
+  await expect(open).toHaveAttribute("target", "_blank");
+  await expect(open).toHaveAttribute("rel", /noopener/);
+  const openBox = (await open.boundingBox())!;
+  const nowBox = (await sheet.getByTestId("person-line").boundingBox())!;
+  expect(openBox.y).toBeLessThan(nowBox.y);
+  expect(openBox.height).toBeGreaterThanOrEqual(44);
   await expect(sheet.getByText("Just you two")).toBeVisible();
   await expect(sheet.getByTestId("room-empty")).toBeVisible();
   // The room's own message box steps aside while the sheet is up: one bar, the sheet's.
@@ -323,4 +333,30 @@ test("the message box is always open, with no Talk button: he dictates with his 
   await expect(page.getByRole("button", { name: /Talk|Hold to talk|Type/ })).toHaveCount(0);
   await expect(page.getByTestId("to-row")).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
+});
+
+test("a desk with no chat has no chat button", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signInOwner(page);
+  await seedRoom();
+  await ctoAtWork();
+  await page.goto("/hq/team?desk=cmo");
+  await expect(page.getByTestId("person-sheet").getByRole("heading", { name: "CMO", exact: true })).toBeVisible();
+  await expect(page.getByTestId("person-open-chat")).toHaveCount(0);
+  await page.goto("/hq/team?desk=cfo");
+  await expect(page.getByTestId("person-open-chat")).toHaveCount(0);
+});
+
+test.describe("pictures", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("a desk sheet with its chat button (HQ_SHOTS saves a picture)", async ({ page }) => {
+    test.skip(!process.env.HQ_SHOTS, "pictures only when HQ_SHOTS is set");
+    await signInOwner(page);
+    await seedRoom();
+    await ctoAtWork();
+    await page.goto("/hq/team?desk=cto");
+    await expect(page.getByTestId("person-open-chat")).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${process.env.HQ_SHOTS}/desk-sheet.png` });
+  });
 });
