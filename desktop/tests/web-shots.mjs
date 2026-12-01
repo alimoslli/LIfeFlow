@@ -4,7 +4,7 @@ import { chromium } from "@playwright/test";
 const [email, out] = process.argv.slice(2);
 const base = process.env.LIFEFLOW_URL ?? "http://localhost:3100";
 const browser = await chromium.launch();
-const sizes = { skyling: [380, 560], wheel: [400, 640], timeline: [720, 440] };
+const sizes = { skyling: [380, 560], wheel: [400, 600], timeline: [720, 440] };
 const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1200, height: 800 } });
 const page = await ctx.newPage();
 await page.goto(`${base}/login`);

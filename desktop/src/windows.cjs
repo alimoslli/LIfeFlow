@@ -7,7 +7,7 @@ const prefs = require("./prefs.cjs");
 
 const KINDS = {
   skyling: { path: "/desktop/skyling", size: { width: 380, height: 560 }, corner: "bottom-right", level: "floating", clickThrough: true },
-  wheel: { path: "/desktop/wheel", size: { width: 400, height: 640 }, corner: "top-left", level: "floating", clickThrough: false },
+  wheel: { path: "/desktop/wheel", size: { width: 400, height: 600 }, corner: "top-left", level: "floating", clickThrough: false },
   timeline: { path: "/desktop/timeline", size: { width: 720, height: 440 }, corner: "top-left", afterX: 416, level: "floating", clickThrough: false },
 };
 

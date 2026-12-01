@@ -19,16 +19,31 @@ mkdirSync(OUT, { recursive: true });
 const W = 1440;
 const H = 900;
 
+// the time zones where it is about noon (day) and about 1 AM (night) right now, so the real sky is what is pictured
+const ZONES = [
+  "America/New_York",
+  "Europe/Athens",
+  "Asia/Tokyo",
+  "America/Los_Angeles",
+  "Pacific/Auckland",
+  "Europe/London",
+  "Asia/Kolkata",
+  "America/Chicago",
+  "Asia/Dubai",
+];
+const hourIn = (tz) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+const away = (tz, target) => Math.min(Math.abs(hourIn(tz) - target), 24 - Math.abs(hourIn(tz) - target));
+const nearest = (target) => ZONES.reduce((a, b) => (away(b, target) < away(a, target) ? b : a));
 const LOOKS = {
   day: {
-    tz: "Europe/Athens",
+    tz: nearest(12),
     sky: "linear-gradient(180deg,#9cc4ec 0%,#c9defa 45%,#e9e4dc 100%)",
     hill: "#e4e8ee",
     bar: "rgba(235,242,250,.72)",
     text: "#152643",
   },
   night: {
-    tz: "America/New_York",
+    tz: nearest(1),
     sky: "linear-gradient(180deg,#0f1c33 0%,#1d3358 55%,#34476b 100%)",
     hill: "#26385b",
     bar: "rgba(24,38,66,.7)",
@@ -146,7 +161,8 @@ async function run(look) {
     await wheel.waitForTimeout(2500);
     const at = { sky: await boundsOf(app, "/desktop/skyling"), wheel: await boundsOf(app, "/desktop/wheel"), line: await boundsOf(app, "/desktop/timeline") };
     const shot = async (page) => dataUrl(await page.screenshot({ omitBackground: true }));
-    const item = (b, src) => ({ src, x: b.x, y: b.y, w: b.width, h: b.height });
+    // xvfb has no menu bar, so its work area starts at 0; on a Mac it starts under the 25 px bar
+    const item = (b, src) => ({ src, x: b.x, y: Math.max(b.y, 41), w: b.width, h: b.height });
 
     const skyAlone = await shot(sky);
     const wheelPic = await shot(wheel);
