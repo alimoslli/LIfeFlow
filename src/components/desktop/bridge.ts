@@ -11,6 +11,8 @@ export type DesktopBridge = {
   dragEnd(): void;
   /** Opens a LifeFlow address in the person's browser (the shell never navigates a window away from its own pages). */
   openInBrowser(path: string): void;
+  /** Puts this window away (it comes back from the menu bar). */
+  hide(): void;
   /** Hears when the feed saw something happen (a to-do ticked, a star claimed). */
   onMoment(cb: (m: DesktopMoment) => void): () => void;
 };
