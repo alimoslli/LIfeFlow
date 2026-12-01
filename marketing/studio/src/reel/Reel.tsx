@@ -1,6 +1,6 @@
 import { AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { BrandOutro, F, clamp, easeInOut, prog, useLayout } from "../kit";
-import { BoldCaptions, Sticker, kickAt, type ReelKick, type ReelSticker } from "./extras";
+import { BoldCaptions, LaunchCaptions, Sticker, kickAt, type ReelKick, type ReelSticker } from "./extras";
 
 /**
  * A reel cut from real phone footage (reel/ingest.py -> reel/cut.py -> this). Everything comes from an edit file:
@@ -33,7 +33,9 @@ export type ReelEdit = {
   /** zoom punches with a little shake, on beats */
   kicks?: ReelKick[];
   /** "bold": the short-form style (1 to 3 upper-case words); "plain": the first style */
-  captionStyle?: "bold" | "plain";
+  captionStyle?: "bold" | "plain" | "launch";
+  /** a warm/cool film grade and vignette on the footage (the campfire and pier look) */
+  grade?: boolean;
   /** no captions before this time (when the opening titles say the words) */
   captionsFrom?: number;
   outro?: { line: string; gold?: string; seconds?: number; minute?: number } | null;
@@ -309,11 +311,18 @@ export function Reel({ edit }: { edit: ReelEdit }) {
         return (
           <Sequence key={i} from={fr(start)} durationInFrames={fr(c.to - c.from)}>
             <AbsoluteFill style={{ transform: `translate(${kick.dx}px, ${kick.dy}px) scale(${kick.s})` }}>
-              <Footage cut={c} split={split} />
+              <AbsoluteFill style={edit.grade ? { filter: "contrast(1.07) saturate(1.12) brightness(1.02) sepia(0.05)" } : undefined}>
+                <Footage cut={c} split={split} />
+              </AbsoluteFill>
             </AbsoluteFill>
           </Sequence>
         );
       })}
+      {edit.grade && (
+        <AbsoluteFill
+          style={{ background: "radial-gradient(ellipse 75% 60% at 50% 42%, rgb(0 0 0 / 0) 55%, rgb(8 14 30 / 0.38) 100%)", mixBlendMode: "multiply" }}
+        />
+      )}
       {split > 0 && (
         <AbsoluteFill
           style={{ background: `linear-gradient(180deg, rgb(8 12 26 / ${0.92 * easeInOut(split)}) ${SPLIT * 100 - 2}%, rgb(8 12 26 / 0) ${SPLIT * 100 + 6}%)` }}
@@ -330,7 +339,9 @@ export function Reel({ edit }: { edit: ReelEdit }) {
         </Sequence>
       ))}
       <Sequence durationInFrames={fr(body)}>
-        {edit.captionStyle === "bold" ? (
+        {edit.captionStyle === "launch" ? (
+          <LaunchCaptions words={edit.words} from={edit.captionsFrom} top={height * (0.74 + (SPLIT + 0.07 - 0.74) * easeInOut(split))} />
+        ) : edit.captionStyle === "bold" ? (
           <BoldCaptions words={edit.words} keywords={keywords} from={edit.captionsFrom} top={height * (0.66 + (SPLIT + 0.07 - 0.66) * easeInOut(split))} />
         ) : (
           <Captions words={edit.words} keywords={keywords} top={height * (0.64 + (SPLIT + 0.065 - 0.64) * easeInOut(split))} />

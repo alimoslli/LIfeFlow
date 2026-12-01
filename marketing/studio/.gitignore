@@ -23,3 +23,7 @@ critic/models/
 # Real-footage reels: footage, transcripts (people's own words), edits and renders stay out of git; originals live in Drive
 public/reel/
 reel/projects/
+
+# person-matte model (downloaded, see reel/wheel_behind.py) and the re-downloadable pier score
+reel/models/
+public/audio/pier_score.mp3

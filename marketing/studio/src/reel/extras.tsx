@@ -1,5 +1,6 @@
 import { Img, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { F, clamp, prog, useLayout } from "../kit";
+import { F, PixelIcon, PixelSkyling, clamp, prog, useLayout } from "../kit";
+import { COMPANION_KEYS } from "../app-bridge";
 import type { ReelWord } from "./Reel";
 
 /**
@@ -15,7 +16,14 @@ export type ReelSticker = {
   x: number;
   y: number;
   /** "title": big condensed headline; "chip": emoji + word pill; "stamp": slammed tilted label; "img": a picture; "logos": pictures with joiners */
-  kind: "title" | "chip" | "stamp" | "img" | "logos";
+  kind: "title" | "chip" | "stamp" | "img" | "logos" | "cloud" | "skylings" | "frame" | "launch";
+  /** "cloud": the app's pixel speech cloud (public/reel/brand/clouds/...), with an app pixel icon (an emoji the app maps) */
+  icon?: string;
+  /** "frame": the box the gold pixel frame draws around, as fractions of the frame */
+  w?: number;
+  h?: number;
+  /** "launch": a second line under the title, smaller */
+  sub?: string;
   text?: string;
   /** words in the title set in gold */
   gold?: string;
@@ -117,6 +125,7 @@ export function Sticker({ s }: { s: ReelSticker }) {
           whiteSpace: "nowrap",
         }}
       >
+        {s.icon && <PixelIcon emoji={s.icon} size={size * 0.62} />}
         {s.emoji && <span style={{ fontSize: size * 0.62, lineHeight: 1 }}>{s.emoji}</span>}
         {s.img && <Pic src={s.img} size={size * 0.62} round />}
         <span style={{ fontFamily: F.mission, fontStretch: "82%", fontWeight: 800, fontSize: size * 0.44, color: INK, letterSpacing: "0.02em" }}>{s.text}</span>
@@ -169,6 +178,115 @@ export function Sticker({ s }: { s: ReelSticker }) {
         )}
       </div>
     );
+  if (s.kind === "cloud") {
+    const bob = Math.sin((f / fps) * 2.4 + s.x * 7) * 6 * L.u;
+    return (
+      <div style={{ ...base, transform: `${base.transform} translateY(${bob}px)`, display: "flex", alignItems: "center", gap: 6 * L.u }}>
+        {s.icon && <PixelIcon emoji={s.icon} size={size * 0.62} style={{ filter: "drop-shadow(0 6px 10px rgb(0 0 0 / 0.35))" }} />}
+        <Img src={staticFile(s.img ?? "")} style={{ height: size * 0.5, imageRendering: "pixelated", filter: "drop-shadow(0 8px 14px rgb(0 0 0 / 0.28))" }} />
+      </div>
+    );
+  }
+  if (s.kind === "skylings") {
+    // the five land one by one along an arc (Dawn to Dreamy, left to right), then cheer
+    const r = (s.w ?? 0.34) * L.width;
+    return (
+      <>
+        {COMPANION_KEYS.map((k, i) => {
+          const ang = Math.PI * (1 - i / (COMPANION_KEYS.length - 1));
+          const land = spring({ frame: f - i * 4, fps, config: { damping: 10, stiffness: 200, mass: 0.6 } });
+          const x = s.x * L.width + Math.cos(ang) * r;
+          const y = s.y * L.height - Math.sin(ang) * r * 0.55;
+          const px = Math.round((s.size ?? 7) * L.u);
+          return (
+            <div
+              key={k}
+              style={{
+                position: "absolute",
+                left: x,
+                top: y,
+                transform: `translate(-50%, -50%) translateY(${(1 - land) * -120 * L.u}px) scale(${land * (1 - out)})`,
+                filter: "drop-shadow(0 8px 14px rgb(0 0 0 / 0.3))",
+              }}
+            >
+              <PixelSkyling who={k} scale={px} pose={f > 14 + i * 4 ? "celebrate" : "idle"} night={k === "moon" || k === "star"} />
+            </div>
+          );
+        })}
+      </>
+    );
+  }
+  if (s.kind === "frame") {
+    // a gold pixel frame drawing itself around a box (the campfire video's "in one place")
+    const W = (s.w ?? 0.8) * L.width;
+    const H = (s.h ?? 0.3) * L.height;
+    const per = 2 * (W + H);
+    const k = clamp(f / (0.6 * fps));
+    const t = 8 * L.u;
+    return (
+      <svg
+        style={{ position: "absolute", left: s.x * L.width - W / 2, top: s.y * L.height - H / 2, overflow: "visible", opacity: 1 - out }}
+        width={W}
+        height={H}
+      >
+        <rect
+          x={0}
+          y={0}
+          width={W}
+          height={H}
+          fill="none"
+          stroke="#ffd77a"
+          strokeWidth={t}
+          strokeDasharray={`${per * k} ${per}`}
+          style={{ filter: "drop-shadow(0 0 10px rgb(255 215 122 / 0.8))" }}
+          shapeRendering="crispEdges"
+        />
+      </svg>
+    );
+  }
+  if (s.kind === "launch") {
+    // the launch title: Fraunces Bold, soft white, the gold words, a navy edge
+    const goldW = new Set((s.gold ?? "").split(" ").map(norm));
+    const line = (txt: string, sz: number) =>
+      txt.split(" ").map((w, i) => (
+        <span key={i} style={{ color: goldW.has(norm(w)) ? GOLD : "#fdf8ee" }}>
+          {w}{" "}
+        </span>
+      ));
+    return (
+      <div
+        style={{
+          ...base,
+          transform: `translate(-50%, -50%) scale(${0.85 + 0.15 * inn})`,
+          opacity: (0.7 + 0.3 * clamp(f / 4)) * (1 - out),
+          width: L.width - L.safe.side,
+          textAlign: "center",
+          fontFamily: F.display,
+          fontWeight: 700,
+          color: "#fdf8ee",
+          textShadow: `0 ${4 * L.u}px ${18 * L.u}px rgb(10 20 45 / 0.55)`,
+          WebkitTextStroke: `${7 * L.u}px #13213d`,
+          paintOrder: "stroke fill",
+        }}
+      >
+        <div style={{ fontSize: size, lineHeight: 1.05 }}>{line(s.text ?? "", size)}</div>
+        {s.sub && (
+          <div
+            style={{
+              fontFamily: F.ui,
+              fontWeight: 600,
+              fontSize: size * 0.36,
+              letterSpacing: "0.06em",
+              marginTop: 14 * L.u,
+              WebkitTextStroke: `${4 * L.u}px #13213d`,
+            }}
+          >
+            {s.sub}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div style={base}>
       <Pic src={s.img ?? ""} size={size} round={(s.img ?? "").includes("lifeflow")} />
@@ -230,6 +348,68 @@ export function BoldCaptions({ words, keywords, top, from = 0 }: { words: ReelWo
           );
         })}
       </span>
+    </div>
+  );
+}
+
+/**
+ * Captions in the launch (pier and campfire) look: Fraunces Bold, soft white, a navy edge and shadow, no box; the line
+ * builds word by word as it's said (to come: dim), and the word being said is gold.
+ */
+export function LaunchCaptions({ words, top, from = 0 }: { words: ReelWord[]; top: number; from?: number }) {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const L = useLayout();
+  const t = f / fps;
+  if (t < from) return null;
+  const groups: ReelWord[][] = [];
+  let cur: ReelWord[] = [];
+  for (const w of words.filter((w) => w.s >= from - 0.01)) {
+    const prev = cur[cur.length - 1];
+    const chars = cur.reduce((a, x) => a + x.w.length + 1, 0) + w.w.length;
+    if (cur.length && (chars > 24 || /[.?!]$/.test(prev.w) || (/,$/.test(prev.w) && chars > 12) || w.s - prev.e > 0.45)) (groups.push(cur), (cur = []));
+    cur.push(w);
+  }
+  if (cur.length) groups.push(cur);
+  const g = groups.find((g, i) => t >= g[0].s - 0.05 && t < Math.min(g[g.length - 1].e + 0.35, groups[i + 1]?.[0].s ?? Infinity));
+  if (!g) return null;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: L.safe.side * 0.6,
+        right: L.safe.side * 0.6,
+        top,
+        transform: "translateY(-50%)",
+        textAlign: "center",
+        fontFamily: F.display,
+        fontWeight: 700,
+        fontSize: 70 * L.u,
+        lineHeight: 1.12,
+      }}
+    >
+      {g.map((w, i) => {
+        const said = t >= w.s - 0.03;
+        const on = said && t < w.e + 0.06;
+        const pop = prog(f, (w.s - 0.03) * fps, (w.s + 0.09) * fps);
+        return (
+          <span
+            key={i}
+            style={{
+              display: "inline-block",
+              margin: `0 ${9 * L.u}px`,
+              color: on ? GOLD : "#fdf8ee",
+              opacity: said ? 1 : 0.42,
+              transform: `translateY(${(1 - pop) * 10 * L.u}px) scale(${0.92 + 0.08 * pop})`,
+              WebkitTextStroke: `${8 * L.u}px #13213d`,
+              paintOrder: "stroke fill",
+              textShadow: `0 ${5 * L.u}px ${14 * L.u}px rgb(10 20 45 / 0.6)`,
+            }}
+          >
+            {w.w}
+          </span>
+        );
+      })}
     </div>
   );
 }
