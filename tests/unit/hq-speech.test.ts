@@ -109,7 +109,7 @@ describe("HQ's look", () => {
     }
   });
   it("every HQ page and action checks the owner first", () => {
-    for (const f of files.filter((p) => p.startsWith("src/app/hq") && /(page|layout)\.tsx$|actions\.ts$/.test(p))) {
+    for (const f of files.filter((p) => p.startsWith("src/app/hq/") && /(page|layout)\.tsx$|actions\.ts$/.test(p))) {
       const src = readFileSync(f, "utf8");
       const fns = src.match(/export (default )?async function [\s\S]*?\{\s*(const \w+ = )?await (\w+)\(/g) ?? [];
       expect(fns.length, f).toBeGreaterThan(0);

@@ -73,3 +73,10 @@ export async function unlockWithPasskey() {
   const response = await run(() => startAuthentication({ optionsJSON: options }));
   return post<{ ok: true }>("/api/passkeys/unlock-verify", { response });
 }
+
+/** Headquarters' own sign-in (hq.<site>): the same Face ID prompt, answered by /api/hq-auth. Only an owner gets a session there. */
+export async function signInToHqWithPasskey() {
+  const { options } = await post<{ options: Parameters<typeof startAuthentication>[0]["optionsJSON"] }>("/api/hq-auth/options");
+  const response = await run(() => startAuthentication({ optionsJSON: options }));
+  return post<{ ok: true; next: string }>("/api/hq-auth/verify", { response });
+}

@@ -67,10 +67,16 @@ describe("single-use challenges", () => {
 
 describe("passkeys", () => {
   it("binds to APP_URL (or the request) and names devices plainly", () => {
-    expect(relyingParty("http://localhost:3100/api/x", {})).toEqual({ rpID: "localhost", origin: "http://localhost:3100", rpName: "LifeFlow" });
+    expect(relyingParty("http://localhost:3100/api/x", {})).toEqual({
+      rpID: "localhost",
+      origin: "http://localhost:3100",
+      origins: ["http://localhost:3100"],
+      rpName: "LifeFlow",
+    });
     expect(relyingParty("https://evil.example/api/x", { APP_URL: "https://www.lifeflow.app", WEBAUTHN_RP_ID: "lifeflow.app" })).toEqual({
       rpID: "lifeflow.app",
       origin: "https://www.lifeflow.app",
+      origins: ["https://www.lifeflow.app"],
       rpName: "LifeFlow",
     });
     expect(passkeyNameFrom("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1")).toBe("iPhone");

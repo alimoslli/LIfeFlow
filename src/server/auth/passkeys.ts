@@ -9,6 +9,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
+import { hqHostFrom, hqOrigin } from "@/lib/hq-host";
 import { passkeys, users } from "../db/schema";
 import { saveChallenge, takeChallenge } from "./challenges";
 
@@ -21,7 +22,13 @@ import { saveChallenge, takeChallenge } from "./challenges";
 
 export class PasskeyError extends Error {}
 
-export type RelyingParty = { rpID: string; origin: string; rpName: string };
+export type RelyingParty = {
+  rpID: string;
+  origin: string;
+  /** Every origin a sign-in may come from: the site, and Headquarters' own address when HQ_HOST is set (only these two). */
+  origins: string[];
+  rpName: string;
+};
 
 /**
  * Where passkeys are bound. APP_URL (the public site) wins; WEBAUTHN_RP_ID can
@@ -32,7 +39,9 @@ export function relyingParty(requestUrl: string, env: Record<string, string | un
   const configured = env.APP_URL?.trim();
   const origin = new URL(configured || requestUrl).origin;
   const rpID = env.WEBAUTHN_RP_ID?.trim() || new URL(origin).hostname;
-  return { rpID, origin, rpName: "LifeFlow" };
+  const hq = hqHostFrom(env);
+  const origins = [origin, ...(hq && hqOrigin(hq) !== origin ? [hqOrigin(hq)] : [])];
+  return { rpID, origin, origins, rpName: "LifeFlow" };
 }
 
 const uuidBytes = (id: string) => Uint8Array.from(Buffer.from(id.replace(/-/g, ""), "hex"));
@@ -181,7 +190,7 @@ export async function finishPasskeyAuthentication(
     result = await verifyAuthenticationResponse({
       response,
       expectedChallenge: ch.challenge,
-      expectedOrigin: rp.origin,
+      expectedOrigin: rp.origins,
       expectedRPID: rp.rpID,
       requireUserVerification: true,
       credential: { id: pk.credentialId, publicKey: Uint8Array.from(Buffer.from(pk.publicKey, "base64url")), counter: pk.counter, transports: pk.transports },
