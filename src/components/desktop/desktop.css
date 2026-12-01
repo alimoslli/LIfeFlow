@@ -267,3 +267,83 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* The skyling's own life (LifeFlow for Mac): a walk, and the handover when someone else is up. Transform and opacity only. */
+.lf-sk-walker {
+  transition-property: transform;
+  transition-timing-function: linear;
+}
+.lf-sk-flip {
+  transform-origin: 50% 90%;
+}
+.lf-sk-leave {
+  animation: lf-sk-leave 0.65s 0.45s cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+.lf-sk-arrive {
+  animation: lf-sk-arrive 1.1s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.lf-sk-arrive-moon {
+  animation: lf-sk-arrive-moon 1.6s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+}
+.lf-sk-float {
+  animation: lf-sk-bob 4.5s ease-in-out infinite;
+}
+.lf-sk-arrive-moon.lf-sk-float {
+  animation: lf-sk-arrive-moon 1.6s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+}
+@keyframes lf-sk-leave {
+  to {
+    transform: translateY(46px) scale(0.85);
+    opacity: 0;
+  }
+}
+@keyframes lf-sk-arrive {
+  from {
+    transform: translateY(46px) scale(0.85);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+/* Dreamy floats down in from above, slowly, like the moon coming up */
+@keyframes lf-sk-arrive-moon {
+  from {
+    transform: translateY(-40px) scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes lf-sk-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+/* with reduced motion nothing slides or floats: a swap is a fade */
+@media (prefers-reduced-motion: reduce) {
+  .lf-sk-leave {
+    animation: lf-sk-fade-out 0.4s 0.45s both;
+  }
+  .lf-sk-arrive,
+  .lf-sk-arrive-moon,
+  .lf-sk-arrive-moon.lf-sk-float {
+    animation: lf-sk-fade-in 0.4s both;
+  }
+  .lf-sk-float {
+    animation: none;
+  }
+}
+@keyframes lf-sk-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes lf-sk-fade-in {
+  from {
+    opacity: 0;
+  }
+}

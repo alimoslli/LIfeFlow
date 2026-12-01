@@ -4,7 +4,7 @@ import { ownsNight } from "@/lib/companions";
 import { prefersReducedMotion } from "@/components/motion/gsap";
 import { CompanionGlyph } from "@/components/sky/companion-glyph";
 import { useShell } from "@/components/shell/app-shell";
-import { FRAMES, type Pose } from "@/components/day-clock/companion";
+import { FRAMES, type Activity, type Pose } from "@/components/day-clock/companion";
 import { onSkylingDoes, skylingDoing, skylingMouth } from "./activity";
 import type { CompanionKey } from "@/lib/companions";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,10 @@ export function SkylingSprite({
   busy = false,
   sleeping = false,
   still = false,
+  ambient = null,
+  glow = false,
+  float = false,
+  hopOnClick = true,
   className,
 }: {
   companion?: CompanionKey | string | null;
@@ -33,6 +37,14 @@ export function SkylingSprite({
   sleeping?: boolean;
   /** No timer at all (a row of old replies). */
   still?: boolean;
+  /** What the real day has it doing between reactions (reading through a class, a mug on a shift, a stretch). */
+  ambient?: Activity | null;
+  /** The last of the sunset low on its body (Twinkle's first hour). */
+  glow?: boolean;
+  /** No boots or ground shadow: it hangs in the sky (Dreamy at night). */
+  float?: boolean;
+  /** A tap makes it hop (default). A window that gives the tap its own meaning turns this off. */
+  hopOnClick?: boolean;
   className?: string;
 }) {
   const [tick, setTick] = useState(0);
@@ -83,6 +95,9 @@ export function SkylingSprite({
             ? 1
             : 0
           : Math.floor(tick / (doing === "wave" ? 2 : 6)) % FRAMES[doing].length;
+  } else if (ambient && !busy && !sleeping) {
+    pose = ambient;
+    frame = Math.floor(tick / 6) % FRAMES[ambient].length;
   } else if (busy) {
     pose = "walk";
     frame = tick % 4;
@@ -96,10 +111,10 @@ export function SkylingSprite({
       className={cn("lf-sprite inline-block", className)}
       data-pose={pose}
       data-frame={frame}
-      onClick={still ? undefined : () => setHopAt(tickRef.current)}
+      onClick={still || !hopOnClick ? undefined : () => setHopAt(tickRef.current)}
       aria-hidden
     >
-      <CompanionGlyph companion={companion} night={night} pose={pose} frame={frame} className="lf-pixel h-full w-full" />
+      <CompanionGlyph companion={companion} night={night} pose={pose} frame={frame} glow={glow} float={float} className="lf-pixel h-full w-full" />
     </span>
   );
 }

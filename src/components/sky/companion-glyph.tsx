@@ -12,17 +12,26 @@ export function CompanionGlyph({
   night = false,
   pose = "idle",
   frame = 0,
+  glow = false,
+  float = false,
 }: {
   className?: string;
   companion?: string | null;
   night?: boolean;
   pose?: Pose;
   frame?: number;
+  /** The last of the sunset low on the body (Twinkle's first hour after sunset). */
+  glow?: boolean;
+  /** No boots and no ground shadow, hanging in the sky like the real moon (Dreamy at night). */
+  float?: boolean;
 }) {
   // one path per colour (a rect per pixel was most of a page's markup); where two pixels share a spot the later one
   // wins, as it did when it was painted over the other
   const top = new Map<string, [number, number, string]>();
-  for (const [x, y, col] of pixels(companionOf(companion), pose, frame, night)) top.set(`${x},${y}`, [x, y, col]);
+  for (const [x, y, col] of pixels(companionOf(companion), pose, frame, night, glow)) {
+    if (float && y >= 21) continue;
+    top.set(`${x},${y}`, [x, y, col]);
+  }
   const byColour = new Map<string, string>();
   for (const [x, y, col] of top.values()) byColour.set(col, (byColour.get(col) ?? "") + `M${x} ${y}h1v1h-1z`);
   return (

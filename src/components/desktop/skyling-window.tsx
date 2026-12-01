@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { SkylingSprite } from "@/components/skylings/sprite";
-import { skylingDoes } from "@/components/skylings/activity";
+import { skylingDoes, skylingDoing } from "@/components/skylings/activity";
+import type { LiveBlock } from "./skyling-ambient";
+import { useSkylingLife } from "./use-skyling-life";
 import { useShell } from "@/components/shell/app-shell";
 import { askOnToday, TodayOwner, TodayReplyCard, useTodayChat } from "@/app/(app)/_today/today-chat";
 import { isAppPath, viewAtName } from "@/lib/app-routes";
@@ -11,25 +13,49 @@ import { desktop } from "./bridge";
 import { useMoments } from "./use-moments";
 import { DesktopVoice } from "./desktop-voice";
 
-const DRAG_PX = 4;
-
 /**
  * LifeFlow for Mac's skyling window (ADR 0036): the person's own skyling, drawn by the app's sprite with its real poses, on a
  * transparent window that lets the mouse through everywhere except the character and the bubble. Drag moves the window; a click
  * (no drag) opens the chat bubble, which is the app's own reply card over the same /api/jarvis/chat with all its limits.
+ *
+ * It is alive (owner, 2026-12-01): it changes with the sky while the window stays open (a handover, minute by minute, the same
+ * rule as Today), notices a hover, jumps on a double-click, wiggles when petted, is surprised when picked up and stretches when
+ * put down, wakes when poked in its sleep, and between those does what the real day says (skyling-ambient.ts). Never a model or
+ * the network. With reduced motion the idle life and walking stay still; the reactions still play (CLAUDE.md, Motion).
  */
-export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; name: string; sleepingNow: boolean }) {
-  const { skyling } = useShell();
+export function SkylingWindow({ userId, name: givenName, named, live }: { userId: string; name: string; named: boolean; live: LiveBlock[] }) {
+  const { skyling: serverSkyling, companion: choice, tz } = useShell();
   const router = useRouter();
   const { reply, busy } = useTodayChat();
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  const [hint, setHint] = useState(false);
+  const hintRef = useRef(false);
+  useEffect(() => {
+    hintRef.current = hint;
+  }, [hint]);
+  const life = useSkylingLife({
+    choice,
+    tz,
+    first: serverSkyling ?? null,
+    live,
+    given: named ? givenName : null,
+    open,
+    onClick: () => {
+      // a tap while the hint is up keeps the bubble open for the chat (the hint just goes); otherwise it opens and closes it
+      setOpen((o) => (hintRef.current ? true : !o));
+      setHint(false);
+      window.setTimeout(() => box.current?.focus(), 50);
+    },
+  });
+  // it goes by its own name, which follows whoever is up unless the person named it
+  const name = life.name;
   const places = [...new Set((reply?.tools ?? []).flatMap((t) => (t.status === "ok" && t.viewAt && isAppPath(t.viewAt) ? [t.viewAt] : [])))];
   const [text, setText] = useState("");
   // live voice: started from the mic in the bubble or "Talk to <name>" in the menu bar, both a tap by the person
   const { aiConsent } = useShell();
   const [talking, setTalking] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
-  const box = useRef<HTMLInputElement>(null);
   const refresh = useCallback(() => router.refresh(), [router]);
   // a star or sun the app earned (anywhere) plays here, next to the character
   const character = useRef<HTMLButtonElement>(null);
@@ -43,7 +69,6 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
   }, []);
   useEffect(() => desktop()?.setName(name), [name]);
   // the first time after the first connection: one short line on where the rest is (the menu bar's sun can be hidden)
-  const [hint, setHint] = useState(false);
   useEffect(() => {
     let timer = 0;
     void desktop()
@@ -79,42 +104,38 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
   useEffect(() => {
     desktop()?.setInteractive(false);
   }, []);
-  const hot = { onPointerEnter: () => desktop()?.setInteractive(true), onPointerLeave: () => !dragging.current && desktop()?.setInteractive(false) };
+  const hot = {
+    onPointerEnter: () => {
+      desktop()?.setInteractive(true);
+      life.handlers.onPointerEnter();
+    },
+    onPointerLeave: () => {
+      life.handlers.onPointerLeave();
+      if (!life.dragging.current) desktop()?.setInteractive(false);
+    },
+  };
+  // petting: a happy wiggle (transform only; a reaction, so it plays with reduced motion too)
+  const fx = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (life.wiggle === 0) return;
+    fx.current?.animate(
+      [
+        { transform: "rotate(0) scale(1)" },
+        { transform: "rotate(-7deg) scale(1.04, 0.96)", offset: 0.2 },
+        { transform: "rotate(6deg) scale(0.97, 1.04)", offset: 0.4 },
+        { transform: "rotate(-5deg) scale(1.03, 0.97)", offset: 0.6 },
+        { transform: "rotate(3deg)", offset: 0.8 },
+        { transform: "rotate(0) scale(1)" },
+      ],
+      { duration: 1000, easing: "ease-in-out" },
+    );
+  }, [life.wiggle]);
 
-  // drag the character to move the window; a click that didn't move is a tap
-  const dragging = useRef(false);
-  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const onDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return; // a right-click is the menu, not a tap
-    e.currentTarget.setPointerCapture(e.pointerId);
-    start.current = { x: e.screenX, y: e.screenY, moved: false };
-  };
-  const onMove = (e: React.PointerEvent) => {
-    const s = start.current;
-    if (!s) return;
-    const dx = e.screenX - s.x;
-    const dy = e.screenY - s.y;
-    if (!s.moved && Math.hypot(dx, dy) < DRAG_PX) return;
-    s.moved = true;
-    dragging.current = true;
-    desktop()?.moveBy(dx, dy);
-    s.x = e.screenX;
-    s.y = e.screenY;
-  };
-  const onUp = () => {
-    const s = start.current;
-    if (!s) return;
-    start.current = null;
-    if (s?.moved) {
-      dragging.current = false;
-      desktop()?.dragEnd();
-    } else {
-      // a tap while the hint is up keeps the bubble open for the chat (the hint just goes); otherwise it opens and closes it
-      setOpen((o) => (hint ? true : !o));
-      setHint(false);
-      window.setTimeout(() => box.current?.focus(), 50);
-    }
-  };
+  // thinking while it works on your answer (the reply then waves, in send)
+  useEffect(() => {
+    if (busy) skylingDoes("think", 60_000);
+    else if (skylingDoing() === "think") skylingDoes(null);
+  }, [busy]);
 
   async function send() {
     const q = text.trim();
@@ -176,7 +197,12 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
                 <input
                   ref={box}
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    // typing: it thinks along (a moment after each key)
+                    if (e.target.value.trim()) skylingDoes("think", 2500);
+                    else if (skylingDoing() === "think") skylingDoes(null);
+                  }}
                   maxLength={500}
                   aria-label={`Message ${name}`}
                   placeholder={`Message ${name}…`}
@@ -212,17 +238,37 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
         aria-label={`${name}. Click to talk, drag to move.`}
         aria-expanded={open}
         data-testid="desktop-character"
+        data-skyling={life.key}
+        data-phase={life.phase}
         {...hot}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
+        onPointerDown={life.handlers.onPointerDown}
+        onPointerMove={life.handlers.onPointerMove}
+        onPointerUp={life.handlers.onPointerUp}
         onContextMenu={(e) => {
           e.preventDefault();
           desktop()?.showMenu();
         }}
-        className="touch-none cursor-grab rounded-full active:cursor-grabbing"
+        className="lf-sk-walker touch-none cursor-grab rounded-full active:cursor-grabbing"
+        style={{ transform: `translateX(${life.walk.x}px)`, transitionDuration: `${life.walk.ms}ms` }}
       >
-        <SkylingSprite companion={skyling} sleeping={sleepingNow} className="block h-[110px] w-[110px] drop-shadow-lg" />
+        <span className="lf-sk-flip block" style={life.walk.flip ? { transform: "scaleX(-1)" } : undefined}>
+          <span
+            ref={fx}
+            className={`lf-sk-fx block ${life.phase === "leaving" ? "lf-sk-leave" : life.phase === "arriving" ? (life.float ? "lf-sk-arrive-moon" : "lf-sk-arrive") : ""}${life.float ? " lf-sk-float" : ""}`}
+          >
+            <SkylingSprite
+              companion={life.key}
+              night={life.night}
+              glow={life.glow}
+              float={life.float}
+              ambient={life.ambient}
+              busy={life.walk.moving}
+              sleeping={life.sleeping}
+              hopOnClick={false}
+              className="block h-[110px] w-[110px] drop-shadow-lg"
+            />
+          </span>
+        </span>
       </button>
     </main>
   );
