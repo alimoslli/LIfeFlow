@@ -277,6 +277,36 @@
      "tap": "[aria-label=\"Mark \\\"Move $300 from savings\\\" done\"]"
     }
    ]
+  },
+  {
+   "id": "school",
+   "profile": "alex-student",
+   "path": "/school",
+   "seconds": 6,
+   "actions": [
+    {
+     "at": 1.4,
+     "scroll": [
+      1000,
+      2.6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "calendar",
+   "profile": "alex-student",
+   "path": "/plan",
+   "seconds": 6,
+   "actions": [
+    {
+     "at": 1.2,
+     "scroll": [
+      1150,
+      3.2
+     ]
+    }
+   ]
   }
  ]
 }

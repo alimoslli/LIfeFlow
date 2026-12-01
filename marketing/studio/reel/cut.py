@@ -21,6 +21,30 @@ from pathlib import Path
 
 STUDIO = Path(__file__).resolve().parent.parent
 PAD = 0.12  # keep this much air around words at a jump cut
+YUNET = STUDIO / "critic/models/face_detection_yunet_2023mar.onnx"
+
+
+def face_of(path, cache={}):
+    """Median face centre over a few frames (source pixels), so the reel can frame on the speaker. None if no face."""
+    if path in cache or not YUNET.exists():
+        return cache.get(path)
+    import cv2, numpy as np
+
+    cap = cv2.VideoCapture(str(path))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+    pts = []
+    for i in range(8):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(n * (i + 0.5) / 8))
+        ok, im = cap.read()
+        if not ok:
+            continue
+        d = cv2.FaceDetectorYN.create(str(YUNET), "", (im.shape[1], im.shape[0]), 0.8)
+        faces = d.detect(im)[1]
+        if faces is not None:
+            x, y, w, h = max(faces, key=lambda r: r[2] * r[3])[:4]
+            pts.append((x + w / 2, y + h / 2))
+    cache[path] = [round(float(v)) for v in np.median(pts, axis=0)] if pts else None
+    return cache[path]
 
 
 def main():
@@ -47,13 +71,14 @@ def main():
             s, e = max(s, pk["from"]), min(e, pk["to"])
             if e - s < 0.2:
                 continue
-            cuts.append({"file": c["file"], "from": round(s, 3), "to": round(e, 3), **{k: pk[k] for k in ("zoom", "y", "gain") if k in pk}})
+            face = face_of(STUDIO / "public" / c["file"]) if pk.get("frame", "face") == "face" else None
+            cuts.append({"file": c["file"], "from": round(s, 3), "to": round(e, 3), **({"fx": face[0], "fy": face[1]} if face else {}), **{k: pk[k] for k in ("zoom", "zoomTo", "y", "gain") if k in pk}})
             said = []
             for w in ws:
                 if w["s"] >= s - 0.01 and w["e"] <= e + 0.01:
                     words.append({"w": w["w"], "s": round(t + w["s"] - s, 3), "e": round(t + w["e"] - s, 3)})
                     said.append(w["w"])
-            print(f"{t:6.2f}-{t + e - s:6.2f}  {pk['clip']} {s:.2f}-{e:.2f}  {' '.join(said)}")
+            print(f"{t:6.2f}-{t + e - s:6.2f}  {pk['clip']} {s:.2f}-{e:.2f} face={face}  {' '.join(said)}")
             t += e - s
     # caption corrections, matched across word boundaries
     for wrong, right in plan.get("fix", {}).items():
@@ -65,7 +90,7 @@ def main():
                 tail = re.sub(r"^[\w']+", "", words[i + n - 1]["w"].split()[-1]) if words[i + n - 1]["w"][-1:] in ".,?!" else ""
                 words[i : i + n] = [{"w": right + tail, "s": words[i]["s"], "e": words[i + n - 1]["e"]}]
             i += 1
-    edit = {"id": plan["id"], "cuts": cuts, "words": words, **{k: plan[k] for k in ("hook", "keywords", "overlays", "tags", "music", "outro") if k in plan}}
+    edit = {"id": plan["id"], "cuts": cuts, "words": words, **{k: plan[k] for k in ("hook", "keywords", "overlays", "tags", "sfx", "music", "outro") if k in plan}}
     if "outro" not in plan:
         edit["outro"] = {"line": "Your whole life on one screen.", "gold": "screen."}
     out = STUDIO / "public/reel" / proj / f"{plan['id']}.edit.json"
