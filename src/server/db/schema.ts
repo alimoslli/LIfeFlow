@@ -74,6 +74,8 @@ export type UserPreferences = {
   starsClaimedAt?: string;
   /** Idea clouds tapped, a count per cloud (lib/idea-clouds), never the message text: a tapped one counts as used. */
   ideaTaps?: Partial<Record<string, number>>;
+  /** First-run timing (services/first-run-timing.ts): when setup opened, when the proof line was shown, the last step reached. Times and a step name only. */
+  firstRun?: { startedAt?: string; proofAt?: string; step?: string };
   studyTime?: "morning" | "afternoon" | "evening" | "night";
   weekStartsOn?: 0 | 1;
   currency?: string;
