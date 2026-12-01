@@ -2244,7 +2244,7 @@ export const hqDuetNotes = pgTable(
     said: text("said").notNull(),
     source: text("source").$type<(typeof HQ_NOTE_SOURCES)[number]>().notNull(),
     status: text("status").$type<HqNoteStatus>().notNull(),
-    /** How soon the COO should look (migration 0087): only a note left through the connector sets it. */
+    /** How soon the COO should look (migration 0088): only a note left through the connector sets it. */
     urgency: text("urgency").$type<(typeof HQ_NOTE_URGENCIES)[number]>().notNull().default("normal"),
     /** Where it came from: null for the ones the COO copied in, "connector" for Duet's own, left through the HQ connector. */
     via: text("via").$type<"connector">(),
