@@ -176,7 +176,39 @@ export const QUESTIONS: Question[] = [
   },
 ];
 
-export const questionByKey = (key: string) => QUESTIONS.find((q) => q.key === key);
+/**
+ * The three asked in the first minute (first-run spec, frames 4 to 6; owner's yes 2026-12-01): one sentence about them, what
+ * usually goes wrong in their week, and what they are working toward. Their answers are saved the same way (a memory the
+ * person added, shown in What the skyling knows), and a question already answered, by this or by the Updates card, is not
+ * asked again. They never go to Updates as cards (those have tap answers only), so they live apart from QUESTIONS; a
+ * student's third question is the existing `semester_win`.
+ */
+export const SETUP_QUESTIONS: Question[] = [
+  {
+    key: "story",
+    ask: "What's your story?",
+    choices: [],
+    memory: (a) => `My story: ${a}.`,
+    category: "fact",
+  },
+  {
+    key: "goes_wrong",
+    ask: "What usually goes wrong in your week?",
+    choices: [],
+    memory: (a) => `What usually goes wrong in my week: ${lower(a)}.`,
+    category: "preference",
+  },
+  {
+    key: "working_toward",
+    ask: "What are you working toward right now?",
+    choices: [],
+    memory: (a) => `What I'm working toward right now: ${lower(a)}.`,
+    category: "goal",
+    when: (k) => !k.student,
+  },
+];
+
+export const questionByKey = (key: string) => QUESTIONS.find((q) => q.key === key) ?? SETUP_QUESTIONS.find((q) => q.key === key);
 const prefix = (q: Question) => q.memory("x").split(":")[0];
 
 /** Questions worth asking now: not asked before, not already known, and fitting this user's life. */

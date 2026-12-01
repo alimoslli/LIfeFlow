@@ -16,7 +16,7 @@ import { toast } from "@/components/ui/toaster";
 import { toggleTaskAction } from "@/app/(app)/tasks/actions";
 import { toggleAssignmentAction } from "@/app/(app)/school/actions";
 import { toggleHandInAction } from "@/app/(app)/calendar/actions";
-import { SHOW_STOP } from "@/lib/today-stop";
+import { LOOK_STOP, SHOW_STOP } from "@/lib/today-stop";
 import { blockForEditAction } from "@/app/(app)/_today/actions";
 import { BlockSheet, type Block } from "@/app/(app)/plan/block-editor";
 import "./day-clock.css";
@@ -142,7 +142,9 @@ export function DayClock({
   useEffect(() => {
     if (isExample) return;
     const onShow = (e: Event) => engine.current?.show((e as CustomEvent<string>).detail);
+    const onLook = (e: Event) => engine.current?.look((e as CustomEvent<string>).detail);
     window.addEventListener(SHOW_STOP, onShow);
+    window.addEventListener(LOOK_STOP, onLook);
     const id = new URLSearchParams(window.location.search).get("stop");
     let t: ReturnType<typeof setTimeout> | undefined;
     if (id) {
@@ -151,6 +153,7 @@ export function DayClock({
     }
     return () => {
       window.removeEventListener(SHOW_STOP, onShow);
+      window.removeEventListener(LOOK_STOP, onLook);
       clearTimeout(t);
     };
   }, [isExample]);

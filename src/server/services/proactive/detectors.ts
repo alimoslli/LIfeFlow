@@ -37,6 +37,7 @@ import { lifeLoad } from "../life-load";
 import { billsToReview, findSavings, listSavings } from "../finance/savings-finder";
 import { webSearchClient } from "../../integrations/web-search";
 import { examEveReview, examStudy, paperPackOffer, startEarlier } from "./study";
+import { pileUp } from "./pile-up";
 import { sundayLearned } from "./sunday";
 import { eveningWrap, goalForecast, habitCoach, monthlyReview, morningBrief, weeklyLearned, weeklyReview } from "./reviews";
 
@@ -770,6 +771,7 @@ export const DETECTORS = {
   paperPackOffer,
   examEveReview,
   sundayLearned,
+  pileUp,
 };
 export type DetectorName = keyof typeof DETECTORS;
 
@@ -803,6 +805,7 @@ export const RUNS: Record<string, DetectorName[]> = {
     "deadlineConflicts",
     "examStudy",
     "examEveReview",
+    "pileUp",
   ],
   // Sundays from 6 PM, once (owner, 2026-11-12): the look back at the week and the look ahead at the next one.
   sunday: ["weeklyReview", "weekAhead", "sundayLearned"],

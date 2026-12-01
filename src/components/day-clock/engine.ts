@@ -40,6 +40,8 @@ export type DayClockHandle = {
   update: (data: ClockData) => void;
   /** Opens the line on one stop by its item's id (Today's note), or shows it when the line is open. */
   show: (id: string) => void;
+  /** Turns the line to one stop and marks it, without opening its card (setup's proof line: the note stays in view). */
+  look: (id: string) => void;
   destroy: () => void;
   /** Where "Pin something" pins: the time in the middle of the line in view (never earlier than now, today). */
   pinTime: () => number;
@@ -1138,6 +1140,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   let pendingPile: string[] | null = null;
   // a stop to show once the line is open (Today's note: test students tapped "Next: BIO 105 …" and got the Calendar's month)
   let pendingStop: string | null = null;
+  let pendingLook: string | null = null;
   function finishOpen() {
     S.open = true;
     drawStrip();
@@ -1152,6 +1155,11 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       pendingStop = null;
       return showStop(id);
     }
+    if (pendingLook) {
+      const id = pendingLook;
+      pendingLook = null;
+      return lookAt(id);
+    }
     if (!ids?.length) return;
     // the pile on the closed sky groups by where its tiles sit, the line by time, so the line may not have the same stack:
     // the card lists exactly what the pile held (test student p4020: a "+2" opened one to-do's card instead)
@@ -1161,6 +1169,13 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     select(`pile:${ids.join(",")}`);
   }
   let pileIds: string[] = [];
+  /** Marks a stop and brings it into view, with no card (what the first-run proof points at). */
+  function lookAt(id: string) {
+    const n = nodeOf(id);
+    if (!n) return;
+    for (const x of TM.nodes) x.el?.classList.toggle("dc-look", x === n);
+    trackWrap.scrollTo({ left: clamp(n.x - VW() / 2, 0, TM.total - VW()), behavior: reduce ? "auto" : "smooth" });
+  }
   /** Selects a stop by its item's id and brings it into view (its stack's list when it shares the moment). */
   function showStop(id: string) {
     const n = nodeOf(id);
@@ -1718,6 +1733,11 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     show(id: string) {
       if (S.open) return showStop(id);
       pendingStop = id;
+      open();
+    },
+    look(id: string) {
+      if (S.open) return lookAt(id);
+      pendingLook = id;
       open();
     },
     setOpen(o: boolean) {

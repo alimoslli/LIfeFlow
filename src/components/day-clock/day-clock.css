@@ -709,6 +709,11 @@ html[data-sky="dark"] .lf-appbar:not(.lf-appbar-scrolled) .text-text-2 {
 .dc-sel .dc-n-ic {
   transform: scale(1.22);
 }
+/* the stop the first-run proof names: bigger, with a soft light round it, and no card over the note */
+.dc-look .dc-n-ic {
+  transform: scale(1.35);
+  filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.95)) drop-shadow(0 0 12px rgb(255 214 120 / 0.9));
+}
 .dc-n-dot {
   display: none;
 }

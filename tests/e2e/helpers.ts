@@ -50,6 +50,18 @@ export async function signUp(page: Page, name = "Jordan Lee", opts: { onboarding
 /** The one button with this name that is on screen (setup's note is in the page once per screen size). */
 export const shown = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).filter({ visible: true }).first();
 
+/**
+ * After a first connection lands: the skyling's proof line (its button is "Show me", or "Continue" when the week holds nothing to
+ * name), then its curious beat ("Not now" skips the questions), ending on "Show me how to read it", which this clicks.
+ */
+export async function pastTheProof(page: Page) {
+  await shown(page, /^(Show me|Continue)$/).click();
+  await expect(shown(page, /^Not now$|^Show me how to read it$/)).toBeVisible();
+  const later = shown(page, "Not now");
+  if (await later.isVisible()) await later.click();
+  await shown(page, "Show me how to read it").click();
+}
+
 /** Setup on Today, step 1: pick a skyling in its sheet, or leave it for later (it stays Ray). */
 export async function setupSkyling(page: Page, pick?: { skyling: string; name?: string }) {
   if (!pick) return shown(page, "Pick later").click();
@@ -77,7 +89,7 @@ export async function setupFinish(page: Page, email: string) {
   await giveSomething(email);
   await page.reload();
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible();
-  await shown(page, "Show me how to read it").click();
+  await pastTheProof(page);
   await shown(page, "Go to my sky").click();
   await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);
 }
@@ -115,6 +127,14 @@ export async function walkSetup(page: Page, email: string, look: (step: string) 
   await page.reload();
   await expect(page.locator(".dc-today[data-setup=landed]")).toBeVisible();
   await look("setup/the week lands");
+  await shown(page, /^(Show me|Continue)$/).click();
+  // the skyling is curious: the offer, then each of its three questions (every one skippable), then the way on
+  await look("setup/curious");
+  await shown(page, "Sure, ask me").click();
+  for (const q of ["your story", "what goes wrong", "what you are working toward"]) {
+    await look(`setup/question: ${q}`);
+    await shown(page, "Skip").click();
+  }
   await shown(page, "Show me how to read it").click();
   await look("setup/read your sky");
   await shown(page, "Go to my sky").click();
