@@ -79,3 +79,11 @@ describe("passkey origins", () => {
     expect(rp.origin).toBe("https://lifeflowweb.com");
   });
 });
+
+describe("a wrong HQ_HOST", () => {
+  it("is ignored when it is the main site's own host", () => {
+    expect(hqHostFrom({ HQ_HOST: "lifeflowweb.com", APP_URL: "https://lifeflowweb.com" })).toBeNull();
+    expect(hqHostFrom({ HQ_HOST: "hq.lifeflowweb.com", APP_URL: "https://lifeflowweb.com" })).toBe("hq.lifeflowweb.com");
+    expect(hqHostFrom({ HQ_HOST: "https://hq.lifeflowweb.com" })).toBeNull();
+  });
+});

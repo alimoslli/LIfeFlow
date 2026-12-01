@@ -6,7 +6,13 @@
 /** The configured HQ host (lower case), or null when HQ has no address of its own. */
 export function hqHostFrom(env: Record<string, string | undefined> = process.env): string | null {
   const h = env.HQ_HOST?.trim().toLowerCase();
-  return h && /^[a-z0-9.-]+(:\d+)?$/.test(h) ? h : null;
+  if (!h || !/^[a-z0-9.-]+(:\d+)?$/.test(h)) return null;
+  // The main site's own host can never be HQ's (that would hide the whole app behind HQ's sign-in).
+  let main = "";
+  try {
+    main = env.APP_URL ? new URL(env.APP_URL).host.toLowerCase() : "";
+  } catch {}
+  return h === main ? null : h;
 }
 
 /** The request's host header, lower case. */
