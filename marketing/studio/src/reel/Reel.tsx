@@ -1,5 +1,6 @@
 import { AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { BrandOutro, F, clamp, easeInOut, prog, useLayout } from "../kit";
+import { BoldCaptions, Sticker, kickAt, type ReelKick, type ReelSticker } from "./extras";
 
 /**
  * A reel cut from real phone footage (reel/ingest.py -> reel/cut.py -> this). Everything comes from an edit file:
@@ -27,6 +28,14 @@ export type ReelEdit = {
   /** sound effects (public/audio/...) on the edit timeline */
   sfx?: { file: string; at: number; gain?: number }[];
   music?: { file: string; gain?: number; from?: number };
+  /** pop-in titles, logos, emoji chips and stamps (extras.tsx) */
+  stickers?: ReelSticker[];
+  /** zoom punches with a little shake, on beats */
+  kicks?: ReelKick[];
+  /** "bold": the short-form style (1 to 3 upper-case words); "plain": the first style */
+  captionStyle?: "bold" | "plain";
+  /** no captions before this time (when the opening titles say the words) */
+  captionsFrom?: number;
   outro?: { line: string; gold?: string; seconds?: number; minute?: number } | null;
 };
 
@@ -290,6 +299,7 @@ export function Reel({ edit }: { edit: ReelEdit }) {
     const w = wins.find((w) => o.at >= w.at && o.at <= w.until);
     return Math.min(clamp((t - o.at + 0.3) / 0.3), w ? env(w) : 1);
   };
+  const kick = kickAt(edit.kicks, t);
   let at = 0;
   return (
     <AbsoluteFill style={{ background: "#000" }}>
@@ -298,7 +308,9 @@ export function Reel({ edit }: { edit: ReelEdit }) {
         at += c.to - c.from;
         return (
           <Sequence key={i} from={fr(start)} durationInFrames={fr(c.to - c.from)}>
-            <Footage cut={c} split={split} />
+            <AbsoluteFill style={{ transform: `translate(${kick.dx}px, ${kick.dy}px) scale(${kick.s})` }}>
+              <Footage cut={c} split={split} />
+            </AbsoluteFill>
           </Sequence>
         );
       })}
@@ -318,9 +330,18 @@ export function Reel({ edit }: { edit: ReelEdit }) {
         </Sequence>
       ))}
       <Sequence durationInFrames={fr(body)}>
-        <Captions words={edit.words} keywords={keywords} top={height * (0.64 + (SPLIT + 0.065 - 0.64) * easeInOut(split))} />
+        {edit.captionStyle === "bold" ? (
+          <BoldCaptions words={edit.words} keywords={keywords} from={edit.captionsFrom} top={height * (0.66 + (SPLIT + 0.07 - 0.66) * easeInOut(split))} />
+        ) : (
+          <Captions words={edit.words} keywords={keywords} top={height * (0.64 + (SPLIT + 0.065 - 0.64) * easeInOut(split))} />
+        )}
         {edit.hook && <Hook text={edit.hook.text} gold={edit.hook.gold} until={edit.hook.until ?? 2.6} />}
       </Sequence>
+      {(edit.stickers ?? []).map((st, i) => (
+        <Sequence key={`k${i}`} from={fr(st.at)} durationInFrames={Math.max(1, fr(st.until - st.at))}>
+          <Sticker s={st} />
+        </Sequence>
+      ))}
       {(edit.sfx ?? []).map((s, i) => (
         <Sequence key={`s${i}`} from={fr(s.at)}>
           <Audio src={staticFile(s.file)} volume={s.gain ?? 0.5} />

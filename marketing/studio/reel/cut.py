@@ -90,7 +90,7 @@ def main():
                 tail = re.sub(r"^[\w']+", "", words[i + n - 1]["w"].split()[-1]) if words[i + n - 1]["w"][-1:] in ".,?!" else ""
                 words[i : i + n] = [{"w": right + tail, "s": words[i]["s"], "e": words[i + n - 1]["e"]}]
             i += 1
-    edit = {"id": plan["id"], "cuts": cuts, "words": words, **{k: plan[k] for k in ("hook", "keywords", "overlays", "tags", "sfx", "music", "outro") if k in plan}}
+    edit = {"id": plan["id"], "cuts": cuts, "words": words, **{k: plan[k] for k in ("hook", "keywords", "overlays", "tags", "sfx", "music", "outro", "stickers", "kicks", "captionStyle", "captionsFrom") if k in plan}}
     if "outro" not in plan:
         edit["outro"] = {"line": "Your whole life on one screen.", "gold": "screen."}
     out = STUDIO / "public/reel" / proj / f"{plan['id']}.edit.json"
