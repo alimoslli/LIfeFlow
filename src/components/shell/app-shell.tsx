@@ -465,3 +465,8 @@ export function AskJarvisButton({
     </button>
   );
 }
+
+/** Just the shell's context (no chrome), for pages that live outside the app shell, like LifeFlow for Mac's windows (ADR 0036). */
+export function ShellProvider({ value, children }: { value: ShellCtx; children: ReactNode }) {
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

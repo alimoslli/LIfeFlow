@@ -1,0 +1,130 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
+import { SkylingSprite } from "@/components/skylings/sprite";
+import { skylingDoes } from "@/components/skylings/activity";
+import { useShell } from "@/components/shell/app-shell";
+import { askOnToday, TodayOwner, TodayReplyCard, useTodayChat } from "@/app/(app)/_today/today-chat";
+import { desktop } from "./bridge";
+import { useMoments } from "./use-moments";
+
+const DRAG_PX = 4;
+
+/**
+ * LifeFlow for Mac's skyling window (ADR 0036): the person's own skyling, drawn by the app's sprite with its real poses, on a
+ * transparent window that lets the mouse through everywhere except the character and the bubble. Drag moves the window; a click
+ * (no drag) opens the chat bubble, which is the app's own reply card over the same /api/jarvis/chat with all its limits.
+ */
+export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; name: string; sleepingNow: boolean }) {
+  const { skyling } = useShell();
+  const router = useRouter();
+  const { reply, busy } = useTodayChat();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const box = useRef<HTMLInputElement>(null);
+  const refresh = useCallback(() => router.refresh(), [router]);
+  useMoments();
+
+  // it says hello when it appears
+  useEffect(() => {
+    const t = window.setTimeout(() => skylingDoes("wave", 2400), 600);
+    return () => window.clearTimeout(t);
+  }, []);
+  // click-through: the window takes the mouse only over the character and the bubble
+  useEffect(() => {
+    desktop()?.setInteractive(false);
+  }, []);
+  const hot = { onPointerEnter: () => desktop()?.setInteractive(true), onPointerLeave: () => !dragging.current && desktop()?.setInteractive(false) };
+
+  // drag the character to move the window; a click that didn't move is a tap
+  const dragging = useRef(false);
+  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const onDown = (e: React.PointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = { x: e.screenX, y: e.screenY, moved: false };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const s = start.current;
+    if (!s) return;
+    const dx = e.screenX - s.x;
+    const dy = e.screenY - s.y;
+    if (!s.moved && Math.hypot(dx, dy) < DRAG_PX) return;
+    s.moved = true;
+    dragging.current = true;
+    desktop()?.moveBy(dx, dy);
+    s.x = e.screenX;
+    s.y = e.screenY;
+  };
+  const onUp = () => {
+    const s = start.current;
+    start.current = null;
+    if (s?.moved) {
+      dragging.current = false;
+      desktop()?.dragEnd();
+    } else {
+      setOpen((o) => !o);
+      window.setTimeout(() => box.current?.focus(), 50);
+    }
+  };
+
+  async function send() {
+    const q = text.trim();
+    if (!q || busy) return;
+    setText("");
+    await askOnToday(q, refresh);
+    // it waves when it's done
+    skylingDoes("wave", 2000);
+  }
+
+  return (
+    <main className="fixed inset-0 flex flex-col items-end justify-end gap-2 p-3" data-testid="desktop-skyling">
+      <TodayOwner userId={userId} />
+      {open && (
+        <div className="w-full" {...hot} data-testid="desktop-bubble">
+          <div className="lf-desktop-bubble flex flex-col gap-2 rounded-[1.5rem] bg-surface p-3 shadow-lift ring-1 ring-border/70">
+            {reply && <TodayReplyCard name={name} refresh={refresh} />}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send();
+              }}
+              className="lf-ask flex min-h-12 items-center gap-2 rounded-[1.25rem] bg-surface-2 py-1 pr-1.5 pl-4 focus-within:ring-2 focus-within:ring-accent"
+            >
+              <input
+                ref={box}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={500}
+                aria-label={`Message ${name}`}
+                placeholder={`Message ${name}…`}
+                className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted"
+              />
+              <button
+                type="submit"
+                disabled={busy || !text.trim()}
+                aria-label="Send"
+                className="lf-send flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.75rem]"
+              >
+                <PixelIcon name="send" className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label={`${name}. Click to talk, drag to move.`}
+        aria-expanded={open}
+        data-testid="desktop-character"
+        {...hot}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        className="touch-none cursor-grab rounded-full active:cursor-grabbing"
+      >
+        <SkylingSprite companion={skyling} sleeping={sleepingNow} className="block h-[110px] w-[110px] drop-shadow-lg" />
+      </button>
+    </main>
+  );
+}

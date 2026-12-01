@@ -91,6 +91,8 @@ export function proxy(req: NextRequest) {
   // The path, for the app layout's waitlist check (a request header set here, so a browser can't supply its own).
   const headers = new Headers(req.headers);
   headers.set("x-lf-path", pathname);
+  // LifeFlow for Mac's windows are see-through and never show the opening screen (ADR 0036)
+  if (pathname.startsWith("/desktop/")) headers.set("x-lf-landing", "1");
   return NextResponse.next({ request: { headers } });
 }
 
