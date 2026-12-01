@@ -34,9 +34,12 @@ export function DayClock({
   companion,
   open,
   clash = false,
+  compact = false,
   example,
   children,
 }: {
+  /** Only the line, filling a short window (LifeFlow for Mac's medium timeline widget). */
+  compact?: boolean;
   /** A made-up example (waitlist explainer): cards are read-only, nothing can be pinned, edited or opened, no refresh. "now" is the real time unless one is given. */
   example?: { now?: number };
   data: ClockData;
@@ -171,6 +174,7 @@ export function DayClock({
         className="dc"
         data-open="false"
         data-mode={mode}
+        data-compact={compact ? "true" : undefined}
         data-companion={companion ?? undefined}
         data-example={example ? "" : undefined}
         data-testid="day-clock"

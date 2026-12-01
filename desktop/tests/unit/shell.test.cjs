@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const { makePkce, parseDeepLink } = require("../../src/pkce.cjs");
-const { clampToWorkArea, cornerOf } = require("../../src/geometry.cjs");
+const { clampToWorkArea, cornerOf, WIDGET_SIZES, overlaps, snap, settle } = require("../../src/geometry.cjs");
 
 test("PKCE: the challenge is the S256 hash of the verifier, and every start is new", () => {
   const a = makePkce();
@@ -61,4 +61,30 @@ test("a packaged build ignores the address override and test mode", () => {
   const dev = withApp(false);
   assert.equal(dev.ORIGIN, "http://evil.example");
   assert.equal(dev.TEST, true);
+});
+
+test("widget sizes are the macOS ones", () => {
+  assert.deepEqual(WIDGET_SIZES, { small: { width: 170, height: 170 }, medium: { width: 364, height: 170 }, large: { width: 364, height: 382 } });
+});
+
+test("a widget snaps to the edge margin when near it, and to the grid elsewhere", () => {
+  const w = { x: 0, y: 25, width: 1440, height: 800 };
+  const r = (x, y) => ({ x, y, width: 364, height: 170 });
+  assert.deepEqual(snap(r(30, 60), w), { ...r(16, 41) }); // within the pull of the left and top margins
+  assert.deepEqual(snap(r(1070, 625), w), r(1060, 639)); // right and bottom margins
+  assert.deepEqual(snap(r(203, 307), w), r(200, 305)); // the middle: the 8 px grid from the corner
+});
+
+test("a widget never overlaps another: it steps to the nearest free side, inside the work area", () => {
+  const w = { x: 0, y: 25, width: 1440, height: 800 };
+  const wheel = { x: 16, y: 41, width: 364, height: 382 };
+  const moved = settle({ x: 100, y: 100, width: 364, height: 170 }, [wheel], w);
+  assert.equal(overlaps(moved, wheel, 12), false);
+  assert.ok(moved.x >= 0 && moved.x + moved.width <= 1440 && moved.y >= 25 && moved.y + moved.height <= 825);
+  // already free: unchanged
+  assert.deepEqual(settle({ x: 600, y: 100, width: 364, height: 170 }, [wheel], w), { x: 600, y: 100, width: 364, height: 170 });
+  // two others: clear of both
+  const line = { x: 392, y: 41, width: 364, height: 170 };
+  const third = settle({ x: 50, y: 50, width: 170, height: 170 }, [wheel, line], w);
+  assert.equal(overlaps(third, wheel, 12) || overlaps(third, line, 12), false);
 });

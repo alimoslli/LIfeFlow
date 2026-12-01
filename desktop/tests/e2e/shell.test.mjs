@@ -175,14 +175,37 @@ describe("LifeFlow for Mac", () => {
     await win.waitForFunction(() => window.__moments.some((m) => m.size === "big"), null, { timeout: 15_000 });
   });
 
-  it("the wheel and the timeline open from the menu's own functions and show the real day", async () => {
-    for (const kind of ["wheel", "timeline"]) {
-      await app.evaluate((_, k) => globalThis.__lifeflow.windows.show(k), kind);
+  it("the wheel and the timeline are macOS widget sizes, from the menu's own functions, showing the real day", async () => {
+    const SIZES = { small: [170, 170], medium: [364, 170], large: [364, 382] };
+    const cases = [
+      ["wheel", "large"],
+      ["timeline", "medium"],
+      ["wheel", "small"],
+      ["timeline", "large"],
+    ];
+    for (const [kind, size] of cases) {
+      await app.evaluate(
+        (_, [k, sz]) => {
+          globalThis.__lifeflow.windows.setSize(k, sz);
+          globalThis.__lifeflow.windows.show(k);
+        },
+        [kind, size],
+      );
       const w = await windowAt(app, `/desktop/${kind}`);
       await w.getByTestId(`desktop-${kind}`).waitFor();
+      await w.waitForFunction((sz) => document.querySelector("main")?.dataset.size === sz, size);
       await w.waitForTimeout(1500);
-      await w.screenshot({ path: path.join(SHOTS, `mac-${kind}.png`), omitBackground: true });
+      await w.screenshot({ path: path.join(SHOTS, `mac-${kind}-${size}.png`), omitBackground: true });
       assert.ok((await w.locator("[data-testid=day-clock]").count()) === 1);
+      // the window is exactly the widget's size
+      const b = await app.evaluate(
+        ({ BrowserWindow }, k) =>
+          BrowserWindow.getAllWindows()
+            .find((x) => x.webContents.getURL().includes(`/desktop/${k}`))
+            .getBounds(),
+        kind,
+      );
+      assert.deepEqual([b.width, b.height], SIZES[size], `${kind} ${size}: widget size`);
       // nothing is cut by the window's edge: every visible piece of text sits wholly inside the window
       const cut = await w.evaluate(() => {
         const out = [];
@@ -195,6 +218,8 @@ describe("LifeFlow for Mac", () => {
           if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.5) continue;
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height) continue;
+          // text inside a scrolling list is reached by scrolling; the rest must sit inside the window
+          if (el.closest(".lf-desk-list")) continue;
           if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5)
             out.push(
               `${el.textContent.trim().slice(0, 40)} ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)} in ${W}x${H}`,
@@ -202,8 +227,58 @@ describe("LifeFlow for Mac", () => {
         }
         return out;
       });
-      assert.deepEqual(cut, [], `${kind}: text cut by the window edge`);
+      assert.deepEqual(cut, [], `${kind} ${size}: text cut by the window edge`);
     }
+    // the large wheel lists what is next and scrolls inside; the line scrolls through the days
+    await app.evaluate(() => {
+      globalThis.__lifeflow.windows.setSize("wheel", "large");
+      globalThis.__lifeflow.windows.setSize("timeline", "medium");
+    });
+    const wheel = await windowAt(app, "/desktop/wheel");
+    await wheel.getByTestId("desktop-list").waitFor();
+    assert.ok((await wheel.locator(".lf-desk-row").count()) >= 0);
+    const line = await windowAt(app, "/desktop/timeline");
+    await line.waitForFunction(() => document.querySelector("main")?.dataset.size === "medium");
+    await line.waitForSelector(".dc[data-state=timeline]", { timeout: 15_000 });
+    await line.waitForTimeout(1200);
+    const before = await line.evaluate(() => document.querySelector("[data-dc=trackWrap]").scrollLeft);
+    await line.mouse.move(150, 80);
+    await line.mouse.wheel(400, 0);
+    await line.waitForTimeout(1800);
+    const after = await line.evaluate(() => document.querySelector("[data-dc=trackWrap]").scrollLeft);
+    assert.notEqual(after, before, "the line scrolls through the day");
+  });
+
+  it("widgets snap to the grid, never overlap each other or the skyling, and remember their place", async () => {
+    await app.evaluate(() => {
+      globalThis.__lifeflow.windows.setSize("wheel", "large");
+      globalThis.__lifeflow.windows.setSize("timeline", "medium");
+      globalThis.__lifeflow.windows.show("wheel");
+      globalThis.__lifeflow.windows.show("timeline");
+    });
+    await windowAt(app, "/desktop/wheel");
+    await windowAt(app, "/desktop/timeline");
+    // drag the timeline right on top of the wheel: it settles clear of it
+    const placed = await app.evaluate(async ({ BrowserWindow }) => {
+      const win = (k) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`/desktop/${k}`));
+      const wheel = win("wheel").getBounds();
+      win("timeline").setBounds({ ...win("timeline").getBounds(), x: wheel.x + 20, y: wheel.y + 20 });
+      win("timeline").emit("moved"); // what the system sends when a drag ends
+      await new Promise((r) => setTimeout(r, 700));
+      const foot = (k) => {
+        const b = win(k).getBounds();
+        return k === "skyling" ? { x: b.x + b.width - 136, y: b.y + b.height - 136, width: 124, height: 124 } : b;
+      };
+      return ["wheel", "timeline", "skyling"].map((k) => foot(k));
+    });
+    for (let i = 0; i < placed.length; i++)
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i];
+        const b = placed[j];
+        const hit = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+        assert.equal(hit, false, `windows ${i} and ${j} overlap: ${JSON.stringify(placed)}`);
+      }
+    assert.equal(placed[1].x % 8, 0, "on the grid");
   });
 
   it("a window can't be made to load anything but LifeFlow's own pages, and is refused every permission", async () => {

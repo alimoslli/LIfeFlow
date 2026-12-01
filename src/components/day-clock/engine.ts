@@ -368,13 +368,16 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     if (!W || !H) return;
     G.W = W;
     G.H = H;
-    G.winH = Math.round(clamp(H * 0.44, 236, 300));
+    // a widget's short window (LifeFlow for Mac's medium timeline): only the line, filling the window, with no day picker or tiles
+    const compact = root.dataset.compact === "true";
+    G.wrapTop = compact ? 6 : 52;
+    G.winH = compact ? Math.max(120, H - 12) : Math.round(clamp(H * 0.44, 236, 300));
     G.wrapHor = Math.round(G.winH * 0.54);
     // the tiles 12 px under the window, and "Pin something" or a stop's card 12 px under the tiles (50 px tall); they
     // nearly touched at 2 px (owner, 2026-11-10: "how close they are")
     const chipY = G.wrapTop + G.winH + 12;
     const detailY = (G.detailY = chipY + 50 + 12);
-    Object.assign(hit.style, { left: "0px", top: "48px", width: `${W}px`, height: `${Math.round(H * 0.6)}px` });
+    Object.assign(hit.style, { left: "0px", top: `${compact ? 0 : 48}px`, width: `${W}px`, height: `${Math.round(H * 0.6)}px` });
     trackWrap.style.top = `${G.wrapTop}px`;
     trackWrap.style.height = `${G.winH}px`;
     chips.style.top = `${chipY}px`;

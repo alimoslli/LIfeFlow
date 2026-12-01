@@ -71,12 +71,39 @@ function buildMenu() {
       buildMenu();
     },
   });
+  // a widget: off, or shown at one of its sizes
+  const cap = (t) => t[0].toUpperCase() + t.slice(1);
+  const widget = (kind, label) => ({
+    label,
+    enabled: signedIn,
+    submenu: [
+      {
+        label: "Off",
+        type: "radio",
+        checked: !windows.isShown(kind),
+        click: () => {
+          windows.hide(kind);
+          buildMenu();
+        },
+      },
+      ...windows.KINDS[kind].sizes.map((size) => ({
+        label: cap(size),
+        type: "radio",
+        checked: windows.isShown(kind) && windows.sizeNameOf(kind) === size,
+        click: () => {
+          windows.setSize(kind, size);
+          windows.show(kind);
+          buildMenu();
+        },
+      })),
+    ],
+  });
   const login = app.getLoginItemSettings().openAtLogin;
   tray.setContextMenu(
     Menu.buildFromTemplate([
       toggle("skyling", "Show skyling"),
-      toggle("wheel", "Wheel"),
-      toggle("timeline", "Timeline"),
+      widget("wheel", "Wheel"),
+      widget("timeline", "Timeline"),
       { type: "separator" },
       { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },
       {

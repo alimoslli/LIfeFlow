@@ -2,26 +2,56 @@
 const path = require("node:path");
 const { BrowserWindow, screen, session, shell, ipcMain } = require("electron");
 const { ORIGIN, PARTITION, isWindowUrl, appUrl, TEST } = require("./config.cjs");
-const { clampToWorkArea, cornerOf } = require("./geometry.cjs");
+const { clampToWorkArea, cornerOf, WIDGET_SIZES, snap, settle } = require("./geometry.cjs");
 const prefs = require("./prefs.cjs");
 
+/**
+ * The floating windows. The skyling is its own window (with room for its bubble); the wheel and the timeline are macOS-widget
+ * sized (small 170 x 170, medium 364 x 170, large 364 x 382 pt) and the person picks the size from the menu bar.
+ */
 const KINDS = {
   skyling: { path: "/desktop/skyling", size: { width: 380, height: 560 }, corner: "bottom-right", level: "floating", clickThrough: true },
-  wheel: { path: "/desktop/wheel", size: { width: 400, height: 600 }, corner: "top-left", level: "floating", clickThrough: false },
-  timeline: { path: "/desktop/timeline", size: { width: 720, height: 440 }, corner: "top-left", afterX: 416, level: "floating", clickThrough: false },
+  wheel: { path: "/desktop/wheel", sizes: ["small", "large"], fallback: "large", corner: "top-left", level: "floating", clickThrough: false },
+  timeline: { path: "/desktop/timeline", sizes: ["medium", "large"], fallback: "medium", corner: "top-left", level: "floating", clickThrough: false },
 };
 
 const open = new Map(); // kind -> BrowserWindow
 let onSignedOut = () => {};
 
 const workAreas = () => screen.getAllDisplays().map((d) => d.workArea);
+const primaryArea = () => screen.getPrimaryDisplay().workArea;
+
+/** The size name a widget is at (the saved pick, or its default). */
+function sizeNameOf(kind) {
+  const k = KINDS[kind];
+  const saved = prefs.read().sizes?.[kind];
+  return k.sizes?.includes(saved) ? saved : k.fallback;
+}
+const sizeOf = (kind) => (KINDS[kind].size ? KINDS[kind].size : WIDGET_SIZES[sizeNameOf(kind)]);
+const urlOf = (kind) => `${ORIGIN}${KINDS[kind].path}${KINDS[kind].sizes ? `?size=${sizeNameOf(kind)}` : ""}`;
+
+/** The part of a window that counts as "there" for overlap: all of a widget, only the character of the skyling (its window is mostly bubble room). */
+function footprint(kind, b) {
+  if (kind !== "skyling") return b;
+  const w = 124;
+  return { x: b.x + b.width - w - 12, y: b.y + b.height - w - 12, width: w, height: w };
+}
+const othersOf = (kind) => [...open.entries()].filter(([k, w]) => k !== kind && !w.isDestroyed()).map(([k, w]) => footprint(k, w.getBounds()));
+
+/** Snaps to the tidy grid and edge margin, then steps clear of the other windows. The window is moved by what its footprint moved. */
+function tidy(kind, b) {
+  const area = primaryArea();
+  const fp = footprint(kind, b);
+  const place = settle(kind === "skyling" ? fp : snap(fp, area), othersOf(kind), area);
+  return clampToWorkArea({ ...b, x: b.x + (place.x - fp.x), y: b.y + (place.y - fp.y) }, workAreas());
+}
 
 function startBounds(kind) {
   const k = KINDS[kind];
   const saved = prefs.read().bounds[kind];
-  const base = saved ? { ...saved, width: k.size.width, height: k.size.height } : cornerOf(screen.getPrimaryDisplay().workArea, k.size, k.corner);
-  if (!saved && k.afterX) base.x += k.afterX; // first time: beside the wheel, never over it
-  return clampToWorkArea(base, workAreas());
+  const size = sizeOf(kind);
+  const base = saved ? { ...saved, ...size } : cornerOf(primaryArea(), size, k.corner);
+  return tidy(kind, clampToWorkArea(base, workAreas()));
 }
 
 /** Every window is one of LifeFlow's own /desktop pages. Anything else (a link, a stop, the chat) opens in the person's browser. */
@@ -72,7 +102,7 @@ function create(kind) {
     transparent: true,
     frame: false,
     hasShadow: false,
-    resizable: kind !== "skyling",
+    resizable: false,
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
@@ -96,20 +126,38 @@ function create(kind) {
   if (k.clickThrough) win.setIgnoreMouseEvents(true, { forward: true });
   lockNavigation(win);
   win.once("ready-to-show", () => win.showInactive());
+  // after a drag the window lands on the grid, clear of the others, and the place is remembered
+  let settling;
   const remember = () => {
-    if (win.isDestroyed()) return;
-    const bounds = win.getBounds();
-    const fixed = clampToWorkArea(bounds, workAreas());
-    if (fixed.x !== bounds.x || fixed.y !== bounds.y) win.setBounds(fixed);
-    const all = { ...prefs.read().bounds, [kind]: { x: fixed.x, y: fixed.y, width: fixed.width, height: fixed.height } };
-    prefs.write({ bounds: all });
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      if (win.isDestroyed()) return;
+      const fixed = tidy(kind, win.getBounds());
+      win.setBounds(fixed);
+      prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: fixed.x, y: fixed.y, width: fixed.width, height: fixed.height } } });
+    }, 120);
   };
   win.on("moved", remember);
-  win.on("resized", remember);
-  win.on("closed", () => open.delete(kind));
-  void win.loadURL(ORIGIN + k.path);
+  win.on("closed", () => {
+    clearTimeout(settling);
+    open.delete(kind);
+  });
+  void win.loadURL(urlOf(kind));
   open.set(kind, win);
   return win;
+}
+
+/** Picks a widget's size: saved, and applied at once to the open window (kept where it is, then tidied). */
+function setSize(kind, name) {
+  const k = KINDS[kind];
+  if (!k.sizes?.includes(name)) return;
+  prefs.write({ sizes: { ...prefs.read().sizes, [kind]: name } });
+  const w = open.get(kind);
+  if (!w || w.isDestroyed()) return;
+  const b = tidy(kind, { ...w.getBounds(), ...sizeOf(kind) });
+  w.setBounds(b);
+  prefs.write({ bounds: { ...prefs.read().bounds, [kind]: b } });
+  void w.loadURL(urlOf(kind));
 }
 
 function show(kind) {
@@ -163,10 +211,11 @@ function registerIpc() {
   ipcMain.on("lf:drag-end", (e) => {
     const w = kindOf(e);
     if (!w || w.isDestroyed()) return;
-    const b = clampToWorkArea(w.getBounds(), workAreas());
-    w.setBounds(b);
     const kind = [...open.entries()].find(([, v]) => v === w)?.[0];
-    if (kind) prefs.write({ bounds: { ...prefs.read().bounds, [kind]: b } });
+    if (!kind) return;
+    const b = tidy(kind, w.getBounds());
+    w.setBounds(b);
+    prefs.write({ bounds: { ...prefs.read().bounds, [kind]: b } });
   });
   ipcMain.on("lf:open", (_e, p) => {
     const url = appUrl(p);
@@ -183,4 +232,4 @@ function setSignedOutHandler(fn) {
   onSignedOut = fn;
 }
 
-module.exports = { create, show, hide, isShown, get, closeAll, restore, reloadAll, registerIpc, setSignedOutHandler, KINDS };
+module.exports = { create, show, setSize, sizeNameOf, hide, isShown, get, closeAll, restore, reloadAll, registerIpc, setSignedOutHandler, KINDS };
