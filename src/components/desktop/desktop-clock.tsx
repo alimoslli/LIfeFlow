@@ -36,6 +36,7 @@ export function DesktopClock({
   view,
   size,
   next,
+  now,
   mode,
   companion,
 }: {
@@ -44,6 +45,8 @@ export function DesktopClock({
   size: WidgetSize;
   /** Today's next real thing (services/next-up.ts) and where its stop is. */
   next: { text: string; href: string } | null;
+  /** The server's time for this render (the page is rendered again every minute), so the list is worked out from it. */
+  now: number;
   mode: TodayMode;
   companion?: string | null;
 }) {
@@ -56,7 +59,7 @@ export function DesktopClock({
     else router.push(href);
   };
   // the large wheel lists what is next; the clock above it is the app's own
-  const ahead = view === "wheel" && size === "large" ? upcoming(data, Date.now()) : [];
+  const ahead = view === "wheel" && size === "large" ? upcoming(data, now) : [];
   return (
     <main className="lf-desk-window" data-view={view} data-size={size} data-testid={`desktop-${view}`} style={{ width: w, height: h }}>
       <div className="lf-desk-grip" data-testid="desktop-grip">

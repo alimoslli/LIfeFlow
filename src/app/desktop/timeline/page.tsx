@@ -13,9 +13,10 @@ export default async function DesktopTimelinePage({ searchParams }: { searchPara
   const size = (await searchParams).size === "large" ? "large" : "medium";
   const me = await requireUser();
   const locked = await moneyLocked(me);
-  const clock = await withCurrentUser(async (scope, user) => {
+  const { clock, now } = await withCurrentUser(async (scope, user) => {
     readOnce(scope);
-    return dayClockData(scope, user.timezone ?? "UTC", new Date(), { money: !locked });
+    const at = new Date();
+    return { clock: await dayClockData(scope, user.timezone ?? "UTC", at, { money: !locked }), now: at.getTime() };
   });
   return (
     <DesktopClock
@@ -23,6 +24,7 @@ export default async function DesktopTimelinePage({ searchParams }: { searchPara
       view="timeline"
       size={size}
       next={null}
+      now={now}
       mode={parseTodayMode((await cookies()).get(TODAY_COOKIE)?.value)}
       companion={me.preferences?.companion}
     />

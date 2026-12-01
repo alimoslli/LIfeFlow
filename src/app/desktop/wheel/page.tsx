@@ -15,13 +15,13 @@ export default async function DesktopWheelPage({ searchParams }: { searchParams:
   const size = (await searchParams).size === "small" ? "small" : "large";
   const me = await requireUser();
   const locked = await moneyLocked(me);
-  const { clock, next } = await withCurrentUser(async (scope, user) => {
+  const { clock, next, now } = await withCurrentUser(async (scope, user) => {
     readOnce(scope);
     const tz = user.timezone ?? "UTC";
     const now = new Date();
     const clock = await dayClockData(scope, tz, now, { money: !locked });
     const note = await nextUpNote(scope, tz, now);
-    return { clock, next: note ? { text: note.text, href: stopHref(note.key) } : null };
+    return { clock, now: now.getTime(), next: note ? { text: note.text, href: stopHref(note.key) } : null };
   });
   return (
     <DesktopClock
@@ -29,6 +29,7 @@ export default async function DesktopWheelPage({ searchParams }: { searchParams:
       view="wheel"
       size={size}
       next={next}
+      now={now}
       mode={parseTodayMode((await cookies()).get(TODAY_COOKIE)?.value)}
       companion={me.preferences?.companion}
     />
