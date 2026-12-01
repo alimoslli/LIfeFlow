@@ -1,6 +1,6 @@
 # LifeFlow right now
 
-One page for anyone who needs to know where things stand: Ali, his Chief of Staff (Claude Duet) and every chat on the team. The COO keeps it current. Last updated: 2026-11-30, 3:40 PM Pacific.
+One page for anyone who needs to know where things stand: Ali, his Chief of Staff (Claude Duet) and every chat on the team. The COO keeps it current. Last updated: 2026-12-01, 6:30 PM Pacific.
 
 ## Who does what
 - **Ali** is the owner and CEO. Real changes need his yes: a new feature, a change to how something works or looks, removing something, pricing, spending, publishing, deleting. Small fixes and bugs are approved in advance.
@@ -20,15 +20,18 @@ One page for anyone who needs to know where things stand: Ali, his Chief of Staf
 - Plain words to Ali: short, no jargon, what was checked and what wasn't, and the one thing needed from him.
 
 ## Live today
-- Headquarters has two pages, Home and Team, with a swipe between them.
-- The team can answer Ali in Headquarters' meeting room.
-- A quick-answer helper in the meeting room replies in seconds to what he writes there. Its real answers have not been reviewed yet. If Claude Duet works out as Chief of Staff, this helper is retired so there is only one.
-- Home shows spend, people and app health. Spend reads "Not measured" until the AI prices are set on the server.
+- Headquarters has two pages, Home and Team, with a swipe between them. The new Home (Ali's yes on the picture, Dec 1): the sky reads the business, what needs him, replies, four numbers, this week's goal, what went live, who's working, and Duet's notes.
+- Writing to someone in Headquarters wakes their chat, which answers within a minute or two (needs the new wake task text, Dec 1).
+- The message box is always open; Ali dictates with his keyboard's microphone. The Talk button is gone.
+- HQ's own quick-answer helper is retired (Dec 1). Claude Duet is the Chief of Staff.
+- Spend reads "Not measured" until the AI prices are set on the server.
+- hq.lifeflowweb.com with a Face ID sign-in is built and on the live site, off until Ali adds the address in Vercel (docs/hq/own-address.md).
 - The CFO is hired (reads only): first report on 2026-11-30.
 
 ## Waiting on Ali
-1. How the meeting room's quick answers read, or whether to retire them for Claude Duet.
-2. Big or small desks on the Team page.
+1. Paste the new wake task text and switch it to Sonnet, then send a test message.
+2. Turn on hq.lifeflowweb.com in Vercel (docs/hq/own-address.md).
+3. Big or small desks on the Team page.
 3. The CFO's ask: set the AI prices so cost is a real number. It also makes the $10 a day limit count on test days.
 4. Clean-up: archive three old LifeFlow chats and remove seven finished or switched-off scheduled tasks.
 5. Whether to delete the five published game pages from the archived side projects.
@@ -40,7 +43,6 @@ One page for anyone who needs to know where things stand: Ali, his Chief of Staf
 
 ## Next
 - This week: the waitlist page and invites, in small steps.
-- Headquarters becomes its own address, separate from LifeFlow, as the overview only. A picture comes first.
 - Write down how every chat should talk to Ali, in the instructions all chats read.
 
 ## Rules for whoever edits this page

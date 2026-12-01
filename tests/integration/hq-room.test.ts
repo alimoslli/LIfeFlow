@@ -210,6 +210,20 @@ describe("room messages (API)", () => {
     );
   const inbox = (key: string) => inboxGET(new Request("https://lifeflow.test/api/hq/inbox", { headers: { authorization: `Bearer ${key}` } }));
 
+  it("only the COO sets the week's goal and copies Duet's notes", async () => {
+    const mk = (await createHqKey(db(), admin, "Marketing chat", "marketing")).token;
+    const coo = (await createHqKey(db(), admin, "COO chat", "assistant")).token;
+    const shared = (await createHqKey(db(), admin, "Shared")).token;
+    const note = { type: "note", action: "add", said: "Show sign-ups on Home.", source: "ali", status: "passed" };
+    const goal = { type: "goal", action: "set", title: "10 students every day", target: 10, done: 4 };
+    for (const k of [mk, shared]) {
+      expect((await post(note, k)).status).toBe(403);
+      expect((await post(goal, k)).status).toBe(403);
+    }
+    expect((await post(note, coo)).status).toBe(200);
+    expect((await post(goal, coo)).status).toBe(200);
+  });
+
   it("keys can be tied to a head", async () => {
     await createHqKey(db(), admin, "Marketing chat", "marketing");
     await createHqKey(db(), admin, "Shared");

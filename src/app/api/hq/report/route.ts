@@ -228,7 +228,20 @@ export async function POST(req: Request) {
               : await releaseRoomMessage(db, by, b.id as string);
           return NextResponse.json({ ok: true, id: m.id, held: m.held, note: m.held ? ROOM.heldByHand : ROOM.released });
         }
-        case "goal": {
+        case "goal":
+        case "note": {
+          // Only the COO sets the week's goal and copies Duet's notes (a note can say "you said", so no other head writes one).
+          if ((await roomSender(db, key, sessionId)) !== "assistant") throw new HttpError(403, "Only the COO sets the goal and Duet's notes.");
+          if (b.type === "note") {
+            if (b.action === "done") {
+              await finishDuetNote(db, (b.id as string) ?? "");
+              return NextResponse.json({ ok: true });
+            }
+            return NextResponse.json({
+              ok: true,
+              ...(await addDuetNote(db, { said: (b.said as string) ?? "", source: (b.source as string) ?? "", status: (b.status as string) ?? "" })),
+            });
+          }
           if (b.action === "clear") {
             await clearGoal(db);
             return NextResponse.json({ ok: true });
@@ -241,16 +254,6 @@ export async function POST(req: Request) {
               done: (b.done as number) ?? 0,
               nextStep: (b.nextStep as string | null) ?? null,
             })),
-          });
-        }
-        case "note": {
-          if (b.action === "done") {
-            await finishDuetNote(db, (b.id as string) ?? "");
-            return NextResponse.json({ ok: true });
-          }
-          return NextResponse.json({
-            ok: true,
-            ...(await addDuetNote(db, { said: (b.said as string) ?? "", source: (b.source as string) ?? "", status: (b.status as string) ?? "" })),
           });
         }
         case "spend": {
