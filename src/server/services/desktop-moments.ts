@@ -1,5 +1,5 @@
-import { and, asc, eq, gt, notLike } from "drizzle-orm";
-import { skyRewards } from "../db/schema";
+import { and, asc, eq, gt, max, notLike } from "drizzle-orm";
+import { auditEvents, skyRewards } from "../db/schema";
 import type { UserScope } from "../db/with-user";
 
 /**
@@ -21,6 +21,18 @@ const labelOf = (kind: string, key: string): string | undefined => {
   return undefined;
 };
 
+/**
+ * When the person's data last changed (the newest record the app keeps of any save, from the app, a widget or the skyling).
+ * A time and nothing else: LifeFlow for Mac's windows refresh when it moves, so a change shows everywhere in a few seconds.
+ */
+export async function lastChangeAt(scope: UserScope): Promise<string | null> {
+  const [r] = await scope.tx
+    .select({ at: max(auditEvents.createdAt) })
+    .from(auditEvents)
+    .where(eq(auditEvents.userId, scope.userId));
+  return r?.at ? new Date(r.at).toISOString() : null;
+}
+
 export async function momentsSince(scope: UserScope, since: Date, opts: { money: boolean }, now = new Date()) {
   const rows = await scope.tx
     .select({ id: skyRewards.id, kind: skyRewards.kind, key: skyRewards.key, earnedAt: skyRewards.earnedAt })
@@ -41,5 +53,5 @@ export async function momentsSince(scope: UserScope, since: Date, opts: { money:
     label: labelOf(r.kind, r.key),
     at: r.earnedAt.toISOString(),
   }));
-  return { moments, now: now.toISOString() };
+  return { moments, now: now.toISOString(), changedAt: await lastChangeAt(scope) };
 }

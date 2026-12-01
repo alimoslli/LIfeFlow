@@ -1,5 +1,6 @@
 // Pictures of LifeFlow for Mac over a drawn Mac-like desktop, day and night, at 2x.
 //   LIFEFLOW_URL=http://localhost:3190 E2E_DATABASE_URL=... SHOTS_DIR=... xvfb-run -a -s "-screen 0 1440x900x24" node desktop/tests/shots.mjs
+// The Mac draws a widget window's shadow from its shape; xvfb does not, so the picture adds the same kind of shadow when it composes.
 // Each window is captured on its own with a transparent background (what the Mac shows through), then composited here.
 import { _electron as electron, chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -128,7 +129,7 @@ function desktopHtml(look, items) {
   .bar b{font-weight:700}.bar span.r{margin-left:auto}
   .dock{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:7px;border-radius:22px;background:${l.bar};display:flex;gap:10px}
   .dock i{width:52px;height:52px;border-radius:13px;display:block}
-  img{position:absolute}
+  img{position:absolute;filter:drop-shadow(0 12px 22px rgba(0,0,0,.26)) drop-shadow(0 1px 2px rgba(0,0,0,.3))}
   </style><div class="hill"></div><div class="bar"><b>LifeFlow</b><span>File</span><span>Edit</span><span>View</span><span class="r">Tue 1:50 PM</span></div><div class="dock">${dock}</div>
   ${items.map((it) => `<img src="${it.src}" style="left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px">`).join("")}`;
 }
@@ -204,6 +205,12 @@ async function run(look) {
     await widget("wheel", "large");
     await windowAt(app, "/desktop/wheel");
     await new Promise((r) => setTimeout(r, 1500));
+    // a stop opened on the wheel itself: the app's own card (Done, Open) lies on the widget's foot
+    const wheelPage = await windowAt(app, "/desktop/wheel");
+    await wheelPage.locator(".lf-desk-row").first().click();
+    await wheelPage.waitForSelector(".dc-detail .dc-d-open", { timeout: 15_000 });
+    await wheelPage.waitForTimeout(1500);
+    await compose(browser, look, "stop-card", [item(at.wheel, await shot(wheelPage)), item(at.line, linePic), item(at.sky, skyAlone)]);
 
     // the chat with an answer (the fake model)
     await sky.getByTestId("desktop-character").click();

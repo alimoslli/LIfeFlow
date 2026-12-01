@@ -6,7 +6,13 @@ import { restoreAction } from "@/app/(app)/trash-actions";
 import { cn } from "@/lib/utils";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
-export type Toast = { id: number; text: string; tone: "success" | "danger" | "info"; undo?: string };
+export type Toast = {
+  id: number;
+  text: string;
+  tone: "success" | "danger" | "info";
+  undo?: string;
+  action?: { label: string; run: () => Promise<void> | void };
+};
 
 let items: Toast[] = [];
 let next = 1;
@@ -14,8 +20,8 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 /** Shows a short message at the bottom of the screen. With `undo` (a trash id), offers Undo. */
-export function toast(text: string, opts: { tone?: Toast["tone"]; undo?: string } = {}) {
-  const t: Toast = { id: next++, text, tone: opts.tone ?? "success", undo: opts.undo };
+export function toast(text: string, opts: { tone?: Toast["tone"]; undo?: string; action?: Toast["action"] } = {}) {
+  const t: Toast = { id: next++, text, tone: opts.tone ?? "success", undo: opts.undo, action: opts.action };
   items = [...items.slice(-2), t];
   emit();
   return t.id;
@@ -69,7 +75,7 @@ function ToastItem({ t }: { t: Toast }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    const ms = t.undo ? 8000 : t.tone === "danger" ? 7000 : 4000;
+    const ms = t.undo || t.action ? 8000 : t.tone === "danger" ? 7000 : 4000;
     const h = setTimeout(() => dismiss(t.id), ms);
     return () => clearTimeout(h);
   }, [t]);
@@ -96,6 +102,20 @@ function ToastItem({ t }: { t: Toast }) {
           className="flex items-center gap-1 rounded-full bg-bg/15 px-3 py-1 font-medium disabled:opacity-60"
         >
           <PixelIcon name="undo" className="h-4 w-4" /> Undo
+        </button>
+      )}
+      {t.action && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            dismiss(t.id);
+            await t.action!.run();
+          }}
+          className="flex items-center gap-1 rounded-full bg-bg/15 px-3 py-1 font-medium disabled:opacity-60"
+        >
+          <PixelIcon name="undo" className="h-4 w-4" /> {t.action.label}
         </button>
       )}
       <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">

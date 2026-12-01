@@ -43,6 +43,9 @@ const WIDGET_SIZES = {
   large: { width: 364, height: 382 },
 };
 
+/** The one corner radius of every widget window and the skyling's bubble, in points (the page clips to it: src/components/desktop/desktop.css --lf-widget-r). */
+const WIDGET_RADIUS = 20;
+
 const overlaps = (a, b, gap = 0) => a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
 
 /** A tidy grid: positions land on multiples of `grid` from the work area's corner, and a window near an edge sits exactly `edge` from it. */
@@ -82,4 +85,4 @@ function settle(rect, others, workArea, gap = 12) {
   return ok[0] ?? start;
 }
 
-module.exports = { clampToWorkArea, cornerOf, WIDGET_SIZES, overlaps, snap, settle };
+module.exports = { clampToWorkArea, cornerOf, WIDGET_SIZES, WIDGET_RADIUS, overlaps, snap, settle };

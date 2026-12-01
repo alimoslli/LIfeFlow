@@ -7,7 +7,7 @@ import { isSplashActive, onSplashEnd } from "@/components/motion/intro";
 import { skylingDoes } from "@/components/skylings/activity";
 import { SKYLINGS_CHEER } from "@/components/skylings/night";
 import { celebrate, hop } from "@/components/motion/burst";
-import type { ClockData } from "@/lib/day-clock";
+import type { ClockData, ClockItem } from "@/lib/day-clock";
 import type { TodayMode } from "@/lib/theme";
 import { createDayClock, type DayClockHandle } from "./engine";
 import { createSky } from "./sky";
@@ -28,6 +28,12 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
  * React renders the skeleton once; the engine draws and moves it. New data from the server (a refresh)
  * is handed to the running engine instead of rebuilding the page.
  */
+/** The same action the stop card's Done runs (a to-do, an assignment or a hand-in), so a tick from anywhere is one rule on the server. */
+export function flipClockItem(it: Pick<ClockItem, "origin" | "ref">) {
+  const ref = it.ref ?? "";
+  return it.origin === "assignment" ? toggleAssignmentAction(ref) : it.origin === "event" ? toggleHandInAction(ref) : toggleTaskAction(ref);
+}
+
 export function DayClock({
   data,
   mode = "full",
@@ -35,9 +41,18 @@ export function DayClock({
   open,
   clash = false,
   compact = false,
+  bleed = false,
+  onOpenStop,
+  undoable = false,
   example,
   children,
 }: {
+  /** LifeFlow for Mac: the sky and the line fill the whole window, with no card of their own inside it. */
+  bleed?: boolean;
+  /** LifeFlow for Mac: a stop's "Open" goes here (the person's browser) instead of navigating this window. */
+  onOpenStop?: (href: string) => void;
+  /** LifeFlow for Mac: a tick offers Undo (the same action again; the star goes back with it). */
+  undoable?: boolean;
   /** Only the line, filling a short window (LifeFlow for Mac's medium timeline widget). */
   compact?: boolean;
   /** A made-up example (waitlist explainer): cards are read-only, nothing can be pinned, edited or opened, no refresh. "now" is the real time unless one is given. */
@@ -70,6 +85,12 @@ export function DayClock({
     return () => (window.clearTimeout(t), window.clearTimeout(later));
   }, [clash]);
   const router = useRouter();
+  const openStop = useRef(onOpenStop);
+  const canUndo = useRef(undoable);
+  useEffect(() => {
+    openStop.current = onOpenStop;
+    canUndo.current = undoable;
+  });
   const isExample = !!example;
   const exampleNow = example?.now;
   const first = useRef(data);
@@ -88,24 +109,32 @@ export function DayClock({
     engine.current = createDayClock(root, first.current, {
       sky: sky.draw,
       pileAt: sky.pileAt,
-      onOpen: (href) => !isExample && router.push(href),
+      onOpen: (href) => !isExample && (openStop.current ? openStop.current(href) : router.push(href)),
       onNewDay: () => !isExample && router.refresh(),
       onPin: ({ start }) => !isExample && setPinAt(start),
       // Done right on the card: the same actions as To-dos and School; the line refreshes in place.
       onDone: async (it, at) => {
         if (!it.ref) return;
-        const r =
-          it.origin === "assignment"
-            ? await toggleAssignmentAction(it.ref)
-            : it.origin === "event"
-              ? await toggleHandInAction(it.ref)
-              : await toggleTaskAction(it.ref);
+        const flip = () => flipClockItem(it);
+        const r = await flip();
         if (r?.ok) {
           // the moment it's done: sparks from where it was done, and the skyling on the line jumps for joy
           celebrate(at, "small");
           hop(root.querySelector(".dc-now-who"));
           sky.cheer();
-          toast(r.message ?? `Done: ${it.title}.`, { tone: "success" });
+          toast(r.message ?? `Done: ${it.title}.`, {
+            tone: "success",
+            action: canUndo.current
+              ? {
+                  label: "Undo",
+                  run: async () => {
+                    const back = await flip();
+                    toast(back?.ok ? (back.message ?? "Undone.") : (back?.error ?? "Couldn't undo."), { tone: back?.ok ? "success" : "danger" });
+                    if (!back?.ok) router.refresh();
+                  },
+                }
+              : undefined,
+          });
           // The save's own answer carries the refreshed page (the action revalidates), so the line updates from it. Asking
           // again here drew Today twice and fetched every tab twice for one tick (205 database statements, measured).
         } else {
@@ -175,6 +204,7 @@ export function DayClock({
         data-open="false"
         data-mode={mode}
         data-compact={compact ? "true" : undefined}
+        data-bleed={bleed ? "true" : undefined}
         data-companion={companion ?? undefined}
         data-example={example ? "" : undefined}
         data-testid="day-clock"

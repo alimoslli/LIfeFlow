@@ -53,8 +53,8 @@ export type DayClockHandle = {
 
 const NS = "http://www.w3.org/2000/svg";
 // The timeline's window sits this far in from each side, with these corners.
-const INSET = 10;
-const WIN_R = 28;
+const INSET_DEFAULT = 10;
+const WIN_R_DEFAULT = 28;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a), 0, 1);
@@ -113,6 +113,11 @@ const TILE_ICONS = { work: iconHtml("💼"), class: iconHtml("🎓"), due: iconH
 
 export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayClockOptions): DayClockHandle {
   const reduce = opts.reducedMotion;
+  // LifeFlow for Mac's widgets (data-bleed): the line and the sky fill the whole window to its edges, with no card of their
+  // own inside it (the window's one shape clips them), the day picker and the tiles lie on the sky.
+  const BLEED = root.dataset.bleed === "true";
+  const INSET = BLEED ? 0 : INSET_DEFAULT;
+  const WIN_R = BLEED ? 0 : WIN_R_DEFAULT;
   const nowOf = (tz: string, today: string) => opts.example?.now ?? nowMinutes(tz, today);
   let FACE: SkyFace = { tag: "", text: "", stats: [] };
   // The wheel: the time on top is now while it follows, or wherever it was turned to.
@@ -370,13 +375,13 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     G.H = H;
     // a widget's short window (LifeFlow for Mac's medium timeline): only the line, filling the window, with no day picker or tiles
     const compact = root.dataset.compact === "true";
-    G.wrapTop = compact ? 6 : 52;
-    G.winH = compact ? Math.max(120, H - 12) : Math.round(clamp(H * 0.44, 236, 300));
+    G.wrapTop = BLEED ? 0 : compact ? 6 : 52;
+    G.winH = BLEED ? H : compact ? Math.max(120, H - 12) : Math.round(clamp(H * 0.44, 236, 300));
     G.wrapHor = Math.round(G.winH * 0.54);
     // the tiles 12 px under the window, and "Pin something" or a stop's card 12 px under the tiles (50 px tall); they
     // nearly touched at 2 px (owner, 2026-11-10: "how close they are")
-    const chipY = G.wrapTop + G.winH + 12;
-    const detailY = (G.detailY = chipY + 50 + 12);
+    const chipY = BLEED ? H - 62 : G.wrapTop + G.winH + 12;
+    const detailY = (G.detailY = BLEED ? chipY : chipY + 50 + 12);
     Object.assign(hit.style, { left: "0px", top: `${compact ? 0 : 48}px`, width: `${W}px`, height: `${Math.round(H * 0.6)}px` });
     trackWrap.style.top = `${G.wrapTop}px`;
     trackWrap.style.height = `${G.winH}px`;
@@ -958,6 +963,14 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   // sliver is left above the bar, in the tiles' place instead (they step aside while it's open, so nothing lies over
   // anything). Returns the room it has.
   function placeCard(natural: number) {
+    if (BLEED) {
+      // a widget has no room under the line: the card lies on its foot, in the tiles' place (they step aside while it's open)
+      const room = G.H - 64 - 12;
+      root.classList.add("dc-card-up");
+      chips.style.visibility = "hidden";
+      detail.style.top = `${G.H - 12 - Math.min(natural, room)}px`;
+      return room;
+    }
     const room = cardFloor() - G.detailY - 12;
     const up = natural > room && !!document.querySelector(".dc-dock");
     root.classList.toggle("dc-card-up", up);

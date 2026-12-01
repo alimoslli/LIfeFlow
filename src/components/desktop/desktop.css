@@ -1,15 +1,86 @@
 /* LifeFlow for Mac's widgets (ADR 0036): the app's own day clock in macOS widget sizes (small 170 x 170, medium 364 x 170,
    large 364 x 382 pt), rounded like a widget, with the grip and close button shown only while the pointer is over it. */
+/* One shape for every window and the skyling's bubble: the corner radius below (desktop/src/geometry.cjs WIDGET_RADIUS says the
+   same). The page is the widget: the sky and the line reach every edge, and the window's shadow is the system's, drawn from
+   this shape (hasShadow on the widget windows). The only edge is the hairline over the content in ::after. */
+.lf-desktop {
+  --lf-widget-r: 20px;
+}
 .lf-desk-window {
   position: fixed;
   left: 0;
   top: 0;
   overflow: hidden;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent),
-    0 1px 2px rgb(0 0 0 / 0.08);
+  border-radius: var(--lf-widget-r);
+  /* solid: nothing of the desktop shows through a widget's own surface */
+  background: var(--bg);
+  isolation: isolate;
+}
+.lf-desk-window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
+}
+/* the sky and the line have no card of their own here */
+.lf-desk-window .dc-skybg,
+.lf-desk-window .dc-trackwrap {
+  left: 0;
+  right: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+/* the day picker lies on the sky: its ink follows the sky, not the page */
+.lf-desk-window .dc[data-sky="night"] {
+  --lf-ink: #eef3fb;
+  --lf-on: #0f1a2a;
+}
+.lf-desk-window .dc[data-sky="day"] {
+  --lf-ink: #0f1a2a;
+  --lf-on: #eef3fb;
+}
+.lf-desk-window .dc-days button:not(.dc-on),
+.lf-desk-window .dc-todaybtn {
+  color: var(--lf-ink, var(--text));
+}
+.lf-desk-window .dc-days .dc-on {
+  background: var(--lf-ink, var(--text));
+  color: var(--lf-on, var(--bg));
+}
+[data-lf-desktop] [aria-live="polite"]:has(.lf-toast) {
+  bottom: 8px !important;
+  padding: 0 8px !important;
+}
+.lf-desktop-bubble {
+  border-radius: var(--lf-widget-r) !important;
+}
+.lf-desk-rowwrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.lf-desk-rowwrap .lf-desk-row {
+  flex: 1;
+  min-width: 0;
+}
+.lf-desk-tick {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--muted);
+}
+.lf-desk-tick:hover {
+  color: var(--text);
 }
 .lf-desk-grip {
   position: absolute;
@@ -156,7 +227,7 @@
   top: 0;
   width: 364px;
   height: 340px;
-  transform: scale(0.467);
+  transform: scale(0.467033);
   transform-origin: 0 0;
 }
 .lf-desk-big .dc {
