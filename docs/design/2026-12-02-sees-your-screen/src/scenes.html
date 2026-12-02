@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The skyling sees your screen (pictures for the owner's yes)</title>
+<style>
+@font-face { font-family: "Geist"; src: url("geist-latin.woff2"); font-weight: 100 900; }
+@font-face { font-family: "Fraunces"; src: url("fraunces-latin-600-normal.woff2"); font-weight: 600; }
+:root { --bg:#f6f8fb; --surface:#fff; --surface-2:#eef2f7; --text:#0f1a2a; --text-2:#36435a; --muted:#5f6b7d; --accent:#2468c4; --accent-soft:#e3eefb; --sun:#f5a524; --sun-ink:#b45309; --ink:#262320; --line:#dfe6ef; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Geist", system-ui, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; overflow: hidden; }
+canvas.px { image-rendering: pixelated; display: block; }
+svg.lf-pixel { display: inline-block; vertical-align: middle; shape-rendering: crispEdges; }
+h1,h2,h3 { font-family: "Fraunces", Georgia, serif; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.abs { position: absolute; }
+.stage { position: relative; overflow: hidden; }
+.desk { background: linear-gradient(180deg,#8fb6e8 0%,#cfe0f5 55%,#f6e7c8 100%); }
+.menubar { position:absolute; left:0; right:0; top:0; height:28px; background:rgba(255,255,255,.45); display:flex; align-items:center; justify-content:flex-end; gap:14px; padding:0 14px; font-size:12px; color:#1c2a40; }
+.win { position:absolute; background:#fff; border-radius:12px; box-shadow:0 22px 60px rgba(15,26,42,.28), 0 0 0 1px rgba(15,26,42,.12); overflow:hidden; }
+.win .bar { height:38px; background:#eef1f6; border-bottom:1px solid #dde3ec; display:flex; align-items:center; padding:0 14px; gap:8px; font-size:12px; color:#5a677a; }
+.win .bar i { width:12px;height:12px;border-radius:50%; background:#d5dbe5; display:block; }
+.win .bar span.t { margin-left:12px; }
+.glass { background:rgba(255,255,255,.78); border:1px solid rgba(255,255,255,.8); backdrop-filter:blur(14px); box-shadow:0 10px 28px rgba(15,26,42,.18); border-radius:18px; }
+.btn { display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 18px; border-radius:14px; font-weight:600; font-size:15px; background:var(--accent); color:#fff; border:0; }
+.btn.quiet { background:transparent; color:var(--text-2); }
+.btn.sun { background:#ffd66b; color:#1a2236; }
+.pill { display:inline-flex; align-items:center; gap:8px; padding:7px 14px; border-radius:999px; font-size:13px; font-weight:600; }
+.edge-glow { position:absolute; inset:0; pointer-events:none; box-shadow: inset 0 0 0 2px rgba(245,165,36,.55), inset 0 0 90px 8px rgba(245,165,36,.38), inset 0 0 220px 30px rgba(255,214,107,.18); }
+.cap { position:absolute; left:0; right:0; bottom:0; padding:12px 22px; background:#0f1a2a; color:#eef3fb; font-size:15px; display:flex; justify-content:space-between; gap:24px; z-index:50; }
+.cap b { color:#ffd66b; font-weight:600; }
+/* the app's pixel cloud (skylings.css .lf-idea-body) */
+.cloudbody { border-style:solid; border-image-repeat:stretch; image-rendering:pixelated; display:block; }
+.cloudwrap { display:inline-block; filter:drop-shadow(0 4px 0 rgba(19,33,61,.12)); }
+.cloudbody > b { display:block; font-weight:600; font-size:15px; line-height:1.3; text-align:center; color:#13213d; padding-top:2px; }
+.horizon { position:absolute; height:3px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent); box-shadow:0 0 14px 3px rgba(255,214,107,.7); }
+/* sample pages */
+.lms { display:flex; height:calc(100% - 38px); font-size:14px; }
+.lms nav { width:190px; background:#0f3a63; color:#d6e6f5; padding:18px 14px; font-size:13px; line-height:2.1; }
+.lms nav b { color:#fff; display:block; font-size:15px; margin-bottom:8px; }
+.lms main { flex:1; padding:22px 30px; background:#fff; }
+.lms h3 { font-family:"Geist"; font-size:22px; margin-bottom:6px; }
+.lms .row { display:flex; justify-content:space-between; align-items:center; padding:13px 16px; border-bottom:1px solid #e5e9f0; }
+.lms .row small { color:#5b6678; display:block; margin-top:2px; font-size:12.5px; }
+.lms .row .pts { color:#5b6678; font-size:13px; }
+.sec { background:#eef1f6; padding:8px 16px; font-weight:600; font-size:13px; color:#33405a; margin-top:14px; }
+.sched { padding:22px 30px; font-size:14px; }
+.sched table { border-collapse:collapse; width:100%; margin-top:12px; }
+.sched th { text-align:left; font-weight:600; color:#4b566b; padding:10px 14px; background:#eef1f6; border:1px solid #dde3ec; font-size:13px;}
+.sched td { padding:14px; border:1px solid #dde3ec; font-size:15px; }
+.sched td.off { color:#9aa4b5; }
+.card { background:var(--surface); border-radius:20px; box-shadow:0 14px 40px rgba(15,26,42,.22), 0 0 0 1px rgba(15,26,42,.06); }
+.srow { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px; background:var(--surface-2); margin-top:8px; font-size:15px; }
+.srow .tick { width:28px; height:28px; flex:none; }
+.srow small { color:var(--muted); font-size:13px; display:block; }
+.say { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:22px; line-height:1.25; letter-spacing:-.01em; }
+.tag { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="lf.js"></script>
+<script>
+const P = new URLSearchParams(location.search);
+const scene = P.get("s");
+const byKey = Object.fromEntries(LF.COMPANIONS.map(c => [c.key, c]));
+
+/* ---- art helpers, all from the app's real art ---- */
+function pixSvg(name, size) {
+  const mono = name in LF.MONO;
+  const rows = mono ? LF.MONO[name] : LF.COLOR[name];
+  const paint = (rs, isMono) => { let out = ""; rs.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const ch = row[x]; if (ch === ".") continue; out += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${isMono ? "currentColor" : (LF.PIXEL_PALETTE[ch] || "currentColor")}"/>`; } }); return out; };
+  return `<svg class="lf-pixel" viewBox="0 0 16 16" width="${size}" height="${size}">${paint(rows, mono)}${paint(LF.SOFT[name] || [], false)}</svg>`;
+}
+function drawAll() {
+  document.querySelectorAll("canvas[data-sp]").forEach(cv => {
+    const [key, pose, frame, night, scale, flip, point] = cv.dataset.sp.split("|");
+    const s = +scale, g = 24;
+    const base = document.createElement("canvas"); base.width = base.height = g;
+    LF.drawCompanion(base, byKey[key], pose, +frame, night === "1", flip === "1");
+    if (point === "1") { const c = base.getContext("2d"); const info = byKey[key].look; const f = flip === "1";
+      const px = (x, y, col) => { c.fillStyle = col; c.fillRect(f ? g - 1 - x : x, y, 1, 1); };
+      // an arm held out to the side, with the hand's finger (ink outline, body colour), over whatever the pose drew
+      for (let x = 15; x <= 21; x++) { px(x, 13, "#262320"); px(x, 15, "#262320"); px(x, 14, x >= 20 ? "#fbf6ea" : info.body); }
+      px(22, 14, "#262320"); px(21, 14, "#fbf6ea"); px(14, 14, info.body); }
+    cv.width = cv.height = g * s; cv.style.width = cv.style.height = g * s + "px"; cv.className = "px";
+    const out = cv.getContext("2d"); out.imageSmoothingEnabled = false; out.drawImage(base, 0, 0, g * s, g * s);
+  });
+  document.querySelectorAll("[data-px]").forEach(el => { el.innerHTML = pixSvg(el.dataset.px, +el.dataset.s || 32); el.style.display = "inline-flex"; });
+  document.querySelectorAll("[data-cloud]").forEach(el => {
+    const [w, i] = el.dataset.cloud.split(":"); const st = LF.weatherCloudStyle(+i, w);
+    el.style.borderImageSource = st["--cloud-day"]; el.style.borderImageSlice = st["--cloud-slice"]; el.style.borderWidth = st.borderWidth;
+    const b = el.querySelector("b"); if (b) { b.style.marginLeft = `calc(14px - ${st["--cloud-l"]})`; b.style.marginRight = `calc(14px - ${st["--cloud-r"]})`; }
+  });
+}
+const sp = (key, pose, frame = 0, scale = 6, o = {}) => `<canvas data-sp="${key}|${pose}|${frame}|${o.night ? 1 : 0}|${scale}|${o.flip ? 1 : 0}|${o.point ? 1 : 0}" style="${o.style || ""}"></canvas>`;
+const px = (name, s = 32, style = "") => `<span data-px="${name}" data-s="${s}" style="${style}"></span>`;
+const cloud = (text, w = "tip", i = 0, style = "") => `<span class="cloudwrap" style="${style}"><span class="cloudbody" data-cloud="${w}:${i}"><b>${text}</b></span></span>`;
+const sunDisc = (x, y, r = 170) => `<div class="abs" style="left:${x - r}px;top:${y - r}px;width:${r * 2}px;height:${r * 2}px;border-radius:50%;background:radial-gradient(circle,rgba(255,236,170,.95) 0%,rgba(255,214,107,.55) 38%,rgba(255,214,107,0) 70%)"></div>`;
+const caption = (l, r) => `<div class="cap"><span>${l}</span><span>${r || ""}</span></div>`;
+const menubar = `<div class="menubar"><span style="margin-right:auto;font-weight:600">LifeFlow</span><span>${px("today", 16)}</span><span>Wed 9:41 AM</span></div>`;
+
+/* ---- sample pages (made-up data only) ---- */
+const canvasPage = (x = 110, y = 62, w = 1060, h = 650) => `
+<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="bar"><i></i><i></i><i></i><span class="t">Biology 101 · Assignments</span></div>
+<div class="lms"><nav><b>Biology 101</b>Home<br>Announcements<br><span style="color:#fff;font-weight:600">Assignments</span><br>Grades<br>Modules<br>Syllabus</nav>
+<main><h3>Assignments</h3><div style="color:#5b6678;font-size:13px">Fall 2026 · Section 04 · sample page, made-up data</div>
+<div class="sec">Upcoming Assignments</div>
+<div id="a1" class="row"><div><b>Lab report 3: Enzyme rates</b><small>Due Thu Dec 3 at 11:59 PM</small></div><span class="pts">50 pts</span></div>
+<div id="a2" class="row"><div><b>Reading quiz 8: Cell respiration</b><small>Due Fri Dec 4 at 11:59 PM</small></div><span class="pts">10 pts</span></div>
+<div class="row"><div><b>Discussion post: Genetics in the news</b><small>Due Mon Dec 7 at 9:00 AM</small></div><span class="pts">15 pts</span></div>
+<div class="sec">Past Assignments</div>
+<div class="row"><div><b>Lab report 2: Osmosis</b><small>Submitted Nov 19</small></div><span class="pts">46 / 50</span></div>
+<div class="row"><div><b>Reading quiz 7: Photosynthesis</b><small>Submitted Nov 12</small></div><span class="pts">9 / 10</span></div>
+</main></div></div>`;
+const shiftPage = (x = 110, y = 62, w = 1060, h = 650) => `
+<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="bar"><i></i><i></i><i></i><span class="t">Maple Street Cafe · My schedule</span></div>
+<div class="sched"><h3 style="font-family:Geist;font-size:22px">Your schedule: week of Nov 30</h3><div style="color:#5b6678;font-size:13px;margin-top:4px">Sample page, made-up data</div>
+<table><tr><th>Day</th><th>Shift</th><th>Position</th></tr>
+<tr><td class="off">Mon Nov 30</td><td class="off">Off</td><td class="off"></td></tr>
+<tr id="s1"><td>Tue Dec 1</td><td>4:00 PM – 9:00 PM</td><td>Barista</td></tr>
+<tr><td class="off">Wed Dec 2</td><td class="off">Off</td><td class="off"></td></tr>
+<tr id="s2"><td>Thu Dec 3</td><td>5:00 PM – 11:00 PM</td><td>Barista</td></tr>
+<tr id="s3"><td>Fri Dec 4</td><td>5:00 PM – 11:00 PM</td><td>Closer</td></tr>
+<tr id="s4"><td>Sat Dec 5</td><td>10:00 AM – 4:00 PM</td><td>Barista</td></tr>
+<tr><td class="off">Sun Dec 6</td><td class="off">Off</td><td class="off"></td></tr></table></div></div>`;
+
+/* the cloud lasso: a hand-drawn loop in the sun's colour, ink under it, the little cloud at the pen */
+function lasso(pts, close = false, id = "l") {
+  const d = pts.map((p, i) => (i ? "L" : "M") + p[0] + " " + p[1]).join(" ") + (close ? " Z" : "");
+  const end = (typeof id === "object") ? id : pts[pts.length - 1];
+  return `<svg class="abs" style="left:0;top:0;width:100%;height:100%;overflow:visible" viewBox="0 0 1280 800" preserveAspectRatio="none">
+  <path d="${d}" fill="rgba(255,214,107,.14)" stroke="#262320" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="${d}" fill="none" stroke="#ffd66b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="1 0"/></svg>
+  <div class="abs" style="left:${end[0] - 22}px;top:${end[1] - 18}px;width:70px;height:34px">${cloud("&nbsp;", "tip", 0, "")}</div>`;
+}
+const loop = (x0, y0, x1, y1, j = 6) => {
+  // a wobbly rounded rectangle, started top-left and closed almost back to where it began
+  const p = []; const n = 7, r = (i) => ((i * 37) % 11) / 11 * j - j / 2;
+  for (let i = 0; i <= n; i++) p.push([x0 + (x1 - x0) * i / n, y0 + r(i)]);
+  for (let i = 1; i <= 3; i++) p.push([x1 + r(i + 8), y0 + (y1 - y0) * i / 3]);
+  for (let i = n; i >= 0; i--) p.push([x0 + (x1 - x0) * i / n, y1 + r(i + 3)]);
+  for (let i = 2; i >= 0; i--) p.push([x0 + r(i + 5), y0 + (y1 - y0) * (i + 0.5) / 3.2]);
+  return p;
+};
+const pin = (txt) => `<div class="abs glass" style="left:50%;top:44px;transform:translateX(-50%);padding:10px 18px;display:flex;align-items:center;gap:12px;font-size:14.5px;font-weight:600;z-index:30">${px("find", 20)}${txt}</div>`;
+const lookingPill = (name, txt) => `<div class="abs" style="left:50%;top:40px;transform:translateX(-50%);z-index:30;background:#fff2cf;color:#6a3d06;border:1px solid #f0c978;box-shadow:0 6px 18px rgba(15,26,42,.16)"><span class="pill">${px("find", 18)}<span>${name} is looking at your screen. Let go to stop.</span></span></div>`;
+
+const R = (body, bg = "desk") => `<div class="stage ${bg}" style="width:1280px;height:800px">${body}</div>`;
+
+const scenes = {};
+
+/* 00 first time: the permission ask in our words */
+scenes["00-first-time"] = () => R(`${menubar}${canvasPage()}
+<div class="abs" style="inset:0;background:rgba(15,26,42,.32)"></div>
+<div class="abs card" style="left:400px;top:150px;width:480px;padding:30px 30px 26px;text-align:center">
+ <div style="display:flex;justify-content:center;margin-top:-86px">${sunDisc(0,0,0) }${sp("ray", "wave", 0, 9)}</div>
+ <h2 style="font-size:28px;margin-top:10px">Let Ray look when you ask</h2>
+ <p style="color:var(--text-2);font-size:16px;line-height:1.5;margin:12px 0 4px">Hold a key, or press Ray, and Ray looks at your screen while you do. Let go and it stops. Ray never looks on its own, and the picture is thrown away after the answer.</p>
+ <div style="text-align:left;margin-top:16px">
+  <div class="srow">${px("find", 28)}<div><b>Your Mac will ask to record your screen</b><small>That is how Ray looks. Nothing is recorded or kept.</small></div></div>
+  <div class="srow">${px("mic", 28)}<div><b>And to use your microphone</b><small>Only while you hold the key.</small></div></div>
+  <div class="srow">${px("lock", 28)}<div><b>And to notice the key you hold</b><small>It sees that the key is down, never what you type.</small></div></div>
+ </div>
+ <div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><span class="btn">Turn it on</span><span class="btn quiet">Not now</span></div>
+</div>${caption("<b>First time only.</b> Three asks, each in plain words. Saying no keeps everything else working.", "Settings › On your Mac can turn it off any time")}`);
+
+/* 01 the call */
+scenes["01-call"] = () => R(`${menubar}${canvasPage()}<div class="edge-glow"></div>
+${lookingPill("Ray")}
+<!-- the rise: a soft trail of where it came up from, the horizon it rises out of, the sun's glow behind it -->
+${sunDisc(1090, 700, 230)}
+<div class="horizon" style="left:850px;width:430px;top:742px"></div>
+<div class="abs" style="left:1038px;top:560px;opacity:.22">${sp("ray", "idle", 0, 4)}</div>
+<div class="abs" style="left:1012px;top:520px;opacity:.5">${sp("ray", "idle", 0, 6)}</div>
+<div class="abs" style="left:994px;top:530px">${sp("ray", "listen", 0, 9)}</div>
+<div class="abs" style="left:640px;top:612px;width:330px">${cloud("What's due this week?", "tip", 1, "")}</div>
+<div class="abs glass" style="left:640px;top:690px;padding:8px 14px;font-size:13px;color:var(--text-2);display:flex;align-items:center;gap:10px">${px("mic", 18)}Holding <b style="color:var(--text)">Right ⌥</b> · listening</div>
+${caption("<b>1. Call it.</b> Hold the key. Ray rises like the sun, the screen edge glows, and the words show as you say them.", "Nothing is looked at until you hold the key")}`);
+
+/* 02 the answer: the key is up, it has stopped looking */
+scenes["02-answer"] = () => R(`${menubar}${canvasPage()}
+${sunDisc(1090, 700, 200)}<div class="horizon" style="left:850px;width:430px;top:742px"></div>
+<div class="abs" style="left:994px;top:530px">${sp("ray", "talk", 2, 9)}</div>
+<div class="abs card" style="left:560px;top:372px;width:400px;padding:22px 22px 20px">
+ <div class="tag">Ray</div>
+ <div class="say" style="margin-top:6px">Two things this week.</div>
+ <div style="font-size:16px;line-height:1.5;color:var(--text-2);margin-top:8px">Lab report 3 is due Thursday at 11:59 PM, and Reading quiz 8 on Friday. Want me to put both on your sky?</div>
+ <div style="display:flex;gap:10px;margin-top:16px"><span class="btn">Put them on my sky</span><span class="btn quiet">Not now</span></div>
+ <div style="margin-top:12px;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px">${px("shield", 16)}I looked once. The picture is gone.</div>
+</div>
+${caption("<b>2. Let go.</b> The glow fades, Ray stops looking, its mouth moves as it talks. The picture is thrown away after the answer.", "")}`);
+
+/* 03 lasso on a canvas page */
+scenes["03-lasso-canvas"] = () => R(`${menubar}${canvasPage()}<div class="edge-glow" style="opacity:.55"></div>
+${pin("Circle what Ray should read")}
+${lasso(loop(330, 218, 1148, 352, 6), false, [1120, 360])}
+${sunDisc(1090, 700, 190)}<div class="abs" style="left:994px;top:530px">${sp("ray", "think", 0, 9)}</div>
+<div class="abs glass" style="left:690px;top:640px;padding:10px 16px;font-size:14px;display:flex;gap:14px;align-items:center"><span style="color:var(--text-2)">Say or type what you want, then let go</span><span class="btn quiet" style="height:34px;padding:0 10px;font-size:13px">Use whole screen</span></div>
+${caption("<b>3. Circle it.</b> Draw round anything with the little cloud. Ray reads only that part. No circle? It reads the whole screen.", "Circle any part: Canvas, a schedule, a bill")}`);
+
+/* 04 lasso on a shift schedule */
+scenes["04-lasso-shifts"] = () => R(`${menubar}${shiftPage()}<div class="edge-glow" style="opacity:.55"></div>
+${pin("Circle what Ray should read")}
+${lasso(loop(140, 262, 1140, 518, 8), false, [1050, 530])}
+${sunDisc(1090, 700, 190)}<div class="abs" style="left:994px;top:545px">${sp("ray", "think", 0, 9)}</div>
+<div class="abs glass" style="left:690px;top:690px;padding:10px 16px;font-size:14px;color:var(--text-2)">"Put my shifts on my sky" · held ⌥</div>
+${caption("<b>3. Same circle, a work schedule.</b> The picture is read by the schedule reader we already built, so it adds only what is written there.", "Never a guess: if a time can't be read, it is left out")}`);
+
+/* 05 the card: Put them on your sky? */
+scenes["05-put-on-sky"] = () => R(`${menubar}${shiftPage()}
+<div class="abs" style="left:140px;top:262px;width:1000px;height:258px;border:5px solid #ffd66b;border-radius:18px;box-shadow:0 0 0 4px #262320,0 0 0 4000px rgba(15,26,42,.2)"></div>
+${sunDisc(1090, 700, 190)}<div class="horizon" style="left:850px;width:430px;top:742px"></div>
+<div class="abs" style="left:1000px;top:545px">${sp("ray", "idle", 0, 9)}</div>
+<div class="abs card" style="left:430px;top:150px;width:440px;padding:20px">
+ <div class="say">4 shifts this week. Put them on your sky?</div>
+ <div style="font-size:13px;color:var(--muted);margin-top:4px">Maple Street Cafe · read from the part you circled</div>
+ <div class="srow">${px("shift", 28)}<div><b>Tue Dec 1</b><small>4:00 – 9:00 PM</small></div></div>
+ <div class="srow">${px("shift", 28)}<div><b>Thu Dec 3</b><small>5:00 – 11:00 PM</small></div></div>
+ <div class="srow">${px("shift", 28)}<div><b>Fri Dec 4</b><small>5:00 – 11:00 PM</small></div></div>
+ <div class="srow">${px("shift", 28)}<div><b>Sat Dec 5</b><small>10:00 AM – 4:00 PM</small></div></div>
+ <div style="display:flex;gap:10px;margin-top:16px"><span class="btn">Put them on my sky</span><span class="btn quiet">Not now</span></div>
+ <div style="margin-top:10px;font-size:12.5px;color:var(--muted)">Check them first. Tap a row to fix or drop it.</div>
+</div>
+${caption("<b>4. Ask, never assume.</b> Nothing is saved until you say yes. The rows are exactly what was written in the circle.", "Pay is never read from a schedule")}`);
+
+/* 06 landing on the day box */
+const dayBox = (opts = {}) => {
+  const stops = [["class", 22, "10 AM", "Bio 101"], ["shift", 62, "5 PM", "Barista"], ["todo", 82, "11:59 PM", "Lab report"]];
+  return `<div class="abs" style="left:${opts.x || 120}px;top:${opts.y || 120}px;width:364px;height:382px;border-radius:20px;overflow:hidden;box-shadow:0 22px 60px rgba(15,26,42,.34),0 0 0 1px rgba(15,26,42,.14);background:linear-gradient(180deg,#8fb6e8 0%,#cfe0f5 55%,#f6f8fb 100%)">
+  <div style="padding:14px 18px;display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:#13213d"><span>Thursday</span><span style="opacity:.7">Dec 3</span></div>
+  <div class="abs" style="left:0;right:0;top:186px;height:3px;background:#262320"></div>
+  <div class="abs" style="left:0;right:0;top:189px;height:150px;background:#f6f8fb"></div>
+  ${stops.map(([ic, pos, t, label], i) => `<div class="abs" style="left:${pos * 3.64 - 20}px;top:${i === 1 ? 128 : 134}px;${i === 1 && opts.glow ? "filter:drop-shadow(0 0 10px #ffd66b) drop-shadow(0 0 4px #ffd66b)" : ""}">${px(ic, 40)}</div>
+   <div class="abs" style="left:${pos * 3.64 - 40}px;top:196px;width:80px;text-align:center;font-size:12px;line-height:1.25"><b>${t}</b><br><span style="color:#5f6b7d">${label}</span></div>`).join("")}
+  <div class="abs" style="left:56px;top:112px">${sp("ray", opts.pose || "idle", 0, 3)}</div>
+  <div class="abs" style="left:18px;top:296px;right:18px;font-size:13px;color:#36435a;display:flex;gap:8px;align-items:center">${px("flag", 18)}Next: Barista at 5:00 PM</div></div>`;
+};
+scenes["06-landed"] = () => R(`${menubar}${shiftPage(560, 62, 640, 650)}
+${dayBox({ glow: true, pose: "celebrate", x: 120, y: 130 })}
+<div class="abs" style="left:300px;top:96px">${px("star", 48)}</div><div class="abs" style="left:392px;top:84px;opacity:.9">${px("star", 32)}</div><div class="abs" style="left:230px;top:80px;opacity:.8">${px("star", 32)}</div>
+<div class="abs glass" style="left:120px;top:540px;width:364px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between"><span style="font-size:15px;font-weight:600">4 shifts are on your sky.</span><span class="btn" style="height:36px;padding:0 14px;font-size:14px">Undo</span></div>
+<div class="abs" style="left:520px;top:380px">${px("arrow", 40)}</div>
+${caption("<b>5. It lands.</b> The shifts appear on the day box and timeline, the new one glows, and Ray plays the star. Undo is right there.", "Same save and same Undo as every other change")}`);
+
+/* 07 connect the dots */
+scenes["07-connect-dots"] = () => R(`${menubar}${canvasPage()}
+${sunDisc(1090, 700, 200)}<div class="horizon" style="left:850px;width:430px;top:742px"></div>
+<div class="abs" style="left:994px;top:530px">${sp("ray", "talk", 1, 9)}</div>
+<div class="abs card" style="left:470px;top:300px;width:480px;padding:22px">
+ <div class="say">That's due Thursday, and you work 5 to 11 that night. Want me to block Wednesday evening?</div>
+ <div style="margin-top:16px;border-radius:14px;background:var(--surface-2);padding:14px 14px 10px">
+   <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px"><span>Wed Dec 2</span><span>Free from 6 PM</span></div>
+   <div style="position:relative;height:38px;border-radius:10px;background:#fff;border:1px solid var(--line);overflow:hidden">
+     <div class="abs" style="left:0;top:0;bottom:0;width:30%;background:#dfe7f3"></div><div class="abs" style="left:2px;top:9px;font-size:12px;color:#5f6b7d">Bio 101 · 10 AM</div>
+     <div class="abs" style="left:66.7%;top:0;bottom:0;width:20%;white-space:nowrap;background:#ffe6a3;border:2px dashed #b45309;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;color:#6a3d06">6 to 9 PM</div></div>
+   <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px"><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span></div></div>
+ <div style="display:flex;gap:10px;margin-top:16px"><span class="btn">Block 6 to 9 PM</span><span class="btn quiet">Not now</span></div>
+ <div style="margin-top:10px;font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center">${px("calendar", 16)}From your own sky: the circled due date and your Thursday shift.</div>
+</div>
+${caption("<b>6. Connect the dots out loud.</b> The days, the shift and the free evening come from our own code over your saved sky. No model is asked.", "Never a guess: no free time found, no offer")}`);
+
+/* 08 pointing, flying along the arc */
+scenes["08-pointing"] = () => R(`${menubar}${canvasPage()}
+<svg class="abs" style="left:0;top:0;width:100%;height:100%" viewBox="0 0 1280 800"><path d="M1090 700 C 1090 540, 1020 400, 960 340" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="square"/><path d="M1090 700 C 1090 540, 1020 400, 960 340" fill="none" stroke="#262320" stroke-width="1.5" stroke-dasharray="2 14" stroke-linecap="square" opacity=".5" transform="translate(0 1)"/></svg>
+<div class="abs" style="left:1040px;top:600px;opacity:.28">${sp("ray", "idle", 0, 4)}</div>
+<div class="abs" style="left:1010px;top:470px;opacity:.5">${sp("ray", "idle", 0, 5)}</div>
+<div class="abs" style="left:322px;top:216px;width:536px;height:70px;border-radius:16px;border:4px solid #ffd66b;box-shadow:0 0 0 3px #262320,0 0 36px 6px rgba(255,214,107,.7)"></div>
+<div class="abs" style="left:880px;top:232px">${sp("ray", "idle", 0, 8, { flip: true, point: true })}</div>
+<div class="abs" style="left:760px;top:130px;width:300px">${cloud("This one. Due Thursday night.", "tip", 2, "")}</div>
+<div class="abs" style="left:1050px;top:722px;font-size:12px;color:#36435a">Ray's home</div>
+${caption("<b>7. Fly to it and point.</b> Ray travels a small arc to the spot it is talking about, rings it, and goes home when you say thanks.", "The spot comes from where the answer is on the picture, never a guess")}`);
+
+/* 09 laptop browser */
+scenes["09-laptop-browser"] = () => R(`
+<div class="win" style="left:60px;top:44px;width:1160px;height:700px;box-shadow:0 22px 60px rgba(15,26,42,.3),0 0 0 1px rgba(15,26,42,.14)">
+ <div class="bar" style="height:46px"><i></i><i></i><i></i>
+  <div style="margin-left:18px;background:#fff;border-radius:8px;padding:4px 12px;font-size:12px;border:1px solid #dde3ec">LifeFlow · Today</div>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px;background:#e8f7ee;color:#1f6b41;padding:4px 12px;border-radius:999px;font-weight:600;font-size:12px"><span style="width:8px;height:8px;border-radius:50%;background:#2fa866;display:block"></span>Sharing a window</div></div>
+ <div style="height:calc(100% - 46px);background:linear-gradient(180deg,#8fb6e8,#f6f8fb 55%);position:relative">
+   <div class="abs" style="left:24px;top:22px;font-family:Fraunces;font-size:24px;font-weight:600">Wednesday</div>
+   <div class="abs" style="left:24px;top:300px;right:24px;height:3px;background:#262320"></div>
+   <div class="abs" style="left:24px;right:24px;top:303px;height:240px;background:#f6f8fb"></div>
+   <div class="abs" style="left:260px;top:244px">${px("class", 52)}</div><div class="abs" style="left:560px;top:244px">${px("shift", 52)}</div><div class="abs" style="left:820px;top:244px">${px("todo", 52)}</div>
+   <div class="abs" style="left:200px;top:62px">${sp("goldie","idle",0,7)}</div>
+ </div>
+</div>
+<div class="abs card" style="left:700px;top:96px;width:460px;padding:22px;z-index:10">
+ <div class="tag">Before your browser asks</div>
+ <div class="say" style="margin-top:6px">Show Goldie this window?</div>
+ <div style="font-size:15px;color:var(--text-2);line-height:1.5;margin-top:8px">Your browser will ask which screen or window to share. You pick, every time. Goldie looks only while this is on, and stops the moment you say.</div>
+ <div style="display:flex;gap:10px;margin-top:14px"><span class="btn">Choose what to share</span><span class="btn quiet">Not now</span></div>
+</div>
+<div class="abs glass" style="left:90px;top:640px;width:340px;padding:12px 16px;display:flex;align-items:center;gap:12px;z-index:10">${px("find", 22)}<div style="font-size:14px"><b>Look at my screen</b><div style="color:var(--muted);font-size:12.5px">Press and hold Goldie, or this button</div></div></div>
+${caption("<b>On a laptop's browser.</b> No global key, so press and hold the skyling or the button. Your browser asks what to share each time, and its sharing light is on only for the moment Goldie looks.", "Works in Chrome, Edge, Safari and Firefox on a laptop")}`);
+
+/* 10 phone */
+const phone = (inner, label) => `<div style="width:300px;margin:0 16px"><div style="width:300px;height:650px;border-radius:38px;background:#fff;border:9px solid #1b2c4c;overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(15,26,42,.3)">${inner}</div><div style="text-align:center;margin-top:14px;font-size:15px;font-weight:600">${label}</div></div>`;
+scenes["10-phone"] = () => `<div class="stage" style="width:1280px;height:800px;background:linear-gradient(180deg,#cfe0f5,#f6f8fb);display:flex;justify-content:center;padding-top:30px">
+${phone(`<div style="padding:18px 16px;font-size:14px"><div class="say" style="font-size:20px">Let's clear your sky.</div>
+ <div style="margin-top:14px;border-radius:14px;background:#eef2f7;padding:12px;display:flex;gap:10px;align-items:center">${px("plus", 24)}<div><b>Pin this to my sky</b><div style="font-size:12px;color:#5f6b7d">Attach a screenshot or a photo</div></div></div>
+ <div style="margin-top:12px;border-radius:12px;border:1px solid #dfe6ef;overflow:hidden"><div style="background:#0f3a63;color:#fff;padding:7px 10px;font-size:12px">Biology 101 · Assignments</div>
+ <div style="padding:9px 10px;border-bottom:1px solid #e5e9f0;font-size:12.5px"><b>Lab report 3</b><br><span style="color:#5b6678">Due Thu Dec 3 at 11:59 PM</span></div>
+ <div style="padding:9px 10px;border-bottom:1px solid #e5e9f0;font-size:12.5px"><b>Reading quiz 8</b><br><span style="color:#5b6678">Due Fri Dec 4 at 11:59 PM</span></div>
+ <div style="padding:9px 10px;font-size:12.5px"><b>Discussion post</b><br><span style="color:#5b6678">Due Mon Dec 7</span></div></div></div>
+ <div class="abs" style="left:0;right:0;bottom:0;padding:12px;background:#fff;border-top:1px solid #dfe6ef"><div style="height:44px;border-radius:22px;background:#eef2f7;display:flex;align-items:center;padding:0 16px;color:#5f6b7d;font-size:14px">Screenshot attached</div></div>`, "1. Attach a screenshot")}
+${phone(`<div style="padding:14px 16px;font-size:14px"><div class="pill" style="background:#fff2cf;color:#6a3d06;border:1px solid #f0c978;font-size:12.5px">${px("find", 16)}Circle what Ray should read</div>
+ <div style="margin-top:12px;border-radius:12px;border:1px solid #dfe6ef;overflow:hidden;position:relative"><div style="background:#0f3a63;color:#fff;padding:7px 10px;font-size:12px">Biology 101 · Assignments</div>
+ <div style="padding:9px 10px;border-bottom:1px solid #e5e9f0;font-size:12.5px"><b>Lab report 3</b><br><span style="color:#5b6678">Due Thu Dec 3 at 11:59 PM</span></div>
+ <div style="padding:9px 10px;border-bottom:1px solid #e5e9f0;font-size:12.5px"><b>Reading quiz 8</b><br><span style="color:#5b6678">Due Fri Dec 4 at 11:59 PM</span></div>
+ <div style="padding:9px 10px;font-size:12.5px"><b>Discussion post</b><br><span style="color:#5b6678">Due Mon Dec 7</span></div>
+ <svg class="abs" style="left:0;top:0;width:100%;height:100%" viewBox="0 0 250 190"><path d="M8 34 L120 30 L236 36 L240 118 L120 124 L10 120 Z" fill="rgba(255,214,107,.16)" stroke="#262320" stroke-width="7" stroke-linejoin="round"/><path d="M8 34 L120 30 L236 36 L240 118 L120 124 L10 120 Z" fill="none" stroke="#ffd66b" stroke-width="4" stroke-linejoin="round"/></svg></div>
+ <div style="display:flex;gap:8px;margin-top:16px"><span class="btn" style="height:40px;font-size:14px">Read this</span><span class="btn quiet" style="height:40px;font-size:14px">Whole picture</span></div></div>`, "2. Circle it with a finger")}
+${phone(`<div style="padding:16px;font-size:14px"><div class="abs" style="right:12px;top:6px">${sp("ray","talk",2,5)}</div><div class="say" style="font-size:20px;margin-top:100px">2 assignments. Put them on your sky?</div>
+ <div class="srow" style="margin-top:12px">${px("todo", 26)}<div><b>Lab report 3</b><small>Thu Dec 3, 11:59 PM</small></div></div>
+ <div class="srow">${px("todo", 26)}<div><b>Reading quiz 8</b><small>Fri Dec 4, 11:59 PM</small></div></div>
+ <div style="display:flex;gap:8px;margin-top:14px"><span class="btn" style="height:44px;font-size:13.5px;padding:0 12px;white-space:nowrap">Put them on my sky</span><span class="btn quiet" style="height:44px;font-size:13.5px;padding:0 8px;white-space:nowrap">Not now</span></div>
+ <div style="margin-top:14px;border-radius:14px;background:#eef2f7;padding:12px;font-size:13.5px;color:#36435a;line-height:1.4">Lab report 3 is due Thursday and you work 5 to 11 that night. Block Wednesday evening?</div></div>`, "3. The same card")}
+</div>${caption("<b>On a phone.</b> A phone can't share its screen, so it is the same moment on a screenshot or a photo: attach, circle, the same card, the same save and Undo.", "Same reading, same limits, same Undo")}`;
+
+/* 11 personality */
+scenes["11-personality"] = () => `<div class="stage" style="width:1280px;height:800px;background:linear-gradient(180deg,#8fb6e8,#f6f8fb 62%)">
+<h2 style="position:absolute;left:44px;top:30px;font-size:30px">Each skyling moves its own way</h2>
+<div style="position:absolute;left:44px;right:44px;top:100px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px">
+${[["ray", "Ray", "Bouncy", "Hops in when called, a quick wave, bounces when it points.", "celebrate", 1, false, "Day, bright and quick"], ["goldie", "Goldie", "Calm", "Glides in slowly, points with a steady arm, never rushes.", "idle", 0, false, "Golden hour, unhurried"], ["star", "Twinkle", "Sparkly", "Pops in with a twinkle, little sparkles trail its arc.", "surprised", 0, true, "Evening, lit up"], ["moon", "Dreamy", "Whispering", "Rises slowly, says it softly, and yawns at night.", "sleep", 0, true, "Night, soft and slow"]]
+.map(([k, n, w, line, pose, fr, night, when]) => `<div class="card" style="padding:18px 18px 20px;${night ? "background:#1e3150;color:#eef3fb" : ""}">
+ <div style="display:flex;justify-content:center;height:180px;align-items:flex-end;position:relative">${sp(k, pose, fr, 7, { night })}${k === "star" ? `<div class="abs" style="left:34px;top:10px">${px("star", 24)}</div><div class="abs" style="right:30px;top:40px">${px("star", 16)}</div>` : ""}${k === "moon" ? `<div class="abs" style="right:34px;top:20px;font-family:Fraunces;font-size:20px;color:#a1aec2">z z</div>` : ""}</div>
+ <div class="say" style="font-size:22px;margin-top:12px">${n} <span style="font-weight:400;font-size:15px;opacity:.7">${w}</span></div>
+ <div style="font-size:14px;line-height:1.45;margin-top:6px;opacity:.85">${line}</div>
+ <div class="tag" style="margin-top:10px;${night ? "color:#a1aec2" : ""}">${when}</div></div>`).join("")}</div>
+<div style="position:absolute;left:44px;right:44px;top:486px;display:flex;gap:20px">
+ <div class="card" style="flex:1;padding:18px"><div class="tag">Its mouth talks</div><div style="margin-top:6px"><div style="display:flex;gap:18px;align-items:flex-end">${[0, 1, 2, 3].map(f => sp("ray", "talk", f, 4)).join("")}</div><span style="display:block;margin-top:6px;font-size:14px;color:var(--text-2);line-height:1.4">Closed, a little, open, wide: picked by how loud the voice is right now, never by the clock.</span></div></div>
+ <div class="card" style="flex:1;padding:18px"><div class="tag">It reacts while thinking</div><div style="margin-top:6px"><div style="display:flex;gap:18px;align-items:flex-end">${sp("ray", "think", 0, 4)}${sp("ray", "listen", 0, 4)}${sp("ray", "celebrate", 1, 4)}</div><span style="display:block;margin-top:6px;font-size:14px;color:var(--text-2);line-height:1.4">Listens with sound arcs, thinks with a hand up, and plays the star when something it helped with gets done.</span></div></div>
+</div>
+${caption("<b>8. Personality.</b> Poses are drawn in code on our 24 by 24 grid like every skyling. Reduced motion keeps the reactions and stills the travel.", "Pointing is the one new pose to draw")}</div>`;
+
+const run = () => { document.getElementById("root").innerHTML = scenes[scene](); drawAll(); document.fonts.ready.then(() => document.body.dataset.ready = "1"); };
+if (scene) run(); else document.getElementById("root").innerHTML = "<pre>" + Object.keys(scenes).join("\n") + "</pre>";
+window.__scenes = Object.keys(scenes);
+</script>
+</body>
+</html>
