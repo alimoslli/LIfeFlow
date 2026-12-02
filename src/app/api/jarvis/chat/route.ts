@@ -7,7 +7,8 @@ import { runJarvisTurn, type JarvisEvent } from "@/server/jarvis/agent";
 import { getProvider, modelPrices, smallModelPrices } from "@/server/jarvis/providers";
 import { ProviderUnavailableError } from "@/server/jarvis/providers/types";
 import { FREE_JARVIS_PER_DAY, isPro } from "@/server/billing";
-import { peekAi, subjectFor } from "@/server/services/ai-gate";
+import { AiRefusedError, peekAi, subjectFor } from "@/server/services/ai-gate";
+import { refusedStatus, screenImage, takeLook } from "@/server/services/screen";
 import { refusalMessage } from "@/server/services/ai-limits";
 import { turnStateOf } from "@/server/jarvis/turn-state";
 import { withUser } from "@/server/db/with-user";
@@ -26,6 +27,11 @@ const body = z.object({
   attachmentIds: z.array(z.string().uuid()).max(5).default([]),
   /** The id the app made for this send. The same id arriving again (a retry) never starts a second turn. */
   clientMessageId: z.string().uuid().nullish(),
+  /**
+   * One picture of the person's screen for this turn (sees-your-screen, owner 2026-12-02): a JPEG or PNG data URL, downscaled by the
+   * device to a long side of 1280. Held in memory for this request only; the chat keeps just "(looked at your screen)".
+   */
+  screen: z.object({ image: z.string().max(3_000_000) }).nullish(),
 });
 
 /** Streams a Jarvis turn as newline-delimited JSON events. */
@@ -36,7 +42,8 @@ export async function POST(req: Request) {
     if (!user) throw new HttpError(401, "Not signed in");
     const parsed = body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Invalid request");
-    if (!parsed.data.message.trim() && !parsed.data.attachmentIds.length) throw new HttpError(400, "Message is empty");
+    if (!parsed.data.message.trim() && !parsed.data.attachmentIds.length && !parsed.data.screen) throw new HttpError(400, "Message is empty");
+    const screen = parsed.data.screen ? screenImage(parsed.data.screen.image) : undefined;
     if (!aiAllowed(user.preferences)) throw new HttpError(403, AI_CONSENT_NEEDED);
     await enforceRateLimit(`jarvis:min:${user.id}`, 20, 60);
     await enforceRateLimit(`jarvis:day:${user.id}`, 400, 86_400);
@@ -62,6 +69,15 @@ export async function POST(req: Request) {
       });
       const refused = await peekAi(subject, { feature: "chat", firstStep: true, estimateMicros: 1 });
       if (refused) throw new HttpError(refused.scope === "company" ? 503 : 429, refusalMessage(refused, subject, new Date()));
+      // a look is counted a day (20 while testing) before the picture goes anywhere; a retry of the same send is never counted twice
+      if (screen) {
+        try {
+          await takeLook(user);
+        } catch (e) {
+          if (e instanceof AiRefusedError) throw new HttpError(refusedStatus(e), e.message);
+          throw e;
+        }
+      }
     }
     // Counted only now: the allowance check passed and this is a new message.
     if (free && !(await rateLimit(getDb(), freeKey, FREE_JARVIS_PER_DAY, 86_400)).allowed) throw freeFull;
@@ -99,7 +115,9 @@ export async function POST(req: Request) {
             provider,
             emit,
             conversationId: parsed.data.conversationId,
-            text: parsed.data.message,
+            text: parsed.data.message.trim() || (screen ? "What do you see on my screen?" : ""),
+            screen,
+            door: screen ? "screen" : undefined,
             module: parsed.data.module,
             attachmentIds: parsed.data.attachmentIds,
             clientMessageId: parsed.data.clientMessageId,

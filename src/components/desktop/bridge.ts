@@ -32,11 +32,41 @@ export type DesktopBridge = {
   onTalk(listener: () => void): () => void;
   /** Tells the shell the skyling's name, for the menu bar's "Talk to <name>". */
   setName(name: string): void;
+  /** The skyling's page: a press and hold on it calls a look (the backup for ⌥ Z). */
+  callLook(): void;
+  /** The skyling's page: the call that a look started has ended (by itself, hung up, or stopped). */
+  lookEnded(id: number): void;
+  /** The skyling's page: the shell took one picture and wants the call to start with it. Returns how to stop listening. */
+  onLookStart(listener: (look: { image: string; id: number }) => void): () => void;
+  /** The skyling's page: ⌥ Z again or Esc: hang up now. */
+  onLookStop(listener: () => void): () => void;
+  /** The skyling's page: a card from the look was saved: play the star. */
+  onLookCheer(listener: () => void): () => void;
+  /** The look's overlay page: where things are (its size in pixels, and the skyling's corner, in the overlay's own pixels). */
+  lookInit(): Promise<{ stage: LookStage; width: number; height: number; skyling: { x: number; y: number; width: number; height: number } | null } | null>;
+  /** The overlay page: start drawing a loop. */
+  lookCircle(): void;
+  /** The overlay page: stop drawing a loop. */
+  lookCancel(): void;
+  /** The overlay page: the loop drawn (points in the overlay's pixels). The shell answers the circled picture (white outside the loop, long side at most 1280) and its box. */
+  lookLasso(points: { x: number; y: number }[]): Promise<{ image: string; area: { x: number; y: number; width: number; height: number } } | null>;
+  /** The overlay page: what was read is shown (a card or a plain note). */
+  lookReadDone(): void;
+  /** The overlay page: the card or note was closed. */
+  lookCardClosed(): void;
+  /** The overlay page: a card was saved. The other windows look again, and the skyling plays its star. */
+  lookSaved(): void;
+  /** The overlay page: end the look now. */
+  lookEnd(): void;
+  /** The overlay page: what the look is showing now. Returns how to stop listening. */
+  onLookStage(listener: (s: { stage: LookStage }) => void): () => void;
   /** Something was saved or ticked in this window (the skyling's chat or voice): the shell tells the other windows to look again at once. */
   notifyChanged(): void;
   /** Another window of the app saved something: look again now (the day box). Returns how to stop listening. */
   onChanged(listener: () => void): () => void;
 };
+/** What a look is showing: nothing, the thin glow and a small note, the lasso being drawn, a reading, or one card. */
+export type LookStage = "none" | "note" | "circling" | "reading" | "card";
 /** One thing the app really earned (src/server/services/desktop-moments.ts). */
 export type DesktopMoment = { id: string; kind: "star" | "sun"; size: "small" | "big"; label?: string; at: string };
 
@@ -64,6 +94,20 @@ export const OLDER_APP: DesktopBridge = {
   onUpdateReady: () => () => {},
   onTalk: () => () => {},
   setName() {},
+  callLook() {},
+  lookEnded(_id: number) {},
+  onLookStart: () => () => {},
+  onLookStop: () => () => {},
+  onLookCheer: () => () => {},
+  lookInit: async () => null,
+  lookCircle() {},
+  lookCancel() {},
+  lookLasso: async () => null,
+  lookReadDone() {},
+  lookCardClosed() {},
+  lookSaved() {},
+  lookEnd() {},
+  onLookStage: () => () => {},
   notifyChanged() {},
   onChanged: () => () => {},
 };

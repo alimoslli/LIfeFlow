@@ -8,6 +8,22 @@ import http from "node:http";
 
 const port = Number(process.env.FAKE_OPENAI_PORT ?? 4010);
 let n = 0;
+// What the last requests looked like, for the tests of "the skyling sees your screen": sizes and flags only. GET /__seen.
+const seen = [];
+const note = (body) => {
+  const parts = (body.input ?? []).flatMap((i) => (Array.isArray(i.content) ? i.content : []));
+  seen.push({
+    format: body.text?.format?.name ?? null,
+    images: parts.filter((c) => c.type === "input_image").length,
+    imageChars: parts.filter((c) => c.type === "input_image").map((c) => (c.image_url ?? "").length),
+    store: body.store,
+    cap: body.max_output_tokens,
+    model: body.model,
+    effort: body.reasoning?.effort ?? null,
+    coach: JSON.stringify(body.instructions ?? "").includes("You are looking at their screen"),
+  });
+  if (seen.length > 40) seen.shift();
+};
 
 // A client can hang up at any time (the tests drop connections on purpose); a write to it must never crash this server.
 const alive = (res) => !res.destroyed && !res.writableEnded;
@@ -85,7 +101,8 @@ function respond(body) {
       ),
     ];
   }
-  return textEvents(`Hello from the test model. You said: ${text.slice(0, 120)}`);
+  const sawPicture = (Array.isArray(last?.content) ? last.content : []).some((c) => c.type === "input_image");
+  return textEvents(`${sawPicture ? "I can see a picture of your screen. " : ""}Hello from the test model. You said: ${text.slice(0, 120)}`);
 }
 
 // ---- Web search (non-streaming requests that use the hosted web_search tool).
@@ -199,6 +216,10 @@ http
   .createServer((req, res) => {
     res.on("error", () => {});
     req.on("error", () => {});
+    if (req.method === "GET" && req.url?.startsWith("/__seen")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify(seen));
+    }
     if (req.method === "GET") return res.end("ok");
     // the live voice call (WebRTC): the page posts its offer here with the short-lived client secret and gets an answer back. The
     // answer is a placeholder: the desktop tests replace the browser's peer connection with a scripted one (desktop/tests/fake-realtime.js),
@@ -228,6 +249,44 @@ http
         return res.end(JSON.stringify({ value: "ek_e2e_test", expires_at: Math.floor(Date.now() / 1000) + 120, session: JSON.parse(raw).session }));
       }
       const body = JSON.parse(raw);
+      if (req.url?.includes("/responses")) note(body);
+      // a circled part of the screen (the schedule reader asked for due dates too): made-up shifts and due dates, nothing real is read
+      if (!body.stream && body.text?.format?.name === "schedule_read" && body.text.format.schema?.properties?.deadlines) {
+        const id = `resp_${n++}`;
+        const day = (k) => new Date(Date.now() + k * 86_400_000).toISOString().slice(0, 10);
+        const out = {
+          classes: [],
+          jobs: [
+            {
+              name: "Campus Coffee",
+              weekly: [],
+              shifts: [1, 2, 3, 4].map((k) => ({ date: day(k), start_time: k % 2 ? "16:00" : "09:00", end_time: k % 2 ? "21:00" : "15:00" })),
+            },
+          ],
+          deadlines: [
+            { title: "Lab report", course: "BIO 110", kind: "lab", due_date: day(2), due_time: "23:59" },
+            { title: "Reflection", course: null, kind: "assignment", due_date: day(3), due_time: null },
+          ],
+        };
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(
+          JSON.stringify({
+            id,
+            object: "response",
+            status: "completed",
+            usage: { input_tokens: 1200, output_tokens: 150 },
+            output: [
+              {
+                type: "message",
+                id: `msg_${id}`,
+                role: "assistant",
+                status: "completed",
+                content: [{ type: "output_text", text: JSON.stringify(out), annotations: [] }],
+              },
+            ],
+          }),
+        );
+      }
       // setup in the app: a made-up class schedule "read" from any picture (nothing real is read)
       if (!body.stream && body.text?.format?.name === "schedule_read") {
         const id = `resp_${n++}`;

@@ -134,6 +134,8 @@ function create(kind) {
     },
   });
   applySetup(win, setup);
+  // LifeFlow's own windows are left out of a look at the screen (look.cjs), as the screen is read for the person, not for the skyling's own picture
+  win.setContentProtection(true);
   win.__clickThrough = k.clickThrough;
   if (k.clickThrough) win.setIgnoreMouseEvents(true, { forward: true });
   lockNavigation(win);
@@ -170,6 +172,49 @@ function create(kind) {
   });
   void win.loadURL(urlOf(kind));
   open.set(kind, win);
+  return win;
+}
+
+/**
+ * The overlay of one look (look.cjs): one transparent window over the display, click-through until the page asks for the mouse (the lasso, the
+ * note's button, a card), never focused, above everything, and out of the screen's own picture. It exists only while a look is open, so it is not
+ * one of the two kinds above and is never remembered. The page is LifeFlow's own /desktop/look; navigation is locked like the others.
+ */
+function createLookWindow(bounds) {
+  const win = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    transparent: true,
+    frame: false,
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    focusable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    backgroundColor: "#00000000",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      partition: PARTITION,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      additionalArguments: ["--lf-kind=look"],
+    },
+  });
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  win.setContentProtection(true);
+  win.__clickThrough = true;
+  win.setIgnoreMouseEvents(true, { forward: true });
+  lockNavigation(win);
+  void win.loadURL(`${ORIGIN}/desktop/look`);
   return win;
 }
 
@@ -353,6 +398,7 @@ function setNameHandler(fn) {
 
 module.exports = {
   create,
+  createLookWindow,
   show,
   forgetPlaces,
   setKeepOnTop,

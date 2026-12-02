@@ -39,7 +39,7 @@ function windowSetup(kind, p) {
   return { alwaysOnTop: false, level: null, allWorkspaces: true, overFullScreen: false };
 }
 
-const SHOW_KEYS = { skyling: "skyling", box: "box", top: "keepOnTop" };
+const SHOW_KEYS = { skyling: "skyling", box: "box", top: "keepOnTop", look: "look" };
 
 /**
  * lifeflow://show?skyling=1&box=0&top=1 from the Settings door. Only the exact host "show", and only the keys skyling, box and top,

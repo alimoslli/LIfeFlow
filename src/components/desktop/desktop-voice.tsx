@@ -19,7 +19,18 @@ type Ask = { actionId: string; summary: string; status: "pending" | "working" | 
  * skyling's mouth follows the audio level, while you speak it listens, its words show as captions, and what its tools save
  * lands here with Undo and a way to open it in LifeFlow, as in the chat.
  */
-export function DesktopVoice({ name, onEnd, refresh }: { name: string; onEnd: (error: string | null) => void; refresh: () => void }) {
+export function DesktopVoice({
+  name,
+  onEnd,
+  refresh,
+  look,
+}: {
+  name: string;
+  onEnd: (error: string | null) => void;
+  refresh: () => void;
+  /** One picture of their screen for this call (⌥ Z): sent into the call once when it opens, then dropped. */
+  look?: { image: string };
+}) {
   const [caption, setCaption] = useState("");
   const [heard, setHeard] = useState("");
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -82,6 +93,7 @@ export function DesktopVoice({ name, onEnd, refresh }: { name: string; onEnd: (e
         assistantName={name}
         conversationId={null}
         silenceEndMs={VOICE_SILENCE_MS}
+        look={look}
         onPhase={onPhase}
         onLevel={onLevel}
         onCaption={(text) => setCaption(text)}

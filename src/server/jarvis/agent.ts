@@ -29,6 +29,7 @@ import { selectToolGroups } from "./tool-select";
 import type { ToolContext } from "./tool";
 import { describeToolCall, describeToolResult, memoryProposalOf } from "./labels";
 import { looksLikeGradedWork } from "@/lib/integrity";
+import { SEEN_LINE } from "@/lib/screen";
 import { openQuestions } from "../services/proactive/questions";
 import { recordError } from "../services/error-reports";
 import { getDb } from "../db/client";
@@ -88,6 +89,12 @@ export type TurnInput = {
   smallPrices?: ModelPrices;
   /** Money is behind the Face ID lock right now (see auth/money-lock). */
   moneyLocked?: boolean;
+  /**
+   * A picture of the person's screen for THIS turn only (sees-your-screen, owner 2026-12-02): held in memory, sent to the model once, never
+   * stored. The conversation keeps only the line "(looked at your screen)". The turn is coach mode whatever the words say, is never a
+   * "low" turn (so never the small model), and counts as a look (door "screen").
+   */
+  screen?: { mimeType: string; base64: string };
   /** Which entrance this turn came through, for the usage record (chat_route by default; texts say sms_inbound). */
   door?: AiDoor;
   /** Replaces the per-person limits for this turn. For tests only; the app always uses the configured limits. */
@@ -175,7 +182,15 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
       if (!continuing) {
         const saved = await s.tx
           .insert(messages)
-          .values({ userId: s.userId, conversationId: conversation.id, role: "user", content: input.text, attachmentIds, clientMessageId })
+          .values({
+            userId: s.userId,
+            conversationId: conversation.id,
+            role: "user",
+            // a look keeps its words and one plain line, never the picture
+            content: input.screen ? `${input.text}\n${SEEN_LINE}`.trim() : input.text,
+            attachmentIds,
+            clientMessageId,
+          })
           .onConflictDoNothing()
           .returning({ id: messages.id });
         // Two copies of the same send raced; the other one owns the turn. Undo this one (including a chat it just made).
@@ -217,11 +232,15 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
   // Only memories relevant to this request (and earlier messages in this chat) reach the model.
   const earlier = history.flatMap((h) => (h.type === "user" ? [h.text] : [])).slice(0, -1);
   const skills = routeSkills(input.text, openedFrom);
-  const coachMode = looksLikeGradedWork(input.text);
+  // a turn with a picture of their screen is always coach mode: the picture might be an exam (ADR 0016); and never "low" (effort.ts)
+  const coachMode = looksLikeGradedWork(input.text) || !!input.screen;
   // Only the tool groups this request needs (load_tools adds more), and a thinking level that fits the request.
   const last = history[history.length - 1];
   const hasFiles = last?.type === "user" && !!(last.images?.length || last.files?.length);
   const groups = new Set<ToolGroup>(selectToolGroups({ text: input.text, module: openedFrom, skills, history }));
+  // the picture joins the last message only now, after the tool groups were picked (an image on a message would otherwise load every group)
+  const lastItem = history[history.length - 1];
+  if (input.screen && lastItem?.type === "user") lastItem.images = [...(lastItem.images ?? []), input.screen];
   const effort = chooseEffort({ text: input.text, skills, hasFiles, coachMode, moneyTools: groups.has("money") || groups.has("money_edit") });
   // Memory (owner, 2026-11-26): instructions and the small core always; a plain lookup gets nothing more (cheap), anything
   // else gets the memories relevant to it too; recall_memories fetches more when an answer needs it (memory-retrieval.ts).
@@ -229,6 +248,7 @@ export async function runJarvisTurn(input: TurnInput): Promise<{ conversationId:
   const system = buildSystemPrompt({
     skills,
     coachMode,
+    screen: !!input.screen,
     userName: user.name.split(" ")[0],
     tz: user.timezone,
     now,

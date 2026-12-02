@@ -1798,7 +1798,7 @@ export const jarvisRuns = pgTable(
   (t) => [index("jarvis_runs_user_created_idx").on(t.userId, t.createdAt), index("jarvis_runs_conversation_idx").on(t.conversationId), ownerPolicy()],
 );
 
-export type AiFeature = "chat" | "sms" | "voice" | "web_search" | "document" | "tidy";
+export type AiFeature = "chat" | "sms" | "voice" | "web_search" | "document" | "tidy" | "screen";
 export type AiState = "held" | "settled" | "expired" | "failed";
 export type AiUsageFrom = "provider" | "server_clock" | "browser";
 

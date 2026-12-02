@@ -9,6 +9,7 @@ import { recordAiQuiet, type AiContext } from "./ai-usage";
 import { toUsage } from "../jarvis/providers/openai";
 import { extractionClient } from "./inbox/extract";
 import { scheduleSetupSchema, type ScheduleSetupInput } from "./schedule-setup";
+import { ASSIGNMENT_KINDS } from "./school";
 
 /**
  * A photo or screenshot of a class schedule or a work schedule, read once into a PROPOSAL (setup in the app, owner
@@ -19,10 +20,25 @@ import { scheduleSetupSchema, type ScheduleSetupInput } from "./schedule-setup";
 /** A reason written for people; any other error is shown as the calm fallback. */
 export class ScheduleReadError extends Error {}
 
-export type ScheduleProposal = { classes: NonNullable<ScheduleSetupInput["classes"]>; jobs: NonNullable<ScheduleSetupInput["jobs"]> };
+export type ScheduleProposal = {
+  classes: NonNullable<ScheduleSetupInput["classes"]>;
+  jobs: NonNullable<ScheduleSetupInput["jobs"]>;
+  /** Only when the reader was asked for them (a circled part of the screen): due dates and exams, with their course when it is shown. */
+  deadlines?: NonNullable<ScheduleSetupInput["deadlines"]>;
+};
 
 const obj = (props: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(props), properties: props });
 const days = { type: "array", items: { type: "integer", minimum: 0, maximum: 6 } };
+const deadlineItems = {
+  type: "array",
+  items: obj({
+    title: { type: "string" },
+    course: { type: ["string", "null"] },
+    kind: { type: "string", enum: ["assignment", "exam", "quiz", "project", "reading", "lab", "discussion", "other"] },
+    due_date: { type: "string" },
+    due_time: { type: ["string", "null"] },
+  }),
+};
 const SCHEMA = obj({
   classes: {
     type: "array",
@@ -50,8 +66,15 @@ const INSTRUCTIONS = `You read a picture of a schedule for someone setting up th
 - jobs: the employer's name (or "Work" if none is shown). weekly is for shifts that repeat on the same weekdays; shifts is for shifts on a specific date (YYYY-MM-DD, from today's date when the picture shows only weekdays and dates without a year).
 - A class schedule fills classes and leaves jobs empty. A work schedule fills jobs and leaves classes empty. Anything else (a bill, a receipt, a photo of a person): both empty.`;
 
+/** The circled-part reader (sees-your-screen): the same schedule schema plus due dates and exams. Pay is never read. */
+const SCREEN_SCHEMA = obj({ ...SCHEMA.properties, deadlines: deadlineItems });
+const SCREEN_INSTRUCTIONS = `${INSTRUCTIONS}
+- This picture is a part of someone's screen that they circled. It may hold classes, shifts, or due dates and exams (an assignment list, a calendar, a to-do page). Fill whichever it holds and leave the rest empty.
+- deadlines: each piece of school work or exam with its due_date (YYYY-MM-DD, from today's date when only a weekday or a date without a year is shown), due_time as 24-hour HH:mm or null when none is shown, kind, and course: the course's name or code exactly as written next to it, or null when no course is shown. Never guess a course or a time.
+- Never read pay, hourly rates, grades or any money. If it is a bank or card page, return everything empty.`;
+
 /** What the model said, kept only where it is a real day and time; anything else is dropped rather than guessed. */
-export function proposalFrom(raw: unknown): ScheduleProposal {
+export function proposalFrom(raw: unknown, opts: { deadlines?: boolean } = {}): ScheduleProposal {
   const r = (raw ?? {}) as {
     classes?: { name?: string; days?: number[]; start_time?: string; end_time?: string; location?: string | null }[];
     jobs?: {
@@ -59,6 +82,7 @@ export function proposalFrom(raw: unknown): ScheduleProposal {
       weekly?: { days?: number[]; start_time?: string; end_time?: string }[];
       shifts?: { date?: string; start_time?: string; end_time?: string }[];
     }[];
+    deadlines?: { title?: string; course?: string | null; kind?: string; due_date?: string; due_time?: string | null }[];
   };
   const arr = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
   const time = (t?: string) => (t && TIME_RE.test(t) ? t : null);
@@ -91,14 +115,25 @@ export function proposalFrom(raw: unknown): ScheduleProposal {
     });
     if (weekly.length || shifts.length) jobs.push({ name: (j.name?.trim() || "Work").slice(0, 200), weekly, shifts });
   }
-  const parsed = scheduleSetupSchema.safeParse({ classes, jobs });
-  return parsed.success ? { classes: parsed.data.classes, jobs: parsed.data.jobs } : { classes: [], jobs: [] };
+  const deadlines = opts.deadlines
+    ? arr(r.deadlines).flatMap((d) => {
+        const due = time(d.due_time ?? undefined);
+        // an unreadable time is dropped, never guessed; a date that isn't a real day drops the item
+        if (!d.title?.trim() || !d.due_date || !DATE_RE.test(d.due_date)) return [];
+        const kind = (ASSIGNMENT_KINDS as readonly string[]).includes(d.kind ?? "") ? (d.kind as (typeof ASSIGNMENT_KINDS)[number]) : "assignment";
+        return [{ title: d.title.trim().slice(0, 300), courseName: d.course?.trim().slice(0, 200) || null, kind, dueDate: d.due_date, dueTime: due }];
+      })
+    : undefined;
+  const parsed = scheduleSetupSchema.safeParse({ classes, jobs, ...(deadlines && { deadlines }) });
+  if (!parsed.success) return { classes: [], jobs: [], ...(opts.deadlines && { deadlines: [] }) };
+  return { classes: parsed.data.classes, jobs: parsed.data.jobs, ...(opts.deadlines && { deadlines: parsed.data.deadlines }) };
 }
 
 export async function readSchedulePhoto(
   input: { filename: string; mimeType: string; base64: string; today: string },
   ctx: AiContext,
   llm = extractionClient(),
+  opts: { deadlines?: boolean } = {},
 ): Promise<ScheduleProposal> {
   if (!llm) throw new ScheduleReadError("Reading a picture isn't available yet.");
   const subject = await subjectFor(ctx.userId);
@@ -118,7 +153,7 @@ export async function readSchedulePhoto(
   try {
     res = await llm.client.responses.create({
       model: llm.model,
-      instructions: INSTRUCTIONS,
+      instructions: opts.deadlines ? SCREEN_INSTRUCTIONS : INSTRUCTIONS,
       input: [
         {
           role: "user",
@@ -133,7 +168,7 @@ export async function readSchedulePhoto(
       store: false,
       // a hard bound on what one call can write (thinking included), as chat steps have: without it a runaway answer is billed in full
       max_output_tokens: STEP_OUTPUT_TOKEN_CAP,
-      text: { format: { type: "json_schema", name: "schedule_read", schema: SCHEMA, strict: true } },
+      text: { format: { type: "json_schema", name: "schedule_read", schema: opts.deadlines ? SCREEN_SCHEMA : SCHEMA, strict: true } },
     });
   } catch (e) {
     if (providerRefusedBeforeWork(e)) await hold.release();
@@ -146,9 +181,9 @@ export async function readSchedulePhoto(
   await hold.settle({ micros: priced.costMicros });
   await recordAiQuiet({ ...base, usage, costMicros: priced.costMicros, priceKey: priced.priceKey });
   try {
-    return proposalFrom(JSON.parse(res.output_text ?? ""));
+    return proposalFrom(JSON.parse(res.output_text ?? ""), opts);
   } catch {
-    return { classes: [], jobs: [] };
+    return { classes: [], jobs: [], ...(opts.deadlines && { deadlines: [] }) };
   }
 }
 

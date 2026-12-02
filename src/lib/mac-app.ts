@@ -49,8 +49,8 @@ export function macAppLatest(raw: string | undefined = process.env.MAC_APP_LATES
  * "1" or "0" (desktop/src/calm.cjs parseShowLink) and ignores everything else; a link never carries an address or a page.
  * The web page can't know the app's state (it runs in the browser), so each switch is two actions, never a lit toggle.
  */
-export type ShowChoice = { skyling?: boolean; box?: boolean; top?: boolean };
+export type ShowChoice = { skyling?: boolean; box?: boolean; top?: boolean; look?: boolean };
 export function macShowLink(choice: ShowChoice): string {
-  const q = (["skyling", "box", "top"] as const).flatMap((k) => (choice[k] === undefined ? [] : [`${k}=${choice[k] ? 1 : 0}`]));
+  const q = (["skyling", "box", "top", "look"] as const).flatMap((k) => (choice[k] === undefined ? [] : [`${k}=${choice[k] ? 1 : 0}`]));
   return `lifeflow://show?${q.join("&")}`;
 }

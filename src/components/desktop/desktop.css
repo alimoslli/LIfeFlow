@@ -620,3 +620,94 @@ html[data-lf-idle] .lf-desk-window *::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* The skyling sees your screen (owner's yes, 2026-12-02): the overlay of one look, drawn over the whole display. Thin, short and calm:
+   a hairline edge glow, one small note, one card beside the circled area. Nothing here loops: the glow and the note fade in once
+   (opacity and transform only), and under reduced motion they simply appear. The page ignores the mouse except the note, the lasso
+   and the card (the shell makes the window click-through, and the page asks for the mouse only over those). */
+.lf-look {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.lf-look-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, #f5b83d 85%, transparent),
+    inset 0 0 22px 2px color-mix(in srgb, #f5b83d 38%, transparent);
+}
+.lf-look-glow[data-on="true"] {
+  opacity: 1;
+}
+.lf-look-note {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 6px 8px 6px 14px;
+  border-radius: 100vmax;
+  font-size: var(--t-body);
+  line-height: 1.2;
+  color: #f4f6fb;
+  background: rgba(24, 30, 52, 0.92);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  pointer-events: auto;
+  animation: lf-look-in 180ms ease-out both;
+}
+p.lf-look-note {
+  padding-right: 14px;
+  pointer-events: none;
+}
+.lf-look-note-top {
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.lf-look-btn {
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 100vmax;
+  font-size: var(--t-body);
+  color: #1c2238;
+  background: #f5b83d;
+}
+.lf-look-btn + .lf-look-btn {
+  color: #f4f6fb;
+  background: rgba(255, 255, 255, 0.14);
+}
+.lf-look-card {
+  position: absolute;
+  pointer-events: auto;
+  animation: lf-look-card-in 160ms ease-out both;
+}
+.lf-look-loop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+@keyframes lf-look-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+@keyframes lf-look-card-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-look-glow {
+    transition: none;
+  }
+  .lf-look-note,
+  .lf-look-card {
+    animation: none;
+  }
+}

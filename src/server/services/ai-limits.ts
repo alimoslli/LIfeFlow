@@ -26,6 +26,7 @@ export type PersonLimits = {
   searchesPerMonth?: number;
   documentsPerMonth?: number;
   tidyRunsPerDay?: number;
+  looksPerDay?: number;
 };
 
 export type AiSubject = {
@@ -41,7 +42,9 @@ export type AiSubject = {
 export type AiWork =
   | { feature: "chat" | "sms"; firstStep: boolean; estimateMicros: number | null }
   | { feature: "voice"; seconds: number }
-  | { feature: "web_search" | "document" | "tidy"; estimateMicros: number | null };
+  | { feature: "web_search" | "document" | "tidy"; estimateMicros: number | null }
+  /** One look at the person's screen (the sees-your-screen moment), counted a day. The model call it leads to is reserved on its own (chat, voice or a document). */
+  | { feature: "screen" };
 
 const MICROS_PER_DOLLAR = 1_000_000;
 
@@ -64,6 +67,7 @@ export function personLimits(
       searchesPerMonth: L.webSearchesPerMonth,
       documentsPerMonth: L.documentsPerMonth,
       tidyRunsPerDay: L.tidyRunsPerDay,
+      looksPerDay: L.looksPerDay,
     };
   }
   // After launch (decision 7): a Pro person keeps a monthly dollar allowance instead of no limit. The number is the owner's to pick and
@@ -138,6 +142,9 @@ export function budgetLines(
     case "tidy":
       mine(day, "tidy", 1, limits.tidyRunsPerDay);
       break;
+    case "screen":
+      mine(day, "looks", 1, limits.looksPerDay);
+      break;
   }
   if (money != null) {
     mine(month, "micros", money, limits.microsPerMonth, "micros");
@@ -194,6 +201,8 @@ export function refusalMessage(r: AiRefusal, subject: Pick<AiSubject, "tz" | "na
   const limit = r.limit;
   if (r.what === "msgs" && limit != null)
     return testingLimitMessage("messages", limit, secondsToNextDay(subject, now), r.period, r.period === "month" ? opens : undefined);
+  if (r.what === "looks" && limit != null)
+    return `You've used today's ${limit} looks at your screen. They open up again tomorrow. Everything else keeps working.`;
   if (r.what === "vcalls" && limit != null)
     return testingLimitMessage("voice calls", limit, secondsToNextDay(subject, now), r.period, r.period === "month" ? opens : undefined);
   if (r.period === "day") return "You've reached today's limit for this. It opens up again tomorrow. Everything else in the app keeps working.";

@@ -24,6 +24,8 @@ export type AiDoor =
   | "gmail_filing"
   | "plaid_sync"
   | "tidy_button"
+  /** The sees-your-screen moment: a look (voice or chat) and the reading of a circled part. */
+  | "screen"
   /** Retired (2026-12-01): HQ's own quick-answer helper. Old usage rows keep this door. */
   | "hq_room";
 
