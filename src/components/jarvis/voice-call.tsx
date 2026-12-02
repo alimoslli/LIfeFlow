@@ -4,7 +4,6 @@ import { jsonOf, PlainError, serverWords } from "@/lib/plain-error";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppBusy } from "@/lib/app-busy";
-import { Mic, MicOff } from "lucide-react";
 import { SkylingIcon } from "@/components/skylings/sprite";
 import { cn } from "@/lib/utils";
 import { nameAtStart } from "@/lib/assistant";
@@ -396,7 +395,7 @@ export function LiveVoice({
 
   return (
     <div
-      className="flex items-center gap-3 rounded-[28px] bg-surface p-2 pl-3 shadow-lift ring-1 ring-accent/30"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[28px] bg-surface p-2 pl-3 shadow-lift ring-1 ring-accent/30"
       role="group"
       aria-label={`Talking with ${assistantName}`}
     >
@@ -404,11 +403,11 @@ export function LiveVoice({
         <span className="lf-orb-glow absolute -inset-1/2 rounded-full" aria-hidden />
         <SkylingIcon className="relative h-9 w-9" />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[0.9375rem] font-medium" aria-live="polite">
+      <div className="min-w-[8.5rem] flex-1 basis-[8.5rem]">
+        <p className="text-[0.9375rem] font-medium break-words" aria-live="polite">
           {label}
         </p>
-        <p className="tabular truncate text-xs text-muted">{sub}</p>
+        <p className="tabular text-xs text-muted break-words">{sub}</p>
       </div>
       {phase === "hearing" && !muted && (
         <button type="button" onClick={finishTurn} aria-label="Done talking" className="lf-sb lf-sb-sun lf-sb-sm">
@@ -423,7 +422,7 @@ export function LiveVoice({
         aria-label={muted ? "Unmute" : "Mute"}
         className={cn("flex h-11 w-11 items-center justify-center rounded-full transition-colors", muted ? "bg-text text-bg" : "bg-surface-2 text-text")}
       >
-        {muted ? <MicOff className="h-[18px] w-[18px]" /> : <Mic className="h-[18px] w-[18px]" />}
+        <PixelIcon name={muted ? "micoff" : "mic"} className="h-4 w-4" />
       </button>
       <button
         type="button"

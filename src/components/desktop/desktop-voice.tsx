@@ -34,6 +34,8 @@ export function DesktopVoice({ name, onEnd, refresh }: { name: string; onEnd: (e
     return () => {
       skylingMouthSet(0);
       skylingDoes(null);
+      // the call is over: the microphone grant ends with it
+      desktop()?.releaseMic();
     };
   }, []);
 
@@ -101,8 +103,8 @@ export function DesktopVoice({ name, onEnd, refresh }: { name: string; onEnd: (e
         </p>
       )}
       {saved.map((t) => (
-        <div key={t.callId} className="lf-rows flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm" data-testid="desktop-saved">
-          <span className="min-w-0 flex-1 truncate">{t.undone ? "Took that back." : t.summary || "Saved."}</span>
+        <div key={t.callId} className="lf-rows flex flex-wrap items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm" data-testid="desktop-saved">
+          <span className="min-w-0 flex-1 break-words">{t.undone ? "Took that back." : t.summary || "Saved."}</span>
           {!t.undone && (UNDOABLE_TOOLS as readonly string[]).includes(t.name) && (
             <button type="button" onClick={() => void undo(t)} className="lf-sb lf-sb-app lf-sb-sm">
               <PixelIcon name="undo" className="h-4 w-4" /> Undo

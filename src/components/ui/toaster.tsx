@@ -1,7 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { CheckCircle2, CircleAlert } from "lucide-react";
 import { restoreAction } from "@/app/(app)/trash-actions";
 import { cn } from "@/lib/utils";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
@@ -79,13 +78,13 @@ function ToastItem({ t }: { t: Toast }) {
     const h = setTimeout(() => dismiss(t.id), ms);
     return () => clearTimeout(h);
   }, [t]);
-  const Icon = t.tone === "danger" ? CircleAlert : CheckCircle2;
+  const glyph = t.tone === "danger" ? "alert" : "check";
   return (
     <div
       role={t.tone === "danger" ? "alert" : "status"}
       className="lf-toast pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-text px-4 py-3 text-sm text-bg shadow-lift"
     >
-      <Icon className={cn("h-4 w-4 shrink-0", t.tone === "danger" ? "text-danger" : "text-success")} />
+      <PixelIcon name={glyph} className={cn("h-4 w-4 shrink-0", t.tone === "danger" ? "text-danger" : "text-success")} />
       <span className="min-w-0 flex-1">{t.text}</span>
       {t.undo && (
         <button

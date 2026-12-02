@@ -1,5 +1,5 @@
 // LifeFlow for Mac, end to end, under a virtual display:
-//   LIFEFLOW_URL=http://localhost:3100 E2E_DATABASE_URL=... xvfb-run -a node --test desktop/tests/e2e/
+//   LIFEFLOW_URL=http://localhost:3100 E2E_DATABASE_URL=... xvfb-run -a -s "-screen 0 2880x1800x24" node --test desktop/tests/e2e/
 // Needs the web app running on LIFEFLOW_URL with the fake model (tests/e2e/fake-openai.mjs). Never uses a paid model.
 import { _electron as electron, chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -254,6 +254,12 @@ describe("LifeFlow for Mac", () => {
   });
 
   it("widgets snap to the grid, never overlap each other or the skyling, and remember their place", async () => {
+    // the windows run at 2x here, so a 2880 x 1800 virtual screen is a 1440 x 900 MacBook: a smaller one can't hold two widgets side by side
+    const area = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea);
+    assert.ok(
+      area.width >= 1440 && area.height >= 800,
+      `the test screen is ${area.width} x ${area.height} (logical); run under xvfb-run -s "-screen 0 2880x1800x24"`,
+    );
     await app.evaluate(() => {
       globalThis.__lifeflow.windows.setSize("wheel", "large");
       globalThis.__lifeflow.windows.setSize("timeline", "medium");

@@ -9,6 +9,9 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
   openInBrowser: (path) => ipcRenderer.send("lf:open", String(path)),
   hide: () => ipcRenderer.send("lf:hide-me"),
   armMic: () => ipcRenderer.invoke("lf:mic-arm"),
+  releaseMic: () => ipcRenderer.send("lf:mic-release"),
+  showMenu: () => ipcRenderer.send("lf:menu"),
+  hintDue: () => ipcRenderer.invoke("lf:hint-due"),
   onTalk: (listener) => {
     const handler = () => listener();
     ipcRenderer.on("lf:talk", handler);

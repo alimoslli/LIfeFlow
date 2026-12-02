@@ -18,6 +18,12 @@ export type DesktopBridge = {
    * the first time. Nothing else is ever allowed (not the camera, not another page). `ok` false says why in plain words.
    */
   armMic(): Promise<{ ok: boolean; reason?: string }>;
+  /** The call is over: the shell ends the microphone grant now (not after its few seconds). */
+  releaseMic(): void;
+  /** Right-click on the skyling: the shell opens the same menu as the menu bar's sun (a hidden sun, behind the notch, is no loss). */
+  showMenu(): void;
+  /** True once, the first time after the first connection: the skyling then says where the rest of the menu is. */
+  hintDue(): Promise<boolean>;
   /** "Talk to <name>" in the menu bar: the shell has already armed the mic; the window starts the call. Returns how to stop listening. */
   onTalk(listener: () => void): () => void;
   /** Tells the shell the skyling's name, for the menu bar's "Talk to <name>". */

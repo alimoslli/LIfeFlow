@@ -1,5 +1,5 @@
 // Pictures of LifeFlow for Mac over a drawn Mac-like desktop, day and night, at 2x.
-//   LIFEFLOW_URL=http://localhost:3190 E2E_DATABASE_URL=... SHOTS_DIR=... xvfb-run -a -s "-screen 0 1440x900x24" node desktop/tests/shots.mjs
+//   LIFEFLOW_URL=http://localhost:3190 E2E_DATABASE_URL=... SHOTS_DIR=... xvfb-run -a -s "-screen 0 2880x1800x24" node desktop/tests/shots.mjs
 // The Mac draws a widget window's shadow from its shape; xvfb does not, so the picture adds the same kind of shadow when it composes.
 // Each window is captured on its own with a transparent background (what the Mac shows through), then composited here.
 import { _electron as electron, chromium } from "@playwright/test";

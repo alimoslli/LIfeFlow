@@ -42,6 +42,20 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
     return () => window.clearTimeout(t);
   }, []);
   useEffect(() => desktop()?.setName(name), [name]);
+  // the first time after the first connection: one short line on where the rest is (the menu bar's sun can be hidden)
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    void desktop()
+      ?.hintDue()
+      .then((due) => {
+        if (!due) return;
+        setHint(true);
+        setOpen(true);
+        timer = window.setTimeout(() => (setHint(false), setOpen(false)), 12_000);
+      });
+    return () => window.clearTimeout(timer);
+  }, []);
   const startTalk = useCallback(async () => {
     setOpen(true);
     setVoiceNote(null);
@@ -71,6 +85,7 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
   const dragging = useRef(false);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return; // a right-click is the menu, not a tap
     e.currentTarget.setPointerCapture(e.pointerId);
     start.current = { x: e.screenX, y: e.screenY, moved: false };
   };
@@ -88,12 +103,15 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
   };
   const onUp = () => {
     const s = start.current;
+    if (!s) return;
     start.current = null;
     if (s?.moved) {
       dragging.current = false;
       desktop()?.dragEnd();
     } else {
-      setOpen((o) => !o);
+      // a tap while the hint is up keeps the bubble open for the chat (the hint just goes); otherwise it opens and closes it
+      setOpen((o) => (hint ? true : !o));
+      setHint(false);
       window.setTimeout(() => box.current?.focus(), 50);
     }
   };
@@ -113,6 +131,11 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
       {open && (
         <div className="w-full" {...hot} data-testid="desktop-bubble">
           <div className="lf-desktop-bubble flex max-h-[calc(100dvh-10.5rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-[1.5rem] bg-surface p-3 shadow-lift ring-1 ring-border/70">
+            {hint && (
+              <p className="px-1 text-sm text-text-2" data-testid="desktop-hint">
+                Right-click me, or use the sun in your menu bar, for the rest.
+              </p>
+            )}
             {reply && !talking && <TodayReplyCard name={name} refresh={refresh} />}
             {/* a "show me" answer: where the change can be seen, in LifeFlow (tools return it as viewAt) */}
             {places.length > 0 && (
@@ -193,6 +216,10 @@ export function SkylingWindow({ userId, name, sleepingNow }: { userId: string; n
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          desktop()?.showMenu();
+        }}
         className="touch-none cursor-grab rounded-full active:cursor-grabbing"
       >
         <SkylingSprite companion={skyling} sleeping={sleepingNow} className="block h-[110px] w-[110px] drop-shadow-lg" />

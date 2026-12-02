@@ -82,7 +82,16 @@ function settle(rect, others, workArea, gap = 12) {
       candidates.push(inside(r));
   }
   const ok = candidates.filter(free).sort((a, b) => Math.hypot(a.x - rect.x, a.y - rect.y) - Math.hypot(b.x - rect.x, b.y - rect.y));
-  return ok[0] ?? start;
+  if (ok[0]) return ok[0];
+  // nothing is wholly free (a small screen): the spot that covers the others least, never the one on top of them
+  const covered = (r) =>
+    others.reduce(
+      (n, o) =>
+        n +
+        Math.max(0, Math.min(r.x + r.width, o.x + o.width) - Math.max(r.x, o.x)) * Math.max(0, Math.min(r.y + r.height, o.y + o.height) - Math.max(r.y, o.y)),
+      0,
+    );
+  return [start, ...candidates].sort((a, b) => covered(a) - covered(b) || Math.hypot(a.x - rect.x, a.y - rect.y) - Math.hypot(b.x - rect.x, b.y - rect.y))[0];
 }
 
 module.exports = { clampToWorkArea, cornerOf, WIDGET_SIZES, WIDGET_RADIUS, overlaps, snap, settle };

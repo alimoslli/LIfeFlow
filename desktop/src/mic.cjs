@@ -42,9 +42,11 @@ function createMicGate({ origin, now = Date.now, windowMs = 15_000 }) {
       return true;
     },
     /** Decides a permission check (Electron's check handler: device labels and the like). */
-    check(permission, requestingOrigin, details) {
+    check(permission, requestingOrigin, details, pageUrl) {
       if (permission !== "media" || !fresh()) return false;
       if (requestingOrigin !== origin) return false;
+      // like a request: only the skyling's own page, so the wheel and the timeline can't even list audio devices after a tap
+      if (pathOf(pageUrl ?? "") !== "/desktop/skyling") return false;
       return details?.mediaType === "audio";
     },
   };

@@ -35,7 +35,7 @@ test("every other permission stays refused, tap or not", () => {
   assert.equal(g.check("geolocation", ORIGIN, {}), false);
   assert.equal(g.check("media", ORIGIN, { mediaType: "video" }), false);
   assert.equal(g.check("media", "https://evil.example", { mediaType: "audio" }), false);
-  assert.equal(g.check("media", ORIGIN, { mediaType: "audio" }), true, "audio device checks pass only while armed");
+  assert.equal(g.check("media", ORIGIN, { mediaType: "audio" }, `${ORIGIN}/desktop/skyling`), true, "audio device checks pass only while armed");
   g.disarm();
   assert.equal(g.check("media", ORIGIN, { mediaType: "audio" }), false);
 });

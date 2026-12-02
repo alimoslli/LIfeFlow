@@ -221,7 +221,7 @@ const mic = createMicGate({ origin: ORIGIN });
 function lockPermissions() {
   const ses = session.fromPartition(PARTITION);
   ses.setPermissionRequestHandler((wc, permission, callback, details) => callback(mic.request(permission, details, wc.getURL())));
-  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => mic.check(permission, requestingOrigin, details));
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => mic.check(permission, requestingOrigin, details, wc?.getURL()));
 }
 
 /** The person tapped the mic (in the bubble or the menu bar): allow the microphone once, and ask macOS the first time, in plain words. */
@@ -276,6 +276,15 @@ function registerIpc() {
     if (url) void shell.openExternal(url);
   });
   // only the skyling's own page may ask for the microphone
+  // the call hung up: the grant ends with it (the page has already stopped the stream)
+  ipcMain.on("lf:mic-release", (e) => {
+    try {
+      const u = new URL(e.senderFrame?.url ?? "");
+      if (u.origin === ORIGIN && u.pathname === "/desktop/skyling") mic.disarm();
+    } catch {
+      /* not a page of ours */
+    }
+  });
   ipcMain.handle("lf:mic-arm", (e) => {
     let path = "";
     try {
@@ -285,6 +294,14 @@ function registerIpc() {
       /* not a page of ours */
     }
     return path === "/desktop/skyling" ? armMic() : { ok: false, reason: "Not available here." };
+  });
+  // right-click on the skyling: the same menu as the sun in the menu bar
+  ipcMain.on("lf:menu", () => onMenu());
+  // the one short hint after the first connection, said once
+  ipcMain.handle("lf:hint-due", (e) => {
+    if (!isSkylingPage(e) || !prefs.read().hintPending) return false;
+    prefs.write({ hintPending: false });
+    return true;
   });
   ipcMain.on("lf:name", (e, name) => {
     const w = kindOf(e);
@@ -308,6 +325,18 @@ function registerIpc() {
 function setSignedOutHandler(fn) {
   onSignedOut = fn;
 }
+let onMenu = () => {};
+function setMenuHandler(fn) {
+  onMenu = fn;
+}
+function isSkylingPage(e) {
+  try {
+    const u = new URL(e.senderFrame?.url ?? "");
+    return u.origin === ORIGIN && u.pathname === "/desktop/skyling";
+  } catch {
+    return false;
+  }
+}
 let onNameChange = () => {};
 function setNameHandler(fn) {
   onNameChange = fn;
@@ -328,6 +357,7 @@ module.exports = {
   registerIpc,
   setSignedOutHandler,
   setNameHandler,
+  setMenuHandler,
   talk,
   armMic,
   mic,

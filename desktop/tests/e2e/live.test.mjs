@@ -143,6 +143,91 @@ const hide = async (kind) => {
   await until(() => !app.windows().some((x) => x.url().includes(`/desktop/${kind}`) && !x.isClosed()), 10_000, `${kind} closed`);
 };
 
+describe("the first connection and the menu without the sun", () => {
+  it("after the first Connect the skyling, the large wheel and the medium timeline are up, clear of each other, and the skyling says once where the rest is", async () => {
+    const wheel = await windowAt(app, "/desktop/wheel");
+    const line = await windowAt(app, "/desktop/timeline");
+    await wheel.waitForFunction(() => document.querySelector("main")?.dataset.size === "large");
+    await line.waitForFunction(() => document.querySelector("main")?.dataset.size === "medium");
+    const b = await app.evaluate(({ BrowserWindow }) => {
+      const at = (k) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes(`/desktop/${k}`))
+          .getBounds();
+      const s = at("skyling");
+      return { wheel: at("wheel"), line: at("timeline"), foot: { x: s.x + s.width - 136, y: s.y + s.height - 136, width: 124, height: 124 } };
+    });
+    const hit = (p, q) => p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
+    assert.equal(hit(b.wheel, b.line) || hit(b.wheel, b.foot) || hit(b.line, b.foot), false, `clear of each other: ${JSON.stringify(b)}`);
+    assert.equal(b.wheel.x % 8, 0, "on the grid");
+    const sky = await windowAt(app, "/desktop/skyling");
+    await sky.getByTestId("desktop-hint").waitFor({ timeout: 15_000 });
+    assert.match(await sky.getByTestId("desktop-hint").innerText(), /Right-click me, or use the sun in your menu bar/);
+    // said once: a new load of the skyling's page has no hint
+    await sky.reload();
+    await sky.getByTestId("desktop-character").waitFor();
+    await sky.waitForTimeout(2500);
+    assert.equal(await sky.getByTestId("desktop-hint").count(), 0, "not said again");
+    await hide("wheel");
+    await hide("timeline");
+  });
+
+  it("a right-click on the skyling opens the same menu as the menu bar's sun, and doesn't open the bubble", async () => {
+    const sky = await windowAt(app, "/desktop/skyling");
+    const before = await app.evaluate(() => globalThis.__menuPopups ?? 0);
+    await sky.getByTestId("desktop-character").click({ button: "right" });
+    await until(async () => (await app.evaluate(() => globalThis.__menuPopups ?? 0)) === before + 1, 5000, "the menu");
+    assert.equal(await sky.getByTestId("desktop-bubble").count(), 0, "a right-click is not a tap");
+    // the menu it opens is the tray's: widgets, talk, open, login, sign out, quit
+    const labels = await app.evaluate(() =>
+      globalThis.__lifeflow
+        .menu()
+        .items.map((i) => i.label)
+        .filter(Boolean),
+    );
+    for (const want of ["Wheel", "Timeline", "Open LifeFlow", "Start at login", "Sign out", "Quit LifeFlow"])
+      assert.ok(labels.includes(want), `${want} in ${labels}`);
+    assert.ok(
+      labels.some((l) => /^Talk to /.test(l)),
+      `Talk to in ${labels}`,
+    );
+  });
+});
+
+describe("finding LifeFlow without the menu bar's sun", () => {
+  const popups = () => app.evaluate(() => globalThis.__menuPopups ?? 0);
+  const widgetsOff = async () => {
+    for (const k of ["wheel", "timeline"]) if (await app.evaluate((_, kind) => globalThis.__lifeflow.windows.isShown(kind), k)) await hide(k);
+  };
+
+  it("opening LifeFlow again while it runs (activate, or a second launch) brings the wheel and the timeline up and opens the menu", async () => {
+    for (const how of ["activate", "second-instance"]) {
+      await widgetsOff();
+      const before = await popups();
+      await app.evaluate(({ app: a }, h) => (h === "activate" ? a.emit("activate") : a.emit("second-instance", {}, ["LifeFlow"], "/")), how);
+      await windowAt(app, "/desktop/wheel");
+      await windowAt(app, "/desktop/timeline");
+      await until(async () => (await popups()) === before + 1, 5000, `the menu after ${how}`);
+    }
+    await widgetsOff();
+  });
+
+  it("the shortcut Option-Command-L is registered, pops the same menu, and is released when the app quits", async () => {
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.shortcutOn()), true, "registered (or the keys are taken, which would need another choice)");
+    const before = await popups();
+    await app.evaluate(() => globalThis.__lifeflow.onShortcut());
+    assert.equal(await popups(), before + 1);
+    // released on quit: the handler is wired to will-quit, which unregisters every shortcut
+    await app.evaluate(({ app: a, globalShortcut }) => {
+      a.emit("will-quit", { preventDefault() {} });
+      globalThis.__stillOn = globalShortcut.isRegistered("Alt+CommandOrControl+L");
+    });
+    assert.equal(await app.evaluate(() => globalThis.__stillOn), false);
+    // and put back for whoever runs next in this app
+    await app.evaluate(({ globalShortcut }) => globalShortcut.register("Alt+CommandOrControl+L", globalThis.__lifeflow.onShortcut));
+  });
+});
+
 describe("the page is the widget", () => {
   const cases = [
     ["wheel", "small"],
@@ -338,6 +423,25 @@ describe("live voice", () => {
 
   it("from the bubble's mic: it listens, thinks, talks with its mouth following the voice, shows captions, and its tool lands with Undo", async () => {
     await talk({ callId: `call_${Date.now()}`, args: { tasks: [{ title: "Call the dentist" }] } });
+    // the call bar's words always fit: while Done is showing, no word is cut by an ellipsis or the window's edge, and nothing lies on the words
+    await sky.getByRole("button", { name: "Done talking" }).waitFor({ timeout: 15_000 });
+    const fit = await sky.evaluate(() => {
+      const bar = document.querySelector('[role="group"][aria-label^="Talking with"]');
+      const W = window.innerWidth;
+      const words = [...bar.querySelectorAll("p")];
+      const btns = [...bar.querySelectorAll("button")].map((b) => b.getBoundingClientRect());
+      const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      return words.flatMap((p) => {
+        const r = p.getBoundingClientRect();
+        const bad = [];
+        if (p.scrollWidth > p.clientWidth + 1) bad.push("cut");
+        if (getComputedStyle(p).textOverflow === "ellipsis") bad.push("ellipsis");
+        if (r.left < 0 || r.right > W) bad.push("edge");
+        if (btns.some((b) => hit(r, b))) bad.push("under a button");
+        return bad.map((x) => `${p.textContent}: ${x}`);
+      });
+    });
+    assert.deepEqual(fit, [], "the call bar's words fit");
     // while you speak it listens; the words you said and the words it says show as captions
     await sky.getByTestId("desktop-heard").waitFor({ timeout: 15_000 });
     await sky
