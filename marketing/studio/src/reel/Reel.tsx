@@ -13,7 +13,8 @@ import { BoldCaptions, LaunchCaptions, Sticker, kickAt, type ReelKick, type Reel
  */
 export type ReelWord = { w: string; s: number; e: number };
 export type ReelCut = { file: string; from: number; to: number; zoom?: number; zoomTo?: number; fx?: number; fy?: number; y?: number; gain?: number };
-export type ReelOverlay = { file: string; at: number; until: number; from?: number; label?: string };
+/** shift: how far down the screen recording the panel looks (0 = its top, 0.3 = 30% down), so the part that proves the line shows */
+export type ReelOverlay = { file: string; at: number; until: number; from?: number; label?: string; shift?: number };
 export type ReelEdit = {
   id: string;
   hook?: { text: string; gold?: string; until?: number };
@@ -251,7 +252,7 @@ function AppPanel({ o, k }: { o: ReelOverlay; k: number }) {
         src={staticFile(o.file)}
         startFrom={Math.round((o.from ?? 0) * L.fps)}
         muted
-        style={{ width: "100%", height: "auto", display: "block" }}
+        style={{ width: "100%", height: "auto", display: "block", transform: `translateY(${-(o.shift ?? 0) * 100}%)` }}
       />
       {o.label && (
         <div

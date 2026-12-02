@@ -48,6 +48,18 @@
    "password": "studio-demo-only",
    "tz": "America/New_York",
    "clock": "09:00"
+  },
+  "tyler-am": {
+   "email": "tyler@studio.lifeflow.local",
+   "password": "studio-demo-only",
+   "tz": "America/Los_Angeles",
+   "clock": "10:20"
+  },
+  "tyler-pm": {
+   "email": "tyler@studio.lifeflow.local",
+   "password": "studio-demo-only",
+   "tz": "America/Los_Angeles",
+   "clock": "21:21"
   }
  },
  "shots": [
@@ -305,6 +317,94 @@
       1150,
       3.2
      ]
+    }
+   ]
+  },
+  {
+   "id": "today",
+   "profile": "tyler-am",
+   "path": "/",
+   "seconds": 5
+  },
+  {
+   "id": "work",
+   "profile": "tyler-am",
+   "path": "/work",
+   "seconds": 6,
+   "actions": [
+    {
+     "at": 1.6,
+     "scroll": [
+      640,
+      2.6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "type",
+   "profile": "tyler-am",
+   "path": "/",
+   "seconds": 5.5,
+   "actions": [
+    {
+     "at": 0.7,
+     "type": [
+      "textarea, input[placeholder^='Message']",
+      "Text 10 clients before Saturday",
+      2.6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "calendar",
+   "profile": "tyler-am",
+   "path": "/plan",
+   "seconds": 5,
+   "actions": [
+    {
+     "at": 1.0,
+     "scroll": [
+      330,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tick",
+   "profile": "tyler-am",
+   "path": "/tasks",
+   "seconds": 4.5,
+   "actions": [
+    {
+     "at": 1.6,
+     "tap": "[role=checkbox]"
+    }
+   ]
+  },
+  {
+   "id": "goals",
+   "profile": "tyler-am",
+   "path": "/goals",
+   "seconds": 5,
+   "actions": [
+    {
+     "at": 2.4,
+     "tap": "button:has-text('+1')"
+    }
+   ]
+  },
+  {
+   "id": "checkin",
+   "profile": "tyler-pm",
+   "path": "/jarvis/says",
+   "seconds": 6,
+   "actions": [
+    {
+     "at": 3.2,
+     "tap": "button:has-text('Yes, I did it')"
     }
    ]
   }

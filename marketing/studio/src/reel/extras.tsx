@@ -1,5 +1,5 @@
 import { Img, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { F, PixelIcon, PixelSkyling, clamp, prog, useLayout } from "../kit";
+import { Burst, F, PixelIcon, PixelSkyling, clamp, prog, useLayout } from "../kit";
 import { COMPANION_KEYS } from "../app-bridge";
 import type { ReelWord } from "./Reel";
 
@@ -16,7 +16,14 @@ export type ReelSticker = {
   x: number;
   y: number;
   /** "title": big condensed headline; "chip": emoji + word pill; "stamp": slammed tilted label; "img": a picture; "logos": pictures with joiners */
-  kind: "title" | "chip" | "stamp" | "img" | "logos" | "cloud" | "skylings" | "frame" | "launch";
+  kind: "title" | "chip" | "stamp" | "img" | "logos" | "cloud" | "skylings" | "frame" | "launch" | "chapter" | "flash" | "typing" | "star";
+  /** "chapter": which part of how many (1 of 3), shown as three gold segments with the label */
+  part?: number;
+  parts?: number;
+  /** "typing": cloud pictures for the words so far, each with the time (s, from the sticker's start) it appears */
+  frames?: { img: string; t: number }[];
+  /** any sticker: from this many seconds after it starts, it drops off the screen with gravity and a spin */
+  fallAt?: number;
   /** "cloud": the app's pixel speech cloud (public/reel/brand/clouds/...), with an app pixel icon (an emoji the app maps) */
   icon?: string;
   /** "frame": the box the gold pixel frame draws around, as fractions of the frame */
@@ -84,6 +91,103 @@ export function Sticker({ s }: { s: ReelSticker }) {
     transform: `translate(-50%, -50%) rotate(${s.rot ?? 0}deg) scale(${scale})`,
     opacity: s.kind === "stamp" ? clamp(f / 2) * (1 - out) : 1,
   };
+  // the pile tumbles: from fallAt (s after its start) it accelerates down and spins, each one a little differently
+  if (s.fallAt !== undefined && f / fps > s.fallAt) {
+    const d = f / fps - s.fallAt;
+    const spin = ((s.x * 97) % 2 > 1 ? 1 : -1) * (40 + ((s.y * 131) % 1) * 80);
+    base.transform = `translate(-50%, -50%) translate(${spin * d * 0.6 * L.u}px, ${2600 * d * d * L.u}px) rotate(${(s.rot ?? 0) + spin * d * 2}deg) scale(${scale})`;
+  }
+  if (s.kind === "chapter") {
+    const n = s.parts ?? 3;
+    return (
+      <div
+        style={{
+          ...base,
+          transform: `translate(-50%, -50%) translateY(${(1 - inn) * -30 * L.u}px)`,
+          opacity: clamp(f / 5) * (1 - out),
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 10 * L.u,
+          padding: `${14 * L.u}px ${26 * L.u}px`,
+          borderRadius: 22 * L.u,
+          background: "rgb(19 33 61 / 0.82)",
+          boxShadow: "0 12px 30px rgb(0 0 0 / 0.3)",
+        }}
+      >
+        <div style={{ fontFamily: F.ui, fontWeight: 600, fontSize: 30 * L.u, letterSpacing: "0.14em", color: "#fdf8ee", whiteSpace: "nowrap" }}>
+          <span style={{ color: GOLD }}>
+            {s.part}/{n}
+          </span>{" "}
+          · {(s.text ?? "").toUpperCase()}
+        </div>
+        <div style={{ display: "flex", gap: 8 * L.u }}>
+          {Array.from({ length: n }, (_, i) => {
+            const fill = i + 1 < (s.part ?? 1) ? 1 : i + 1 === s.part ? prog(f, 4, 22) : 0;
+            return (
+              <div key={i} style={{ width: 92 * L.u, height: 8 * L.u, borderRadius: 4 * L.u, background: "rgb(255 255 255 / 0.22)", overflow: "hidden" }}>
+                <div style={{ width: `${fill * 100}%`, height: "100%", background: GOLD }} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+  if (s.kind === "flash") {
+    // a camera flash: white for two frames, then it fades fast, with a faint shutter frame closing in
+    const k = f / fps;
+    const white = k < 0.07 ? 1 : Math.max(0, 1 - (k - 0.07) / 0.28);
+    const shut = clamp(1 - Math.abs(k - 0.035) / 0.05);
+    return (
+      <>
+        <div style={{ position: "absolute", inset: 0, background: "#fff", opacity: white * 0.92 }} />
+        <div style={{ position: "absolute", inset: 0, boxShadow: `inset 0 0 0 ${shut * 220 * L.u}px rgb(8 12 26 / 0.9)` }} />
+      </>
+    );
+  }
+  if (s.kind === "typing") {
+    // a cloud that types itself out: each picture is the cloud for the words so far (it grows as it hugs them)
+    const k = f / fps;
+    const cur = [...(s.frames ?? [])].reverse().find((x) => k >= x.t) ?? s.frames?.[0];
+    if (!cur) return null;
+    return (
+      <div style={{ ...base, transform: `translate(-50%, -50%) scale(${(0.85 + 0.15 * inn) * (1 - out)})` }}>
+        <Img src={staticFile(cur.img)} style={{ height: size * 0.5, imageRendering: "pixelated", filter: "drop-shadow(0 8px 14px rgb(0 0 0 / 0.28))" }} />
+      </div>
+    );
+  }
+  if (s.kind === "star") {
+    // the app's pixel star pops, bursts in gold, and a "+1 star" lifts off it
+    const pop = spring({ frame: f, fps, config: { damping: 8, stiffness: 260, mass: 0.5 } });
+    const lift = prog(f, 6, 26);
+    return (
+      <>
+        <Burst at={2} x={s.x * L.width} y={s.y * L.height} n={34} size={12 * L.u} spread={L.u} gravity={0.5 * L.u} />
+        <div style={{ ...base, transform: `translate(-50%, -50%) scale(${pop * (1 - out)}) rotate(${(1 - pop) * -40}deg)` }}>
+          <PixelIcon emoji="⭐" size={size} style={{ filter: "drop-shadow(0 0 18px rgb(255 215 122 / 0.9))" }} />
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            left: s.x * L.width,
+            top: s.y * L.height - size * 0.75 - lift * 40 * L.u,
+            transform: "translate(-50%, -50%)",
+            opacity: lift * (1 - out),
+            fontFamily: F.display,
+            fontWeight: 700,
+            fontSize: size * 0.42,
+            color: GOLD,
+            WebkitTextStroke: `${6 * L.u}px #13213d`,
+            paintOrder: "stroke fill",
+            whiteSpace: "nowrap",
+          }}
+        >
+          +1 star
+        </div>
+      </>
+    );
+  }
   if (s.kind === "title") {
     const goldW = new Set((s.gold ?? "").split(" ").map(norm));
     return (
@@ -182,7 +286,7 @@ export function Sticker({ s }: { s: ReelSticker }) {
     const bob = Math.sin((f / fps) * 2.4 + s.x * 7) * 6 * L.u;
     return (
       <div style={{ ...base, transform: `${base.transform} translateY(${bob}px)`, display: "flex", alignItems: "center", gap: 6 * L.u }}>
-        {s.icon && <PixelIcon emoji={s.icon} size={size * 0.62} style={{ filter: "drop-shadow(0 6px 10px rgb(0 0 0 / 0.35))" }} />}
+        {s.icon && <PixelIcon emoji={s.icon} size={size * 0.48} style={{ filter: "drop-shadow(0 6px 10px rgb(0 0 0 / 0.35))" }} />}
         <Img src={staticFile(s.img ?? "")} style={{ height: size * 0.5, imageRendering: "pixelated", filter: "drop-shadow(0 8px 14px rgb(0 0 0 / 0.28))" }} />
       </div>
     );
