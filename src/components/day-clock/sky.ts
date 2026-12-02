@@ -846,19 +846,34 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       return out || words[0];
     };
     const tag = (it: ClockItem) => `${fmt(it.start)} ${clip(it.title)}`;
+    // the box: a label is as wide as its words measure (bold, about 7.4 px a letter), and the tile that holds it keeps 12 pt from both
+    // edges, so a label that would reach an edge loses whole words, down to the time alone, and with no room at all is only the picture
+    const EDGE = 12;
+    const labels = new Map<string, string>();
+    const fitLabel = (it: ClockItem, x: number, th: number) => {
+      const room = 2 * Math.min(W - box.r - EDGE - x, x - box.l - EDGE) - th - 12;
+      const words = clip(it.title).split(/\s+/);
+      for (let n = words.length; n >= 0; n--) {
+        const t = `${fmt(it.start)} ${words.slice(0, n).join(" ")}`.trim();
+        if (t.length * 7.4 * sc <= room) return t;
+      }
+      return "";
+    };
     const tiles: Tile[] = [];
     const tileOf = new Map<string, Tile>();
     for (const gp of list) {
       const it = gp[0];
       const [px, py] = wheelAt(isLate(it, now) ? clamp(now + 1, h.a, h.b) : it.start);
       const th = (it === nextIt ? 38 : isFinished(it, now) ? 28 : 32) * sc;
-      const tw = withTime.has(it) ? th + tag(it).length * 6.4 * sc + 12 : th;
       const len = Math.hypot(cx - px, hyC - py) || 1;
       let tile: Tile | undefined;
       for (const lane of [0, 1]) {
         const x = px + ((cx - px) / len) * lane * 40 * sc;
         const y = py + ((hyC - py) / len) * lane * 40 * sc;
-        if (x - tw / 2 < box.l + 4 || x + tw / 2 > W - box.r - 4 || tiles.some((q) => overlaps(q, x, y, tw, th))) continue;
+        const label = panel && withTime.has(it) ? fitLabel(it, x, th) : "";
+        const tw = panel ? (label ? th + label.length * 7.4 * sc + 12 : th) : withTime.has(it) ? th + tag(it).length * 6.4 * sc + 12 : th;
+        if (x - tw / 2 < box.l + (panel ? EDGE : 4) || x + tw / 2 > W - box.r - (panel ? EDGE : 4) || tiles.some((q) => overlaps(q, x, y, tw, th))) continue;
+        if (panel) labels.set(it.id, label);
         tile = { it, x, y, w: tw, h: th, ax: px, ay: py, lane, count: gp.length - 1 };
         break;
       }
@@ -874,7 +889,17 @@ export function createSky(root: HTMLElement, reduce: boolean) {
           near.it = it;
         }
       } else {
-        tile = tile ?? { it, x: px, y: py, w: tw, h: th, ax: px, ay: py, lane: 0, count: gp.length - 1 };
+        tile = tile ?? {
+          it,
+          x: px,
+          y: py,
+          w: panel || !withTime.has(it) ? th : th + tag(it).length * 6.4 * sc + 12,
+          h: th,
+          ax: px,
+          ay: py,
+          lane: 0,
+          count: gp.length - 1,
+        };
         tiles.push(tile);
       }
       const lead = (tile ?? near) as Tile;
@@ -979,7 +1004,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       // our own pixel icon, floating where it is: no box around it (owner, 2026-11-10)
       iconSvgInto(tg, tl.it.icon, x - w / 2 + hh / 2, y, hh * (tl.it === nextIt ? 0.86 : 0.78), { class: dark ? "dc-px-svg dc-px-dark" : "dc-px-svg" });
       if (withTime.has(tl.it) && w > hh + 8 && k < 0.5)
-        txt(tg, x - w / 2 + hh - 1, y + hh * 0.15, tag(tl.it), {
+        txt(tg, x - w / 2 + hh - 1, y + hh * 0.15, panel ? (labels.get(tl.it.id) ?? "") : tag(tl.it), {
           "text-anchor": "start",
           "font-size": (hh * 0.31).toFixed(1),
           class: dark ? "dc-pill-t dc-tag-t dc-on-dark" : "dc-pill-t dc-tag-t",
