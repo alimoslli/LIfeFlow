@@ -55,13 +55,13 @@ const layout = (w) =>
       .filter((el) => getComputedStyle(el).visibility !== "hidden" && el.offsetParent !== null)
       .map((el) => ({ name: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 20), ...R(el) }));
     const tags = [...document.querySelectorAll(".dc-tag-t")].map((el) => ({ text: el.textContent, ...R(el) }));
-    const tiles = [...document.querySelectorAll(".dc-dome g[data-n]")].map((el) => ({ n: el.getAttribute("data-n"), ...R(el) }));
+    // only stops that can be seen: one fading in or out at the horizon (opacity near 0) is not on the screen
+    const els = [...document.querySelectorAll(".dc-dome g[data-n]")].filter((el) => Number(el.getAttribute("opacity") ?? 1) > 0.1);
+    const tiles = els.map((el) => ({ n: el.getAttribute("data-n"), ...R(el) }));
     const hit = (a, b, pad = 0) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
     const overlaps = [];
     // the skyling's drawn pixels (not its box) against every stop's box and against each other stop
-    const parts = tiles.flatMap((t, i) =>
-      [...document.querySelectorAll(".dc-dome g[data-n]")[i].children].map((c) => ({ n: t.n, ...R(c) })).filter((c) => c.w > 0),
-    );
+    const parts = tiles.flatMap((t, i) => [...els[i].children].map((c) => ({ n: t.n, ...R(c) })).filter((c) => c.w > 0));
     for (const t of parts) {
       let touch = false;
       for (let y = 0; y < 24 && !touch; y++)
