@@ -288,6 +288,8 @@ export async function relayVoiceTool(
   requirePro(user, "voice");
   if (!aiAllowed(user.preferences)) throw new HttpError(403, AI_CONSENT_NEEDED);
   await ownedConversation(user, input.conversationId);
+  // A call only ever runs the tools it was given: anything else is refused before it can run.
+  if (!VOICE_TOOLS.includes(input.name)) throw new HttpError(400, "That isn't something I can do in a call. Try it in the chat.");
   // A server-issued, unexpired call of this user and this conversation, and one claim per call id: a repeat gets the first result.
   const claim = await withUser(user.id, async (s) => {
     const [live] = await s.tx

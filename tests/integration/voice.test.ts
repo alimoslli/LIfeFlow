@@ -140,16 +140,11 @@ describe("live voice", () => {
     await saveVoiceTranscript(session, conversationId, "assistant", "Done, I added it.");
     expect((await run((s) => listMessages(s, conversationId))).map((m) => m.role)).toEqual(["user", "tool", "assistant"]);
 
-    // Deletions still wait for an explicit Confirm.
+    // A call only runs the tools it was given: a delete isn't one of them, so nothing is removed.
     const [task] = await run((s) => listTasks(s, { status: "open" }));
-    const del = await relayVoiceTool(session, {
-      voiceSessionId,
-      conversationId,
-      callId: "c2",
-      name: "delete_task",
-      arguments: JSON.stringify({ id: task.id }),
-    });
-    expect(del.confirmation?.summary).toMatch(/Buy stamps/);
+    await expect(
+      relayVoiceTool(session, { voiceSessionId, conversationId, callId: "c2", name: "delete_task", arguments: JSON.stringify({ id: task.id }) }),
+    ).rejects.toThrow(/in the chat/);
     expect(await run((s) => listTasks(s, { status: "open" }))).toHaveLength(1);
 
     const runId = await recordVoiceRun(session, conversationId, {
