@@ -34,7 +34,7 @@ describe("short answers, short chips (owner, 2026-11-09)", () => {
 
   it("INSTRUCTIONS carry the length and plan rules, and the version moved", () => {
     const p = buildSystemPrompt({ userName: "Sam", tz: TZ, now: new Date("2026-11-09T15:00:00Z"), accountKind: "standard", memories: [] });
-    expect(p).toContain("at most about 60 words");
+    expect(p).toContain("at most about 80 words");
     expect(p).toContain("Never write a day-by-day schedule");
     expect(p).toContain("belongs in the app");
     expect(p).toContain("show me the whole plan");

@@ -718,6 +718,8 @@ describe("live voice", () => {
   const talk = async (script, via = "mic") => {
     // testing allows 2 voice calls a day: this suite makes more, so each starts from this person's counters at zero (their own keys only)
     execFileSync("psql", [DB, "-c", `delete from ai_budgets where key like 'u:${user.userId}:%vcalls%'`]);
+    // and the app's own 4-calls-a-minute counter for this person only (the real limit is untouched)
+    execFileSync("psql", [DB, "-c", `delete from rate_limit_buckets where key like 'voice:%:${user.userId}'`]);
     await sky.evaluate((s) => (window.__fakeVoiceScript = s), script);
     await sky.evaluate(record);
     if (via === "mic") {
@@ -784,6 +786,46 @@ describe("live voice", () => {
     assert.equal(await sky.evaluate(() => window.__fakeVoice.said.length), 1);
   });
 
+  it("the skyling's voice is really playing: a live element, not paused, moving, not muted, loud; with the window unfocused and click-through on", async () => {
+    // the window is the real one: it never takes focus (showInactive) and passes clicks through everywhere but over the skyling
+    const state = await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("/desktop/skyling"));
+      w.blur();
+      return { focused: w.isFocused(), muted: w.webContents.audioMuted };
+    });
+    assert.equal(state.focused, false, "the skyling's window is not focused");
+    assert.equal(state.muted, false, "the window's audio is not muted");
+    await talk({ callId: `call_${Date.now()}`, args: { tasks: [{ title: "Hear me task" }] } });
+    const probe = () =>
+      sky.evaluate(() => {
+        const a = document.querySelector("audio[data-testid=voice-remote]");
+        return a && { inDom: a.isConnected, paused: a.paused, muted: a.muted, volume: a.volume, t: a.currentTime, stream: !!a.srcObject, ended: a.ended };
+      });
+    const first = await until(
+      async () => {
+        const p = await probe();
+        return p && p.stream && !p.paused && p.t > 0 ? p : null;
+      },
+      15_000,
+      "the voice element playing",
+    );
+    assert.equal(first.inDom, true, "the element is in the page, not floating loose");
+    assert.equal(first.muted, false);
+    assert.ok(first.volume > 0, "volume above 0");
+    await sky.waitForTimeout(1200);
+    const later = await probe();
+    assert.equal(later.paused, false, "still playing");
+    assert.ok(later.t > first.t, `time moves: ${first.t} to ${later.t}`);
+    const window_ = await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("/desktop/skyling"));
+      return { focused: w.isFocused(), muted: w.webContents.audioMuted };
+    });
+    assert.equal(window_.muted, false);
+    await sky.getByRole("button", { name: "End", exact: true }).click();
+    await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
+    assert.equal(await sky.locator("audio[data-testid=voice-remote]").count(), 0, "the element goes with the call");
+  });
+
   it('from the menu bar\'s "Talk to Ray" it starts the same call', async () => {
     await talk({ silent: false, args: { tasks: [{ title: "Menu call task" }] }, callId: `call_${Date.now()}` }, "menu");
     await sky
@@ -809,6 +851,7 @@ describe("live voice", () => {
     );
     assert.ok(mouths.size >= 1);
     await sky.getByRole("button", { name: "End", exact: true }).click();
+    await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
     await sky.emulateMedia({ reducedMotion: "no-preference" });
   });
 

@@ -5,6 +5,7 @@ import type OpenAI from "openai";
 import { closeDb } from "@/server/db/client";
 import { jarvisRuns, voiceSessions } from "@/server/db/schema";
 import { listMessages } from "@/server/jarvis/conversations";
+import { REPLY_SHAPE, buildSystemPrompt } from "@/server/jarvis/prompt";
 import { buildVoiceSession, recordVoiceRun, relayVoiceTool, saveVoiceTranscript, startVoiceSession } from "@/server/jarvis/voice";
 import { listTasks } from "@/server/services/tasks";
 import type { SessionUser } from "@/server/auth/sessions";
@@ -42,6 +43,40 @@ describe("live voice", () => {
     expect(v.instructions).toMatch(/live voice conversation/);
     expect(v.tools.length).toBeGreaterThan(40);
     expect(v.tools.every((t) => t.type === "function" && t.name && t.parameters)).toBe(true);
+  });
+
+  it("a voice call is the same skyling as a typed turn: same instructions and person-context, and the call sends them again when it opens", async () => {
+    const { session } = await voiceUser({ assistantName: "Nova", assistantStyle: "warm", jarvisTone: "detailed" });
+    const v = await buildVoiceSession(session, "home");
+    const chat = buildSystemPrompt({
+      userName: session.name.split(" ")[0],
+      tz: session.timezone,
+      now: new Date(),
+      accountKind: "standard",
+      module: "home",
+      memories: [],
+      preferences: session.preferences,
+    });
+    // everything before the spoken-style section is what a typed turn gets: the static rules, the persona and name, the tone, the reply shape
+    const shared = chat.slice(0, chat.indexOf("# Reply shape"));
+    expect(v.instructions.startsWith(shared.slice(0, 4000))).toBe(true);
+    expect(v.instructions).toContain("Your name is Nova.");
+    expect(v.instructions).toContain("You are the user's skyling inside LifeFlow");
+    expect(v.instructions).toContain(REPLY_SHAPE);
+    expect(v.instructions).toMatch(/same skyling as in the chat/);
+    expect(v.instructions).toMatch(/up to about 80 words/);
+    expect(v.instructions).not.toMatch(/\bassist you\b/i);
+    // the session the service is given AND the one sent again by the call carry the instructions and the tools
+    const { client, calls } = fakeOpenAI();
+    process.env.OPENAI_API_KEY ||= "sk-test";
+    const r = await startVoiceSession(session, "home", client);
+    const minted = (calls[0] as { session: { instructions: string; tools: unknown[]; audio: { input: { transcription: { prompt: string } } } } }).session;
+    expect(minted.instructions).toContain("You are the user's skyling inside LifeFlow");
+    expect(minted.tools.length).toBeGreaterThan(40);
+    expect(minted.audio.input.transcription.prompt).toMatch(/return nothing/);
+    const again = (r as unknown as { session: { instructions: string; tools: unknown[] } }).session;
+    expect(again.instructions).toBe(minted.instructions);
+    expect(again.tools).toEqual(minted.tools);
   });
 
   it("returns only a short-lived client secret (never the API key) and opens a conversation", async () => {

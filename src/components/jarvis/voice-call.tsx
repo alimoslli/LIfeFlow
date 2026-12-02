@@ -15,6 +15,8 @@ import type { JarvisModule } from "./types";
 export type VoicePhase = "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "ended" | "error";
 
 /** Realtime errors that are harmless races (an empty commit after Done, a second response request). */
+/** The least mic level (0 to 1) that counts as sound behind a spoken line. */
+const MIC_HEARD = 0.008;
 const BENIGN = new Set(["input_audio_buffer_commit_empty", "conversation_already_has_active_response", "response_cancel_not_active"]);
 
 const REALTIME_URL = "https://api.openai.com/v1/realtime/calls";
@@ -121,6 +123,9 @@ export function LiveVoice({
     mutated: false,
     caption: "",
     lastActive: 0,
+    heardNote: false,
+    micPeak: 0,
+    metering: false,
   });
 
   const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -135,7 +140,10 @@ export function LiveVoice({
       l.dc?.close();
       l.pc?.close();
       l.mic?.getTracks().forEach((t) => t.stop());
-      if (l.audio) l.audio.srcObject = null;
+      if (l.audio) {
+        l.audio.srcObject = null;
+        l.audio.remove();
+      }
       void l.ctx?.close();
       if (l.conversationId) {
         const s = l.stats;
@@ -202,6 +210,7 @@ export function LiveVoice({
       if (ev.type !== "error") l.lastActive = performance.now();
       switch (ev.type) {
         case "input_audio_buffer.speech_started":
+          l.micPeak = 0;
           setNote(null);
           setPhase("hearing");
           break;
@@ -209,6 +218,12 @@ export function LiveVoice({
           setPhase("thinking");
           break;
         case "conversation.item.input_audio_transcription.completed":
+          // a line with no sound behind it is the transcriber inventing words: never shown, never saved
+          if (l.metering && l.micPeak < MIC_HEARD) {
+            setNote("I can't hear you. Check your microphone.");
+            setPhase("listening");
+            break;
+          }
           l.lastUserText = String(ev.transcript ?? "");
           saveLine("user", l.lastUserText);
           break;
@@ -245,6 +260,10 @@ export function LiveVoice({
         case "error": {
           const err = (ev.error ?? {}) as { code?: string; type?: string };
           if (err.code && BENIGN.has(err.code)) break;
+          if (err.code === "insufficient_quota" || err.type === "insufficient_quota") {
+            hangUp("Voice isn't available yet.");
+            break;
+          }
           console.warn("[voice]", err.type, err.code);
           // Only the error's type and code, never what was said, so the owner sees voice problems on Admin → Errors.
           void post("/api/errors", { message: `Voice: ${err.type ?? "error"} ${err.code ?? ""}`.trim(), route: "/jarvis (voice)" }).catch(() => {});
@@ -258,16 +277,27 @@ export function LiveVoice({
     (async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new PlainError("This browser can't use the microphone.");
-        const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => {
-          throw new PlainError("Microphone access was blocked. Allow it in your browser settings to talk.");
-        });
+        const mic = await navigator.mediaDevices
+          .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+          .catch(() => {
+            throw new PlainError("Microphone access was blocked. Allow it in your browser settings to talk.");
+          });
         if (cancelled) return mic.getTracks().forEach((t) => t.stop());
         l.mic = mic;
+        // a microphone that stops mid-call is said plainly, never left as a call that hears nothing
+        mic.getAudioTracks().forEach((t) => (t.onended = () => hangUp("I can't hear you. Check your microphone.")));
 
         const res = await post("/api/jarvis/voice/session", { module, conversationId: startConversation });
         if (!res.ok) throw new PlainError(await serverWords(res, "Couldn't start the call. Try again in a moment."));
         const s = await jsonOf<
-          { voiceSessionId: string; conversationId: string; clientSecret: string; maxSeconds: number; callUrl?: string } & Record<string, never>
+          {
+            voiceSessionId: string;
+            conversationId: string;
+            clientSecret: string;
+            maxSeconds: number;
+            callUrl?: string;
+            session?: Record<string, unknown>;
+          } & Record<string, never>
         >(res);
         if (!s) throw new Error("bad reply");
         if (cancelled) return;
@@ -277,11 +307,38 @@ export function LiveVoice({
 
         const pc = new RTCPeerConnection();
         l.pc = pc;
-        const audio = new Audio();
+        // The voice plays through a real element that lives in the page. A detached `new Audio()` with only `autoplay` is never
+        // started by some Chromium builds (LifeFlow for Mac heard nothing) and can be collected; so it is attached, set loud and
+        // started with play() on purpose, and a refusal is retried on the next tap or key instead of staying silent.
+        const audio = document.createElement("audio");
         audio.autoplay = true;
+        audio.muted = false;
+        audio.volume = 1;
+        audio.setAttribute("playsinline", "");
+        audio.setAttribute("data-testid", "voice-remote");
+        audio.hidden = true;
+        document.body.appendChild(audio);
         l.audio = audio;
+        const startPlaying = () => {
+          audio.muted = false;
+          audio.volume = 1;
+          void l.ctx?.resume().catch(() => {});
+          audio.play().then(
+            () => {
+              for (const ev of ["pointerdown", "keydown"]) window.removeEventListener(ev, startPlaying, true);
+            },
+            () => {
+              if (!l.ended && !l.heardNote) {
+                l.heardNote = true;
+                setNote("I can't play sound yet. Tap anywhere and you'll hear me.");
+              }
+              for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, startPlaying, { capture: true, once: true });
+            },
+          );
+        };
         pc.ontrack = (e) => {
           audio.srcObject = e.streams[0];
+          startPlaying();
           animateOrb(e.streams[0], mic);
         };
         pc.addTrack(mic.getTracks()[0], mic);
@@ -293,6 +350,8 @@ export function LiveVoice({
           } catch {}
         };
         dc.onopen = () => {
+          // the call's own settings, again, so it is the skyling with its tools and never the service's defaults
+          if (s.session) send({ type: "session.update", session: s.session });
           l.started = l.lastActive = performance.now();
           setPhase("listening");
           l.timer = window.setInterval(() => {
@@ -329,6 +388,7 @@ export function LiveVoice({
       if (!wantsLevel && (!orb.current || prefersReducedMotion())) return;
       const ctx = new AudioContext();
       l.ctx = ctx;
+      void ctx.resume().catch(() => {});
       const meter = (stream: MediaStream) => {
         const a = ctx.createAnalyser();
         a.fftSize = 256;
@@ -336,12 +396,14 @@ export function LiveVoice({
         const buf = new Uint8Array(a.frequencyBinCount);
         return () => (a.getByteFrequencyData(buf), buf.reduce((x, y) => x + y, 0) / buf.length / 255);
       };
+      l.metering = true;
       const them = meter(remote);
       const me = meter(local);
       const breathe = !!orb.current && !prefersReducedMotion();
       const setScale = breathe ? gsap.quickTo(orb.current, "scale", { duration: 0.18, ease: "power2.out" }) : null;
       const tick = () => {
         const [a, b] = [them(), me()];
+        if (b > l.micPeak) l.micPeak = b;
         setScale?.(1 + Math.min(0.35, Math.max(a, b * 0.6) * 1.6));
         cb.current.onLevel?.(a, b);
         l.raf = requestAnimationFrame(tick);
