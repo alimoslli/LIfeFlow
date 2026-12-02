@@ -5,7 +5,7 @@ import { createManualAccount } from "@/server/services/finance/accounts";
 import { listCategories } from "@/server/services/finance/categories";
 import { createGoal } from "@/server/services/finance/planning";
 import { createTransaction } from "@/server/services/finance/transactions";
-import { createAssignment, createCourse } from "@/server/services/school";
+import { createAssignment, createCourse, updateAssignment } from "@/server/services/school";
 import { createTask } from "@/server/services/tasks";
 import { createEmployer, createShift } from "@/server/services/work";
 import { makeUser, TZ } from "../helpers";
@@ -71,4 +71,19 @@ export async function seedEvalStudent() {
     return (await createConversation(s, null, "Eval")).id;
   });
   return { session, conversationId, run: u.run };
+}
+
+/**
+ * The evening of Nov 2 at 9:38 PM for the "tonight-night" eval question: a study block on the calendar (a plan), a presentation entry
+ * from Canvas, a finished quiz and a real reading quiz still open.
+ */
+export async function seedTonightNight(run: Awaited<ReturnType<typeof seedEvalStudent>>["run"]) {
+  await run(async (s) => {
+    const biz = await createCourse(s, { name: "Business Law", code: "BLAW 301" });
+    await createEvent(s, TZ, { title: "Anthropology study", date: "2026-11-02", startTime: "21:30", endTime: "22:00", kind: "study" });
+    await createAssignment(s, TZ, { courseId: biz.id, title: "Final Case Presentations", dueDate: "2026-11-02", dueTime: "23:59" });
+    const done = await createAssignment(s, TZ, { courseId: biz.id, title: "Case brief 3", dueDate: "2026-11-02", dueTime: "22:30" });
+    await updateAssignment(s, TZ, done.assignment.id, { status: "done" });
+    await createAssignment(s, TZ, { courseId: biz.id, title: "Reading quiz 6", kind: "quiz", dueDate: "2026-11-02", dueTime: "23:30" });
+  });
 }

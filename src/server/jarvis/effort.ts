@@ -74,6 +74,15 @@ const PLANNING = /\bplan|\bfirst\b|\bbest\b|\bnext\b|priorit|\bshould\b|\border\
 const ABOUT_THE_DAY =
   /\b(today|tonight|tomorrow|this (morning|afternoon|evening|week|weekend)|next week|weekend|(mon|tues|wednes|thurs|fri|satur|sun)day|morning|afternoon|evening|overdue|due|deadlines?|class(es)?|course|lecture|lab|exams?|quiz(zes)?|midterms?|finals?|tests?|homework|assignments?|essay|paper|project|readings?|syllabus|canvas|grades?|to-?dos?|tasks?|reminders?|errands?|shifts?|work(ing)?|job|schedule|calendar|events?|meetings?|appointments?|busy|free|hours|get done|finish(ed)?|remind me|add (a|an|it|this|that)|move (it|that|my)|done|(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*)\b|\b\d{1,2}\/\d{1,2}\b|\b(at|by) \d{1,2}(:\d{2})?\b|\bthe \d{1,2}(st|nd|rd|th)\b/;
 
+/**
+ * Deciding what to do with an evening ("what can I do tonight", "anything to do tonight?", "what's left this evening?") is a
+ * decision about the person's life, not a lookup: it goes to the main model (owner, 2026-12-02, after a wrong small-model answer).
+ * A plain save ("add a to-do for tonight") stays a save.
+ */
+const TONIGHT_DECISION = /\b(tonight|this evening|after (work|class|school))\b/;
+const TONIGHT_SAVE =
+  /^(please |can you |could you )?(add|remind me|put|schedule|create|make a|mark|tick|check off|log|save|set|move|push|delete|remove|cancel|reschedule)\b/;
+
 export function chooseEffort(i: { text: string; skills: SkillFile[]; hasFiles: boolean; coachMode: boolean; moneyTools?: boolean }): Effort {
   const t = i.text.toLowerCase().trim();
   if (i.hasFiles || t.length > 600 || DEEP.test(t)) return "high";
@@ -85,6 +94,7 @@ export function chooseEffort(i: { text: string; skills: SkillFile[]; hasFiles: b
     MONEY_ABROAD.test(t) ||
     AMOUNT.test(t) ||
     i.skills.some((s) => MONEY_SKILLS.has(s.name));
+  if (TONIGHT_DECISION.test(t) && !TONIGHT_SAVE.test(t)) return "medium";
   if (i.coachMode || THINK.test(t) || PLANNING.test(t)) return "medium";
   if (money) return "medium";
   if (!ABOUT_THE_DAY.test(t)) return "medium";

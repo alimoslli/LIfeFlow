@@ -1,4 +1,4 @@
-import { addDaysStr, formatIn, localDateOf, localToInstant, todayIn } from "@/lib/dates";
+import { addDaysStr, clockIn, durationWords, formatIn, localDateOf, localToInstant, timeRangeIn, todayIn } from "@/lib/dates";
 import { series } from "../db/series";
 import type { UserScope } from "../db/with-user";
 import { getAgenda } from "./calendar";
@@ -17,6 +17,9 @@ import { courseLabel } from "@/lib/course-label";
  */
 export const AWAKE_UNTIL = "23:00";
 const HOUR = 3_600_000;
+/** Things that happen in a room on a day (a presentation, a class session) rather than work to sit down and do. */
+const happensInRoom = (title: string) => /\b(presentations?|presenting|pitch(es)?|demo day|attendance|in[- ]class|class (day|session)|lecture)\b/i.test(title);
+const PLANNED_KINDS = new Set(["study", "personal", "reminder", "other"]);
 
 export type TonightPlan = { label?: string; spendCents?: number; hours?: number };
 
@@ -39,16 +42,57 @@ export async function tonight(scope: UserScope, tz: string, now: Date, opts: { i
       )
     : null;
 
+  const fromNow = (d: Date) => (d <= now ? "already past" : `${durationWords(Math.round((d.getTime() - now.getTime()) / 60_000))} from now`);
   const when = (d: Date) => `${localDateOf(d, tz) === today ? "today" : "tomorrow"} ${formatIn(d, tz, "h:mm a")}`;
-  const due = [
-    ...overdue.map((a) => ({ what: a.title, course: courseLabel(a.course) ?? "", kind: a.kind as string, due: "overdue", late: true })),
+  const check = (title: string) =>
+    happensInRoom(title) ? " (a presentation or class-day entry, not necessarily homework: ask if anything is left before suggesting it)" : "";
+  const dueUnsorted = [
+    ...overdue.map((a) => ({
+      what: a.title,
+      course: courseLabel(a.course) ?? "",
+      kind: a.kind as string,
+      due: "overdue",
+      at: 0,
+      late: true,
+      needsCheck: happensInRoom(a.title),
+      say: `${a.title} is overdue${check(a.title)}`,
+    })),
     ...upcoming
       .filter((a) => a.dueAt && a.dueAt <= horizon)
-      .map((a) => ({ what: a.title, course: courseLabel(a.course) ?? "", kind: a.kind as string, due: when(a.dueAt!), late: false })),
+      .map((a) => ({
+        what: a.title,
+        course: courseLabel(a.course) ?? "",
+        kind: a.kind as string,
+        due: when(a.dueAt!),
+        at: a.dueAt!.getTime(),
+        late: false,
+        needsCheck: happensInRoom(a.title),
+        say: `${a.title} due ${when(a.dueAt!)}, ${fromNow(a.dueAt!)}${check(a.title)}`,
+      })),
     ...tasks
       .filter((t) => t.dueAt)
-      .map((t) => ({ what: t.title, course: null as string | null, kind: "to-do", due: t.dueAllDay ? "today" : when(t.dueAt!), late: t.dueAt! < now })),
+      .map((t) => ({
+        what: t.title,
+        course: null as string | null,
+        kind: "to-do",
+        due: t.dueAllDay ? "today" : when(t.dueAt!),
+        late: t.dueAt! < now,
+        at: t.dueAt!.getTime(),
+        needsCheck: false,
+        say: t.dueAllDay ? `${t.title} due today` : `${t.title} due ${when(t.dueAt!)}, ${fromNow(t.dueAt!)}`,
+      })),
   ];
+
+  const due = [...dueUnsorted].sort((a, b) => a.at - b.at);
+  // The one best move, decided here and not by the model: real open work first (due soonest comes first in `due`), a presentation or
+  // class-day entry only as a question, and rest when nothing is due. Done work never gets here (the lists hold open items only).
+  const work = due.filter((d) => !d.needsCheck);
+  const unsure = due.filter((d) => d.needsCheck);
+  const bestMove = work[0]
+    ? `Best move: ${work[0].say}.`
+    : unsure[0]
+      ? `Nothing that is clearly homework is due. Ask in one short line whether anything is left for ${unsure[0].what}; don't tell them to do it.`
+      : "Nothing is due that needs work tonight. Rest or a small head start is fine.";
 
   // Time already spoken for between now and bedtime: shifts, classes and events, clipped to that window.
   const blocks = agenda
@@ -59,12 +103,35 @@ export async function tonight(scope: UserScope, tz: string, now: Date, opts: { i
       startsAt: i.startsAt,
       from: formatIn(i.startsAt, tz, "h:mm a"),
       to: formatIn(i.endsAt!, tz, "h:mm a"),
+      /** A study block, or anything the person put there for themselves, is a plan; classes, shifts, exams and appointments are fixed. */
+      planned: PLANNED_KINDS.has(i.kind as string),
+      range: timeRangeIn(i.startsAt, i.endsAt!, tz),
       minutes: Math.round((Math.min(i.endsAt!.getTime(), awakeEnd.getTime()) - Math.max(i.startsAt.getTime(), now.getTime())) / 60_000),
     }))
-    .filter((b) => b.minutes > 0);
+    .filter((b) => b.minutes > 0)
+    .map((b) => ({
+      ...b,
+      say: b.planned
+        ? `planned: ${b.title} ${b.range}${b.startsAt <= now ? " (on your calendar, not proof you're doing it)" : ""}`
+        : `fixed: ${b.title} ${b.range}`,
+    }));
   const windowMin = Math.max(0, Math.round((awakeEnd.getTime() - now.getTime()) / 60_000));
   const busyMin = blocks.reduce((n, b) => n + b.minutes, 0);
   const freeMin = Math.max(0, windowMin - busyMin);
+  // Plans are not facts: what is free if only the fixed things (classes, shifts, exams, appointments) are in the way.
+  const fixedMin = blocks.filter((b) => !b.planned).reduce((n, b) => n + b.minutes, 0);
+  const freeFixedMin = Math.max(0, windowMin - fixedMin);
+  const bed = clockIn(awakeEnd, tz);
+  const planned = blocks.filter((b) => b.planned);
+  const sayWindow =
+    windowMin === 0
+      ? `It's already past ${bed}.`
+      : `${durationWords(windowMin)} until ${bed}` +
+        (fixedMin ? `, ${durationWords(freeFixedMin)} of it not taken by fixed things` : ", nothing fixed in the way") +
+        (planned.length
+          ? `; ${planned.map((b) => `${b.title} ${b.range}`).join(" and ")} ${planned.length === 1 ? "is" : "are"} only a plan on the calendar`
+          : "") +
+        ".";
 
   let cash: {
     cashCents: number;
@@ -83,6 +150,7 @@ export async function tonight(scope: UserScope, tz: string, now: Date, opts: { i
   const tradeoff = plan
     ? {
         label: plan.label ?? "this plan",
+        freeAfter: plan.hours != null ? durationWords(Math.max(0, freeMin - Math.round(plan.hours * 60))) : null,
         freeMinutesAfter: plan.hours != null ? Math.max(0, freeMin - Math.round(plan.hours * 60)) : null,
         overFreeTime: plan.hours != null ? Math.round(plan.hours * 60) > freeMin : null,
         leftAfterBillsAfterCents: cash && plan.spendCents != null ? cash.leftAfterBillsCents - plan.spendCents : null,
@@ -96,6 +164,9 @@ export async function tonight(scope: UserScope, tz: string, now: Date, opts: { i
     due,
     blocks,
     freeMinutes: freeMin,
+    freeMinutesFixedOnly: freeFixedMin,
+    /** Ready-made exact phrases: quote these, never work out times or durations yourself. */
+    say: { window: sayWindow, bedtime: bed, bestMove },
     cash,
     tradeoff,
     assumes: `You're up until ${AWAKE_UNTIL}. Free time is what's left of that after shifts, classes and events.${opts.includeMoney ? "" : " Money is locked, so it's left out."}${cash ? " Money is cash minus bills due in the next 7 days." : ""}`,
