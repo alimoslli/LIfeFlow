@@ -1,0 +1,189 @@
+{
+  "title": "Flockmind",
+  "sentence": "Every AI agent chat gets a bird on the edge of my screen, so I can look away and it tells me when it needs me.",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "shots": [
+    {
+      "id": "wait", "dur": 4.0, "kind": "3d",
+      "sees": "Night. Over his shoulder: the laptop, a terminal with an agent at work and a timer ticking past 14 minutes. His fingers drum on the desk.",
+      "learns": "The pain: AI agents take minutes, and you sit there watching.",
+      "eye": "The ticking timer on the screen (the only moving, bright thing), then his drumming hand.",
+      "camera": "Slow push over his right shoulder toward the screen.",
+      "words": [[0.3, 3.8, "Your agent is working."]],
+      "vo": [[0.2, 3.9, "You start an AI agent. Then you wait."]],
+      "sound": "Room hum, a clock-like terminal tick, fingers drumming on wood."
+    },
+    {
+      "id": "scroll", "dur": 4.0, "kind": "3d",
+      "sees": "From his side: he leans back, picks up his phone. Its cold light on his face; the laptop goes soft behind him.",
+      "learns": "You drift to your phone and lose track of the agent.",
+      "eye": "His face in the phone's blue light.",
+      "camera": "Low side angle, a slow drift in toward his face.",
+      "words": [[0.4, 3.8, "So you scroll."]],
+      "vo": [[0.1, 3.9, "And wait. And end up on your phone."]],
+      "sound": "Chair creak, phone taps and the soft swipe of scrolling."
+    },
+    {
+      "id": "reveal", "dur": 5.0, "kind": "3d",
+      "sees": "The camera dives past him into the screen's right edge. A little house slides out, a log perch stretches, and four pixel birds fly in and land at tiny laptops.",
+      "learns": "Flockmind: your agents, as birds on the edge of the screen.",
+      "eye": "The house sliding out on the right edge, then each bird landing.",
+      "camera": "A push from over his shoulder to a close frame on the home.",
+      "words": [[2.6, 4.9, "Meet Flockmind."]],
+      "vo": [[0.2, 4.9, "Flockmind gives every AI agent chat its own little bird, on the edge of your screen."]],
+      "sound": "A wooden slide, four wing flaps, four different chirps (turkey, chicken, cardinal, penguin)."
+    },
+    {
+      "id": "working", "dur": 2.4, "kind": "screen",
+      "sees": "Inside the screen, big: the turkey typing at its laptop.",
+      "learns": "A bird at its laptop means that chat is working.",
+      "eye": "The turkey, centred; the rest of the perch dimmed.",
+      "camera": "Inside the screen, a close frame drifting slowly right.",
+      "words": [[0.2, 2.3, "Working"]],
+      "vo": [[0.1, 2.3, "One glance tells you what each one is doing."]],
+      "sound": "Tiny pixel keyboard clicks."
+    },
+    {
+      "id": "thinking", "dur": 2.0, "kind": "screen",
+      "sees": "The chicken with thought dots floating by its head.",
+      "learns": "Dots mean thinking.",
+      "eye": "The dots.",
+      "camera": "A cut along the perch to the next bird.",
+      "words": [[0.15, 1.9, "Thinking"]],
+      "vo": [[0.05, 1.9, "Working. Thinking."]],
+      "sound": "Three soft rising blips."
+    },
+    {
+      "id": "helpers", "dur": 2.2, "kind": "screen",
+      "sees": "The cardinal at work with two small chicks beside it.",
+      "learns": "Chicks are helpers (sub-agents) the chat sent off on side jobs.",
+      "eye": "The two chicks bobbing.",
+      "camera": "A cut along the perch.",
+      "words": [[0.15, 2.1, "Sending helpers"]],
+      "vo": [[0.05, 2.1, "Sending helpers."]],
+      "sound": "Two tiny cheeps."
+    },
+    {
+      "id": "done", "dur": 2.0, "kind": "screen",
+      "sees": "The penguin hops and a music note rises.",
+      "learns": "A hop and a note: that chat just finished.",
+      "eye": "The note rising.",
+      "camera": "A cut along the perch.",
+      "words": [[0.15, 1.9, "Done"]],
+      "vo": [[0.05, 1.9, "Done."]],
+      "sound": "The penguin's happy chirp and a single bell note."
+    },
+    {
+      "id": "label", "dur": 3.2, "kind": "screen",
+      "sees": "The pointer slides onto the turkey; it holds up a wooden placard: COO, Writing the plan.",
+      "learns": "Point at a bird and it says what it's doing, in plain words.",
+      "eye": "The placard, centred and held 2 seconds.",
+      "camera": "Inside the screen, framed on the placard.",
+      "words": [],
+      "vo": [[0.1, 3.1, "Point at one, and it tells you in plain words."]],
+      "sound": "A soft wooden pop as the placard comes up."
+    },
+    {
+      "id": "lookaway", "dur": 3.8, "kind": "3d",
+      "sees": "Wide, from behind: he's on his phone, turned away. Behind him on the screen, one bird leaves the perch and flies to the middle of the screen, waving. A call. His head turns.",
+      "learns": "You can look away: a bird comes to get you when a chat needs you.",
+      "eye": "The small bird flying across the bright screen, then his head turning.",
+      "camera": "Locked wide; a slight push as his head turns.",
+      "words": [[0.3, 1.9, "Look away."]],
+      "vo": [[0.2, 3.7, "So look away. When a chat needs you, its bird flies over."]],
+      "sound": "Room hum, phone taps; the penguin's two-note call, louder on the second; the chair turning."
+    },
+    {
+      "id": "needs", "dur": 4.6, "kind": "screen",
+      "sees": "Inside the screen: the penguin waving mid-screen; on the perch its label turns red, Needs you, and the sign rolls down with its question: Which launch date should the posts use: Friday or Monday?",
+      "learns": "It shows which chat needs you and what it's asking.",
+      "eye": "The red label, then the question on the sign (held 3 s, big, centred).",
+      "camera": "Inside the screen, a slow push onto the sign.",
+      "words": [],
+      "vo": [[0.2, 4.4, "Its label turns red, and the sign shows what it's asking."]],
+      "sound": "A soft paper unroll; the penguin's call once more."
+    },
+    {
+      "id": "click", "dur": 3.0, "kind": "screen",
+      "sees": "The pointer clicks the sign; the editor jumps to that chat's terminal with the same question. He types Friday. The sign rolls up; the penguin goes back to work.",
+      "learns": "One click takes you straight to that chat.",
+      "eye": "The click, then the question in the terminal.",
+      "camera": "Inside the screen, pulling back from the sign to the terminal.",
+      "words": [[0.9, 2.9, "One click. You're there."]],
+      "vo": [[0.3, 2.9, "One click, and you're in that chat."]],
+      "sound": "Trackpad click, a quick whoosh, five key taps, a happy chirp."
+    },
+    {
+      "id": "egg", "dur": 3.6, "kind": "screen",
+      "sees": "The cardinal finishes: it lays an egg beside it on the perch. Then today's list from the Flockmind window: each finished task in one plain line.",
+      "learns": "Every finished task becomes an egg, with one plain line of what happened.",
+      "eye": "The egg, then the plain line in the list.",
+      "camera": "Inside the screen on the cardinal, then the real window, panned.",
+      "words": [[0.2, 1.7, "Every task done: an egg."]],
+      "vo": [[0.1, 3.5, "Every finished task becomes an egg, with one plain line of what happened."]],
+      "sound": "A soft egg pop and a little chime."
+    },
+    {
+      "id": "warm", "dur": 2.6, "kind": "3d",
+      "sees": "Back in the room: the lamp's light warms, he leans back and breathes out, tea in hand.",
+      "learns": "The feeling: nothing to check, the work is handled.",
+      "eye": "His relaxed shoulders and the warm light on the mug.",
+      "camera": "Side angle, a slow pull back.",
+      "words": [],
+      "vo": [],
+      "sound": "A long exhale, the mug set down, room hum warming."
+    },
+    {
+      "id": "phoenix", "dur": 2.0, "kind": "screen",
+      "sees": "The Phoenix, a size bigger, sparkling.",
+      "learns": "Your 100th finished task hatches the rarest bird.",
+      "eye": "The Phoenix, centred.",
+      "camera": "Inside the screen, a punch in.",
+      "words": [[0.2, 1.9, "Your 100th: the Phoenix"]],
+      "vo": [[0.1, 1.9, "Your hundredth hatches the Phoenix."]],
+      "sound": "A sparkle and a bright chirp."
+    },
+    {
+      "id": "limit", "dur": 4.2, "kind": "screen",
+      "sees": "The sign rolls down: You've used 85% of your 5-hour limit. It resets at 5:00 PM. Then a bird hits the limit and plays dead: on its back, X eyes, tongue out.",
+      "learns": "It warns you before your usage limit, and shows when you've hit it.",
+      "eye": "The warning on the sign (held 2 s), then the bird on its back.",
+      "camera": "Inside the screen, on the sign, then onto the bird.",
+      "words": [],
+      "vo": [[0.1, 4.1, "It warns you before you hit your usage limit, and the bird that hits it plays dead till it lifts."]],
+      "sound": "Paper unroll; a comic little bonk."
+    },
+    {
+      "id": "homes", "dur": 2.8, "kind": "screen",
+      "sees": "Seven homes in a row, cut on the beat: Honey, Rocket, Lighthouse, UFO, Balloon, Windmill, Treehouse, with the same birds on each perch.",
+      "learns": "Pick the home you like.",
+      "eye": "The house changing on each beat.",
+      "camera": "Locked on the home; hard cuts.",
+      "words": [[0.1, 2.7, "Pick a home."]],
+      "vo": [[0.05, 2.7, "Pick a home you like."]],
+      "sound": "Seven soft ticks on the beat."
+    },
+    {
+      "id": "play", "dur": 2.6, "kind": "screen",
+      "sees": "Option + X: the whole flock bursts out and swirls after the pointer; then the Flock Party with the disco ball.",
+      "learns": "There's something fun to do while you wait.",
+      "eye": "The swirling flock.",
+      "camera": "The app's own screenshots, framed inside the screen.",
+      "words": [[0.1, 2.5, "Play while you wait."]],
+      "vo": [[0.05, 2.5, "And play with your flock while you wait."]],
+      "sound": "A whoosh of wings, then a bar of the party beat."
+    },
+    {
+      "id": "payoff", "dur": 5.0, "kind": "3d",
+      "sees": "The camera pulls back from the screen's birds, out past him: he's relaxed in the warm room, tea in hand, looking out at the city lights. The birds keep working on the edge of the screen.",
+      "learns": "Look away; your flock will tell you when it needs you.",
+      "eye": "The birds on the screen, then the title.",
+      "camera": "A long, slow pull back from the screen to the whole room.",
+      "words": [[1.6, 5.0, "Flockmind"]],
+      "vo": [[0.3, 4.8, "Flockmind. Look away. Your flock will tell you when it needs you."]],
+      "sound": "Room hum, a far city, one last soft chirp."
+    }
+  ]
+}

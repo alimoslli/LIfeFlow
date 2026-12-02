@@ -575,7 +575,7 @@ def build(coll, lap, TL, lid_angle):
     build_head(coll, rig, skin, hair_m)
     ctl = setup_ik(coll, rig)
     anim = Animator(rig, ctl, rest, lap, TL, lid_angle)
-    return dict(rig=rig, animate=anim.run, hands=hands)
+    return dict(rig=rig, animate=anim.run, hands=hands, ctl=ctl, anim=anim)
 
 
 def setup_ik(coll, rig):

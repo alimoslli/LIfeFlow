@@ -106,6 +106,6 @@ def process(beauty_png, depth_exr, out_png, focus, fstop, lens_mm, frame, sensor
     g = cv2.GaussianBlur(g, (0, 0), 0.65)
     g = g / (g.std() + 1e-6)
     L = disp.mean(axis=2)
-    amt = grain * (0.018 * (1 - L) + 0.008)
+    amt = grain * (0.007 * (1 - L) + 0.003)
     disp = disp + (g * amt)[..., None]
     cv2.imwrite(out_png, np.clip(disp * 255 + 0.5, 0, 255).astype(np.uint8))

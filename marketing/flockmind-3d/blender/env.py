@@ -152,9 +152,9 @@ def build_city(coll, y_wall):
     links.new(tc.outputs["Object"], sep.inputs[0])
     ramp = node(nodes, "ShaderNodeValToRGB", (-400, 0))
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (0.11, 0.07, 0.10, 1)
+    ramp.color_ramp.elements[0].color = (0.030, 0.028, 0.050, 1)
     ramp.color_ramp.elements[1].position = 1.0
-    ramp.color_ramp.elements[1].color = (0.010, 0.016, 0.045, 1)
+    ramp.color_ramp.elements[1].color = (0.004, 0.007, 0.022, 1)
     mr = node(nodes, "ShaderNodeMapRange", (-500, 0))
     mr.inputs["From Min"].default_value = 0.0
     mr.inputs["From Max"].default_value = 30.0
@@ -192,12 +192,18 @@ def build_city(coll, y_wall):
     mesh_obj("buildings", bm_b, bld, smooth_shade=False, coll=coll)
     for i, t in enumerate(bm_l):
         mesh_obj(f"city_lights_{i}", t, light_mats[i], smooth_shade=False, coll=coll)
-    # a few bright street lights / distant signs: these become the big round bokeh
-    bm_s = bmesh.new()
-    for k in range(40):
-        p = Vector((rnd.uniform(-14, 22), y_wall + rnd.uniform(18, 50), rnd.uniform(-4.0, 9.0)))
-        bmesh.ops.create_icosphere(bm_s, subdivisions=2, radius=rnd.uniform(0.05, 0.14), matrix=__import__("mathutils").Matrix.Translation(p))
-    mesh_obj("street_lights", bm_s, emission("street", (1.0, 0.70, 0.40), 30.0), coll=coll)
+    # many small city lights placed along sight lines through the window, so the lens turns them into bokeh
+    cam = Vector((0.46, -0.82, 1.40))
+    bm_s = [bmesh.new() for _ in range(3)]
+    cols = [((1.0, 0.55, 0.22), 7.0), ((1.0, 0.78, 0.50), 6.0), ((0.55, 0.72, 1.0), 5.0)]
+    for k in range(260):
+        through = Vector((rnd.uniform(-0.05, 1.3), y_wall + 0.1, rnd.uniform(1.0, 1.75)))
+        d = rnd.uniform(20, 80)
+        p = cam + (through - cam).normalized() * d
+        p.z = min(p.z, rnd.uniform(-3, 12))
+        bmesh.ops.create_icosphere(bm_s[k % 3], subdivisions=1, radius=rnd.uniform(0.06, 0.16) * d / 40, matrix=__import__("mathutils").Matrix.Translation(p))
+    for i, (b_, (c, st)) in enumerate(zip(bm_s, cols)):
+        mesh_obj(f"street_lights_{i}", b_, emission(f"street{i}", c, st), coll=coll)
 
 
 def build_fairy_lights(coll, wx0, wx1, wz1, y_wall):
@@ -487,6 +493,7 @@ def build_laptop(coll, screen_image_path):
     sl.size = sw
     sl.size_y = sh
     sl.energy = 0.0
+    sl.specular_factor = 0.12  # light the room and his hands, without a hot reflection on the aluminium
     sl.color = (0.72, 0.78, 1.0)
     sl.shadow_soft_size = 0.1
     slo = bpy.data.objects.new("screen_light", sl)

@@ -99,7 +99,7 @@ def setup_render(a):
     ee.shadow_resolution_scale = 0.75
     ee.volumetric_tile_size = "8"
     sc.render.use_motion_blur = not a.no_blur
-    sc.render.motion_blur_shutter = 0.5
+    sc.render.motion_blur_shutter = 0.35
     ee.motion_blur_steps = 1
     sc.render.film_transparent = False
     vs = sc.view_settings
@@ -214,8 +214,8 @@ def key_lid_and_camera(lap, cam, target, focus, char=None):
     S = TL["screen"]
     N = TL["frames"]
     # camera positions (world): over his right shoulder, then a push toward the right edge of the screen
-    C0 = Vector((0.45, -0.85, 1.35))
-    C0b = Vector((0.43, -0.80, 1.33))  # slow drift during the opening
+    C0 = Vector((0.47, -0.84, 1.41))
+    C0b = Vector((0.45, -0.79, 1.39))  # slow drift during the opening
     for f in range(-2, N + 3):
         pivot.rotation_euler = (-math.radians(lid_angle(f)), 0, 0)
         pivot.keyframe_insert("rotation_euler", frame=f, index=0)
@@ -243,13 +243,13 @@ def key_lid_and_camera(lap, cam, target, focus, char=None):
         cam.keyframe_insert("location", frame=f)
         target.keyframe_insert("location", frame=f)
         # focus: the lid edge and hands, then the screen
-        fz = lap["pivot"].matrix_world @ Vector((0, -lap["lid_len"] * 0.75, 0))
+        fz = lap["pivot"].matrix_world @ Vector((0.05, -lap["lid_len"] * 0.97, 0))
         focus.location = fz.lerp(home, smooth(seg(f, S["wake"] - 4, S["wake"] + 18)))
         focus.keyframe_insert("location", frame=f)
         # focal length eases a touch longer on the push (compresses, keeps lines clean)
         cam.data.lens = lerp(38, 46, ease_in_out(seg(f, p0, p1)))
         cam.data.keyframe_insert("lens", frame=f)
-        cam.data.dof.aperture_fstop = lerp(2.0, 2.8, ease_in_out(seg(f, p0, p1)))
+        cam.data.dof.aperture_fstop = lerp(2.8, 3.2, ease_in_out(seg(f, p0, p1)))
         cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
 
 
@@ -262,9 +262,9 @@ def key_screen(lap):
         # a soft fade-up: the backlight comes on gently
         wake.default_value = 1.0 * k
         wake.keyframe_insert("default_value", frame=f)
-        sl.energy = 7.5 * k
+        sl.energy = 1.6 * k
         sl.keyframe_insert("energy", frame=f)
-        lap["well"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.10 * smoother(seg(f, S["wake"] + 4, S["wake"] + 26))
+        lap["well"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.05 * smoother(seg(f, S["wake"] + 4, S["wake"] + 26))
         lap["well"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].keyframe_insert("default_value", frame=f)
 
 
