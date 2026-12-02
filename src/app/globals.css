@@ -1359,7 +1359,8 @@ input[type="checkbox"].lf-switch:focus-visible {
 
 /* Jarvis composer and Today's bar: the field sits inside a pill that shows focus itself. */
 .lf-composer textarea:focus-visible,
-.lf-ask textarea:focus-visible {
+.lf-ask textarea:focus-visible,
+.lf-ask input:focus-visible {
   outline: none;
 }
 /* A new visit (lib/chat-session.ts): the chat from before is hidden until the chat has let it go, so it never flashes. */
