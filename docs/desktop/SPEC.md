@@ -143,3 +143,6 @@ Yes to the whole design, and to all four choices: hold Right Option (press and h
 - **Never crowded.** At most one card and one note on screen at a time; the day box, the skyling and a card never overlap (the existing `settle()` rules). When something new appears, the older one goes.
 - **Efficient.** Nothing runs while it isn't called: no capture, no timers, no animation loop. One capture per look.
 - **The pictures are a guide, not a contract.** Build it simpler where simpler works as well.
+
+### The key: Option + Z (owner, 2026-12-02)
+The owner picked **⌥ Z** (Option + Z) instead of holding Right Option (⌥ Space is ChatGPT's). It is a global shortcut (`globalShortcut`), so no Input Monitoring permission is needed: press ⌥ Z to call the skyling (it rises, the edge glows, it listens and looks), and it stops on its own when you stop talking, or when you press ⌥ Z again or Esc. Pressing and holding the skyling still works the same way. If another app has taken ⌥ Z, the shell skips it quietly and the right-click menu says the key is taken. Side effect to note in Settings: while LifeFlow runs, ⌥ Z no longer types its special character (Ω on a US keyboard).
