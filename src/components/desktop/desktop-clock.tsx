@@ -21,9 +21,8 @@ export const BOX_PX: [number, number] = [364, 382];
 
 /**
  * "My day box" (owner, 2026-12-02, ADR 0036): ONE small window that is the app's own Today wheel and opens into its timeline,
- * the same component, data and actions as Today (DayClock). It moves only by deliberate things (docs/desktop/SPEC.md): the arrow
- * buttons (an hour on the wheel, a day on the line), a tap on a day's name, the left and right keys, a press and drag, and a
- * sideways two-finger swipe after a click. A pointer passing over it or a vertical scroll never moves anything. Back to the
+ * the same component, data and actions as Today (DayClock). It moves only by deliberate things (docs/desktop/SPEC.md): a click (opens the line),
+ * a tap on a day's name, the left and right keys, a press and drag, and a two-finger swipe or a mouse wheel after a click. A pointer passing over it or a vertical scroll never moves anything. Back to the
  * wheel is always the same button, top left (Esc is the same, a card first). Under the closed wheel: the next thing and up to two
  * more due today, each with a tick box. The window itself is moved by the system (a drag region on its frame), not by this page.
  */
@@ -53,7 +52,6 @@ export function DesktopClock({
   useEffect(() => desktop()?.onChanged(() => router.refresh()), [router]);
 
   const open0 = ui.state !== "clock";
-  const days = ui.state === "timeline";
   return (
     <main className="lf-desk-window" data-view="box" data-testid="desktop-box" style={{ width: w, height: h }}>
       <div className="dc-today lf-desk-body">
@@ -86,28 +84,6 @@ export function DesktopClock({
               </div>
               <div className="lf-desk-drag" data-testid="desktop-drag" />
               <div className="lf-desk-right">
-                <button
-                  type="button"
-                  className="lf-desk-btn lf-desk-icon"
-                  data-testid="desktop-earlier"
-                  aria-label={days ? "Previous day" : "An hour earlier"}
-                  title={days ? "Previous day (Left arrow)" : "An hour earlier (Left arrow)"}
-                  disabled={days && ui.first}
-                  onClick={() => ctl.current?.step(-1)}
-                >
-                  <PixelIcon name="back" className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  className="lf-desk-btn lf-desk-icon"
-                  data-testid="desktop-later"
-                  aria-label={days ? "Next day" : "An hour later"}
-                  title={days ? "Next day (Right arrow)" : "An hour later (Right arrow)"}
-                  disabled={days && ui.last}
-                  onClick={() => ctl.current?.step(1)}
-                >
-                  <PixelIcon name="back" className="h-4 w-4 -scale-x-100" />
-                </button>
                 <button
                   type="button"
                   aria-label="Hide my day box"
@@ -231,7 +207,7 @@ function BoxList({
                   disabled={ticked}
                   onClick={(e) => void tick(row, index, e.currentTarget)}
                 >
-                  <PixelIcon name={ticked ? "todo" : "box"} className="h-4 w-4" />
+                  <PixelIcon name={ticked ? "todo" : "box"} className={ticked ? "h-4 w-4" : "h-4 w-4 lf-box"} />
                 </button>
               ) : (
                 <span className="lf-desk-tick lf-desk-tick-none" aria-hidden>

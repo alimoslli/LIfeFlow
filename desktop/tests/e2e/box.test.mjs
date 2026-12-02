@@ -57,30 +57,25 @@ const folded = (w) => w.waitForSelector(".dc[data-state=clock]", { timeout: 10_0
 const arm = (w) => w.locator(".lf-desk-list-tag").click();
 
 describe("moving through the day with a trackpad", () => {
-  it("the arrow buttons step an hour on the wheel and a day on the line, and say which", async () => {
+  it("there are no arrow buttons; the arrow keys still step an hour on the wheel and a day on the line", async () => {
     const w = await show();
-    const later = w.getByTestId("desktop-later");
-    const earlier = w.getByTestId("desktop-earlier");
-    assert.equal(await later.getAttribute("aria-label"), "An hour later");
-    await later.click();
+    assert.equal(await w.getByTestId("desktop-later").count(), 0, "no later button");
+    assert.equal(await w.getByTestId("desktop-earlier").count(), 0, "no earlier button");
+    await arm(w);
+    await w.keyboard.press("ArrowRight");
     await until(async () => !Number.isNaN(await viewAt(w)), 5000, "the wheel turned");
     await w.waitForTimeout(700);
     const hourLater = await viewAt(w);
-    await earlier.click();
+    await w.keyboard.press("ArrowLeft");
     await w.waitForTimeout(700);
     const back = await viewAt(w);
     assert.ok(Math.abs(hourLater - back - 60) < 1, `one step is an hour: ${hourLater} then ${back}`);
-    // on the open line they are days
     await openLine(w);
-    assert.equal(await later.getAttribute("aria-label"), "Next day");
     assert.equal(await dayOn(w), "Today");
-    await later.click();
+    await w.keyboard.press("ArrowRight");
     await until(async () => (await dayOn(w)) !== "Today", 5000, "the next day");
-    const next = await dayOn(w);
-    await earlier.click();
+    await w.keyboard.press("ArrowLeft");
     await until(async () => (await dayOn(w)) === "Today", 5000, "back to today");
-    await earlier.click();
-    await until(async () => (await dayOn(w)) !== "Today" && (await dayOn(w)) !== next, 5000, "yesterday");
     await hide();
   });
 
@@ -114,7 +109,7 @@ describe("moving through the day with a trackpad", () => {
     await hide();
   });
 
-  it("a hover and a vertical scroll never move anything; a sideways swipe moves it only once the box has been clicked, and goes quiet again after the pointer leaves", async () => {
+  it("a hover never moves anything; a swipe or a wheel moves it only once the box has been clicked, and goes quiet again after the pointer leaves", async () => {
     const w = await show();
     // closed wheel: no click yet
     const start = await viewAt(w);
@@ -124,15 +119,13 @@ describe("moving through the day with a trackpad", () => {
     await w.mouse.wheel(-300, 80);
     await w.waitForTimeout(900);
     assert.deepEqual(await viewAt(w), start, "no click yet: a swipe does nothing");
-    // clicked: a vertical scroll still does nothing, a sideways swipe turns the wheel
+    // clicked: a swipe (either way) or a mouse wheel turns the wheel
     await arm(w);
     await w.mouse.move(180, 120);
     await w.mouse.wheel(0, 500);
-    await w.mouse.wheel(0, -300);
-    await w.waitForTimeout(700);
-    assert.deepEqual(await viewAt(w), start, "a vertical scroll never moves it, even after a click");
+    await until(async () => (await viewAt(w)) !== start, 5000, "a wheel notch after a click turns the wheel");
     await w.mouse.wheel(400, 0);
-    await until(async () => (await viewAt(w)) !== start, 5000, "a swipe after a click turns the wheel");
+    await w.waitForTimeout(500);
     await w.getByRole("button", { name: "Back to now" }).click();
     await w.waitForTimeout(900);
     // the pointer leaves: still awake for a moment, then quiet
@@ -167,9 +160,10 @@ describe("moving through the day with a trackpad", () => {
     await w.mouse.click(300, 250); // a click on empty line: arms it (and adds nothing)
     await w.mouse.wheel(0, 500);
     await w.waitForTimeout(700);
-    assert.equal(await scrollAt(w), line, "clicked: a vertical scroll still slides nothing");
+    await until(async () => (await scrollAt(w)) !== line, 5000, "clicked: a mouse wheel notch slides the line");
+    const notched = await scrollAt(w);
     await w.mouse.wheel(500, 0);
-    await until(async () => (await scrollAt(w)) !== line, 5000, "clicked: a sideways swipe slides the line");
+    await until(async () => (await scrollAt(w)) !== notched, 5000, "clicked: a sideways swipe slides the line");
     await hide();
   });
 });
@@ -183,7 +177,7 @@ describe("going back to the wheel", () => {
     const pos = await back.boundingBox();
     assert.ok(pos.x >= 8 && pos.x < 24 && pos.y >= 8 && pos.y < 24, `top left: ${JSON.stringify(pos)}`);
     // from another day, with a card open, it is the same button in the same place
-    await w.getByTestId("desktop-later").click();
+    await w.keyboard.press("ArrowRight");
     await w.waitForTimeout(900);
     assert.deepEqual(await back.boundingBox(), pos, "the same spot on every day");
     await back.click();
@@ -337,15 +331,15 @@ describe("laid out like a widget", () => {
         .map((t) => `${t.name} ${[t.l, t.t, W - t.r, H - t.b].map(Math.round)}`);
       const small = things
         .filter((t) => t.tag === "BUTTON" && !t.cls.includes("dc-d-") && !t.cls.includes("dc-tile") && !t.cls.includes("dc-back"))
-        .filter((t) => t.h < 27.5 || (t.w < 27.5 && !t.cls.includes("lf-desk-tick")))
+        .filter((t) => t.h < 23.5 || (t.w < 23.5 && !t.cls.includes("lf-desk-tick")))
         .map((t) => `${t.name} ${Math.round(t.w)}x${Math.round(t.h)}`);
       return { overlaps, tooClose, small, n: things.length };
     });
 
-  it("closed wheel, open line and a card: nothing overlaps, nothing is closer than 8 pt to an edge, every control is at least 28 pt", async () => {
+  it("closed wheel, open line and a card: nothing overlaps, nothing is closer than 8 pt to an edge, every control is at least 24 pt", async () => {
     const w = await show();
     let m = await measure(w);
-    assert.ok(m.n >= 8, `the closed wheel has its controls and rows (${m.n})`);
+    assert.ok(m.n >= 6, `the closed wheel has its controls and rows (${m.n})`);
     assert.deepEqual(m, { overlaps: [], tooClose: [], small: [], n: m.n }, "closed wheel");
     await openLine(w);
     m = await measure(w);

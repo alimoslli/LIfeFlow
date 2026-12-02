@@ -641,17 +641,21 @@ export function drawCompanion(
   flip = false,
   glow = false,
   float = false,
+  rim = false,
 ) {
   const g = canvas.getContext("2d");
   if (!g) return;
   if (canvas.width !== GRID) canvas.width = canvas.height = GRID;
   const n = FRAMES[pose].length;
-  const key = `${c.key}|${pose}|${((frame % n) + n) % n}|${night}|${flip}|${glow}|${float}`;
+  const key = `${c.key}|${pose}|${((frame % n) + n) % n}|${night}|${flip}|${glow}|${float}|${rim}`;
   const kept = painted.get(key);
   if (kept) return g.putImageData(kept, 0, 0);
   g.clearRect(0, 0, GRID, GRID);
-  const px = pixels(c, pose, frame, night, glow).filter(([, y]) => !float || y < 21);
-  if (c.key === "star" && night) {
+  // the box: the moon's night side is a little lighter against the night sky, so the whole disc reads and sits centred on its hub
+  const px = pixels(c, pose, frame, night, glow)
+    .filter(([, y]) => !float || y < 21)
+    .map(([x, y, col]): [number, number, string] => [x, y, rim && c.key === "moon" && col === "#33497c" ? "#4d6aa8" : col]);
+  if ((c.key === "star" && night) || (rim && c.key === "moon")) {
     // Star is the night's own colour: on the night sky a pale moonlit rim keeps it from disappearing (LF Marketing,
     // 2026-11-10: with "Changes with the sky" it's in front of everyone every night)
     const filled = new Set(px.filter(([, y]) => y < 23).map(([x, y]) => `${x},${y}`));

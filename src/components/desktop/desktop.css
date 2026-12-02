@@ -22,7 +22,9 @@
   --t-title: 0.9375rem;
   --t-display: 1.25rem;
   --lf-ctl: 28px;
-  --lf-row: 40px;
+  /* the header's own controls and the list's open button: smaller and calmer than the day names (24 pt, 12 pt type) */
+  --lf-ctl-s: 24px;
+  --lf-row: 32px;
   /* the bar (back, steppers, close) and the day names: engine.ts PANEL_TOP says the same */
   --lf-box-top: 80px;
 }
@@ -147,30 +149,37 @@
   flex: none;
   display: flex;
   align-items: center;
+  height: var(--lf-ctl);
   gap: var(--sp-2);
+}
+.lf-desk-left {
+  display: flex;
+  align-items: center;
 }
 .lf-desk-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--sp-1);
-  height: var(--lf-ctl);
-  min-width: var(--lf-ctl);
+  height: var(--lf-ctl-s);
+  min-width: var(--lf-ctl-s);
   padding: 0;
   border: 0;
-  border-radius: calc(var(--lf-ctl) / 2);
+  border-radius: calc(var(--lf-ctl-s) / 2);
   font: inherit;
-  font-size: var(--t-body);
+  font-size: var(--t-label);
   font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--lf-ink);
-  background: var(--lf-glass);
+  background: rgb(15 26 42 / 0.34);
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 .lf-desk-btn:hover:not(:disabled) {
-  background: rgb(15 26 42 / 0.68);
+  background: rgb(15 26 42 / 0.58);
 }
 .lf-desk-btn:active:not(:disabled) {
-  background: rgb(15 26 42 / 0.8);
+  background: rgb(15 26 42 / 0.72);
 }
 .lf-desk-btn:disabled {
   opacity: 0.35;
@@ -185,10 +194,49 @@
   outline-offset: 2px;
 }
 .lf-desk-back {
-  padding: 0 var(--sp-3) 0 var(--sp-2);
+  padding: 0 var(--sp-3) 0 var(--sp-1);
 }
 .lf-desk-icon {
   padding: 0;
+}
+.lf-desk-btn svg {
+  width: 16px;
+  height: 16px;
+}
+/* hide: quiet until the pointer is in the window or the button has focus (the button itself is always a real target) */
+.lf-desk-close {
+  opacity: 0.55;
+}
+.lf-desk-window:hover .lf-desk-close,
+.lf-desk-close:hover,
+.lf-desk-close:focus-visible {
+  opacity: 1;
+}
+/* "Back to now": small and quiet, in the header beside the hide button, only while the wheel is turned away from now (the engine
+   shows and hides it); never on the sky */
+.lf-desk-window .dc .dc-back {
+  left: auto;
+  right: calc(var(--sp-3) + var(--lf-ctl-s) + var(--sp-2));
+  top: calc(var(--sp-3) + (var(--lf-ctl) - var(--lf-ctl-s)) / 2);
+  transform: none;
+  z-index: 21;
+  height: var(--lf-ctl-s);
+  padding: 0 var(--sp-3) 0 var(--sp-1);
+  gap: var(--sp-1);
+  border-radius: calc(var(--lf-ctl-s) / 2);
+  font-size: var(--t-label);
+  letter-spacing: 0.01em;
+  background: rgb(15 26 42 / 0.34);
+  color: var(--lf-ink);
+  box-shadow: none;
+  -webkit-app-region: no-drag;
+}
+.lf-desk-window .dc .dc-back:hover {
+  background: rgb(15 26 42 / 0.58);
+}
+.lf-desk-window .dc .dc-back svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* ---- the day names (the open line): one row under the bar, each a clear button ---- */
@@ -254,7 +302,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--lf-ctl);
+  height: var(--lf-ctl-s);
 }
 .lf-desk-list-tag {
   font-size: var(--t-label);

@@ -63,6 +63,17 @@ const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3
 /** Minutes from the top of the wheel to each end of its horizon (one turn is one day), and how flat it is. */
 const SPAN = DAY / 4;
 const HF = 0.78;
+/** LifeFlow for Mac's box (data-panel): the header takes this much of the top; the skyling and the wheel stay clear of it (docs/desktop/SPEC.md "The box's grid"). */
+export const PANEL_SAFE_TOP = 48;
+/** The box: the skyling is 3 x 24 px by day and 4 x 24 at night (the moon, bigger), never more, so it always fits under the header. */
+const PANEL_SIZE = 72;
+const PANEL_MOON = 96;
+/** The box: the sky ends no lower than this, so a short list never leaves a wide empty band under the horizon. */
+const PANEL_HOR_MAX = 330;
+/** The box: the widest the wheel gets (px), the same on every moment. */
+const PANEL_R_MAX = 144;
+/** The box: room kept above the skyling for the lift it gets when it stands on a stop's tile (half the tile and the badge on its corner). */
+const PANEL_STAND = 27;
 /**
  * The sky's mood for a day (owner, 2026-11-09: "add clouds, but not in all the settings, sometimes"; "sometimes we will
  * add rain"; "a Christmas mode"). Decorative, never a forecast, and the same all day: most days clear, some with
@@ -452,6 +463,8 @@ export function createSky(root: HTMLElement, reduce: boolean) {
         false,
         glowing && c.key === "star",
         floating && cv === who,
+        // the box: a pale moonlit rim round the whole body at night, so the moon's dark side still reads and it looks centred on its hub
+        root.dataset.panel === "true" && night,
       );
   };
   // it jogs in place (a frame about every 180 ms); asleep it breathes slowly; at rest it blinks. With reduced motion only its
@@ -605,10 +618,22 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     const footEl = root.querySelector<HTMLElement>("[data-dc=foot]");
     const footH = sizes.foot ? sizes.foot + 12 : 0;
     if (wordsH.key !== `${words.dataset.html}|${W}`) wordsH = { key: `${words.dataset.html}|${W}`, h: words.offsetHeight || 110 };
-    const hyC = full ? Math.round(wide ? H - 92 : clamp(H - footH - wordsH.h - 78, 200, Math.max(200, H * 0.62))) : geo.hor;
+    const panel = root.dataset.panel === "true";
+    // the box: the horizon sits just above the list (one grid: header, sky, list), the skyling and the wheel fit between the header and it
+    const shownKey = root.dataset.companion === SKY_CHOICE ? viewKey : companionOf(root.dataset.companion).key;
+    const moonUp0 = night && shownKey === "moon";
+    const pSize = moonUp0 ? PANEL_MOON : PANEL_SIZE;
+    const pLift = moonUp0 ? Math.round(pSize * 0.08) : 0;
+    const hyC = panel
+      ? Math.round(Math.min(PANEL_HOR_MAX, H - footH - 8))
+      : full
+        ? Math.round(wide ? H - 92 : clamp(H - footH - wordsH.h - 78, 200, Math.max(200, H * 0.62)))
+        : geo.hor;
     const hy = lerp(hyC, geo.hor, k);
     const cx = wide ? Math.round(colL / 2 + 8) : W / 2;
-    const R = wheelR(full ? colL - 20 : win.w, full ? hyC - 36 : hyC - win.y, wide ? 270 : 240);
+    const R = panel
+      ? Math.round(clamp((hyC - (PANEL_SAFE_TOP + pSize * 0.97 + pLift + PANEL_STAND)) / HF, 70, PANEL_R_MAX))
+      : wheelR(full ? colL - 20 : win.w, full ? hyC - 36 : hyC - win.y, wide ? 270 : 240);
     if (root.dataset.wheelR !== String(R)) root.dataset.wheelR = String(R);
     // the wheel's words grow with it (in rem, so the Text size setting still applies)
     const ts = Math.round(clamp(R / 138, 1, 1.5) * 100) / 100;
@@ -652,7 +677,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
           l: lerp(0, win.x, k),
           r: lerp(0, win.x, k),
           t: lerp(-lift, win.y, k),
-          b: lerp(hyC + 64, win.y + win.h, k),
+          b: lerp(hyC + (panel ? 10 : 64), win.y + win.h, k),
           rad: lerp(lift || root.dataset.bleed === "true" ? 0 : 24, win.r, k),
         }
       : { l: win.x, r: win.x, t: win.y, b: win.y + win.h, rad: win.r };
@@ -790,16 +815,36 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       const key = `${placeOf(it)}:${isLate(it, now)}`;
       groups.set(key, [...(groups.get(key) ?? []), it]);
     }
-    const list = [...groups.values()].map((gp) => gp.sort((a, b) => weight(b) - weight(a))).sort((a, b) => placeOf(a[0]) - placeOf(b[0]));
+    let list = [...groups.values()].map((gp) => gp.sort((a, b) => weight(b) - weight(a))).sort((a, b) => placeOf(a[0]) - placeOf(b[0]));
+    // the box is small: the wheel shows what is on now, what comes next and at most three more, and says so for one of them; the rest
+    // are on the rim as colour and on the line one click away (nothing over anything, never a cut word)
+    if (panel) {
+      const keep = new Set<ClockItem[]>();
+      const ahead = list.filter((gp) => !gp[0].done && (gp.some((o) => o === cur) || placeOf(gp[0]) >= now));
+      for (const gp of ahead.slice(0, 4)) keep.add(gp);
+      for (const gp of list) if (gp.some((o) => o === nextIt)) keep.add(gp);
+      list = list.filter((gp) => keep.has(gp));
+    }
     const withTime = new Set(
       list
         .filter((gp) => placeOf(gp[0]) > now && !gp[0].done && !(cur && gp.includes(cur)))
-        .slice(0, 2)
+        .slice(0, panel ? 1 : 2)
         .map((gp) => gp[0]),
     );
     // the next two say when and what ("5 PM Work"), so the wheel reads at a glance (owner, 2026-11-10); something already
     // done never does: it sits at its due time, ticked (three test students saw handed-in work read as still due)
-    const clip = (t: string) => (t.length > 14 ? `${t.slice(0, 13).trimEnd()}…` : t);
+    // in the box a long name loses whole words, never letters: "Final Case Presentation" is "Final Case"
+    const clip = (t: string) => {
+      if (t.length <= 14) return t;
+      if (!panel) return `${t.slice(0, 13).trimEnd()}…`;
+      const words = t.split(/\s+/);
+      let out = "";
+      for (const w of words) {
+        if (`${out} ${w}`.trim().length > 14) break;
+        out = `${out} ${w}`.trim();
+      }
+      return out || words[0];
+    };
     const tag = (it: ClockItem) => `${fmt(it.start)} ${clip(it.title)}`;
     const tiles: Tile[] = [];
     const tileOf = new Map<string, Tile>();
@@ -849,6 +894,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     const starsBox = { x: cx, y: hyC - R * HF * 0.2 - 12.5 * 0.35, w: starsLine.length * 12.5 * 0.58 + 6, h: 12.5 * 1.5 };
     if (example && starsToday.length) keepClear.push(starsBox);
     const mark = (t: number, s: string) => {
+      if (panel) return;
       for (const lift of [-18, -18 - 46 * sc]) {
         const [x, y] = wheelAt(t, lift);
         const a = inward(x);
@@ -960,7 +1006,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
 
     // ---- at night (on now), what you finished today shines as stars; opening, each flies home to its stop
     if (night && follow && P < 1) {
-      const fin = starsToday;
+      const fin = panel ? starsToday.slice(0, 3) : starsToday;
       const sg = el("g", {}, layer);
       const kf = reduce ? 0 : E(seg(P, 0.15, 0.85));
       // nothing over anything (owner, 2026-11-10): each star takes the first spot near its own that keeps clear of the
@@ -1019,8 +1065,11 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     }
     if (back) {
       back.hidden = follow || P > 0.01;
-      back.style.left = `${cx}px`;
-      back.style.top = `${waterY - 18}px`;
+      // the box places it by its CSS, in the header beside the controls (never on the sky)
+      if (!panel) {
+        back.style.left = `${cx}px`;
+        back.style.top = `${waterY - 18}px`;
+      }
     }
 
     // ---- the words under the window (on a laptop, beside the wheel with the foot under them, the two centred in the
@@ -1071,16 +1120,21 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     }
     const [wx, py] = at(view) ?? [cx, hy];
     let wy = py;
+    // the box: it stands clear of the badge on a stop's corner, so nothing touches
+    const stand = panel ? 9 : 0;
+    // and from any stop within its body's reach (half its width, and the badge on a stop's corner), not only the one under its middle
+    const reach = panel ? 36 : 4;
     for (const d of shown)
-      if (!d.lane && Math.abs(wx - d.x) < d.w / 2 + 4 && wy > d.y - d.h / 2 - 6 && wy < d.y + d.h / 2 + 26) wy = Math.min(wy, d.y - d.h / 2 + 1);
+      if ((panel || !d.lane) && Math.abs(wx - d.x) < d.w / 2 + reach && wy > d.y - d.h / 2 - 6 - stand && wy < d.y + d.h / 2 + 26)
+        wy = Math.min(wy, d.y - d.h / 2 + 1 - stand);
     // the skyling's size: a good deal bigger than a tile, and bigger still on a big wheel; it shrinks onto the line.
     // Whole multiples of its 24 px sprite, so its pixels stay crisp (4x on a phone, 6x on a laptop's wheel)
     // Moon at night is the moon in the sky: a size bigger, hanging just above the rim in its own light, until the line
     // opens and it drops down to stand on it like the others
-    const moonUp = night && root.dataset.skylingNow === "moon";
-    const rest = Math.round((clamp(R * 0.62, 96, 144) * (moonUp ? 1.25 : 1)) / 24) * 24;
+    const moonUp = panel ? moonUp0 : night && root.dataset.skylingNow === "moon";
+    const rest = panel ? pSize : Math.round((clamp(R * 0.62, 96, 144) * (moonUp ? 1.25 : 1)) / 24) * 24;
     const size = k ? Math.round(lerp(rest, 48, k)) : rest;
-    const moonLift = moonUp ? size * 0.16 * (1 - k) : 0;
+    const moonLift = moonUp ? (panel ? pLift : size * 0.16) * (1 - k) : 0;
     floating = moonUp && k < 0.5;
     const glow = `url(#${night ? "dc-glow-night" : "dc-glow-day"})`;
     el(

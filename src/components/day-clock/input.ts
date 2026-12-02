@@ -10,6 +10,10 @@
 export const HOURS_ACROSS = 12;
 /** Minutes a mouse wheel notch moves. */
 export const NOTCH_MIN = 30;
+/** The box: minutes a mouse wheel notch moves the wheel (an hour). */
+export const BOX_NOTCH_MIN = 60;
+/** The box: how far a two-finger swipe up or down on the open line goes before it folds back to the wheel. */
+export const FOLD_SWIPE_PX = 90;
 /** iOS's normal deceleration: the speed kept after each millisecond of a coast. */
 export const DECAY = 0.998;
 
@@ -23,6 +27,8 @@ export type WheelKind = "notch" | "pixel";
 export function normalizeWheel(
   e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "shiftKey">,
   sinceLastMs: number,
+  /** LifeFlow for Mac's box: a mouse's whole steps count as a notch even when fast or sideways (shift); Today's own rule is unchanged. */
+  box = false,
 ): { px: number; kind: WheelKind; axis: "x" | "y" } {
   const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1;
   // Shift + wheel is a sideways scroll on every browser
@@ -30,7 +36,10 @@ export function normalizeWheel(
   const dy = (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * k;
   const axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
   const px = axis === "x" ? dx : dy;
-  const notch = e.deltaMode !== 0 || (axis === "y" && !e.deltaX && Math.abs(e.deltaY) >= 40 && sinceLastMs > 50);
+  // a mouse's own whole steps (100, 120, 150 a notch) are a notch even when they come fast; a trackpad sends many small, varied steps
+  const stock = box && !e.deltaX && [100, 120, 150].includes(Math.abs(e.deltaY));
+  const big = !e.deltaX && Math.abs(e.deltaY) >= 40 && sinceLastMs > 50;
+  const notch = e.deltaMode !== 0 || (axis === "y" && big) || (box && big) || stock;
   return { px, kind: notch ? "notch" : "pixel", axis };
 }
 
