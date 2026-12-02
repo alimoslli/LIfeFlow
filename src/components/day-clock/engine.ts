@@ -6,7 +6,7 @@
  */
 import { EXAM_WORDS, isExam, pileDue, pileOf, sunTimes, type ClockData, type ClockItem } from "@/lib/day-clock";
 import { isFinished, isLate, itemColor, paintStrip, stripDark, wheelR, type SkyFace, type SkyGeo, type SkyState } from "./sky";
-import { DECAY, NOTCH_MIN, minutesForPx, normalizeWheel, project, rubber, snapTarget, spring, velocity } from "./input";
+import { BOX_NOTCH_MIN, DECAY, FOLD_SWIPE_PX, NOTCH_MIN, minutesForPx, normalizeWheel, project, rubber, snapTarget, spring, velocity } from "./input";
 import { iconHtml } from "./pixel-icons";
 import { pixelSvgMarkup } from "@/components/pixel/pixel-icon";
 
@@ -67,6 +67,12 @@ const NS = "http://www.w3.org/2000/svg";
 const PANEL_TOP = 80;
 /** The box: a horizontal two-finger swipe moves the clock only after a click, and goes quiet this long after the pointer leaves the box (docs/desktop/SPEC.md). */
 export const SWIPE_QUIET_MS = 4000;
+/** The box: opening and folding take this long (about a quarter of a second; docs/desktop/SPEC.md). */
+export const BOX_MOVE_MS = 260;
+/** The box: how long a tap on a turned wheel waits for a second tap (back to now) before it opens the line. */
+const DOUBLE_TAP_MS = 230;
+/** The box: a pause this long between wheel events is a new swipe (the momentum of the last one has ended). */
+const SWIPE_GAP_MS = 220;
 const INSET_DEFAULT = 10;
 const WIN_R_DEFAULT = 28;
 
@@ -1308,7 +1314,8 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     markDay();
     showDetail();
     haptic(8);
-    animateTo(1, reduce ? 240 : 1250, reduce ? (t) => t : ePlay, finishOpen);
+    // the box: one short move (about a quarter of a second), the same for a click, a key and a swipe
+    animateTo(1, reduce ? 240 : PRESS_ONLY ? BOX_MOVE_MS : 1250, reduce ? (t) => t : PRESS_ONLY ? eOut : ePlay, finishOpen);
   }
   // Folding the timeline back into the sky: the exact path of the open, run backwards as one motion.
   function beginWrap(toNow = false) {
@@ -1339,7 +1346,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     const dist = Math.abs(trackWrap.scrollLeft - homeScroll());
     beginWrap(toNow);
     setInteractive(false);
-    animateTo(0, reduce ? 260 : 1050 + Math.min(300, dist * 0.08), reduce ? eIO : ePlay, finishClose);
+    animateTo(0, reduce ? 260 : PRESS_ONLY ? BOX_MOVE_MS : 1050 + Math.min(300, dist * 0.08), reduce ? eIO : PRESS_ONLY ? eOut : ePlay, finishClose);
   }
 
   /* ---------- the wheel: turn it through time ("the mechanism"; docs/research/2026-11-09-the-mechanism.md). One scale:
@@ -1420,8 +1427,19 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
 
   type Drag = { x: number; y: number; id: number; moved: boolean; v0: number; mouse: boolean; caught: boolean; samples: { t: number; v: number }[] };
   let drag: Drag | null = null;
+  // the box, a wheel that is turned away: a tap opens the line a moment later, unless a second tap comes first (that is "back to now")
+  let openSoon = 0;
   on(hit, "pointerdown", (e: PointerEvent) => {
     if (S.open || S.anim) return;
+    // a middle or right click never moves time (the right one is the shell's menu)
+    if (PRESS_ONLY && e.pointerType === "mouse" && e.button !== 0) return;
+    if (openSoon) {
+      window.clearTimeout(openSoon);
+      openSoon = 0;
+      pendingTo = null;
+      goNow();
+      return;
+    }
     const caught = S.spin !== 0;
     stopSpin();
     pendingTo = null;
@@ -1461,7 +1479,8 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       else if (!cancelled) {
         // a "+N" pile opens the line with its list showing (COO, 2026-11-16: the pile hid the pitch and couldn't be tapped)
         pendingPile = opts.pileAt?.(e.clientX, e.clientY) ?? null;
-        open();
+        if (PRESS_ONLY && !S.follow) openSoon = window.setTimeout(() => ((openSoon = 0), open()), DOUBLE_TAP_MS);
+        else open();
       }
       return;
     }
@@ -1488,7 +1507,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     hit,
     "wheel",
     (e: WheelEvent) => {
-      if (PRESS_ONLY && !swipes(e)) return void e.preventDefault();
+      if (PRESS_ONLY) return; // the box listens on its whole window (boxWheel)
       if (S.open || S.anim || e.ctrlKey) return;
       const t = performance.now();
       const w = normalizeWheel(e, t - lastWheel);
@@ -1614,7 +1633,86 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     on(document.documentElement, "mouseenter", () => window.clearTimeout(quiet));
     cleanups.push(() => window.clearTimeout(quiet));
   }
-  const swipes = (e: WheelEvent) => armed && !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  /* The box's wheel and swipe, one path for every pointing device (docs/desktop/SPEC.md "Pointing devices"):
+     - a trackpad (small pixel steps, with the system's own momentum): 1:1, the wheel turns or the line slides as far as the fingers; on the
+       open line a two-finger swipe up or down, far enough, folds it back to the wheel;
+     - a mouse wheel (line steps or big whole steps, vertical, shift for sideways): one clean step a notch, eased: an hour on the wheel,
+       half a window on the line, and notches add up;
+     - nothing at all until the box has been clicked (armed), and never for a pinch (ctrl). A swipe that folds waits for its own
+       momentum to end before the next one counts, so the tail of a fold never turns the wheel. */
+  let boxLast = 0;
+  let boxLocked = false;
+  let foldAcc = 0;
+  let slideTo = 0;
+  let slideAim: number | null = null;
+  const slideMax = () => Math.max(0, TM.total - VW());
+  function slide(to: number, ms = 220) {
+    cancelAnimationFrame(slideTo);
+    cancelAnimationFrame(coast);
+    const from = SLm;
+    slideAim = clamp(to, 0, slideMax());
+    const aim = slideAim;
+    if (reduce || Math.abs(aim - from) < 1) {
+      slideAim = null;
+      return setSl(aim);
+    }
+    const t0 = performance.now();
+    const stepFrame = (t: number) => {
+      const k = clamp((t - t0) / ms, 0, 1);
+      setSl(from + (aim - from) * eOut(k));
+      if (k < 1) slideTo = requestAnimationFrame(stepFrame);
+      else slideAim = null;
+    };
+    slideTo = requestAnimationFrame(stepFrame);
+  }
+  cleanups.push(() => cancelAnimationFrame(slideTo));
+  function boxWheel(e: WheelEvent) {
+    e.preventDefault();
+    if (!armed || e.ctrlKey) return;
+    const t = performance.now();
+    const gap = t - boxLast;
+    boxLast = t;
+    if (gap > SWIPE_GAP_MS) {
+      boxLocked = false;
+      foldAcc = 0;
+    }
+    if (boxLocked || S.anim) return;
+    const w = normalizeWheel(e, gap, true);
+    if (S.open) {
+      if (w.kind === "notch") return slide((slideAim ?? SLm) + Math.sign(w.px) * VW() * 0.5);
+      if (w.axis === "y") {
+        foldAcc += w.px;
+        if (Math.abs(foldAcc) >= FOLD_SWIPE_PX) {
+          foldAcc = 0;
+          boxLocked = true;
+          close(true);
+        }
+        return;
+      }
+      cancelAnimationFrame(slideTo);
+      slideAim = null;
+      return setSl(clamp(SLm + w.px, 0, slideMax()));
+    }
+    if (w.kind === "notch") {
+      pendingTo = clamp((pendingTo ?? viewNow()) + Math.sign(w.px) * BOX_NOTCH_MIN, viewMin(), viewMax());
+      glide(pendingTo, 0, 200);
+    } else {
+      stopSpin();
+      pendingTo = null;
+      setView(clamp(viewNow() + minutesForPx(w.px, VW()), viewMin(), viewMax()));
+    }
+    window.clearTimeout(wheelIdle);
+    wheelIdle = window.setTimeout(() => {
+      pendingTo = null;
+      const v = viewNow();
+      const near = starts().find((x) => Math.abs(x - v) <= 10);
+      if (!S.follow && Math.abs(v - S.now) < 12) goNow();
+      else if (near != null && !S.spin) glide(near, 0, 180);
+      else afterSpin();
+    }, 160);
+  }
+  // over anything in the box (the sky, the line, a card, the list), once it has been clicked
+  if (PRESS_ONLY) on(root, "wheel", boxWheel, { passive: false });
 
   /* pull the line down, or pinch it, to fold it back into the sky; it follows the finger and settles on release */
   const pts = new Map<number, { x: number; y: number }>();
@@ -1703,12 +1801,8 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     trackWrap,
     "wheel",
     (e: WheelEvent) => {
-      // the line is a scroller, so a sideways trackpad swipe would slide it by itself: in the box it is stopped here
-      if (PRESS_ONLY) {
-        // a swipe after a click scrolls the line itself; anything else (a vertical scroll, a passing pointer) is stopped
-        if (!swipes(e)) e.preventDefault();
-        return;
-      }
+      // the box listens on its whole window (boxWheel), never the browser's own scroll
+      if (PRESS_ONLY) return;
       if (!S.open || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
       e.preventDefault();
       setSl(SLm + normalizeWheel(e, 100).px);
