@@ -1,3 +1,4 @@
+import { isAssistantLanguage, type AssistantLanguage } from "@/lib/assistant-language";
 import type { UserPreferences } from "@/server/db/schema";
 import { companionOf } from "./companions";
 import { resolveSkyling } from "./skyling-now";
@@ -58,7 +59,14 @@ export const ASSISTANT_VOICES = {
 export type AssistantVoice = keyof typeof ASSISTANT_VOICES;
 
 /** `name` is what to call it in a sentence; `named` is false until the user has chosen a name (it then goes by its own). */
-export type AssistantProfile = { name: string; named: boolean; style: AssistantStyle; notes: string | null; voice: AssistantVoice };
+export type AssistantProfile = {
+  name: string;
+  named: boolean;
+  style: AssistantStyle;
+  notes: string | null;
+  voice: AssistantVoice;
+  language: AssistantLanguage;
+};
 
 /** The skyling's own name for a saved choice: Ray by default, whoever is up for "Changes with the sky". */
 export const skylingName = (choice: string | null | undefined, tz = "UTC", now?: Date) => companionOf(resolveSkyling(choice, tz, now)).name;
@@ -72,6 +80,7 @@ export function assistantProfile(p: UserPreferences | undefined | null, tz = "UT
     style: styleOf(p?.assistantStyle),
     notes: p?.assistantNotes?.trim() || null,
     voice: p?.assistantVoice && p.assistantVoice in ASSISTANT_VOICES ? p.assistantVoice : "marin",
+    language: isAssistantLanguage(p?.assistantLanguage) ? p.assistantLanguage : "match",
   };
 }
 

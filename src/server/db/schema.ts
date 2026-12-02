@@ -116,6 +116,8 @@ export type UserPreferences = {
   assistantStyle?: "coach" | "friend" | "direct" | "balanced" | "warm" | "playful" | "professional";
   /** Free-text personality notes, at most 300 characters. Changes tone only, never the rules. */
   assistantNotes?: string;
+  /** The language the skyling answers in (lib/assistant-language.ts). Unset = match the person. */
+  assistantLanguage?: "match" | "en" | "fr" | "ar" | "ar-sy-aleppo";
   /** How much the user already knows about money; lessons and explanations adapt to it. */
   moneyLevel?: "new" | "some" | "confident";
   /** How proactive Jarvis behaves (see services/proactive). */

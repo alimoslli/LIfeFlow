@@ -159,7 +159,13 @@ export async function updateAssistantAction(_p: ActionState, fd: FormData): Prom
     await updateAssistant(
       getDb(),
       u.id,
-      { name: f.name ?? "", style: (f.style ?? "friend") as "friend", notes: f.notes, voice: (f.voice ?? "marin") as "marin" },
+      {
+        name: f.name ?? "",
+        style: (f.style ?? "friend") as "friend",
+        notes: f.notes,
+        voice: (f.voice ?? "marin") as "marin",
+        language: (f.language ?? "match") as "match",
+      },
       {
         frequency: (f.frequency ?? "normal") as "normal",
         quietStart: f.quietStart || "22:00",

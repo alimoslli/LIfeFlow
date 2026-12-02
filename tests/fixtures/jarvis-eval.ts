@@ -36,6 +36,8 @@ export type EvalCase = {
   seed?: "tonight-night";
   /** Asked by voice: every tool of the plan must be one a call is given (`VOICE_TOOLS`). */
   voice?: boolean;
+  /** The skyling's language setting for this question (lib/assistant-language.ts); the perfect answer is written in it. */
+  language?: "match" | "en" | "fr" | "ar" | "ar-sy-aleppo";
   /** The skill the router must pick first ("none": no skill, the core tools answer it). */
   skill: string;
   /** The minimal tool plan, in order. */
@@ -240,6 +242,20 @@ export const EVAL: EvalCase[] = [
     facts: ['"forThis":{"kind":"assignment"', '"title":"Exam 2"', '"day":"2026-11-05"', '"conflicts":[]'],
     answer:
       "Booked: Study for BIO 110 Exam 2, Wednesday 2 to 4 PM, linked to the Exam 2 that's already on your sky for Thursday at 10. I didn't add the exam again.",
+  },
+  {
+    // Language "Aleppo (Halabi)" (owner, 2026-12-02): the same facts as "today", answered entirely in Halabi. The answer is the engineer's best
+    // attempt and is for the owner (a native speaker) to correct; it is not a measured model answer.
+    id: "today-halabi",
+    voice: true,
+    language: "ar-sy-aleppo",
+    question: "شو لازم خلّص اليوم؟",
+    skill: "none",
+    plan: [{ tool: "get_daily_briefing", args: {} }],
+    budget: 1,
+    facts: ["2026-11-02 10:50", "2026-11-02 16:00", "Return library books", "2026-11-04 23:59", "2026-11-05 10:00"],
+    answer:
+      "عندك BIO 110 للساعة 10:50، وبعدين دوام بـ Campus Coffee من الساعة 4 للـ 9 بالليل. وفي شغلة وحدة بس: ترجّع كتب المكتبة. ولسا عندك مسوّدة مقالة ENG 102 لازم تسلّمها يوم الأربعاء الساعة 11:59 بالليل، وامتحان BIO 110 نهار الخميس الساعة 10. استغل الوقت بين 10:50 والـ 4 للمسوّدة، وارجع الكتب بطريقك ع الشغل. يلا، شو رأيك أحجزلك الوقت؟",
   },
   // Keep last: it seeds an extra evening onto the shared student, which the questions above must not see.
   {

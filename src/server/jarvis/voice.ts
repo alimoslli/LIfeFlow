@@ -163,6 +163,7 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
     preferences: user.preferences,
     assistant: profile,
     openQuestions: curious,
+    voice: true,
   });
   const instructions =
     voiceInstructions(context, look) +

@@ -972,7 +972,7 @@ export function JarvisChat({
 function UserBubble({ m }: { m: Extract<UiMessage, { role: "user" }> }) {
   return (
     <div className="animate-fade-in flex justify-end">
-      <div className="lf-bubble-me max-w-[85%] rounded-[1.375rem] rounded-br-[0.375rem] px-4 py-3 text-[1rem] leading-relaxed whitespace-pre-wrap">
+      <div dir="auto" className="lf-bubble-me max-w-[85%] rounded-[1.375rem] rounded-br-[0.375rem] px-4 py-3 text-[1rem] leading-relaxed whitespace-pre-wrap">
         {m.text}
         {m.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">

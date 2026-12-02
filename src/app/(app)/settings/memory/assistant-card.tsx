@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Card } from "@/components/ui/surface";
 import { ASSISTANT_STYLES, ASSISTANT_VOICES, type AssistantProfile, type AssistantStyle } from "@/lib/assistant";
+import { ASSISTANT_LANGUAGES } from "@/lib/assistant-language";
 import { companionOf } from "@/lib/companions";
 import { useShell } from "@/components/shell/app-shell";
 import { composeMessage, PREVIEW_SAMPLES } from "@/lib/jarvis-voice";
@@ -91,6 +92,19 @@ export function AssistantCard({
                 <input type="radio" name="style" value={key} checked={style === key} onChange={() => setStyle(key as AssistantStyle)} className="sr-only" />
                 <span className="block text-sm font-medium">{s.label}</span>
                 <span className="block text-xs opacity-90">{s.hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-text-2">How {name || own} talks to me</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="language-choices">
+            {Object.entries(ASSISTANT_LANGUAGES).map(([key, l]) => (
+              <label key={key} className={chip}>
+                <input type="radio" name="language" value={key} defaultChecked={profile.language === key} className="sr-only" />
+                <span className="block text-sm font-medium">{l.label}</span>
+                <span className="block text-xs opacity-90">{l.hint}</span>
               </label>
             ))}
           </div>

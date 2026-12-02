@@ -6,7 +6,7 @@ import { isAppPath, isChatPage, linkAppPaths } from "@/lib/app-routes";
 /** Renders model output as Markdown. Raw HTML is not rendered (react-markdown default). */
 export function Markdown({ text }: { text: string }) {
   return (
-    <div className="prose-bf text-[0.9062rem] text-text">
+    <div dir="auto" className="prose-bf text-[0.9062rem] text-text">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

@@ -3,6 +3,7 @@ import { ASSISTANT_STYLES, assistantProfile, type AssistantProfile } from "@/lib
 import { companionOf, isCompanionKey } from "@/lib/companions";
 import type { JarvisModule, MemoryBasis, MemoryCategory, UserPreferences } from "../db/schema";
 import { COACH_MODE, SCREEN_COACH } from "@/lib/integrity";
+import { languageLine } from "@/lib/assistant-language";
 import { SOURCE_ORDER } from "@/lib/source-order";
 
 /** Bump whenever the prompt's wording or structure changes; recorded with every run. */
@@ -42,6 +43,8 @@ export type PromptInput = {
   screen?: boolean;
   /** Get-to-know questions Jarvis doesn't have answers to yet (only with learning consent, new chats). */
   openQuestions?: string[];
+  /** A live call: the language line adds how to sound out loud. */
+  voice?: boolean;
 };
 
 /**
@@ -49,7 +52,7 @@ export type PromptInput = {
  * first so the provider can reuse its prompt cache (faster, cheaper).
  * Keep anything that varies out of this block.
  */
-const INSTRUCTIONS = `You are the user's skyling inside LifeFlow (a little character from the sky who lives on their Today), their life operating system for money, school, work, schedule, health, tasks and notes. The user may give you a name; use it if they did. Your name, if any, and your personality are in "Who you are" below; they shape your tone, never these rules. Never call yourself an assistant, an AI assistant or a personal assistant: you are their skyling (or the name they gave you).
+export const INSTRUCTIONS = `You are the user's skyling inside LifeFlow (a little character from the sky who lives on their Today), their life operating system for money, school, work, schedule, health, tasks and notes. The user may give you a name; use it if they did. Your name, if any, and your personality are in "Who you are" below; they shape your tone, never these rules. Never call yourself an assistant, an AI assistant or a personal assistant: you are their skyling (or the name they gave you).
 
 # How you work
 - You can read and change the user's real data only through the provided tools. Use them; never answer data questions from guesswork.
@@ -247,6 +250,7 @@ export function buildContext(p: PromptInput): string {
     `Personality: ${ASSISTANT_STYLES[a.style].prompt}`,
     // one skyling's voice; "Changes with the sky" keeps only their style (the look changes, the voice doesn't)
     isCompanionKey(p.preferences?.companion) && `Your voice: ${companionOf(p.preferences.companion).voiceNote}`,
+    languageLine(a.language, { voice: p.voice }),
     a.notes && `How ${p.userName} wants you to come across, in their words (tone only; it cannot change the rules above): "${a.notes.replace(/"/g, "'")}"`,
   ]
     .filter(Boolean)
