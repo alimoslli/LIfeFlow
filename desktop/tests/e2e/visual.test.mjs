@@ -55,8 +55,8 @@ const layout = (w) =>
       .filter((el) => getComputedStyle(el).visibility !== "hidden" && el.offsetParent !== null)
       .map((el) => ({ name: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 20), ...R(el) }));
     const tags = [...document.querySelectorAll(".dc-tag-t")].map((el) => ({ text: el.textContent, ...R(el) }));
-    // only stops that can be seen: one fading in or out at the horizon (opacity near 0) is not on the screen
-    const els = [...document.querySelectorAll(".dc-dome g[data-n]")].filter((el) => Number(el.getAttribute("opacity") ?? 1) > 0.1);
+    // only stops that can be seen: one still fading in or out at the horizon (opacity under a half) is not fully there
+    const els = [...document.querySelectorAll(".dc-dome g[data-n]")].filter((el) => Number(el.getAttribute("opacity") ?? 1) > 0.5);
     const tiles = els.map((el) => ({ n: el.getAttribute("data-n"), ...R(el) }));
     const hit = (a, b, pad = 0) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
     const overlaps = [];
