@@ -288,8 +288,13 @@ export function Reel({ edit }: { edit: ReelEdit }) {
   const keywords = new Set((edit.keywords ?? []).map(norm));
   // split-screen windows: back-to-back app clips merge into one window, so the panels swap without leaving the split
   const ovs = edit.overlays ?? [];
+  // photo cards (unaltered photos in the top half) split the screen the same way the app panels do
+  const splitters = [
+    ...ovs,
+    ...(edit.stickers ?? []).filter((s) => s.kind === "card").map((s) => ({ file: "", at: s.at + 0.3, until: s.until - 0.3 })),
+  ].sort((a, b) => a.at - b.at);
   const wins: { at: number; until: number }[] = [];
-  for (const o of ovs) {
+  for (const o of splitters) {
     const last = wins[wins.length - 1];
     if (last && o.at - last.until < 0.4) last.until = Math.max(last.until, o.until);
     else wins.push({ at: o.at, until: o.until });

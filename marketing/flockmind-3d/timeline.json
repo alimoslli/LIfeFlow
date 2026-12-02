@@ -1,0 +1,14 @@
+{
+  "fps": 30,
+  "frames": 150,
+  "note": "Frame numbers (0-based) shared by the screen content (screen/screen.js) and the 3D scene (blender/scene.py).",
+  "screen": {
+    "wake": 56, "wakeDur": 18,
+    "homeIn": 78, "homeInDur": 11,
+    "perchOut": [85, 97],
+    "birds": [91, 96, 101, 106], "flight": 24,
+    "youLabel": 139
+  },
+  "lid": { "grip": 30, "release": 56, "openAngle": 106, "overshoot": 6 },
+  "camera": { "push": [66, 120] }
+}

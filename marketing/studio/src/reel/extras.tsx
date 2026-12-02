@@ -34,7 +34,9 @@ export type ReelSticker = {
     | "photo"
     | "wordmark"
     | "bars"
-    | "shade";
+    | "shade"
+    | "card"
+    | "roll";
   /** "chapter": which part of how many (1 of 3), shown as three gold segments with the label */
   part?: number;
   parts?: number;
@@ -53,6 +55,12 @@ export type ReelSticker = {
   develop?: boolean;
   /** "bars": seconds after the start when the bars climb (on "going up") */
   growAt?: number;
+  /**
+   * "card": a real photo, unaltered, in a rounded frame in the top half (the speaker moves to the bottom half, as with
+   * the app panels), with a slow Ken Burns pan toward fx/fy; w and h are the frame's size as fractions of the frame.
+   * "roll": photos (row) in a camera-roll strip that scrolls up beside the speaker; the one at the middle gets a gold ring.
+   */
+  speed?: number;
   /** "launch": at full strength from its first frame (the frame-1 hook / thumbnail), no settle */
   still?: boolean;
   /** "typing": cloud pictures for the words so far, each with the time (s, from the sticker's start) it appears */
@@ -137,6 +145,8 @@ export function Sticker({ s }: { s: ReelSticker }) {
   if (s.kind === "photo") return <PhotoCut s={s} />;
   if (s.kind === "wordmark") return <Wordmark s={s} />;
   if (s.kind === "bars") return <ClimbBars s={s} />;
+  if (s.kind === "card") return <PhotoCard s={s} />;
+  if (s.kind === "roll") return <CameraRoll s={s} />;
   if (s.kind === "shade") {
     // a soft navy shade from the top edge down to y, so titles over a bright wall read on the first frame
     const len = (s.until - s.at) * fps;
@@ -786,6 +796,122 @@ function ClimbBars({ s }: { s: ReelSticker }) {
           />
         )}
       </div>
+    </div>
+  );
+}
+
+/** A real photo (unaltered) in a rounded frame in the top half of a split screen: it slides down like the app panels,
+ * can come up out of white, and pans slowly inside its frame (Ken Burns). Leaves by sliding back up. */
+function PhotoCard({ s }: { s: ReelSticker }) {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const L = useLayout();
+  const len = (s.until - s.at) * fps;
+  const w = (s.w ?? 0.86) * L.width;
+  const h = (s.h ?? 0.32) * L.height;
+  const k = clamp(f / len);
+  const inn = easeInOut(clamp(f / (0.3 * fps)));
+  const out = easeInOut(clamp((f - (len - 0.3 * fps)) / (0.3 * fps)));
+  const dev = s.develop ? prog(f, 2, 2 + 0.9 * fps) : 1;
+  const top = s.y * L.height - h / 2;
+  const sc = 1.03 + 0.09 * k;
+  const fx = s.fx ?? 0.5;
+  const fy = s.fy ?? 0.5;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: (L.width - w) / 2,
+        top,
+        width: w,
+        height: h,
+        transform: `translateY(${(out - (1 - inn)) * -(h + top + 40 * L.u)}px)`,
+        borderRadius: 40 * L.u,
+        overflow: "hidden",
+        boxShadow: "0 24px 70px rgb(0 0 0 / 0.5), 0 0 0 3px rgb(255 255 255 / 0.85)",
+        background: "#0a0e1c",
+      }}
+    >
+      <Img
+        src={staticFile(s.img ?? "")}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          objectPosition: `${fx * 100}% ${fy * 100}%`,
+          transformOrigin: `${fx * 100}% ${fy * 100}%`,
+          transform: `scale(${sc}) translate(${(0.5 - fx) * 2.5 * k}%, ${(0.5 - fy) * 2.5 * k}%)`,
+          filter: s.develop ? developFilter(dev) : undefined,
+        }}
+      />
+      {s.develop && <div style={{ position: "absolute", inset: 0, background: "#f6f3ea", opacity: Math.pow(1 - dev, 1.4) * 0.92 }} />}
+    </div>
+  );
+}
+
+/** Real photos (unaltered) in a camera-roll strip beside the speaker: it slides in from the edge, scrolls up gently,
+ * and the photo crossing the middle gets a thin gold ring, like a selection. */
+function CameraRoll({ s }: { s: ReelSticker }) {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const L = useLayout();
+  const len = (s.until - s.at) * fps;
+  const imgs = s.row ?? [];
+  const W = (s.w ?? 0.24) * L.width;
+  const H = (s.h ?? 0.4) * L.height;
+  const pad = 14 * L.u;
+  const tw = W - pad * 2;
+  const th = tw * 1.18;
+  const gap = 14 * L.u;
+  const step = th + gap;
+  const inn = easeInOut(clamp(f / (0.35 * fps)));
+  const out = easeInOut(clamp((f - (len - 0.3 * fps)) / (0.3 * fps)));
+  const side = s.x > 0.5 ? 1 : -1;
+  const scroll = (f / fps) * (s.speed ?? 0.55) * step;
+  const total = imgs.length * step;
+  const mid = H / 2;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: s.x * L.width - W / 2,
+        top: s.y * L.height - H / 2,
+        width: W,
+        height: H,
+        transform: `translateX(${side * (1 - inn + out) * (W + 60 * L.u)}px)`,
+        borderRadius: 30 * L.u,
+        overflow: "hidden",
+        background: "rgb(19 33 61 / 0.62)",
+        boxShadow: "0 16px 40px rgb(0 0 0 / 0.35)",
+        WebkitMaskImage: "linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%)",
+      }}
+    >
+      {Array.from({ length: imgs.length * 3 }, (_, j) => {
+        const y = pad + j * step - (scroll % total);
+        if (y < -step || y > H + step) return null;
+        const c = y + th / 2;
+        const near = clamp(1 - Math.abs(c - mid) / (step * 0.55));
+        return (
+          <div
+            key={j}
+            style={{
+              position: "absolute",
+              left: pad,
+              top: y,
+              width: tw,
+              height: th,
+              borderRadius: 14 * L.u,
+              overflow: "hidden",
+              transform: `scale(${0.94 + 0.06 * near})`,
+              boxShadow: `0 0 0 ${3 * L.u * near}px ${GOLD}, 0 0 ${16 * L.u * near}px rgb(255 215 122 / ${0.6 * near})`,
+            }}
+          >
+            <Img src={staticFile(imgs[j % imgs.length])} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </div>
+        );
+      })}
     </div>
   );
 }
