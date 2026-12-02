@@ -1,77 +1,87 @@
-# Flockmind film: truth table
+# Flockmind film: truth table (v2)
 
-Every app behaviour shown, and where it comes from. Anything without a source is removed or listed under **Open questions** for the Flockmind chat.
+Every app behaviour shown, and where it comes from. Anything without a source has been removed, or is listed under **Still open**.
 
 **Sources**
-- **Brief §N**: the video brief (claude.ai/artifact/1FxdMLpPAG2opazMaX1B66), section N; **Brief img NN**: its pictures (saved in `brief/`).
-- **Perch page**: the live preview (claude.ai/artifact/GCRE6dwNKgiqDHazYB1MiW), states *Just working / One needs you / Limit at 85% / Hit the limit*, hover labels. Its drawing code is used verbatim (`src/app-core.js`, `src/app-ui.js`).
-- **Homes page**: the live preview (claude.ai/artifact/677vh41Ka1wfS8NRuMq9px), states *Working / One needs you / All quiet*.
-- **FC**: Flockmind chat, Dec 2 (verified against the app's code at v1.1.79, relayed by the coordinator).
+- **Brief §N**: the video brief (claude.ai/artifact/1FxdMLpPAG2opazMaX1B66, re-read Dec 2 after the app change), section N. **img NN** is one of its pictures (saved in `brief/`).
+- **Perch page**: the live preview (claude.ai/artifact/GCRE6dwNKgiqDHazYB1MiW, re-read Dec 2). It provides the drawing code (`src/app-core.js` and `src/app-ui.js`, verbatim) and the frame() logic, including the new flying needs-you bird (a 48×60 box, label over its head).
+- **Homes page**: the live preview (claude.ai/artifact/677vh41Ka1wfS8NRuMq9px), with its *Working* and *One needs you* states.
+- **FC**: the Flockmind chat's first verified facts, Dec 2. **FC2**: its fact-check of TRUTH.md v1, Dec 2 (checked against the app's code at v1.1.79), plus its correction about labels.
 
-**The film's own layer** (never presented as app features): dark desktop, wallpaper, menu bar, window chrome, terminal and editor contents, camera, split frames, glow, depth of field, motion blur, captions, music. Effects are quiet sound design, not app sounds, except the Bird Choir chirp (FC: the app plays it when sound is on).
+**The film's own layer**, never presented as an app feature:
+- Dark desktop, menu bar chrome and window chrome; terminal and editor contents; the doc.
+- Camera, whips, glow, depth, grain; the command cards (close-ups of the terminals); the boxless title cards.
+- Music and foley. The chirps are quiet sound design. The two-note "needs you" phrase is score, not an app sound.
 
-## 10-second style example (built)
+**Sizes** (FC2, app points × 1.25 on a 1536-pt screen):
+- Home 48×78.
+- Perched bird 32×40.
+- Flying bird 48×60.
+- Perch 240 by default, 340 at its longest.
+- Placards drawn by the app's own `label()` code.
+
+## 10-second style example v2
 
 | Time (s) | App behaviour shown | Source |
 |---|---|---|
-| 0–1.5 | (Terminal only: `claude "fix the sign-in redirect loop"`.) | Film layer; Claude Code is one of the four apps (Brief §9) |
-| 1.5–2.5 | With no chat working the perch is a short stub; when the chat starts it slides out; the bird sits at its laptop, typing. | Brief §1 (stub), §1 "Working"; Perch page *Just working*; UFO light bridge = Brief §6 table, `PERCHES.ufo` |
-| 2.5–4.75 | Codex, Gemini CLI and Cursor chats start; each gets its own bird of its own kind on the default perch (about 4 birds). The UFO's rim lights chase while chats work. | Brief §1 "One bird per chat", §9; FC (default perch ≈ 4); Homes page *Working* |
-| 4.75–5.5 | Four birds working; no labels (nobody is pointing). | FC (labels only for pointed / You / needs-you) |
-| 5.5–7.0 | The Codex chat asks a question in its terminal. Its bird leaves the perch and flies toward the middle of the screen, bobbing and waving (app's `needs` mood), with a red **Needs you** label. The UFO's tractor beam shines bright. | Brief §3; FC ("leaves the perch, flies toward the middle, bobbing"); Perch page *One needs you* (red label text); Homes page *One needs you* (beam) |
-| 7.0–9.0 | The sign rolls down under the perch: tag **Marketing**, "Which launch date should the posts use: Friday or Monday?" | Brief §3, img04; Perch page *One needs you* (same question and sign code) |
-| 9.0–9.6 | One click on the dropped sign brings that chat's app to the front: the Codex terminal (window raised, Terminal active in the menu bar). The sign stays down (not answered yet). | FC (click on the sign → the app comes forward; Codex → its terminal); Brief §3 (rolls up once answered) |
-| 9.6–10 | Wordmark "Flockmind". | Brief (name) |
+| 0–1.0 | Napping birds (eyes closed, a little "z", no label) fill the default perch: 3 of 4 spots. A claude chat starts in a terminal. Its bird just appears in the first spot (next to the home) and hops with flapping wings for 2.5 s, then sits at its laptop. A napping bird gives up its place. | FC2 §1, Answers (new bird, order); app `asleep`, `onit` and `working` moods |
+| 1.0–3.0 | Gemini CLI, Claude Code and Codex chats start; each new working bird takes the next spot, and the nappers drop off. No labels (terminal chats aren't "your chat"; nobody is pointing). | FC2 correction on labels; FC (labels); Brief §1 |
+| 3.0–3.75 | (A doc in front; the perch at the top edge.) | Film layer |
+| 3.75–5.5 | The Codex chat asks a question. Its bird leaves the perch completely and flies to the middle of the screen, about 42% down. It is a size bigger, flaps its wings, shows an orange "!", bobs gently and holds up a red **Marketing / Needs you** placard. The UFO's beam shines bright. | FC2 §2; Perch page *One needs you*; Brief §3 (updated); Homes page *One needs you* |
+| 5.5–7.5 | The sign rolls down under the perch: tag "Marketing", then "Which launch date should the posts use: Friday or Monday?" | Brief §3, img04; Perch page |
+| 7.5–8.5 | One click on the sign: the needs-you ends, the sign rolls up, and the Codex terminal comes to the front. | FC2 §3; FC (clicks) |
+| 8.5–10 | The wordmark "Flockmind". | Brief (name) |
 
-Not shown in the example on purpose: the "You" bird (FC: not on the perch by default), the menu-bar bird (look not in the brief), any bubble on tapping the flown bird (FC mentions it; look unknown).
-
-## Full film, storyboard v1 (to be built after the fact-check)
+## Full film (44.5 s, 15 shots)
 
 | # | App behaviour shown | Source |
 |---|---|---|
-| 1 | A working bird at its laptop, the laptop light blinking. | Brief §1 "Working"; app `working` mood |
-| 2 | Pointing at a bird raises its placard: name in small capitals + plain words. | Brief §2; Perch page hover; FC (placards only) |
-| 3 | The nest under the home: woven twig cup, eggs peeking over the rim (up to 5), dark "N done" badge. | FC (nest description); Brief §4. **Drawn from the description, see Q6** |
-| 4 | The sign unrolling with a question. | Brief §3; Perch page |
-| 5 | (Terminal only.) | Film layer |
-| 6 | Perch slides out from its stub when the first chat works. | Brief §1 |
-| 7 | Ten chats on the default perch: 4 working birds + one dark "+N" chip at the tip (+6); napping chats hidden because working ones take the room. | FC (perch with 10+ chats). **Chip look: Q3** |
-| 8 | Dragging the perch tip longer: about 6 birds, the chip shrinks (+4). | Brief §1 (drag the tip); FC (longest ≈ 6) |
-| 9 | The home on the right edge of the screen. | Brief §1 |
-| 10 | One label at a time as the pointer moves; it goes away a moment after moving off. | Brief §2; FC (no labels over every bird) |
-| 11 | Thinking dots; helper chicks of the same kind beside a busy bird. | Brief §1; app `thinking` mood and `helpers`. **Chicks: Q5** |
-| 12 | A finished task: the bird hops and a ♪ rises; it flies to the nest, lays an egg, flies back; the badge counts up. Pointed at, its label turns green "Done ✓". | Brief §1 "Just finished", §4; FC (Done ✓ only when pointed at); Perch page `done` flag |
-| 13 | The Flock window (dark): one plain line of what happened. | Brief §4, img19 (picture shown as is) |
-| 14 | Needs you (as the example), then he answers in the Codex terminal himself and the sign rolls back up. | Brief §3; FC (clicks) |
-| 15 | Settings with "Usage limit" on (brief picture), then the 85% warning on the sign; labels carry a small battery. | Brief §5, img05, img18; Perch page *Limit at 85%*; FC (show it enabled) |
-| 16 | At the limit: the sign says so; the bird that hit it lies on its back, X eyes, tongue out; pointed at: "Back at 5:00 PM"; it pops back up when the limit lifts. | Brief §5, img06–07; Perch page *Hit the limit* (`knockedOut()` verbatim) |
-| 17 | Option+X Murmuration: up to 20 agents (napping ones too, never one that needs you) burst out and swirl after the pointer; a click splits them; Option+X again sends them home. | Brief §7; FC. **Flying pose: Q8** |
-| 18 | Bird Choir: double-click a perched bird → happy hop, ♪ floats up, its chirp (sound on). | Brief §7; FC |
-| 19 | Bird Stack: drag a bird onto another, it sits on its head; higher ones sway more (topples after about 8 s; not shown). | Brief §7; FC. **Q9** |
-| 20 | Egg Toss: press on the nest and pull; egg on a slingshot band with a dotted path; caught back in the nest; every 5th in a row golden with confetti. | Brief §7; FC. **Q10** |
-| 21 | Flock Party from Play → Dance now (or by itself after a 15+ minute turn, at most every 10 minutes); Phoenix DJ, Boombox only here. | Brief §7, img11–14, img17; FC |
-| 22 | The Phoenix (the app's sprite). Hatching animation not shown. | Brief §4; app `SPECIES.phoenix`. **Q11** |
-| 23 | Seven homes, each with its perch and reaction while chats work. | Brief §6; Homes page; app `HOMES`, `PERCHES` |
-| 24 | The window: Flock, Play, Settings; light and dark (brief pictures). The four app names appear as a title card, not as app UI. | Brief §8, img16–19; §9. **Q16** |
-| 25 | Privacy: reads only what each app says it's doing; never sees messages, code or files; never approves anything. | Brief §9 |
-| 26 | No chat working: the perch slides back to its stub; the nest's badge shows the day. | Brief §1, §4 |
+| 1 | Same as the example's needs-you flight. Ten chats are working on the perch (stretched to its longest): 6 birds and a "+N" chip. | FC2 §2; FC (perch with 10+ chats) |
+| 2 | Napping birds first; then a chat starts and its bird appears next to the home, hopping with its wings for 2.5 s. | FC2 §1, Answers |
+| 3 | Chats start one after another, and each working bird takes a napper's place. Once 4 are working, the rest become one dark "+N" pill just past the perch tip, about 22 pt above the perch line: #2a2433, 15 pt tall, "+N" in #fff7e6. | FC; FC2 Answers ("+N" chip, order) |
+| 4 | Dragging the perch tip from 240 to its longest (340): about 6 birds fit, and the chip shrinks to +4. | Brief §1; FC; FC2 Sizes |
+| 5 | The home on the right edge of the screen. The menu bar shows the pixel bird of your open chat (a chicken, since no AI-app chat is in front), then just the number working: "10". | Brief §1, §8; FC2 Menu bar |
+| 6 | One placard at a time, only on the bird you point at. A thinking bird (dots, sorted after the working ones). One helper chick beside a busy bird; with this many birds only 1 chick fits. | Brief §2; FC; FC2 Answers (order, helpers); app `thinking` and `helpers` |
+| 7 | A task finishes: the bird hops and a ♪ rises. It arcs to above the nest (about 1 s), hovers (about 0.7 s), the egg drops in, and it flies back (about 1 s). The badge counts up from 6 to 7. Pointed at, its label reads "Done ✓" in green. | Brief §1, §4; FC2 §5; FC2 Answers (nest); Perch page `done` flag |
+| 8 | The sign drops with the question. A click on the sign rolls it up and brings Codex's terminal to the front. He answers in the terminal. | FC2 §3; Brief §3 |
+| 9 | A glimpse of Settings with "Usage limit: Connected" (brief picture). Then the 85% sign, with a small battery on the labels. At the limit, the sign says so. The bird that hit it lies on its back with X eyes and its tongue out (the app's `knockedOut()`); pointed at, it reads "Back at 5:00 PM". The film doesn't show it getting back up. | Brief §5, img05–07, img18; Perch page *Limit at 85%* and *Hit the limit*; FC2 §6 |
+| 10 | Option+X: the birds burst out of the home and swirl after the pointer. Working birds go first, up to 20, never one that needs you, each about 40×55 pt in the "On it" pose. Then Egg Toss: an egg about 16×22 pt on two brown 3-pt bands, a fading path of white dots, a gold ring, "Streak 5", and on the 5th catch a golden #ffcf3f egg with 50 confetti squares. | Brief §7; FC; FC2 Answers (Murmuration, Egg Toss) |
+| 11 | Play's Dance card with its "Dance now" button (brief picture). The party pictures from the brief, with the Phoenix DJ and the Boombox (the Boombox appears only here). The line: "Your 100th task unlocks the Phoenix" (no hatching shown). | Brief §7, img12–14, img17; FC2 §7, §9 |
+| 12 | The seven homes, each with its own perch and its "working" reaction. | Brief §6; Homes page; app `HOMES`, `PERCHES` |
+| 13 | The window, Flock tab, in dark and light; Settings lists Claude Code, Usage limit, Codex, Gemini CLI and Cursor, in the app's order. | Brief §8, img16, img18, img19; FC2 §8 |
+| 14 | Privacy: it only reads what each app says it's doing; never your code, files or messages. | Brief §9 |
+| 15 | The wordmark and "Coming soon". | Brief |
 
-## Open questions for the Flockmind chat
+## Answered by FC2 (removed from the open list)
 
-1. **New bird appearing:** when a chat starts, does its bird fly in, or just appear in its spot? The film shows it simply appearing.
-2. **Slot order:** which end does a newly working bird take? The film fills from the home outwards.
-3. **"+N" chip:** the film draws a dark pill with white "+N" at the perch tip, at bird height. Right look and position?
-4. **Needs-you label:** while the bird hovers mid-screen, does it hold its red "Needs you" label, or does the label stay at its perch spot (Brief §3 says "on the perch its label turns red")? Film: the bird holds it. How far toward the middle does it go?
-5. **Helpers:** the preview code draws at most 2 chicks; FC says up to 4, then "+N". Can we have the v1.1.79 sprite code for 3–4 chicks and that chip?
-6. **Nest:** confirm the look drawn from the description (rope length, cup, egg sizes, badge) and where it hangs under the UFO, which hovers over grass.
-7. **Menu-bar bird:** its look and exact text ("10 working"?). Left out until confirmed.
-8. **Murmuration pose:** which sprite do flying birds use? Film uses the happy wings-out pose (`onit`).
-9. **Bird Stack:** does a dragged bird keep its laptop? Film draws stacked birds without laptops.
-10. **Egg Toss:** golden egg and confetti look; band colour.
-11. **Phoenix:** is there a hatching animation to show?
-12. **Settings picture:** the brief's Settings shows Claude Code, Codex, Usage limit and Cursor, but no Gemini CLI row. Is there a current picture with it?
-13. **Size:** the film draws the home and birds at 1.25x desktop points (on a 1536-point screen). Is that right for "Normal" bird size?
+- How a new bird appears.
+- Slot order.
+- The "+N" chip.
+- The needs-you bird and its placard.
+- Helpers.
+- The nest.
+- The menu-bar bird.
+- The Murmuration pose.
+- Bird Stack.
+- Egg Toss.
+- The Phoenix (no hatching).
+- The Settings picture.
+- Sizes.
 
-## Removed after the verified facts
+## Changed to follow FC2
 
-Your bird on the perch marked "You" (it sits by your chat box by default); labels over several birds at once; ribbons and speech bubbles; the sign dropping when a bird finishes; Boombox outside the party; a click that opens a specific chat or answers anything; the Murmuration picture with the retired home.
+- The opening starts with napping birds. The stub only appears with no chats in 7 days, so the stub ending is gone.
+- The needs-you bird leaves its spot empty and flies to the centre.
+- The sign rolls up right after the click.
+- There is no "You" bird, because all chats run in terminals.
+- The egg trip follows FC2's timings.
+- The "+N" chip and the nest follow FC2's specs.
+- The Phoenix line says "unlocks".
+
+## Still open (film choices to confirm)
+
+1. **Flight speed:** the needs-you flight takes about 0.85 s, and the egg trip uses FC2's timings. Is 0.85 s close to the app?
+2. **Nest under the UFO:** the nest hangs 12 pt below the bottom of the grass strip. Is the position right?
+3. **Egg trip pose:** during the egg trip the bird uses the "On it" flapping pose. Is that correct?
+4. **Settings glimpse:** in shot 9, Usage limit is shown on through the brief's Settings picture (light), on the dark desktop.
+5. **Cut for pace, after the creative review:** Bird Choir and Bird Stack (two games instead of four), and the "You" bird (it needs a chat open in an AI app's own window).

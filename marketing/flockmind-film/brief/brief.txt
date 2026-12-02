@@ -21,16 +21,16 @@ What each bird shows
  Napping: chats that aren’t working doze with a little “z”, so the perch never looks empty. Working birds always get the room first. 
  Your chat’s bird: the bird of the chat you’re in can sit by your chat box, follow your cursor, take laps around the screen and land back on the perch, stay where you drop it, or stay home on the perch with everyone else (“Chat box”, “Cursor”, “Takes laps”, “Dropped”, “Stays home”). 
 2. Labels: point at a bird to see what it’s doing 
-Point at any bird and it holds up a little placard on a stick: its name in small capitals and a few plain words about what it’s doing (“Writing the plan”, “Checking the build”). It goes away a moment after you move off. The bird of the chat you have open always holds its label up, marked “You”. The placard matches the home: wood on Honey, a navy screen on Rocket, a hologram on the UFO, cloth on the Balloon, painted tile on the Windmill, bark on the Treehouse. 
+Point at any bird and it holds up a little placard on a stick: its name in small capitals and a few plain words about what it’s doing (“Writing the plan”, “Checking the build”). It goes away a moment after you move off. The bird of the chat you have open always holds its label up, marked “You”: it sits by your chat box, or on the perch when you choose “Stays home”. The placard matches the home: wood on Honey, a navy screen on Rocket, a hologram on the UFO, cloth on the Balloon, painted tile on the Windmill, bark on the Treehouse. 
  [IMG]
 Honey: pointing at the turkey (COO) shows “Writing the plan”. Your chat’s bird shows its label too. 
  [IMG]
 Rocket: pointing at the cardinal (Main) shows “Fixing sign-in” on a navy placard. 
 Click a bird to jump straight to its chat. The words are always plain (“Writing code”, “Reading a web page”, “Checking the build”), never file names or commands. 
 3. When a chat needs you 
-When an agent asks you something or wants your OK, its bird flies off the perch toward the middle of your screen, waving. On the perch its label turns red and says “Needs you”, and the big sign under the perch rolls down with what it’s asking. Click the sign or the bird and you’re taken straight to that chat. The sign rolls back up once you’ve answered. 
+When an agent asks you something or wants your OK, its bird flies off the perch toward the middle of your screen, waving and holding up a red “Needs you” placard, and the big sign under the perch rolls down with what it’s asking. Click the sign or the bird to bring that chat’s app to the front (tapping the flying bird first shows what it’s asking, with “Take me there”). The sign rolls back up once you’ve answered. 
  [IMG]
-Treehouse: Marketing needs you. Its label is red and the sign has rolled down with its question. 
+Treehouse: Marketing needs you. Its bird has flown off the perch with a red placard, and the sign has rolled down with its question. 
 The rest of the time the sign stays rolled up as a little scroll under the perch, so the home takes almost no room. It only drops when a bird needs you, or to warn you about your usage limit. 
 4. Finished tasks are eggs 
 Every task an agent finishes becomes an egg. The bird flies to the nest hanging under the house, lays it, and flies back. 

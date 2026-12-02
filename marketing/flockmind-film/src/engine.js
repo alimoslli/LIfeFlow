@@ -303,15 +303,15 @@ function titleCard(text, t, dur, size = 78) {
 // A small sharp card showing one line of a terminal (a close-up of the real window).
 function termCard(cx, y, title, segs, n, a, o = {}) {
   if (a <= 0) return;
-  const w = o.w ?? 500, h = 112, x = Math.round(cx - w / 2), k = easeOut(clamp(a));
-  g.save(); g.globalAlpha = clamp(a); g.translate(0, (1 - k) * 18);
-  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.shadowOffsetY = 14; rrect(x, y, w, h, 18); g.fillStyle = 'rgba(16,18,28,.96)'; g.fill(); g.shadowColor = 'transparent';
-  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 18, y + 1, w - 36, 1);
-  for (let k2 = 0; k2 < 3; k2++) { g.fillStyle = ['#ec6a5e', '#f4bf4f', '#61c554'][k2]; g.beginPath(); g.arc(x + 24 + k2 * 20, y + 24, 6, 0, 7); g.fill(); }
-  g.font = '600 20px Inter'; g.fillStyle = '#8f97b3'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, x + w / 2, y + 25); g.textAlign = 'left';
-  let left = n, tx = x + 24; g.font = '500 25px "JetBrains Mono"';
-  for (const [s, c, wt] of segs) { const part = s.slice(0, Math.max(0, left)); left -= s.length; g.font = `${wt ?? 500} 25px "JetBrains Mono"`; g.fillStyle = c; g.fillText(part, tx, y + 78); tx += g.measureText(part).width; }
-  if (o.caret && Math.floor(NOW / 220) % 2 === 0) { g.fillStyle = '#e9edf7'; g.fillRect(tx + 2, y + 64, 13, 28); }
+  const f = o.font ?? 34, w = o.w ?? 800, h = Math.round(f * 4.1), x = Math.round(cx - w / 2), k = easeOut(clamp(a));
+  g.save(); g.globalAlpha = clamp(a); g.translate(0, (1 - k) * 22);
+  g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 50; g.shadowOffsetY = 16; rrect(x, y, w, h, 22); g.fillStyle = 'rgba(16,18,28,.96)'; g.fill(); g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 22, y + 1, w - 44, 1);
+  for (let k2 = 0; k2 < 3; k2++) { g.fillStyle = ['#ec6a5e', '#f4bf4f', '#61c554'][k2]; g.beginPath(); g.arc(x + 30 + k2 * 24, y + 30, 7.5, 0, 7); g.fill(); }
+  g.font = `600 ${Math.round(f * 0.7)}px Inter`; g.fillStyle = '#8f97b3'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, x + w / 2, y + 31); g.textAlign = 'left';
+  let left = n, tx = x + 26;
+  for (const [s2, c, wt] of segs) { const part = s2.slice(0, Math.max(0, left)); left -= s2.length; g.font = `${wt ?? 500} ${f}px "JetBrains Mono"`; g.fillStyle = c; g.fillText(part, tx, y + h * 0.66); tx += g.measureText(part).width; }
+  if (o.caret && Math.floor(NOW / 220) % 2 === 0) { g.fillStyle = '#e9edf7'; g.fillRect(tx + 3, y + h * 0.66 - f * 0.55, f * 0.5, f * 1.1); }
   g.restore();
 }
 function wordmark(t, y = 300, size = 132) {

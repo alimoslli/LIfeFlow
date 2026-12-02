@@ -1,0 +1,139 @@
+ 
+ Flockmind Video Brief 
+ Brief for the intro video · from the owner 
+Flockmind: your AI agents as a little flock of birds on your Mac 
+Everything Flockmind is and does, as of the Flockmind release (2 December 2026), with pictures of how each part looks today. The owner wants every feature in the video, shown exactly the way it looks on his screen. 
+The pictures are drawn by the same code as the app, 1.5 times bigger so they read well. On a real Mac the home is smaller and sits over whatever you’re doing. For the final video, record the real app on a Mac where you can (see “Recording it” at the end). 
+The idea in one breath 
+Every chat you have with an AI agent (Claude Code, Codex, Cursor or Gemini CLI) gets its own pixel bird. The birds live in a small home on the edge of your screen. While your agents work you can look away: the birds tell you what each one is doing, fly to you when one needs you, lay an egg for every finished task, and give you something fun to do while you wait instead of doom-scrolling. 
+ Who it’s for: people who run long AI agent tasks (coding, research, writing) and keep switching back to check on them. 
+ The problem it solves: the long wait. You start an agent, it runs for minutes, you wander off to your phone and miss the moment it needs you, or keep checking tabs to see if it’s done. 
+1. The home on the edge of your screen 
+A small house sits on the right or left edge of the screen (you choose, and you can drag it up, down, or across to the other side). Something sticks out of the house (a log, a walkway, a branch) and the birds stand on it: that’s the perch. You can drag the perch’s tip to make it longer or shorter. When no chat is working, the perch slides back to a short stub and the house stays. 
+ [IMG]
+The UFO home with four agents on its light bridge. “This chat” is the chat you have open, so its bird always holds up its label. 
+What each bird shows 
+ One bird per chat. Each chat gets its own kind of bird (19 kinds: chicken, duck, hen, rooster, goose, turkey, owl, pigeon, flamingo, penguin, parrot, robin, canary, crow, blue jay, cardinal, toucan, peacock, kiwi). You can change a chat’s bird and rename the chat. 
+ Working: the bird sits at a tiny laptop, typing, now and then pecking or humming. 
+ Thinking: little thought dots float by its head. 
+ Helpers: when a chat sends helpers (sub-agents) off on side jobs, small chicks of the same bird sit beside it, with “+3” when there are more than fit. 
+ Just finished: it hops and a music note rises. 
+ Napping: chats that aren’t working doze with a little “z”, so the perch never looks empty. Working birds always get the room first. 
+ Your chat’s bird: the bird of the chat you’re in can sit by your chat box, follow your cursor, take laps around the screen and land back on the perch, stay where you drop it, or stay home on the perch with everyone else (“Chat box”, “Cursor”, “Takes laps”, “Dropped”, “Stays home”). 
+2. Labels: point at a bird to see what it’s doing 
+Point at any bird and it holds up a little placard on a stick: its name in small capitals and a few plain words about what it’s doing (“Writing the plan”, “Checking the build”). It goes away a moment after you move off. The bird of the chat you have open always holds its label up, marked “You”. The placard matches the home: wood on Honey, a navy screen on Rocket, a hologram on the UFO, cloth on the Balloon, painted tile on the Windmill, bark on the Treehouse. 
+ [IMG]
+Honey: pointing at the turkey (COO) shows “Writing the plan”. Your chat’s bird shows its label too. 
+ [IMG]
+Rocket: pointing at the cardinal (Main) shows “Fixing sign-in” on a navy placard. 
+Click a bird to jump straight to its chat. The words are always plain (“Writing code”, “Reading a web page”, “Checking the build”), never file names or commands. 
+3. When a chat needs you 
+When an agent asks you something or wants your OK, its bird flies off the perch toward the middle of your screen, waving. On the perch its label turns red and says “Needs you”, and the big sign under the perch rolls down with what it’s asking. Click the sign or the bird and you’re taken straight to that chat. The sign rolls back up once you’ve answered. 
+ [IMG]
+Treehouse: Marketing needs you. Its label is red and the sign has rolled down with its question. 
+The rest of the time the sign stays rolled up as a little scroll under the perch, so the home takes almost no room. It only drops when a bird needs you, or to warn you about your usage limit. 
+4. Finished tasks are eggs 
+Every task an agent finishes becomes an egg. The bird flies to the nest hanging under the house, lays it, and flies back. 
+A badge under the nest counts the day: “6 done”. 
+Click the nest to open today’s list: every finished task in plain words, with which chat did it. 
+When an agent finishes its turn, it hands you one plain line of what happened (“fixed the sign-in problem, nothing needed from you”), so you can judge it at a glance. 
+Your 100th finished task hatches the rarest bird: the Phoenix. 
+5. Your usage limit 
+AI plans have usage limits. Flockmind warns you before you hit yours, and makes hitting it a little funny instead of frustrating. 
+ [IMG]
+At 80% and again at 95% of your 5-hour or weekly limit, the sign drops once: “You’ve used 85% of your 5-hour limit. It resets at 5:00 PM.” Labels carry a small battery. 
+ [IMG]
+At the limit the sign says so, and the bird that hit it plays dead until it lifts. 
+ [IMG]
+Out of juice: on its back with its feet in the air, X’s for eyes and its tongue out. Point at it and its label says when it’s back (“Back at 5:00 PM”). 
+How it plays 
+The bird lies on its back with its feet up, X eyes, tongue out. 
+When the limit lifts (or Claude picks the task back up), it pops back up and goes back to work. 
+The warnings come once each: 80%, 95%, then the limit. 
+Turn it on in Settings → Your AI → Usage limit. 
+6. Seven homes 
+Pick the home you like. Each one reacts to what your agents are doing, has its own thing sticking out for the birds to stand on, and its own sign. 
+ [IMG]
+Honey, Rocket, Lighthouse, UFO, Balloon, Windmill, Treehouse. 
+ Home How it looks and moves What the birds stand on Its sign and labels 
+ Honey A cosy honey-wood cabin with a shingle roof, a honeycomb window and a lantern by the door. Its chimney smokes and the lantern glows while chats work. A round log porch beam with a carved brace. A wooden plank with a drip of honey on one corner. 
+ Rocket A riveted white-and-red retro rocket with a porthole. Its antenna blinks; while chats work the engine fires and puffs smoke. The astronauts’ crew walkway: a steel deck with a handrail, a truss under it and a little hatch room at the rocket. A riveted mission panel: steel frame, red stripe, deep navy screen with white words, an amber cursor blinking. 
+ Lighthouse Red and white bands on rocks, with little waves lapping. Its lamp turns while chats work and flashes when one needs you. A pier gangway: planks, posts down into the water and rope rails swinging between them. A navy sea-board with a rope border and brass corners. 
+ UFO A saucer that hovers, with a little yellow bird pilot in goggles who waves from the glass dome. Rim lights chase while chats work; the tractor beam shines bright when one needs you, with an egg floating in it. A glowing see-through light bridge out of the saucer, with light running along it. A hologram projected down from the bridge: deep navy glass, a cyan frame, a moving scan line. 
+ Balloon A striped hot-air balloon tied to the ground. It lifts and the burner flickers while chats work; when one needs you the flame roars and a red pennant waves. The tether rope from the basket to a stake, with colourful bunting flags under it. A cloth banner with a stitched edge and striped swallowtail ends. 
+ Windmill A little plaster mill in a tulip field. Its sails turn while chats work; a red flag goes up on the cap when one needs you. The mill’s walkway carried on out, with a blue-and-white railing. A painted blue-and-white tile board. 
+ Treehouse A house up in a leafy tree with a red roof and a rope ladder. The lantern glows and the leaves rustle while chats work; the porch bell rings when one needs you. A branch growing out of the trunk, with leaf clusters. A bark board framed by crossed twigs, with leaves at the corners. 
+ [IMG]
+Balloon: the tether rope with bunting. Pointing at Main. 
+ [IMG]
+Windmill: the walkway with its blue railing. 
+7. Fun while you wait 
+The point is to give you something to do in the long wait that isn’t your phone. Everything is one gesture away. 
+Murmuration · ⌥ X 
+Press Option+X anywhere: your agents (sleeping ones too, up to 20) burst out of the home and swirl after your pointer like a real flock. Move fast to shake them loose, click to split them up. Press Option+X again and they fly home. 
+Bird Choir 
+Double-click a bird on the perch and it chirps, hops, and a music note floats up. Every kind of bird has its own little song. 
+Bird Stack 
+Drag a bird onto another one. Keep stacking until the tower wobbles and topples, and they tumble back to their spots. Your tallest stack is saved. 
+Egg Toss 
+Press on the nest and pull: an egg comes out on a slingshot band with its path shown. Let go and catch it back in the nest. Every fifth catch in a row is a golden egg with confetti. Miss and the egg cracks, and a chick waddles back to the door. Your best streak is saved. 
+Flock Party 
+Ten seconds of party (below). Start it from Play → Dance now, or it starts by itself after a big task (one that ran 15 minutes or more, at most every 10 minutes). 
+ [IMG]
+The Flock Party: the lights go down, a disco ball drops with coloured beams, a neon FLOCK PARTY sign flickers on, and every kind of bird dances in a party hat on a light-up floor between two thumping speakers. 
+ [IMG]
+The DJ is the secret Phoenix, a size bigger, spinning a record behind its booth. Beside it sits the Boombox (a retired home) with its speakers thumping, tape spinning and notes floating off. 
+The party, beat by beat 
+One beat for everyone (120 a minute), with its own track made in the app: kick, hi-hat, clap and a chirpy tune. 
+A new move every four beats: bob, step side to side, spin, jump. 
+Confetti, then everyone takes a bow and flies home. 
+About 10 seconds from start to finish. 
+ [IMG]
+Lights down, the ball drops, everyone comes out. 
+ [IMG]
+Mid-party: beams sweeping, the floor lighting up on the beat. 
+ [IMG]
+Murmuration: the flock swirling after the pointer. This older picture shows a retired home; the flock looks the same with any home. 
+8. The Flockmind window 
+Click the house to open the window. Three tabs: Flock, Play, Settings. It comes in light and dark. 
+ [IMG]
+Flock: chats grouped by what needs you. Needs you (with “Take me there”), Working now (with helpers out), Used today. Click a chat for what it finished today, to change its bird or to rename it. 
+ [IMG]
+Play: Murmuration (Option+X), Dance, Bird Choir, Bird Stack and Egg Toss, with your best scores. 
+ [IMG]
+Settings: your AI apps and the usage limit, your home, which side of the screen, bird size. 
+ [IMG]
+The same window in dark mode. 
+ [IMG]
+The first-time welcome: meet your flock, pick a home, connect your AI. 
+There’s also a little bird in the menu bar at the top of the screen, showing how many chats are working, or “1 needs you”. 
+9. What it works with, and privacy 
+ Claude Code on your Mac: chats show up by themselves; one line adds the plug-in for tasks, helpers and “needs you”. 
+ Claude Code in the cloud (claude.ai/code): also works, through your own small relay. 
+ Codex (app, terminal, editor), Cursor and Gemini CLI : one tap to connect. 
+ Mac only for now. It keeps itself up to date. 
+ Privacy: Flockmind only reads what each app says it’s doing. It never sees your messages, your code or your files, and it never sends anything to an agent or approves anything for you. 
+Suggested shot list 
+A suggestion so nothing is missed; the order and pace are yours. 
+The wait: three AI chats running on a Mac, the person drifting to their phone. Then the little home on the screen edge with the birds working. 
+Point at birds one by one: their placards pop up (“Writing the plan”, “Checking the build”). Your own chat’s bird marked “You”. 
+Helpers: a chat sends helpers and chicks appear beside its bird. 
+A chat needs you: its bird flies over, its label turns red, the sign rolls down with the question. Click, and the chat opens. 
+Tasks finishing: birds fly eggs into the nest, the “done” count ticks up; open the nest’s list; the plain one-line result. 
+The seven homes, each doing its thing: chimney smoke, rocket flame, lighthouse beam, UFO tractor beam and waving pilot, balloon burner, windmill sails, treehouse lantern. 
+Usage limit: the 85% warning drops; then a bird hits the limit and plays dead on its back, X eyes, tongue out; later it pops back up. 
+Fun while you wait: Option+X Murmuration, a double-click chirp, a wobbling Bird Stack, an Egg Toss golden catch. 
+A big task finishes: the Flock Party, with the Phoenix DJ and the Boombox. 
+The window: Flock, Play, Settings, light and dark; connecting Claude Code, Codex, Cursor and Gemini CLI. 
+The privacy line, the name Flockmind, and where to get it. 
+Words to use, and to avoid 
+The name is Flockmind (one word, capital F only). Not “Perch” or “FlockAgents”, which were working names. 
+Say “your AI agents”, “your chats”, “your flock”, “birds”. Plain words, like the app. 
+Don’t say it approves, controls or speeds up agents: it shows what they’re doing and takes you to them. 
+Don’t state a price, a launch date, or that it’s on iPhone or Windows: none of that is set. 
+Its one keyboard shortcut is Option+X. 
+Recording it 
+Get it from the latest release on GitHub ( alimoslli/Perch , Flockmind.zip). In Applications it is Flockmind.app. The owner should confirm the repository is public before the video points people there. 
+Best real footage: the owner’s own Mac with a few real chats running. The perch, labels, sign, eggs, homes and party are all live there. 
+For shots that are hard to set up (a bird needing you, the limit), the preview pages play every state on demand, drawn by the same code: the perch and labels and the homes . 
+ 
