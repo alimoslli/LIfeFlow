@@ -1,0 +1,10 @@
+# renders, frames, textures and sound: rebuildable
+out/
+frames/
+renders/
+*.png
+*.jpg
+*.mp4
+*.wav
+*.blend
+*.blend1
