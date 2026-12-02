@@ -19,3 +19,13 @@ The build talks to `https://lifeflowweb.com`. The windows are `/desktop/...` pag
 - The session is a cookie (`bf_session`) in Electron's own session store, set only by the exchange; the page never sees it (httpOnly). Sign out deletes it at the server.
 - The sign-in code is single use, 60 seconds, hashed, bound to the person and a PKCE challenge; it needs the verifier only the app holds. The desktop session can't open /admin and can't connect another app.
 - Windows load only `/desktop/...` on the app's own origin; every other link opens in the browser. `sandbox` and `contextIsolation` are on, and the preload exposes five small calls.
+
+## Update LifeFlow (one click, unsigned app; owner's yes 2026-12-02)
+Electron's autoUpdater needs a signed app, so `desktop/src/updater.cjs` does it by hand. The app reads `/api/desktop/latest` (`{ version, url, sha256, size }`) at start and every 6 hours; when it is newer the menu shows "Update LifeFlow (new version ready)" and the skyling says so once. One click: download over https (no redirects; only LifeFlow's own address or a `*.public.blob.vercel-storage.com` store), check size and sha256, unzip beside the installed app, check the bundle id is `com.lifeflow.desktop`, `codesign --force --deep --sign -`, rename the old app aside and move the new one in (the old one is put back if that fails), relaunch. Every program is run with an argument list. If the app isn't an installed `LifeFlow.app` or its folder isn't writable, it says so and opens Settings, On your Mac (the download page).
+
+Publishing a version (needs a Mac; ~120 MB zip, so it lives in Vercel Blob, not the repo):
+1. Raise `version` in `desktop/package.json`.
+2. `cd desktop && npm run release -- --url https://<store>.public.blob.vercel-storage.com/LifeFlow-<version>.zip` builds `dist/LifeFlow-<version>.zip` and prints the version line (also `dist/latest.json`). Without a Mac, run the manual build workflow and pass its zip with `--zip <file>`.
+3. Upload the zip to a public Vercel Blob store at exactly that name (no random suffix).
+4. In Vercel (Production) set `MAC_APP_LATEST_JSON` to the printed line and redeploy. Nothing else is needed: Settings' "Download for Mac" button uses the same zip unless `MAC_APP_DOWNLOAD_URL` is set. Until `MAC_APP_LATEST_JSON` is set, `/api/desktop/latest` answers 404 and nobody sees an update.
+A Blob store must be created once by the owner in the Vercel dashboard (Storage, Blob, public); nothing was created for this. Tests: `desktop/tests/unit/updater.test.cjs`, `desktop/tests/e2e/update.test.mjs`.

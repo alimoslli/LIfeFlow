@@ -20,6 +20,7 @@ const PUBLIC = [
   "/api/errors",
   "/desktop/connect",
   "/api/desktop/exchange",
+  "/api/desktop/latest",
   "/api/billing/webhook",
   "/terms",
   "/api/health",
