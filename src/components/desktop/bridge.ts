@@ -38,4 +38,37 @@ declare global {
   }
 }
 
-export const desktop = (): DesktopBridge | undefined => (typeof window === "undefined" ? undefined : window.lifeflowDesktop);
+/**
+ * What an older copy of the app (installed before a call was added) answers for a call it doesn't have: nothing happens, and
+ * the page never breaks. The pages are served live, so they can be newer than the app on someone's Mac.
+ */
+export const OLDER_APP: DesktopBridge = {
+  setInteractive() {},
+  moveBy() {},
+  dragEnd() {},
+  openInBrowser() {},
+  hide() {},
+  armMic: async () => ({ ok: false, reason: "Update LifeFlow for Mac to talk out loud." }),
+  releaseMic() {},
+  showMenu() {},
+  hintDue: async () => false,
+  onTalk: () => () => {},
+  setName() {},
+};
+
+/** Fills in what an older shell lacks, so a page never calls a missing function. */
+export function withFallbacks(given: Partial<DesktopBridge>): DesktopBridge {
+  const out = { ...OLDER_APP };
+  for (const key of Object.keys(OLDER_APP) as (keyof DesktopBridge)[]) {
+    if (typeof given[key] === "function") (out as Record<string, unknown>)[key] = given[key];
+  }
+  return out;
+}
+
+let filled: { from: Partial<DesktopBridge>; bridge: DesktopBridge } | null = null;
+export const desktop = (): DesktopBridge | undefined => {
+  if (typeof window === "undefined" || !window.lifeflowDesktop) return undefined;
+  const given = window.lifeflowDesktop as Partial<DesktopBridge>;
+  if (filled?.from !== given) filled = { from: given, bridge: withFallbacks(given) };
+  return filled.bridge;
+};
