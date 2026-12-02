@@ -339,6 +339,14 @@ export function Reel({ edit }: { edit: ReelEdit }) {
           <Tag text={tg.text} />
         </Sequence>
       ))}
+      {/* full-screen photo cutaways sit under the captions (they stand in for the footage) */}
+      {(edit.stickers ?? []).map((st, i) =>
+        st.kind === "photo" ? (
+          <Sequence key={`p${i}`} from={fr(st.at)} durationInFrames={Math.max(1, fr(st.until - st.at))}>
+            <Sticker s={st} />
+          </Sequence>
+        ) : null,
+      )}
       <Sequence durationInFrames={fr(body)}>
         {edit.captionStyle === "launch" ? (
           <LaunchCaptions words={edit.words} from={edit.captionsFrom} top={height * (0.74 + (SPLIT + 0.07 - 0.74) * easeInOut(split))} />
@@ -349,11 +357,13 @@ export function Reel({ edit }: { edit: ReelEdit }) {
         )}
         {edit.hook && <Hook text={edit.hook.text} gold={edit.hook.gold} until={edit.hook.until ?? 2.6} />}
       </Sequence>
-      {(edit.stickers ?? []).map((st, i) => (
-        <Sequence key={`k${i}`} from={fr(st.at)} durationInFrames={Math.max(1, fr(st.until - st.at))}>
-          <Sticker s={st} />
-        </Sequence>
-      ))}
+      {(edit.stickers ?? []).map((st, i) =>
+        st.kind === "photo" ? null : (
+          <Sequence key={`k${i}`} from={fr(st.at)} durationInFrames={Math.max(1, fr(st.until - st.at))}>
+            <Sticker s={st} />
+          </Sequence>
+        ),
+      )}
       {(edit.sfx ?? []).map((s, i) => (
         <Sequence key={`s${i}`} from={fr(s.at)}>
           <Audio src={staticFile(s.file)} volume={s.gain ?? 0.5} />

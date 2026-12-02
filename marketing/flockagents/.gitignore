@@ -1,0 +1,5 @@
+# renders, sound, copies of the brief and the preview pages, downloaded fonts: rebuildable or kept elsewhere
+out/
+brief/
+pages/
+fonts/
