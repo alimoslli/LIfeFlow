@@ -1,10 +1,1 @@
-# copies of the brief and preview pages, renders, frames and sound: rebuildable or kept elsewhere
-brief/
-pages/
 out/
-frames/
-*.mp4
-*.wav
-*.png
-*.jpg
-__pycache__/
