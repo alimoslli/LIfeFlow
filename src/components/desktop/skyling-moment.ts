@@ -58,7 +58,7 @@ export function watchMoment(o: {
   onStart: (m: SkylingMoment) => void;
   onChange: (m: SkylingMoment, before: SkylingMoment) => void;
 }): { stop: () => void; check: () => void } {
-  const now = o.now ?? Date.now;
+  const now = o.now ?? (() => Date.now());
   let last = momentAt(o.choice, o.tz, now());
   o.onStart(last);
   const check = () => {

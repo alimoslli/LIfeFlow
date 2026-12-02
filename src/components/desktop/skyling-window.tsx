@@ -265,7 +265,7 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
               busy={life.walk.moving}
               sleeping={life.sleeping}
               hopOnClick={false}
-              className="block h-[110px] w-[110px] drop-shadow-lg"
+              className={`block drop-shadow-lg ${life.float ? "h-[138px] w-[138px]" : "h-[110px] w-[110px]"}`}
             />
           </span>
         </span>

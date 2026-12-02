@@ -147,7 +147,7 @@ describe("the skyling's life on the desktop", () => {
         .find((w) => w.webContents.getURL().includes("/desktop/skyling"))
         .getBounds(),
     );
-    assert.ok(after.x >= before.x, "the window moved with it (or stayed inside the screen)");
+    assert.ok(after.x !== before.x || after.y !== before.y, `the window moved with it (${JSON.stringify(before)} to ${JSON.stringify(after)})`);
     assert.equal(await sky.getByTestId("desktop-bubble").count(), 0, "a drag is not a click");
   });
 });
