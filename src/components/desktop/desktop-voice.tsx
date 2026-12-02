@@ -85,7 +85,11 @@ export function DesktopVoice({ name, onEnd, refresh }: { name: string; onEnd: (e
         onPhase={onPhase}
         onLevel={onLevel}
         onCaption={(text) => setCaption(text)}
-        onSaved={(t) => setSaved((l) => [...l, t])}
+        onSaved={(t) => {
+          setSaved((l) => [...l, t]);
+          // what a call just saved shows on the sky, and in the day box, at once
+          refresh();
+        }}
         onConversation={(id) => (conversation.current = id)}
         onLine={(role, text) => (role === "user" ? setHeard(text) : setCaption(text))}
         onTool={() => undefined}

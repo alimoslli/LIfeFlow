@@ -18,4 +18,11 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
     return () => ipcRenderer.removeListener("lf:talk", handler);
   },
   setName: (name) => ipcRenderer.send("lf:name", String(name).slice(0, 40)),
+  // something was saved in this window: the shell tells the others (the day box looks again at once)
+  notifyChanged: () => ipcRenderer.send("lf:changed"),
+  onChanged: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on("lf:changed", handler);
+    return () => ipcRenderer.removeListener("lf:changed", handler);
+  },
 });

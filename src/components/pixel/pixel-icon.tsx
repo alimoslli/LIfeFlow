@@ -45,6 +45,14 @@ function layersOf(name: PixelName): Layer[] {
   return r;
 }
 
+/** The same icon as SVG markup, for the few places that build their HTML by hand (the day clock's engine). `size` is in px; a whole multiple of 16 stays crisp. */
+export function pixelSvgMarkup(name: PixelName, size = 16): string {
+  const paths = layersOf(name)
+    .map((l) => `<path d="${l.d}" fill="${l.fill}"/>`)
+    .join("");
+  return `<svg viewBox="0 0 16 16" width="${size}" height="${size}" class="lf-pixel" shape-rendering="crispEdges" aria-hidden="true">${paths}</svg>`;
+}
+
 /**
  * One of our pixel icons as a crisp SVG (renders on the server, at any size). Decorative: the label beside it says
  * what it is. Takes an icon's className (h-4 w-4 ...); a one-colour icon follows the text colour.

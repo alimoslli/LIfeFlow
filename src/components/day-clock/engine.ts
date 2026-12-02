@@ -8,6 +8,7 @@ import { EXAM_WORDS, isExam, pileDue, pileOf, sunTimes, type ClockData, type Clo
 import { isFinished, isLate, itemColor, paintStrip, stripDark, wheelR, type SkyFace, type SkyGeo, type SkyState } from "./sky";
 import { DECAY, NOTCH_MIN, minutesForPx, normalizeWheel, project, rubber, snapTarget, spring, velocity } from "./input";
 import { iconHtml } from "./pixel-icons";
+import { pixelSvgMarkup } from "@/components/pixel/pixel-icon";
 
 /** A stop on the line: one thing, or a stack of things at the same moment (`group`, led by `it`). */
 type Node = { id: string; it: ClockItem; group: ClockItem[] | null; t: number; past: boolean; x: number; el: HTMLButtonElement | null };
@@ -34,6 +35,8 @@ export type DayClockOptions = {
   reducedMotion: boolean;
   /** A made-up example (the waitlist's explainer): cards have no Open, Edit or Done. "now" stays at this many minutes from midnight when given, else it is the real time. */
   example?: { now?: number };
+  /** LifeFlow for Mac's box: told whenever the open/closed state, the card, the turn or the day changes. */
+  onUi?: (ui: ClockUi) => void;
 };
 
 export type DayClockHandle = {
@@ -49,10 +52,21 @@ export type DayClockHandle = {
   seek: (p: number) => void;
   /** Pour into the week or fold back to now, as a tap would (the welcome opens it while people add their week). */
   setOpen: (open: boolean) => void;
+  /** LifeFlow for Mac's box: one step earlier (-1) or later (1): a day on the open line, an hour on the wheel. */
+  step: (dir: -1 | 1) => void;
+  /** LifeFlow for Mac's box: back to the wheel, one level at a time (a card first, then the line). Returns whether anything folded. */
+  fold: () => boolean;
 };
+
+/** What the box's own controls (its bar) need to know about the clock. */
+export type ClockUi = { state: "clock" | "moving" | "timeline"; card: boolean; turned: boolean; day: number; first: boolean; last: boolean };
 
 const NS = "http://www.w3.org/2000/svg";
 // The timeline's window sits this far in from each side, with these corners.
+/** LifeFlow for Mac's box: the bar (back, steppers, close) and the day names take this much of the top (desktop.css --lf-box-top says the same); the line never rises into it. */
+const PANEL_TOP = 80;
+/** The box: a horizontal two-finger swipe moves the clock only after a click, and goes quiet this long after the pointer leaves the box (docs/desktop/SPEC.md). */
+export const SWIPE_QUIET_MS = 4000;
 const INSET_DEFAULT = 10;
 const WIN_R_DEFAULT = 28;
 
@@ -121,6 +135,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   // LifeFlow for Mac's box (data-press-only): the wheel turns and the line slides only under a press and drag (or a clear tap).
   // The pointer passing over it and a trackpad or mouse wheel scrolling past it move nothing (owner, 2026-12-02: "very hard to navigate").
   const PRESS_ONLY = root.dataset.pressOnly === "true";
+  const TOP = PRESS_ONLY && BLEED ? PANEL_TOP : 0;
   const nowOf = (tz: string, today: string) => opts.example?.now ?? nowMinutes(tz, today);
   let FACE: SkyFace = { tag: "", text: "", stats: [] };
   // The wheel: the time on top is now while it follows, or wherever it was turned to.
@@ -180,6 +195,24 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     el.addEventListener(type, fn as EventListener, o);
     cleanups.push(() => el.removeEventListener(type, fn as EventListener, o));
   };
+
+  // LifeFlow for Mac's box: its bar (back, steppers) follows the clock through this
+  let lastUi = "";
+  function emitUi() {
+    if (!opts.onUi) return;
+    const ui: ClockUi = {
+      state: (root.dataset.state as ClockUi["state"]) || "clock",
+      card: !!S.sel,
+      turned: !S.follow,
+      day: S.day,
+      first: S.day <= minDay(),
+      last: S.day >= maxDay(),
+    };
+    const key = JSON.stringify(ui);
+    if (key === lastUi) return;
+    lastUi = key;
+    opts.onUi(ui);
+  }
 
   const dayInfo = (d: number) => data.days.find((x) => x.offset === d);
   const dayName = (d: number) => dayInfo(d)?.short ?? "";
@@ -259,7 +292,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     if (v == null) {
       // busier days stand taller; nights dip deeper the more they hold
       const n = DATED.filter((it) => !it.allDay && it.start >= h.a && it.start < h.b).length;
-      v = h.day ? clamp(42 + n * 7, 46, G.wrapHor - 34) : -clamp(30 + n * 6, 34, G.winH - G.wrapHor - 36);
+      v = h.day ? clamp(42 + n * 7, 46, Math.max(46, G.wrapHor - 34 - TOP)) : -clamp(30 + n * 6, 34, G.winH - G.wrapHor - 36);
       ampCache.set(h.a, v);
     }
     return v;
@@ -385,7 +418,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     // nearly touched at 2 px (owner, 2026-11-10: "how close they are")
     const chipY = BLEED ? H - 62 : G.wrapTop + G.winH + 12;
     const detailY = (G.detailY = BLEED ? chipY : chipY + 50 + 12);
-    Object.assign(hit.style, { left: "0px", top: `${compact ? 0 : 48}px`, width: `${W}px`, height: `${Math.round(H * 0.6)}px` });
+    Object.assign(hit.style, { left: "0px", top: `${compact ? 0 : 48}px`, width: `${W}px`, height: `${Math.round(H * (PRESS_ONLY ? 0.5 : 0.6))}px` });
     trackWrap.style.top = `${G.wrapTop}px`;
     trackWrap.style.height = `${G.winH}px`;
     chips.style.top = `${chipY}px`;
@@ -760,7 +793,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       b.innerHTML = `<svg width="9" height="15" viewBox="0 0 9 15" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       b.addEventListener("click", () => goDay(S.day + d));
     };
-    arrow("Previous day", "M7.5 1.5 1.5 7.5l6 6", -1);
+    if (!PRESS_ONLY) arrow("Previous day", "M7.5 1.5 1.5 7.5l6 6", -1);
     for (const day of data.days) {
       const d = day.offset;
       const b = html("button", "dc-day", daysNav);
@@ -773,7 +806,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
         else goDay(d);
       });
     }
-    arrow("Next day", "M1.5 1.5l6 6-6 6", 1);
+    if (!PRESS_ONLY) arrow("Next day", "M1.5 1.5l6 6-6 6", 1);
   }
   function markDay() {
     for (const b of daysNav.querySelectorAll<HTMLButtonElement>("button[data-d]")) {
@@ -801,6 +834,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   function setDay(d: number) {
     if (d === S.day && chips.childElementCount) return;
     S.day = d;
+    emitUi();
     markDay();
     buildChips();
     showDetail();
@@ -946,7 +980,10 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     const d = dayOf(n.t);
     const sameTime = g.every((x) => t0(x) === t0(g[0]) && !x.allDay);
     const kick = `${pileOf(g) ?? `${g.length} things`} · ${n.it.someday ? "Someday" : `${dayLong(d)}${sameTime ? ` · ${fmt(t0(g[0]))}` : ""}`}`;
-    const rows = g
+    // in the box a stack shows at most four things (never a scrolling list in a small window); the rest is one tap away in LifeFlow
+    const shown = PRESS_ONLY ? g.slice(0, 4) : g;
+    const more = PRESS_ONLY && g.length > shown.length ? g.length - shown.length : 0;
+    const rows = shown
       .map(
         (x) =>
           `<button type="button" class="dc-d-row" data-id="${esc(x.id)}"><span class="dc-r-ic" aria-hidden="true">${iconHtml(x.icon)}</span><span class="dc-r-n">${esc(
@@ -954,9 +991,12 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
           )}</span>${sameTime || x.someday ? "" : `<span class="dc-r-t">${esc(timeOf(x))}</span>`}</button>`,
       )
       .join("");
+    const moreRow = more ? `<button type="button" class="dc-d-row dc-d-more">${more} more in LifeFlow</button>` : "";
     detail.style.maxHeight = "";
-    detail.innerHTML = `<div class="dc-d-ic" aria-hidden="true">${iconHtml(n.it.icon)}</div><div class="dc-d-body"><div class="dc-d-k">${esc(kick)}</div><div class="dc-d-list">${rows}</div></div>`;
-    for (const r of detail.querySelectorAll<HTMLElement>(".dc-d-row")) r.addEventListener("click", () => select(r.dataset.id ?? ""));
+    detail.innerHTML = `<div class="dc-d-ic" aria-hidden="true">${iconHtml(n.it.icon)}</div><div class="dc-d-body"><div class="dc-d-k">${esc(kick)}</div><div class="dc-d-list">${rows}${moreRow}</div></div>${closeBtn()}`;
+    wireClose();
+    detail.querySelector(".dc-d-more")?.addEventListener("click", () => opts.onOpen(g[0].href));
+    for (const r of detail.querySelectorAll<HTMLElement>(".dc-d-row[data-id]")) r.addEventListener("click", () => select(r.dataset.id ?? ""));
     const list = detail.querySelector<HTMLElement>(".dc-d-list");
     const over = detail.offsetHeight - placeCard(detail.offsetHeight);
     if (list && over > 0) list.style.maxHeight = `${Math.max(66, Math.floor((list.offsetHeight - over - 22) / 44) * 44 + 22)}px`;
@@ -968,7 +1008,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   function placeCard(natural: number) {
     if (BLEED) {
       // a widget has no room under the line: the card lies on its foot, in the tiles' place (they step aside while it's open)
-      const room = G.H - 64 - 12;
+      const room = G.H - (TOP || 64) - 12;
       root.classList.add("dc-card-up");
       chips.style.visibility = "hidden";
       detail.style.top = `${G.H - 12 - Math.min(natural, room)}px`;
@@ -1001,7 +1041,18 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     )[0];
     return !!next && next.start === it.start;
   }
+  /** LifeFlow for Mac's box: every card carries its own close (Esc and a click outside close it too). */
+  const closeBtn = () =>
+    PRESS_ONLY ? `<button type="button" class="dc-d-x" aria-label="Close" title="Close (Esc)">${pixelSvgMarkup("close", 16)}</button>` : "";
+  const wireClose = () => detail.querySelector(".dc-d-x")?.addEventListener("click", () => clearSel());
+  function clearSel() {
+    if (!S.sel) return;
+    S.sel = null;
+    showDetail();
+    markSel();
+  }
   function showDetail() {
+    emitUi();
     const stack = S.sel?.startsWith("stack:") ? TM.nodes.find((n) => n.id === S.sel) : undefined;
     if (stack?.group) return showStack(stack, stack.group);
     if (S.sel?.startsWith("pile:")) {
@@ -1067,15 +1118,17 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     const sub = it.origin === "spend" || it.origin === "spent" ? "" : [it.subtitle, it.source].filter(Boolean).join(" · ");
     const place = it.subtitle ?? "";
     const canDo = (it.origin === "task" || it.origin === "reminder" || it.origin === "assignment" || !!it.handIn) && !!it.ref && !it.done;
-    const inPlace = it.origin === "event" || it.origin === "shift" || it.origin === "assignment";
+    // in the box Edit and Open are the same trip to LifeFlow: one button, not two
+    const inPlace = !PRESS_ONLY && (it.origin === "event" || it.origin === "shift" || it.origin === "assignment");
     const onPage = it.origin === "task" || it.origin === "reminder" || it.origin === "goal" || it.origin === "milestone";
     const acts = opts.example
       ? ""
-      : `${canDo ? '<button type="button" class="dc-d-done">Done</button>' : ""}${inPlace ? '<button type="button" class="dc-d-edit">Edit</button>' : ""}<button type="button" class="dc-d-open">${esc(onPage ? "Edit" : openLabel(it.href))}</button>`;
+      : `${canDo ? '<button type="button" class="dc-d-done">Done</button>' : ""}${inPlace ? '<button type="button" class="dc-d-edit">Edit</button>' : ""}<button type="button" class="dc-d-open">${esc(onPage ? (PRESS_ONLY ? "Open in LifeFlow" : "Edit") : openLabel(it.href))}</button>`;
     detail.style.maxHeight = "";
     detail.innerHTML = `<div class="dc-d-ic" aria-hidden="true">${iconHtml(it.icon)}</div><div class="dc-d-body"><div class="dc-d-k">${esc(kick)}</div><div class="dc-d-t">${esc(
       it.title,
-    )}</div><div class="dc-d-w">${esc(when)}</div><div class="dc-d-s">${esc(sub)}</div><div class="dc-d-acts">${acts}</div></div>`;
+    )}</div><div class="dc-d-w">${esc(when)}</div><div class="dc-d-s">${esc(sub)}</div><div class="dc-d-acts">${acts}</div></div>${closeBtn()}`;
+    wireClose();
     // one stop's card that would still reach the bar first tightens (a one-line title, the place without where it came
     // from), so its time, place and buttons stay in view on a short phone (test student p4020, 2026-11-16: the place and
     // the buttons were scrolled away under a two-line title); only then does it scroll inside the room it has
@@ -1155,6 +1208,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   // What Today is doing, for tests and assistive tech: "clock" (the sky), "moving" or "timeline".
   const setState = (st: "clock" | "moving" | "timeline") => {
     root.dataset.state = st;
+    emitUi();
   };
   let pendingPile: string[] | null = null;
   // a stop to show once the line is open (Today's note: test students tapped "Next: BIO 105 …" and got the Calendar's month)
@@ -1303,6 +1357,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     S.follow = Math.abs(S.view - S.now) < 0.5;
     root.dataset.view = String(Math.round(viewNow()));
     drawSky();
+    emitUi();
   }
   function stopSpin() {
     cancelAnimationFrame(S.spin);
@@ -1433,7 +1488,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     hit,
     "wheel",
     (e: WheelEvent) => {
-      if (PRESS_ONLY) return void e.preventDefault();
+      if (PRESS_ONLY && !swipes(e)) return void e.preventDefault();
       if (S.open || S.anim || e.ctrlKey) return;
       const t = performance.now();
       const w = normalizeWheel(e, t - lastWheel);
@@ -1487,8 +1542,79 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   });
   on(todayBtn, "click", () => open());
   on(document, "keydown", (e: KeyboardEvent) => {
+    if (PRESS_ONLY) return void boxKey(e);
     if (e.key === "Escape" && S.open) close();
   });
+
+  /* ---------- LifeFlow for Mac's box: deliberate ways to move, none of them by a pointer passing over ---------- */
+  // Esc: a card first, then the line back to the wheel (to now). Arrows: a day on the open line, an hour on the wheel.
+  function fold(): boolean {
+    if (S.anim) return false;
+    if (S.sel) {
+      clearSel();
+      return true;
+    }
+    if (S.open) {
+      close(true);
+      return true;
+    }
+    return false;
+  }
+  function step(dir: -1 | 1) {
+    if (S.anim) return;
+    if (S.open) {
+      goDay(S.day + dir);
+      return;
+    }
+    const from = pendingTo ?? Math.round(viewNow() / 15) * 15;
+    pendingTo = clamp(from + dir * 60, viewMin(), viewMax());
+    glide(pendingTo, 0, 200);
+  }
+  function boxKey(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Escape") {
+      if (fold()) e.preventDefault();
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      // not while a field, a select or the like has the arrows for itself
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      step(e.key === "ArrowLeft" ? -1 : 1);
+    }
+  }
+  // a click outside the card puts it away (a stop, a tile and the card itself keep it)
+  if (PRESS_ONLY)
+    on(
+      root,
+      "click",
+      (e: MouseEvent) => {
+        if (!S.sel) return;
+        if ((e.target as Element | null)?.closest(".dc-detail, .dc-node, .dc-tile, .dc-d-row")) return;
+        clearSel();
+      },
+      true,
+    );
+  // a two-finger sideways swipe moves the clock only after a click inside the box, and goes quiet again a few seconds after the
+  // pointer leaves it. Before that, and for any vertical scroll, the swipe does nothing at all.
+  let armed = false;
+  let quiet = 0;
+  const arm = (on: boolean) => {
+    armed = on;
+    root.dataset.armed = on ? "true" : "false";
+  };
+  if (PRESS_ONLY) {
+    arm(false);
+    on(root, "pointerdown", () => {
+      window.clearTimeout(quiet);
+      arm(true);
+    });
+    on(document.documentElement, "mouseleave", () => {
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(() => arm(false), SWIPE_QUIET_MS);
+    });
+    on(document.documentElement, "mouseenter", () => window.clearTimeout(quiet));
+    cleanups.push(() => window.clearTimeout(quiet));
+  }
+  const swipes = (e: WheelEvent) => armed && !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY);
 
   /* pull the line down, or pinch it, to fold it back into the sky; it follows the finger and settles on release */
   const pts = new Map<number, { x: number; y: number }>();
@@ -1578,7 +1704,11 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     "wheel",
     (e: WheelEvent) => {
       // the line is a scroller, so a sideways trackpad swipe would slide it by itself: in the box it is stopped here
-      if (PRESS_ONLY) return void e.preventDefault();
+      if (PRESS_ONLY) {
+        // a swipe after a click scrolls the line itself; anything else (a vertical scroll, a passing pointer) is stopped
+        if (!swipes(e)) e.preventDefault();
+        return;
+      }
       if (!S.open || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
       e.preventDefault();
       setSl(SLm + normalizeWheel(e, 100).px);
@@ -1766,6 +1896,8 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       if (o) open();
       else close(true);
     },
+    step,
+    fold,
     pinTime() {
       const t = S.open ? tAt(trackWrap.scrollLeft + VW() / 2) : S.now;
       return dayOf(t) === dayOf(S.now) && t < S.now ? Math.ceil(S.now / 15) * 15 : quarter(t);

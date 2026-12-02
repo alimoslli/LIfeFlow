@@ -28,6 +28,10 @@ export type DesktopBridge = {
   onTalk(listener: () => void): () => void;
   /** Tells the shell the skyling's name, for the menu bar's "Talk to <name>". */
   setName(name: string): void;
+  /** Something was saved or ticked in this window (the skyling's chat or voice): the shell tells the other windows to look again at once. */
+  notifyChanged(): void;
+  /** Another window of the app saved something: look again now (the day box). Returns how to stop listening. */
+  onChanged(listener: () => void): () => void;
 };
 /** One thing the app really earned (src/server/services/desktop-moments.ts). */
 export type DesktopMoment = { id: string; kind: "star" | "sun"; size: "small" | "big"; label?: string; at: string };
@@ -54,6 +58,8 @@ export const OLDER_APP: DesktopBridge = {
   hintDue: async () => false,
   onTalk: () => () => {},
   setName() {},
+  notifyChanged() {},
+  onChanged: () => () => {},
 };
 
 /** Fills in what an older shell lacks, so a page never calls a missing function. */
