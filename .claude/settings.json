@@ -134,6 +134,16 @@
           }
         ]
       }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/perch-report.sh"
+          }
+        ]
+      }
     ]
   },
   "env": {
