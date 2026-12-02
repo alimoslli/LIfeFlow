@@ -92,7 +92,7 @@ const layout = (w) =>
       headerBottom: SAFE,
       footTop: foot.t,
       tags,
-      cut: tags.filter((t) => /…|\.\.\./.test(t.text) || t.l < rr.left + 4 || t.r > rr.right - 4).map((t) => t.text),
+      cut: tags.filter((t) => /…|\.\.\./.test(t.text) || t.l < rr.left + 11.5 || t.r > rr.right - 11.5).map((t) => t.text),
       tilesOut: tiles.filter((t) => t.l < rr.left + 2 || t.r > rr.right - 2 || t.t < SAFE - 2 || t.b > foot.t).map((t) => t.n),
       overlaps,
       headerParts: headerParts.map((p) => p.name),
@@ -123,8 +123,8 @@ const frames = async (w, action, ms = 600) => {
 
 describe("the day box's layout at every moment", () => {
   for (const [tz, name] of MOMENTS)
-    for (const n of ["1", "12"])
-      it(`${name} with ${n} thing${n === "1" ? "" : "s"}: the skyling is under the header and centred on the hub, nothing is cut or touching`, async () => {
+    for (const n of ["1", "3", "12"])
+      it(`${name} with ${n} thing${n === "1" ? "" : "s"}: the skyling is under the header and centred on the hub, no label is cut or within 12 pt of an edge, nothing touches`, async () => {
         process.env.DESKTOP_TZ = tz;
         process.env.DESKTOP_ITEMS = n;
         process.env.DESKTOP_COMPANION = "sky";
