@@ -31,7 +31,7 @@ const look = (fn, arg) => app.evaluate(fn, arg);
 const stats = () => look(() => ({ ...globalThis.__lifeflow.look.stats }));
 const lookWin = () => app.windows().find((w) => w.url().includes("/desktop/look") && !w.isClosed());
 const waitLook = () => windowAt(app, "/desktop/look", 15_000);
-const seen = async () => (await fetch("http://127.0.0.1:4090/__seen")).json();
+const seen = async () => (await fetch(`http://127.0.0.1:${process.env.E2E_MODEL_PORT ?? 4090}/__seen`)).json();
 const dayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 
 // a made-up screen: grey, with a blue block inside where the loop will go (nothing real)

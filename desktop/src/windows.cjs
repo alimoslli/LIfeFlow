@@ -15,6 +15,7 @@ const {
   placeSkyling,
 } = require("./geometry.cjs");
 const { windowSetup } = require("./calm.cjs");
+const desktopLevel = require("./desktop-level.cjs").make();
 const { createMicGate } = require("./mic.cjs");
 const prefs = require("./prefs.cjs");
 
@@ -192,6 +193,8 @@ function create(kind) {
     },
   });
   applySetup(win, setup);
+  // the box is a desktop widget: above the wallpaper and icons, behind every app window, even after a click (desktop-level.cjs; a Mac only)
+  if (kind === "box") desktopLevel.attach(win);
   if (startOrient) win.__orient = startOrient;
   // LifeFlow's own windows are left out of a look at the screen (look.cjs), as the screen is read for the person, not for the skyling's own picture
   win.setContentProtection(true);

@@ -26,7 +26,7 @@ test("an install that turned the wheel and the timeline on by itself has them tu
   assert.equal(calmPatch({ introduced: true, keepOnTop: false }).keepOnTop, false);
 });
 
-test("the skyling floats above other apps by default; the box is an ordinary window; both follow the person to every desktop", () => {
+test("the skyling floats above other apps by default; the box is not on top (its desktop level is desktop-level.cjs); both follow the person to every desktop", () => {
   assert.deepEqual(windowSetup("skyling", {}), { alwaysOnTop: true, level: "floating", allWorkspaces: true, overFullScreen: true });
   const box = windowSetup("box", {});
   assert.equal(box.alwaysOnTop, false, "other apps cover the box");

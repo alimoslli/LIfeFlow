@@ -7,7 +7,7 @@
   "author": "LifeFlow",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/unit/shell.test.cjs tests/unit/voice.test.cjs tests/unit/layout.test.cjs tests/unit/calm.test.cjs tests/unit/updater.test.cjs tests/unit/look.test.cjs tests/unit/flip.test.cjs",
+    "test": "node --test tests/unit/shell.test.cjs tests/unit/voice.test.cjs tests/unit/layout.test.cjs tests/unit/calm.test.cjs tests/unit/updater.test.cjs tests/unit/look.test.cjs tests/unit/flip.test.cjs tests/unit/desktop-level.test.cjs",
     "release": "node scripts/release.mjs",
     "pack": "npx --yes electron-builder@26 --mac zip --publish never"
   },
@@ -17,7 +17,12 @@
     "files": [
       "src/**",
       "assets/**",
-      "package.json"
+      "package.json",
+      "!node_modules/koffi/build/koffi/!(darwin_arm64|darwin_x64)/**",
+      "!node_modules/koffi/{src,doc,vendor}/**"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/build/koffi/darwin_*/*.node"
     ],
     "protocols": [
       {
@@ -36,6 +41,7 @@
       ],
       "extendInfo": {
         "LSUIElement": true,
+        "NSScreenCaptureUsageDescription": "LifeFlow looks at your screen only when you ask your skyling to (option Z), so it can see what you are looking at and help. It never records or watches in the background.",
         "NSMicrophoneUsageDescription": "LifeFlow uses the microphone only when you tap the mic to talk with your skyling. It never listens otherwise."
       },
       "entitlements": "build/entitlements.mac.plist",
@@ -44,5 +50,8 @@
   },
   "devDependencies": {
     "electron": "^45.5.0"
+  },
+  "dependencies": {
+    "koffi": "^2.16.4"
   }
 }

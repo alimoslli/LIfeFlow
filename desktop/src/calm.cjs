@@ -2,7 +2,7 @@
 /**
  * The calm rules of LifeFlow for Mac (owner, 2026-12-02): pure, so the shell's tests can check them without a screen.
  *  - Only the skyling shows by default. The day box (the wheel that opens into the timeline) is the person's choice.
- *  - The box sits like a desktop widget: an ordinary window level, so other apps cover it, on every desktop (Space). The skyling is
+ *  - The box sits like a desktop widget: behind every app window (windows.cjs puts it at the desktop-icon level, desktop-level.cjs), on every desktop (Space). The skyling is
  *    the companion and stays on top unless the person turns that off.
  *  - Nothing can be lost: closing says once how to bring things back, and every path back (menu, right-click, opening LifeFlow
  *    again, the "On your Mac" door in Settings) works whatever the state.
@@ -30,7 +30,7 @@ function calmPatch(p) {
 /** The one patch to apply when someone is signed in: a first run, or the calming of an older install, or nothing. */
 const startupPatch = (p) => firstRunPatch(p) ?? calmPatch(p);
 
-/** How a window sits: the skyling on top (unless turned off), the box at an ordinary level; both on every desktop. */
+/** How a window sits: the skyling on top (unless turned off), the box not on top (its real level is desktop-level.cjs); both on every desktop. */
 function windowSetup(kind, p) {
   if (kind === "skyling") {
     const onTop = p.keepOnTop !== false;
