@@ -135,3 +135,11 @@ No always-watching, no periodic or background looks, no screen history or "what 
 3. Pinned assignments saved as to-dos or as assignments (suggested: assignments when a course is shown, else to-dos).
 4. A real-model try-out (about 10 calls).
 Before launch: a legal and plain-words read of the screen privacy text (PLAN section 9), and a check that macOS's Screen Recording prompt wording fits the build's usage text.
+
+### Owner's decisions (2026-12-02)
+Yes to the whole design, and to all four choices: hold Right Option (press and hold the skyling as the backup when Input Monitoring is declined), 20 looks a day while testing, a circled assignment saves as an assignment when its course shows (else a to-do), and one real-model try-out of about 10 calls before he uses it. His conditions, which win over the pictures:
+- **Calm motion.** Animations of the skyling (rising, moving, pointing) are small and short. No arc: it simply glides straight to the spot, or appears there, and back. Transform and opacity only; reduced motion means it appears in place.
+- **Never in the way.** Nothing covers what the person is working on longer than needed: the glow is a thin edge, the looking note is small and leaves the moment the key is let go, the card sits beside the circled area (never over it) and goes away on its own after an answer if untouched. Click-through everywhere except the skyling and its card.
+- **Never crowded.** At most one card and one note on screen at a time; the day box, the skyling and a card never overlap (the existing `settle()` rules). When something new appears, the older one goes.
+- **Efficient.** Nothing runs while it isn't called: no capture, no timers, no animation loop. One capture per look.
+- **The pictures are a guide, not a contract.** Build it simpler where simpler works as well.
