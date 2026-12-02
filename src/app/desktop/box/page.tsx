@@ -23,7 +23,7 @@ export default async function DesktopBoxPage() {
     const now = new Date();
     const clock = await dayClockData(scope, tz, now, { money: !locked });
     const note = await nextUpNote(scope, tz, now);
-    return { clock, next: note ? { text: note.text, href: stopHref(note.key) } : null };
+    return { clock, next: note ? { text: note.text, href: stopHref(note.key), key: note.key } : null };
   });
   return <DesktopClock data={clock} next={next} mode={parseTodayMode((await cookies()).get(TODAY_COOKIE)?.value)} companion={me.preferences?.companion} />;
 }

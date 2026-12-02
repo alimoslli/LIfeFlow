@@ -142,16 +142,26 @@ function create(kind) {
   const reshadow = () => !win.isDestroyed() && win.invalidateShadow?.();
   win.webContents.on("did-finish-load", () => setTimeout(reshadow, 300));
   win.on("resize", reshadow);
-  // after a drag the window lands on the grid, clear of the others, and the place is remembered
+  // the skyling's drag (the page moves it) ends on the grid, clear of the others, and the place is remembered. The box is moved by
+  // the system itself (a native drag region on its frame, no JS in the loop); macOS says "moved" all through such a drag, so
+  // nothing may move it back under the hand: its place is only remembered once it has rested, and tidied the next time it opens.
   let settling;
   const remember = () => {
     clearTimeout(settling);
-    settling = setTimeout(() => {
-      if (win.isDestroyed()) return;
-      const fixed = tidy(kind, win.getBounds());
-      win.setBounds(fixed);
-      prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: fixed.x, y: fixed.y, width: fixed.width, height: fixed.height } } });
-    }, 120);
+    settling = setTimeout(
+      () => {
+        if (win.isDestroyed()) return;
+        if (kind === "box") {
+          const b = win.getBounds();
+          prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: b.x, y: b.y, width: b.width, height: b.height } } });
+          return;
+        }
+        const fixed = tidy(kind, win.getBounds());
+        win.setBounds(fixed);
+        prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: fixed.x, y: fixed.y, width: fixed.width, height: fixed.height } } });
+      },
+      kind === "box" ? 500 : 120,
+    );
   };
   win.on("moved", remember);
   win.on("closed", () => {
@@ -256,6 +266,11 @@ function registerIpc() {
     const b = tidy(kind, w.getBounds());
     w.setBounds(b);
     prefs.write({ bounds: { ...prefs.read().bounds, [kind]: b } });
+  });
+  // something was saved in one window (the skyling's chat or voice): the other windows look again at once. No content travels, only the nudge.
+  ipcMain.on("lf:changed", (e) => {
+    const from = kindOf(e);
+    for (const w of open.values()) if (w !== from && !w.isDestroyed()) w.webContents.send("lf:changed");
   });
   ipcMain.on("lf:open", (_e, p) => {
     const url = appUrl(p);

@@ -1,11 +1,30 @@
 /* LifeFlow for Mac's day box (ADR 0036): Today's wheel that opens into its timeline, in one 364 x 382 pt window, rounded like a
-   widget. The frame (its top edge and the empty strips down the sides and along the bottom) moves the window, with a grab cursor. */
+   widget. The window is moved by the system: the frame (the bar's empty middle and the strips down the sides and along the bottom)
+   is a native drag region (-webkit-app-region), every control inside it is no-drag. */
 /* One shape for every window and the skyling's bubble: the corner radius below (desktop/src/geometry.cjs WIDGET_RADIUS says the
    same). The page is the widget: the sky and the line reach every edge, and the window's shadow is the system's, drawn from
    this shape (hasShadow on the box). The only edge is the hairline over the content in ::after. These windows use no
-   backdrop-filter and animate transform and opacity only (a transparent window on a busy desktop must stay at 60 frames). */
+   backdrop-filter and animate transform and opacity only (a transparent window on a busy desktop must stay at 60 frames).
+
+   One spacing scale (4 8 12 16 24 pt) and one type scale (11 13 15 20 pt, in rem so the text size setting still counts).
+   Apple's widget margin is 16 pt on a phone and smaller on the Mac desktop, 11 pt where tighter margins help (HIG, Widgets): the
+   box keeps 12 pt from every edge. Controls are 28 pt (macOS's default control size, HIG Accessibility) with 8 pt between them;
+   whole rows are 40 pt. Cards and rows are concentric with the window: its 20 pt corner, 12 pt in, gives 8 pt, and they take 12. */
 .lf-desktop {
   --lf-widget-r: 20px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --t-label: 0.6875rem;
+  --t-body: 0.8125rem;
+  --t-title: 0.9375rem;
+  --t-display: 1.25rem;
+  --lf-ctl: 28px;
+  --lf-row: 40px;
+  /* the bar (back, steppers, close) and the day names: engine.ts PANEL_TOP says the same */
+  --lf-box-top: 80px;
 }
 .lf-desk-window {
   position: fixed;
@@ -18,6 +37,7 @@
   isolation: isolate;
   user-select: none;
   -webkit-user-select: none;
+  cursor: default;
 }
 .lf-desk-window::after {
   content: "";
@@ -36,59 +56,40 @@
   box-shadow: none;
   border-radius: 0;
 }
-/* the day picker lies on the sky: its ink follows the sky, not the page */
-.lf-desk-window .dc[data-sky="night"] {
-  --lf-ink: #eef3fb;
+/* the controls lie on the sky, which is bright or dark by the hour and dark at the top of the open line: one look that reads on
+   all of them, light ink on a dark glass pill (the same as the day names), never ink that follows the sky */
+.lf-desk-window .dc {
+  --lf-ink: #ffffff;
   --lf-on: #0f1a2a;
-}
-.lf-desk-window .dc[data-sky="day"] {
-  --lf-ink: #0f1a2a;
-  --lf-on: #eef3fb;
-}
-.lf-desk-window .dc-days button:not(.dc-on),
-.lf-desk-window .dc-todaybtn {
-  color: var(--lf-ink, var(--text));
-}
-.lf-desk-window .dc-days .dc-on {
-  background: var(--lf-ink, var(--text));
-  color: var(--lf-on, var(--bg));
+  --lf-glass: rgb(15 26 42 / 0.5);
 }
 [data-lf-desktop] [aria-live="polite"]:has(.lf-toast) {
-  bottom: 8px !important;
-  padding: 0 8px !important;
+  bottom: var(--sp-3) !important;
+  padding: 0 var(--sp-3) !important;
 }
 .lf-desktop-bubble {
   border-radius: var(--lf-widget-r) !important;
 }
-/* ---- the frame: any empty part of it moves the window (panel-drag.ts), and the cursor says so ---- */
-.lf-desk-grip,
+
+/* ---- the frame: the system moves the window by these; nothing else in the window is a drag region ---- */
+.lf-desk-drag,
+.lf-desk-edge {
+  -webkit-app-region: drag;
+}
+.lf-desk-window button,
+.lf-desk-window a,
+.lf-desk-window input {
+  -webkit-app-region: no-drag;
+}
 .lf-desk-edge {
   position: absolute;
   z-index: 50;
-  cursor: grab;
-  touch-action: none;
-}
-.lf-desk-grip {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 80%, transparent), transparent);
-}
-.lf-desk-window:hover .lf-desk-grip,
-.lf-desk-window:focus-within .lf-desk-grip {
-  opacity: 1;
 }
 .lf-desk-edge[data-edge="left"],
 .lf-desk-edge[data-edge="right"] {
-  top: 16px;
+  top: var(--lf-box-top);
   bottom: 0;
-  width: 8px;
+  width: var(--sp-2);
 }
 .lf-desk-edge[data-edge="left"] {
   left: 0;
@@ -97,42 +98,10 @@
   right: 0;
 }
 .lf-desk-edge[data-edge="bottom"] {
-  left: 8px;
-  right: 8px;
+  left: var(--sp-2);
+  right: var(--sp-2);
   bottom: 0;
-  height: 8px;
-}
-/* while it is carried, the whole window says "grabbing" and nothing under the pointer reacts */
-.lf-desk-window[data-dragging],
-.lf-desk-window[data-dragging] * {
-  cursor: grabbing !important;
-}
-.lf-desk-window[data-dragging] .dc {
-  pointer-events: none;
-}
-.lf-desk-dots {
-  width: 32px;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--text) 24%, transparent);
-}
-.lf-desk-close {
-  position: absolute;
-  right: 8px;
-  top: 0;
-  width: 16px;
-  height: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.lf-desk-close:hover {
-  color: var(--text);
+  height: var(--sp-2);
 }
 .lf-desk-body {
   position: absolute;
@@ -141,40 +110,372 @@
 .lf-desk-body .dc {
   height: 100%;
 }
-.lf-desk-next {
+
+/* ---- the bar: back (top left, always the same place), then room to grab, then earlier, later and close ---- */
+.lf-desk-bar {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--sp-3) + var(--lf-ctl) + var(--sp-1));
+  padding: var(--sp-3) var(--sp-3) 0;
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
-  width: 100%;
-  margin-bottom: 8px;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+.lf-desk-bar > * {
+  pointer-events: auto;
+}
+.lf-desk-left {
+  flex: none;
+  /* the closed wheel's own "Today" title sits here; the back button takes its place when the line is open */
+  width: 128px;
+  height: var(--lf-ctl);
+  /* a pointer goes through to the title under it */
+  pointer-events: none;
+}
+.lf-desk-left > * {
+  pointer-events: auto;
+}
+.lf-desk-drag {
+  flex: 1;
+  height: var(--lf-ctl);
+}
+.lf-desk-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.lf-desk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  height: var(--lf-ctl);
+  min-width: var(--lf-ctl);
   padding: 0;
   border: 0;
-  background: none;
+  border-radius: calc(var(--lf-ctl) / 2);
   font: inherit;
-  text-align: left;
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--lf-ink);
+  background: var(--lf-glass);
   cursor: pointer;
+}
+.lf-desk-btn:hover:not(:disabled) {
+  background: rgb(15 26 42 / 0.68);
+}
+.lf-desk-btn:active:not(:disabled) {
+  background: rgb(15 26 42 / 0.8);
+}
+.lf-desk-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.lf-desk-btn:focus-visible,
+.lf-desk-tick:focus-visible,
+.lf-desk-rowtext:focus-visible,
+.lf-desk-window .dc-days button:focus-visible,
+.lf-desk-window .dc-todaybtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lf-desk-back {
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+}
+.lf-desk-icon {
+  padding: 0;
+}
+
+/* ---- the day names (the open line): one row under the bar, each a clear button ---- */
+.lf-desk-window .dc[data-panel] .dc-sub {
+  height: var(--lf-box-top);
+}
+.lf-desk-window .dc[data-panel] .dc-todaybtn {
+  left: var(--sp-3);
+  top: var(--sp-3);
+  height: var(--lf-ctl);
+  gap: var(--sp-1);
+  font-size: var(--t-display);
+  -webkit-app-region: no-drag;
+}
+.lf-desk-window .dc[data-panel] .dc-days {
+  inset: calc(var(--sp-3) + var(--lf-ctl) + var(--sp-2)) var(--sp-3) auto;
+  height: var(--lf-ctl);
+  gap: 0;
+  justify-content: space-between;
+}
+.lf-desk-window .dc[data-panel] .dc-days button {
+  height: var(--lf-ctl);
+  min-width: var(--lf-ctl);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: calc(var(--lf-ctl) / 2);
+  font-size: var(--t-body);
+  color: var(--lf-ink);
+  text-shadow: 0 1px 6px rgb(8 20 40 / 0.5);
+}
+.lf-desk-window .dc[data-panel] .dc-days button:hover:not(.dc-on) {
+  background: rgb(15 26 42 / 0.4);
+}
+.lf-desk-window .dc[data-panel] .dc-days .dc-on {
+  background: var(--lf-ink);
+  color: var(--lf-on);
+  text-shadow: none;
+  padding: 0 var(--sp-3);
+}
+/* a tap on empty line adds nothing in the box, so it never wears the "add" cursor */
+.lf-desk-window .dc[data-state="timeline"] .dc-track {
+  cursor: grab;
+}
+.lf-desk-window .dc-trackwrap.dc-grabbing,
+.lf-desk-window .dc-hit.dc-grabbing {
+  cursor: grabbing;
+}
+
+/* ---- under the closed wheel: the next thing and up to two more due today ---- */
+.lf-desk-window .dc-foot {
+  left: var(--sp-3);
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  max-width: none;
+}
+.lf-desk-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
   color: var(--text);
 }
-.lf-desk-next-tag {
-  font-size: 0.625rem;
+.lf-desk-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--lf-ctl);
+}
+.lf-desk-list-tag {
+  font-size: var(--t-label);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
 }
-.lf-desk-next-text {
-  max-width: 100%;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.25;
+.lf-desk-window .lf-desk-list .lf-desk-btn {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.lf-desk-window .lf-desk-list .lf-desk-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.lf-desk-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lf-desk-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--lf-row);
+}
+.lf-desk-tick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  /* a 32 x 40 pt hit area, its box at the margin like every other left edge: whole rows tile, nothing between them is dead */
+  justify-content: flex-start;
+  width: calc(var(--lf-ctl) + var(--sp-1));
+  height: var(--lf-row);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sp-3);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.lf-desk-tick:hover:not(:disabled):not(.lf-desk-tick-none) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.lf-desk-tick svg {
+  width: 16px;
+  height: 16px;
+}
+.lf-desk-tick-none {
+  cursor: default;
+  color: var(--muted);
+}
+.lf-desk-rowtext {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  height: var(--lf-row);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--sp-3);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lf-desk-rowtext:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.lf-desk-rowtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.lf-desk-row[data-next] .lf-desk-rowtitle {
+  font-size: var(--t-title);
+  font-weight: 650;
+}
+.lf-desk-row[data-done] .lf-desk-rowtitle {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.lf-desk-rowwhen {
+  flex: none;
+  font-size: var(--t-label);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lf-desk-undo {
+  flex: none;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  margin-right: var(--sp-1);
+}
+.lf-desk-empty {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  font-size: var(--t-body);
+  color: var(--muted);
+}
+
+/* ---- a stop's card: inside the box, with its own close, never a scrolling sheet ---- */
+.lf-desk-window .dc-detail {
+  left: var(--sp-3);
+  right: var(--sp-3);
+  max-width: none;
+  /* solid: the line and its words never show through a card */
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent),
+    0 6px 20px -6px rgb(15 26 42 / 0.35);
+  border-radius: var(--sp-3);
+  padding: var(--sp-3);
+  gap: var(--sp-3);
+  overflow: visible;
+}
+.lf-desk-window .dc-detail .dc-d-ic {
+  width: 40px;
+  height: 40px;
+}
+.lf-desk-window .dc-detail .dc-d-ic .dc-px {
+  width: 36px;
+  height: 36px;
+}
+.lf-desk-window .dc-detail .dc-d-body {
+  /* room for the close button in the corner, so words never run under it */
+  padding-right: var(--sp-6);
+}
+.lf-desk-window .dc-detail .dc-d-k {
+  font-size: var(--t-label);
+  margin-bottom: var(--sp-1);
+}
+.lf-desk-window .dc-detail .dc-d-t {
+  font-size: var(--t-display);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.lf-desk-action {
-  flex: none;
+.lf-desk-window .dc-detail .dc-d-w {
+  font-size: var(--t-body);
+  margin-top: var(--sp-1);
+}
+.lf-desk-window .dc-detail .dc-d-s {
+  font-size: var(--t-body);
+  margin-top: var(--sp-1);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lf-desk-window .dc-detail .dc-d-acts {
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.lf-desk-window .dc .dc-d-done,
+.lf-desk-window .dc .dc-d-edit,
+.lf-desk-window .dc .dc-d-open {
+  height: 32px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--sp-4);
+  font-size: var(--t-body);
+}
+.lf-desk-window .dc-d-x {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lf-ctl);
+  height: var(--lf-ctl);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--lf-ctl) / 2);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+.lf-desk-window .dc-d-x:hover {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.lf-desk-window .dc-d-x:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lf-desk-window .dc-d-list {
+  max-height: none;
+  overflow: visible;
+  margin: var(--sp-1) calc(var(--sp-2) * -1) 0;
+}
+.lf-desk-window .dc .dc-d-row {
+  min-height: 36px;
+  font-size: var(--t-body);
+}
+.lf-desk-window .dc .dc-d-more {
+  color: var(--muted);
+}
+/* the tiles under the open line: the same margin and corner as everything else */
+.lf-desk-window .dc-tiles {
+  padding: 0 var(--sp-3);
+  gap: var(--sp-2);
+}
+.lf-desk-window .dc-tile {
+  max-width: none;
+  border-radius: var(--sp-3);
+  padding: 0 var(--sp-3);
+  gap: var(--sp-2);
+}
+.lf-desk-window .dc-tn {
+  font-size: var(--t-label);
+}
+.lf-desk-window .dc-tt {
+  font-size: var(--t-title);
 }
 /* nobody is looking at it (use-panel-idle.ts): every animation holds still, so it costs nothing on a busy desktop */
 html[data-lf-idle] .lf-desk-window *,

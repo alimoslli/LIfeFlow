@@ -56,7 +56,11 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
   const { aiConsent } = useShell();
   const [talking, setTalking] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
-  const refresh = useCallback(() => router.refresh(), [router]);
+  // whatever the chat or a call saves (or undoes) shows in the day box at once: the shell passes the nudge on (no content)
+  const refresh = useCallback(() => {
+    router.refresh();
+    desktop()?.notifyChanged();
+  }, [router]);
   // a star or sun the app earned (anywhere) plays here, next to the character
   const character = useRef<HTMLButtonElement>(null);
   const where = useCallback(() => character.current?.getBoundingClientRect() ?? null, []);

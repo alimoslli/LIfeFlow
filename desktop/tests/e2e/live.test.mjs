@@ -354,6 +354,9 @@ describe("the box moves only under a press and drag", () => {
     const w = await show();
     await openLine(w);
     const at = () => w.evaluate(() => document.querySelector("[data-dc=trackWrap]").scrollLeft);
+    // the tap that opened it counted as a click, which wakes the sideways swipe; it goes quiet again a few seconds after the pointer leaves
+    await w.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent("mouseleave")));
+    await w.waitForTimeout(4600);
     const start = await at();
     for (let i = 0; i <= 30; i++) await w.mouse.move(30 + i * 10, 90 + ((i * 13) % 200));
     await w.mouse.wheel(600, 0);
@@ -372,79 +375,6 @@ describe("the box moves only under a press and drag", () => {
   });
 });
 
-describe("the frame moves the window", () => {
-  // a press and drag on the frame, as events with real screen positions (the window follows the pointer, so a test cannot hold the page's own coordinates still)
-  const press = (w, sel, at) =>
-    w.evaluate(
-      ({ sel, at }) => {
-        const el = document.querySelector(sel);
-        window.__press = (type, sx, sy) =>
-          el.dispatchEvent(
-            new PointerEvent(type, {
-              bubbles: true,
-              cancelable: true,
-              pointerId: 7,
-              pointerType: "mouse",
-              button: 0,
-              buttons: type === "pointerup" ? 0 : 1,
-              screenX: sx,
-              screenY: sy,
-              clientX: 4,
-              clientY: 120,
-            }),
-          );
-        window.__press("pointerdown", at[0], at[1]);
-      },
-      { sel, at },
-    );
-  const moveTo = (w, x, y) =>
-    w.evaluate(([x, y]) => new Promise((r) => (window.__press("pointermove", x, y), requestAnimationFrame(() => requestAnimationFrame(r)))), [x, y]);
-
-  it("any empty part of the frame carries the window (a grab cursor, grabbing while it moves); a hover over it moves nothing", async () => {
-    const w = await show();
-    const start = await boxBounds();
-    // the cursor says so
-    for (const sel of ["[data-edge=left]", "[data-edge=right]", "[data-edge=bottom]", "[data-testid=desktop-grip]"])
-      assert.equal(await w.evaluate((s) => getComputedStyle(document.querySelector(s)).cursor, sel), "grab", `${sel} has a grab cursor`);
-    // a hover over the frame, and a click on it, move nothing
-    await w.mouse.move(3, 200);
-    await w.mouse.move(361, 300);
-    await w.mouse.move(180, 379);
-    await w.mouse.click(2, 250);
-    await w.waitForTimeout(400);
-    assert.deepEqual(await boxBounds(), start, "no press and drag, no move");
-    for (const sel of ["[data-edge=left]", "[data-edge=right]", "[data-edge=bottom]", "[data-testid=desktop-grip] .lf-desk-dots"]) {
-      const before = await boxBounds();
-      await press(w, sel, [1000, 700]);
-      await moveTo(w, 1040, 724);
-      await moveTo(w, 1070, 740);
-      assert.equal(await w.evaluate(() => document.querySelector("main").hasAttribute("data-dragging")), true, `${sel}: grabbing while it moves`);
-      assert.equal(await w.evaluate(() => getComputedStyle(document.querySelector("main")).cursor), "grabbing");
-      const mid = await boxBounds();
-      assert.equal(mid.x - before.x, 70, `${sel}: moved right by what the pointer moved`);
-      assert.equal(mid.y - before.y, 40, `${sel}: moved down by what the pointer moved`);
-      await w.evaluate(() => window.__press("pointerup", 1070, 740));
-      await w.waitForTimeout(500);
-      assert.equal(await w.evaluate(() => document.querySelector("main").hasAttribute("data-dragging")), false);
-      // it landed on the tidy grid and is remembered
-      const fixed = await boxBounds();
-      assert.equal(fixed.x % 8, 0);
-      assert.deepEqual(await app.evaluate(() => globalThis.__lifeflow.prefs.read().bounds.box), fixed);
-    }
-    // the close button is a button, not the frame: pressing it moves nothing
-    const before = await boxBounds();
-    await w.evaluate(() => {
-      const b = document.querySelector(".lf-desk-close");
-      b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 8, button: 0, screenX: 1, screenY: 1 }));
-      b.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 8, screenX: 90, screenY: 90 }));
-      b.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 8 }));
-    });
-    await w.waitForTimeout(300);
-    assert.deepEqual(await boxBounds(), before);
-    await hide("box");
-  });
-});
-
 describe("a pin or an edit never draws a sheet inside the box", () => {
   it("there is no pin sheet in the box, Edit opens LifeFlow, and everything in the window stays inside it", async () => {
     const w = await show();
@@ -455,7 +385,7 @@ describe("a pin or an edit never draws a sheet inside the box", () => {
     assert.equal(await sheets(), 0, "no sheet in the box");
     // a tap on an empty spot of the line pins nothing and opens nothing (no sheet would fit)
     const opened = await app.evaluate(() => globalThis.__opened.length);
-    await w.mouse.click(300, 200);
+    await w.mouse.click(330, 300);
     await w.waitForTimeout(700);
     assert.equal(await sheets(), 0, "still no sheet");
     assert.equal(await app.evaluate(() => globalThis.__opened.length), opened);

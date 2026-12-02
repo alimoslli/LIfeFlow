@@ -9,7 +9,7 @@ import { SKYLINGS_CHEER } from "@/components/skylings/night";
 import { celebrate, hop } from "@/components/motion/burst";
 import type { ClockData, ClockItem } from "@/lib/day-clock";
 import type { TodayMode } from "@/lib/theme";
-import { createDayClock, type DayClockHandle } from "./engine";
+import { createDayClock, type ClockUi, type DayClockHandle } from "./engine";
 import { createSky } from "./sky";
 import { PinSheet } from "./pin-sheet";
 import { toast } from "@/components/ui/toaster";
@@ -45,9 +45,18 @@ export function DayClock({
   panel = false,
   onOpenStop,
   undoable = false,
+  onUi,
+  onControls,
+  bar,
   example,
   children,
 }: {
+  /** LifeFlow for Mac's box: its own bar follows the clock (open or closed, a card, turned away from now, which day). */
+  onUi?: (ui: ClockUi) => void;
+  /** LifeFlow for Mac's box: its own bar (back, steppers, close), drawn inside the clock so it takes the sky's ink. */
+  bar?: React.ReactNode;
+  /** LifeFlow for Mac's box: gives its bar the clock's handle (step, fold, open). */
+  onControls?: (handle: DayClockHandle | null) => void;
   /** LifeFlow for Mac: the sky and the line fill the whole window, with no card of their own inside it. */
   bleed?: boolean;
   /**
@@ -93,9 +102,13 @@ export function DayClock({
   const router = useRouter();
   const openStop = useRef(onOpenStop);
   const canUndo = useRef(undoable);
+  const ui = useRef(onUi);
+  const ctl = useRef(onControls);
   useEffect(() => {
     openStop.current = onOpenStop;
     canUndo.current = undoable;
+    ui.current = onUi;
+    ctl.current = onControls;
   });
   const isExample = !!example;
   const isPanel = panel;
@@ -158,7 +171,9 @@ export function DayClock({
       },
       reducedMotion: reduced,
       example: isExample ? { now: exampleNow } : undefined,
+      onUi: (u) => ui.current?.(u),
     });
+    ctl.current?.(engine.current);
     // Diagnostics only (?debug=1): hold the motion at any point, for looking at it frame by frame.
     if (new URLSearchParams(window.location.search).get("debug") === "1")
       (window as unknown as { lfClock?: { seek: (p: number) => void; visit: typeof sky.visit } }).lfClock = {
@@ -173,6 +188,7 @@ export function DayClock({
       sky.destroy();
       engine.current?.destroy();
       engine.current = null;
+      ctl.current?.(null);
     };
   }, [router, isExample, exampleNow, isPanel]);
 
@@ -259,6 +275,7 @@ export function DayClock({
         {/* no words here: the skyling on the line and the days above already say how to go back */}
         <div data-dc="hintWrap" className="dc-hint" />
         <div data-dc="hit" className="dc-hit" role="button" tabIndex={0} aria-label="Open your day as a timeline" />
+        {bar}
         {/* Under the sky: the skyling's one line. It steps aside while the timeline is open. */}
         <div data-dc="foot" className="dc-foot">
           {children}

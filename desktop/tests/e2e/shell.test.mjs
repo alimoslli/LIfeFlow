@@ -223,7 +223,7 @@ describe("LifeFlow for Mac", () => {
     await app.evaluate(() => globalThis.__lifeflow.windows.hide("box"));
   });
 
-  it("the box and the skyling snap to the grid, never overlap, and remember their place", async () => {
+  it("the box is carried by the system and never moved back under the hand; its place is remembered, and it opens on the grid and clear of the skyling", async () => {
     // the windows run at 2x here, so a 2880 x 1800 virtual screen is a 1440 x 900 MacBook
     const area = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea);
     assert.ok(
@@ -232,19 +232,35 @@ describe("LifeFlow for Mac", () => {
     );
     await app.evaluate(() => globalThis.__lifeflow.windows.show("box"));
     await windowAt(app, "/desktop/box");
-    // drag the box right onto the skyling's character: it settles clear of it
-    const placed = await app.evaluate(async ({ BrowserWindow }) => {
-      const win = (k) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`/desktop/${k}`));
-      const s = win("skyling").getBounds();
-      win("box").setBounds({ ...win("box").getBounds(), x: s.x + s.width - 300, y: s.y + s.height - 300 });
-      win("box").emit("moved"); // what the system sends when a drag ends
+    // the system drags it onto the skyling's character (it says "moved" all along, as macOS does): the shell leaves it exactly where the hand has it
+    const dropped = await app.evaluate(async ({ BrowserWindow }) => {
+      const find = (k) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(`/desktop/${k}`));
+      const s = find("skyling").getBounds();
+      const to = { ...find("box").getBounds(), x: s.x + s.width - 301, y: s.y + s.height - 303 };
+      find("box").setBounds(to);
+      find("box").emit("moved");
+      await new Promise((r) => setTimeout(r, 200));
+      const during = find("box").getBounds();
       await new Promise((r) => setTimeout(r, 700));
-      const foot = (k) => {
-        const b = win(k).getBounds();
-        return k === "skyling" ? { x: b.x + b.width - 136, y: b.y + b.height - 136, width: 124, height: 124 } : b;
-      };
-      return ["box", "skyling"].map((k) => foot(k));
+      return { to, during, after: find("box").getBounds() };
     });
+    assert.deepEqual(dropped.during, dropped.to, "no snap while it may still be in the hand");
+    assert.deepEqual(dropped.after, dropped.to, "and none after it rests: nothing jumps under the pointer");
+    assert.deepEqual(await app.evaluate(() => globalThis.__lifeflow.prefs.read().bounds.box), dropped.to, "its place is remembered once it has rested");
+    // the next time it opens it sits on the grid and clear of the skyling
+    await app.evaluate(() => globalThis.__lifeflow.windows.hide("box"));
+    await new Promise((r) => setTimeout(r, 1200));
+    await app.evaluate(() => globalThis.__lifeflow.windows.show("box"));
+    await windowAt(app, "/desktop/box");
+    await new Promise((r) => setTimeout(r, 1500));
+    const placed = await app.evaluate(({ BrowserWindow }) =>
+      ["box", "skyling"].map((k) => {
+        const b = BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes(`/desktop/${k}`))
+          .getBounds();
+        return k === "skyling" ? { x: b.x + b.width - 136, y: b.y + b.height - 136, width: 124, height: 124 } : b;
+      }),
+    );
     const [a, b] = placed;
     const hit = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     assert.equal(hit, false, `the box and the skyling overlap: ${JSON.stringify(placed)}`);
