@@ -3,6 +3,7 @@ const { desktopCapturer, ipcMain, nativeImage, screen, shell, dialog, systemPref
 const { ORIGIN, TEST } = require("./config.cjs");
 const { step, REST } = require("./look-state.cjs");
 const crop = require("./look-crop.cjs");
+const { skylingFootprint } = require("./geometry.cjs");
 
 /**
  * The skyling sees your screen (owner's yes, 2026-12-02). ⌥ Z (a global shortcut: no Input Monitoring) or pressing and holding the
@@ -208,7 +209,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       if (s) {
         const sb = s.getBounds();
         // the character's own corner of its window (the rest is bubble room)
-        skyling = { x: sb.x + sb.width - 136 - b.x, y: sb.y + sb.height - 136 - b.y, width: 124, height: 124 };
+        const fp = skylingFootprint(sb, s.__orient);
+        skyling = { x: fp.x - b.x, y: fp.y - b.y, width: fp.width, height: fp.height };
       }
       return { stage: overlayStage, width: b.width, height: b.height, skyling };
     });

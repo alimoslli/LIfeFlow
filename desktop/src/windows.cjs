@@ -2,7 +2,18 @@
 const path = require("node:path");
 const { BrowserWindow, screen, session, shell, ipcMain, systemPreferences } = require("electron");
 const { ORIGIN, PARTITION, isWindowUrl, appUrl, TEST } = require("./config.cjs");
-const { clampToWorkArea, cornerOf, WIDGET_SIZES, snap, settle } = require("./geometry.cjs");
+const {
+  clampToWorkArea,
+  cornerOf,
+  WIDGET_SIZES,
+  snap,
+  settle,
+  ORIENT_DEFAULT,
+  skylingFootprint,
+  skylingWindow,
+  orientFor,
+  placeSkyling,
+} = require("./geometry.cjs");
 const { windowSetup } = require("./calm.cjs");
 const { createMicGate } = require("./mic.cjs");
 const prefs = require("./prefs.cjs");
@@ -27,12 +38,45 @@ const sizeOf = (kind) => KINDS[kind].size;
 const urlOf = (kind) => `${ORIGIN}${KINDS[kind].path}`;
 
 /** The part of a window that counts as "there" for overlap: all of a widget, only the character of the skyling (its window is mostly bubble room). */
-function footprint(kind, b) {
-  if (kind !== "skyling") return b;
-  const w = 124;
-  return { x: b.x + b.width - w - 12, y: b.y + b.height - w - 12, width: w, height: w };
+function footprint(kind, b, orient) {
+  return kind === "skyling" ? skylingFootprint(b, orient ?? ORIENT_DEFAULT) : b;
 }
-const othersOf = (kind) => [...open.entries()].filter(([k, w]) => k !== kind && !w.isDestroyed()).map(([k, w]) => footprint(k, w.getBounds()));
+const othersOf = (kind) => [...open.entries()].filter(([k, w]) => k !== kind && !w.isDestroyed()).map(([k, w]) => footprint(k, w.getBounds(), w.__orient));
+
+/** The work area of the display a rectangle mostly sits on (the primary one when it sits on none). */
+function areaOf(rect) {
+  const d = screen.getDisplayMatching({
+    x: Math.round(rect.x),
+    y: Math.round(rect.y),
+    width: Math.max(1, Math.round(rect.width)),
+    height: Math.max(1, Math.round(rect.height)),
+  });
+  return (d ?? screen.getPrimaryDisplay()).workArea;
+}
+
+/**
+ * The skyling is moved anywhere (owner, 2026-12-02): kept only inside the work area, clear of the box, with its orientation decided on the drop
+ * (geometry.cjs placeSkyling). Each display remembers its own place (prefs `places`), and the orientation goes with it.
+ */
+function dropSkyling(win, b) {
+  const placed = placeSkyling(b, win.__orient ?? ORIENT_DEFAULT, areaOf(skylingFootprint(b, win.__orient)), othersOf("skyling"), sizeOf("skyling"));
+  return placed;
+}
+function rememberSkyling(win, placed) {
+  const display = screen.getDisplayMatching(placed.footprint) ?? screen.getPrimaryDisplay();
+  const place = { ...placed.bounds, side: placed.orient.side, vertical: placed.orient.vertical };
+  prefs.write({
+    bounds: { ...prefs.read().bounds, skyling: placed.bounds },
+    places: { ...(prefs.read().places ?? {}), [String(display.id)]: place },
+    lastDisplay: String(display.id),
+  });
+}
+/** Applies an orientation to the window's page (it fades the change in after the drop) and remembers it for the others' footprints. */
+function setOrient(win, orient) {
+  const changed = !win.__orient || win.__orient.side !== orient.side || win.__orient.vertical !== orient.vertical;
+  win.__orient = orient;
+  if (changed && !win.isDestroyed()) win.webContents.send("lf:orient", orient);
+}
 
 /** Snaps to the tidy grid and edge margin, then steps clear of the other windows. The window is moved by what its footprint moved. */
 function tidy(kind, b) {
@@ -43,6 +87,18 @@ function tidy(kind, b) {
 }
 
 function startBounds(kind) {
+  if (kind === "skyling") {
+    // the place this display last had (or the one it was last on), else a corner of the main display
+    const p = prefs.read();
+    const displays = screen.getAllDisplays();
+    const want = displays.find((d) => String(d.id) === p.lastDisplay) ?? screen.getPrimaryDisplay();
+    const saved = p.places?.[String(want.id)];
+    const size = sizeOf(kind);
+    const orient = saved?.side ? { side: saved.side, vertical: saved.vertical ?? "up" } : ORIENT_DEFAULT;
+    const base = saved ? { x: saved.x, y: saved.y, ...size } : cornerOf(want.workArea, size, "bottom-right");
+    const placed = placeSkyling(base, saved ? orient : ORIENT_DEFAULT, want.workArea, othersOf(kind), size);
+    return { ...placed.bounds, __orient: placed.orient };
+  }
   const k = KINDS[kind];
   const saved = prefs.read().bounds[kind];
   const size = sizeOf(kind);
@@ -107,7 +163,9 @@ function setKeepOnTop(on) {
 function create(kind) {
   if (open.has(kind)) return open.get(kind);
   const k = KINDS[kind];
-  const b = startBounds(kind);
+  const start = startBounds(kind);
+  const startOrient = start.__orient;
+  const { __orient: _o, ...b } = start;
   const setup = windowSetup(kind, prefs.read());
   const win = new BrowserWindow({
     ...b,
@@ -134,6 +192,7 @@ function create(kind) {
     },
   });
   applySetup(win, setup);
+  if (startOrient) win.__orient = startOrient;
   // LifeFlow's own windows are left out of a look at the screen (look.cjs), as the screen is read for the person, not for the skyling's own picture
   win.setContentProtection(true);
   win.__clickThrough = k.clickThrough;
@@ -158,6 +217,15 @@ function create(kind) {
           prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: b.x, y: b.y, width: b.width, height: b.height } } });
           return;
         }
+        // never while it is being carried: the flip happens after the drop, never mid-drag
+        if (kind === "skyling" && win.__dragging) return;
+        if (kind === "skyling") {
+          const placed = dropSkyling(win, win.getBounds());
+          win.setBounds(placed.bounds);
+          setOrient(win, placed.orient);
+          rememberSkyling(win, placed);
+          return;
+        }
         const fixed = tidy(kind, win.getBounds());
         win.setBounds(fixed);
         prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: fixed.x, y: fixed.y, width: fixed.width, height: fixed.height } } });
@@ -170,7 +238,7 @@ function create(kind) {
     clearTimeout(settling);
     if (open.get(kind) === win) open.delete(kind);
   });
-  void win.loadURL(urlOf(kind));
+  void win.loadURL(urlOf(kind) + (startOrient ? `?side=${startOrient.side}&vert=${startOrient.vertical}` : ""));
   open.set(kind, win);
   return win;
 }
@@ -301,6 +369,8 @@ function registerIpc() {
     const w = kindOf(e);
     if (!w || w.isDestroyed() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const b = w.getBounds();
+    // carried: the orientation stays as it is until the drop
+    if (w.__orient) w.__dragging = true;
     w.setBounds({ ...b, x: Math.round(b.x + dx), y: Math.round(b.y + dy) });
   });
   ipcMain.on("lf:drag-end", (e) => {
@@ -308,6 +378,14 @@ function registerIpc() {
     if (!w || w.isDestroyed()) return;
     const kind = [...open.entries()].find(([, v]) => v === w)?.[0];
     if (!kind) return;
+    if (kind === "skyling") {
+      w.__dragging = false;
+      const placed = dropSkyling(w, w.getBounds());
+      w.setBounds(placed.bounds);
+      setOrient(w, placed.orient);
+      rememberSkyling(w, placed);
+      return;
+    }
     const b = tidy(kind, w.getBounds());
     w.setBounds(b);
     prefs.write({ bounds: { ...prefs.read().bounds, [kind]: b } });
@@ -399,6 +477,7 @@ function setNameHandler(fn) {
 module.exports = {
   create,
   createLookWindow,
+  dropSkyling,
   show,
   forgetPlaces,
   setKeepOnTop,
