@@ -8,7 +8,7 @@ const FPS = 30, W = 1080, H = 1920;
 const cv = document.getElementById('c');
 const OUT = cv.getContext('2d');
 const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const BACK = mk(), FRONT = mk(), TMP = mk(), SPLIT = mk(), BLOOM = mk(W / 4, H / 4);
+const BACK = mk(), FRONT = mk(), HERO = mk(), TMP = mk(), SPLIT = mk(), GRAIN = mk(), BLOOM = mk(W / 4, H / 4);
 let g = OUT;
 const UI = makeAppUI();
 let NOW = 0; // ms: the clock the app's drawing code reads
@@ -55,20 +55,10 @@ function cue(T, kind, arg) { CUES.push([+T.toFixed(3), kind, arg ?? null]); }
 
 // ---------------------------------------------------------------- wallpaper: deep gradient with soft light (our own design)
 function wallpaper(par) {
-  const ox = (cam.cx - par.x) * 0.7, oy = (cam.cy - par.y) * 0.7; // far away: it barely moves
-  const X = (x) => sx(x + ox), Y = (y) => sy(y + oy);
+  const oy = (cam.cy - par.y) * 0.7, Y = (y) => sy(y + oy);
   const gr = g.createLinearGradient(0, Y(0), 0, Y(SCR.h));
-  gr.addColorStop(0, '#060814'); gr.addColorStop(0.45, '#0b1130'); gr.addColorStop(1, '#130b26');
+  gr.addColorStop(0, '#07080c'); gr.addColorStop(0.55, '#0b0d14'); gr.addColorStop(1, '#0d0f16');
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  const blob = (x, y, r, c, a) => { const rg = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), P(r)); rg.addColorStop(0, `rgba(${c},${a})`); rg.addColorStop(1, `rgba(${c},0)`); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
-  blob(1180, 160, 760, '86,96,255', 0.34);
-  blob(1420, 880, 560, '196,80,220', 0.22);
-  blob(260, 760, 700, '30,190,215', 0.16);
-  blob(820, 420, 420, '120,140,255', 0.10);
-  // a soft diagonal light band
-  g.save(); g.globalCompositeOperation = 'screen'; g.translate(X(900), Y(300)); g.rotate(-0.5);
-  const lg = g.createLinearGradient(0, -P(90), 0, P(90)); lg.addColorStop(0, 'rgba(140,160,255,0)'); lg.addColorStop(0.5, 'rgba(140,160,255,.07)'); lg.addColorStop(1, 'rgba(140,160,255,0)');
-  g.fillStyle = lg; g.fillRect(-P(1600), -P(90), P(3200), P(180)); g.restore();
 }
 
 // ---------------------------------------------------------------- the menu bar (our own design; no menu-bar bird: its look isn't in the brief)
@@ -103,6 +93,7 @@ function windowFrame(win, par) {
   if (win.focus) { g.save(); g.globalAlpha *= win.focus; g.shadowColor = 'rgba(130,150,255,.55)'; g.shadowBlur = P(26); rrect(x, y, w, h, r); g.strokeStyle = 'rgba(150,165,255,.55)'; g.lineWidth = P(1); g.stroke(); g.restore(); }
   g.save(); rrect(x, y, w, h, r); g.clip();
   g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(x, y, w, P(28)); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x, y + P(28), w, P(0.8));
+  g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x, y + 1, w, 1);
   const active = win.active ?? true;
   for (let k = 0; k < 3; k++) { g.fillStyle = active ? ['#ec6a5e', '#f4bf4f', '#61c554'][k] : 'rgba(255,255,255,.16)'; g.globalAlpha = (win.alpha ?? 1) * (active ? 0.9 : 1); g.beginPath(); g.arc(x + P(16 + k * 18), y + P(14), P(5.2), 0, 7); g.fill(); }
   g.globalAlpha = win.alpha ?? 1;
@@ -302,6 +293,27 @@ function caption(text, t, tOut) {
   g.restore();
   ls.forEach((l, k) => revealWords(l, W / 2, y + 20 + k * lh + 46, font, t - k * 0.12, { stagger: 0.035, dur: 0.28, rise: 14, alpha: a }));
 }
+// Title card: no box, Inter Display 600, fixed baseline 260 px above the bottom edge.
+function titleCard(text, t, dur, size = 78) {
+  const a = Math.min(1, 1 - seg(t, dur - 0.18, dur)); if (t < 0 || a <= 0) return;
+  g.save(); g.letterSpacing = `${(-0.02 * size).toFixed(1)}px`; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 24;
+  revealWords(text, W / 2, H - 260, `600 ${size}px "Inter Display"`, t, { stagger: 0.06, dur: 0.32, rise: 22, alpha: a });
+  g.restore();
+}
+// A small sharp card showing one line of a terminal (a close-up of the real window).
+function termCard(cx, y, title, segs, n, a, o = {}) {
+  if (a <= 0) return;
+  const w = o.w ?? 500, h = 112, x = Math.round(cx - w / 2), k = easeOut(clamp(a));
+  g.save(); g.globalAlpha = clamp(a); g.translate(0, (1 - k) * 18);
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.shadowOffsetY = 14; rrect(x, y, w, h, 18); g.fillStyle = 'rgba(16,18,28,.96)'; g.fill(); g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 18, y + 1, w - 36, 1);
+  for (let k2 = 0; k2 < 3; k2++) { g.fillStyle = ['#ec6a5e', '#f4bf4f', '#61c554'][k2]; g.beginPath(); g.arc(x + 24 + k2 * 20, y + 24, 6, 0, 7); g.fill(); }
+  g.font = '600 20px Inter'; g.fillStyle = '#8f97b3'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, x + w / 2, y + 25); g.textAlign = 'left';
+  let left = n, tx = x + 24; g.font = '500 25px "JetBrains Mono"';
+  for (const [s, c, wt] of segs) { const part = s.slice(0, Math.max(0, left)); left -= s.length; g.font = `${wt ?? 500} 25px "JetBrains Mono"`; g.fillStyle = c; g.fillText(part, tx, y + 78); tx += g.measureText(part).width; }
+  if (o.caret && Math.floor(NOW / 220) % 2 === 0) { g.fillStyle = '#e9edf7'; g.fillRect(tx + 2, y + 64, 13, 28); }
+  g.restore();
+}
 function wordmark(t, y = 300, size = 132) {
   const a = seg(t, 0, 0.5);
   if (a <= 0) return;
@@ -314,41 +326,51 @@ function wordmark(t, y = 300, size = 132) {
 // ---------------------------------------------------------------- post: depth of field, bloom, motion blur, grade
 // layers: back = wallpaper + windows (blur bb), front = home/perch/birds/pointer (blur fb). Motion: { dx, dy, dz } screen px / zoom ratio per frame.
 function composite(drawBack, drawFront, o = {}) {
-  const bctx = BACK.getContext('2d'), fctx = FRONT.getContext('2d');
-  bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, W, H); fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.clearRect(0, 0, W, H);
-  g = bctx; drawBack(); g = fctx; drawFront(); g = OUT;
+  const bctx = BACK.getContext('2d'), fctx = FRONT.getContext('2d'), hctx = HERO.getContext('2d');
+  for (const c of [bctx, fctx, hctx]) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.filter = 'none'; c.clearRect(0, 0, W, H); }
+  g = bctx; drawBack(); g = fctx; drawFront(); g = hctx; o.hero?.(); g = OUT;
   OUT.setTransform(1, 0, 0, 1, 0, 0); OUT.globalAlpha = 1; OUT.filter = 'none'; OUT.globalCompositeOperation = 'source-over';
-  OUT.fillStyle = '#05060d'; OUT.fillRect(0, 0, W, H);
-  OUT.filter = o.backBlur > 0.3 ? `blur(${o.backBlur.toFixed(1)}px)` : 'none'; OUT.drawImage(BACK, 0, 0); OUT.filter = 'none';
-  if (o.glow) for (const gl of o.glow) { // a soft light behind the focal element
+  OUT.fillStyle = '#07080c'; OUT.fillRect(0, 0, W, H);
+  if (o.glow) for (const gl of o.glow) { // one soft bloom behind the focal point
     const rg = OUT.createRadialGradient(gl.x, gl.y, 0, gl.x, gl.y, gl.r); rg.addColorStop(0, gl.c); rg.addColorStop(1, 'rgba(0,0,0,0)');
-    OUT.globalCompositeOperation = 'screen'; OUT.fillStyle = rg; OUT.fillRect(0, 0, W, H); OUT.globalCompositeOperation = 'source-over';
+    OUT.fillStyle = rg; OUT.fillRect(0, 0, W, H);
   }
-  OUT.filter = o.frontBlur > 0.3 ? `blur(${o.frontBlur.toFixed(1)}px)` : 'none'; OUT.drawImage(FRONT, 0, 0); OUT.filter = 'none';
-  // bloom: bright things (labels, light bridge, window glow) breathe a little light
+  OUT.filter = o.backBlur > 0.3 ? `blur(${o.backBlur.toFixed(1)}px)` : 'none'; OUT.globalAlpha = 1 - (o.backDim ?? 0); OUT.drawImage(BACK, 0, 0); OUT.filter = 'none'; OUT.globalAlpha = 1;
+  if (o.glow) for (const gl of o.glow) { const rg = OUT.createRadialGradient(gl.x, gl.y, 0, gl.x, gl.y, gl.r * 0.8); rg.addColorStop(0, gl.c.replace(/[\d.]+\)$/, (m) => (parseFloat(m) * 0.5) + ')')); rg.addColorStop(1, 'rgba(0,0,0,0)'); OUT.globalCompositeOperation = 'screen'; OUT.fillStyle = rg; OUT.fillRect(0, 0, W, H); OUT.globalCompositeOperation = 'source-over'; }
+  OUT.filter = o.frontBlur > 0.3 ? `blur(${o.frontBlur.toFixed(1)}px)` : 'none'; OUT.globalAlpha = 1 - (o.frontDim ?? 0); OUT.drawImage(FRONT, 0, 0); OUT.filter = 'none'; OUT.globalAlpha = 1;
+  if (o.hero) OUT.drawImage(HERO, 0, 0);
+  if (o.spot) { const rg = OUT.createRadialGradient(o.spot.x, o.spot.y, o.spot.r * 0.55, o.spot.x, o.spot.y, o.spot.r * 1.25); rg.addColorStop(0, 'rgba(7,8,12,0)'); rg.addColorStop(1, `rgba(7,8,12,${o.spot.a ?? 0.7})`); OUT.fillStyle = rg; OUT.fillRect(0, 0, W, H); }
+  // bloom: bright things (labels, light bridge) breathe a little light
   const bl = BLOOM.getContext('2d'); bl.setTransform(1, 0, 0, 1, 0, 0); bl.clearRect(0, 0, W / 4, H / 4);
-  bl.filter = 'brightness(0.75) contrast(2.4) blur(5px)'; bl.drawImage(cv, 0, 0, W / 4, H / 4); bl.filter = 'none';
-  OUT.save(); OUT.globalCompositeOperation = 'screen'; OUT.globalAlpha = o.bloom ?? 0.32; OUT.imageSmoothingEnabled = true; OUT.drawImage(BLOOM, 0, 0, W, H); OUT.restore();
-  // motion blur for fast camera moves (a 180-degree shutter's worth of the move)
+  bl.filter = 'brightness(0.7) contrast(2.6) blur(5px)'; bl.drawImage(cv, 0, 0, W / 4, H / 4); bl.filter = 'none';
+  OUT.save(); OUT.globalCompositeOperation = 'screen'; OUT.globalAlpha = o.bloom ?? 0.3; OUT.imageSmoothingEnabled = true; OUT.drawImage(BLOOM, 0, 0, W, H); OUT.restore();
+  // motion blur for fast camera moves (half a shutter's worth of the move); whips may smear further
   const m = o.motion;
   if (m && (Math.hypot(m.dx, m.dy) > 6 || Math.abs(Math.log(m.dz)) > 0.012)) {
     const t = TMP.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.globalAlpha = 1; t.clearRect(0, 0, W, H); t.drawImage(cv, 0, 0);
-    const N = 12, len = Math.hypot(m.dx, m.dy), cap = len > 140 ? 140 / len : 1, lz = clamp(Math.log(m.dz), -0.18, 0.18);
+    const N = 14, len = Math.hypot(m.dx, m.dy), lim = o.whip ? 420 : 140, cap = len > lim ? lim / len : 1, lz = clamp(Math.log(m.dz), -0.18, 0.18);
+    const cy = m.cy ?? H / 2;
     OUT.save();
     for (let i = 0; i < N; i++) {
-      const f = (i / (N - 1) - 0.5) * 0.45 * cap, sc = Math.exp(lz * f / cap * cap);
+      const f = (i / (N - 1) - 0.5) * 0.5, sc = Math.exp(lz * f);
       OUT.globalAlpha = 1 / (i + 1);
-      OUT.setTransform(sc, 0, 0, sc, W / 2 * (1 - sc) - m.dx * f, H / 2 * (1 - sc) - m.dy * f);
+      OUT.setTransform(sc, 0, 0, sc, W / 2 * (1 - sc) - m.dx * f * cap, cy * (1 - sc) - m.dy * f * cap);
       OUT.imageSmoothingEnabled = true; OUT.drawImage(TMP, 0, 0);
     }
     OUT.restore();
   }
-  // grade: a cool lift in the shadows, warm highlights, a gentle vignette
-  OUT.save();
-  OUT.globalCompositeOperation = 'soft-light'; const gr = OUT.createLinearGradient(0, 0, W, H); gr.addColorStop(0, 'rgba(90,110,255,.35)'); gr.addColorStop(1, 'rgba(255,150,120,.25)'); OUT.fillStyle = gr; OUT.fillRect(0, 0, W, H);
-  OUT.globalCompositeOperation = 'source-over'; const vg = OUT.createRadialGradient(W / 2, H * 0.45, H * 0.28, W / 2, H * 0.5, H * 0.78); vg.addColorStop(0, 'rgba(0,0,8,0)'); vg.addColorStop(1, 'rgba(0,0,8,.55)'); OUT.fillStyle = vg; OUT.fillRect(0, 0, W, H);
-  OUT.restore();
+  // vignette + fine grain (stops banding on the near-black)
+  OUT.save(); const vg = OUT.createRadialGradient(W / 2, H * 0.47, H * 0.3, W / 2, H * 0.5, H * 0.8); vg.addColorStop(0, 'rgba(0,0,4,0)'); vg.addColorStop(1, 'rgba(0,0,4,.5)'); OUT.fillStyle = vg; OUT.fillRect(0, 0, W, H); OUT.restore();
+  grain(o.grain ?? 0.035);
   g = OUT;
+}
+let GRAIN_SEED = 1;
+function grain(a) {
+  const c = GRAIN.getContext('2d'), w = W / 2, h = H / 2;
+  const id = c.createImageData(w, h), d = id.data; let s = (GRAIN_SEED = (GRAIN_SEED * 16807) % 2147483647);
+  for (let i = 0; i < d.length; i += 4) { s = (s * 16807) % 2147483647; const v = (s & 255); d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  c.putImageData(id, 0, 0);
+  OUT.save(); OUT.globalCompositeOperation = 'overlay'; OUT.globalAlpha = a * 2.2; OUT.imageSmoothingEnabled = false; OUT.drawImage(GRAIN, 0, 0, w, h, 0, 0, W, H); OUT.restore();
 }
 // Screen-space motion of the camera between T and T + 1 frame (for motion blur).
 function camMotion(keys, T) {
