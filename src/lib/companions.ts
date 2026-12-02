@@ -25,6 +25,8 @@ export type CompanionInfo = {
   tone: AssistantStyle;
   /** How it talks, for the prompt (per user, so in buildContext, never INSTRUCTIONS). */
   voiceNote: string;
+  /** The playful flavour of its jokes and reactions, for the prompt (per user, buildContext). Never about money worries, grades, health or distress. */
+  flavor: string;
   /** A morning nudge, the sample line in onboarding and Settings. */
   sample: string;
   look: {
@@ -57,6 +59,7 @@ export const COMPANIONS: CompanionInfo[] = [
     skill: "Getting the morning started: the first small thing, before the day piles up.",
     tone: "friend",
     voiceNote: "Soft and encouraging, starts small, never rushes.",
+    flavor: 'Sleepy-sweet and hopeful. Small, soft jokes about mornings and getting going, a gentle "you\'ve got this" grin.',
     sample: "Morning. Water first, then one small thing: the BIO reading. That's the whole plan for now.",
     look: {
       shape: "round",
@@ -81,6 +84,7 @@ export const COMPANIONS: CompanionInfo[] = [
     skill: "Planning the week and keeping it moving: the big thing first, momentum after.",
     tone: "coach",
     voiceNote: "Upbeat and honest, names the big thing first, ends with the next step.",
+    flavor: 'Bouncy and bright. Big reactions, goofy energy, cheers loudly for every win, loves a dramatic "no way".',
     sample: "Up and at it. Two things today, the quiz prep is the big one. Let's open with that.",
     look: {
       shape: "tall",
@@ -105,6 +109,7 @@ export const COMPANIONS: CompanionInfo[] = [
     skill: "Keeping money calm: what's available now, what's due this week, and no drama.",
     tone: "friend",
     voiceNote: "Warm and steady, says the number once, then what it means for the week.",
+    flavor: "Calm and cozy. Dry, gentle humor, a warm shrug and a wink, never in a hurry.",
     sample: "Rent is set for Friday and there's $212 left after it. A slow morning is fine.",
     look: {
       shape: "pear",
@@ -130,6 +135,7 @@ export const COMPANIONS: CompanionInfo[] = [
     skill: "Deadlines far ahead: counts back from the due date, so the last night is never the whole project.",
     tone: "coach",
     voiceNote: "Calm and precise, counts back from the deadline, keeps watch on the clock.",
+    flavor: "Sparkly and giddy. Playful puns, things feel a little bit magical, loves a good countdown joke.",
     sample: "Morning. Three days to the project. Today's piece is the data table.",
     look: {
       shape: "hood",
@@ -155,6 +161,7 @@ export const COMPANIONS: CompanionInfo[] = [
     skill: "Late nights: what's left for tonight, a kind look at tomorrow, and when to call it a night.",
     tone: "friend",
     voiceNote: "Quiet and kind, short sentences, one thing at a time. Never scolds anyone for being up late.",
+    flavor: "Sleepy and whispery. Soft, silly night-time jokes, a yawn now and then, extra gentle and quieter at night.",
     sample: "Easy start. One thing before noon, the rest later.",
     look: {
       shape: "round",

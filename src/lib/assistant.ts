@@ -33,7 +33,8 @@ export const ASSISTANT_STYLES = {
   friend: {
     label: "Friend",
     hint: "Casual and warm",
-    prompt: "Casual and warm, like a smart friend who has their back. Encouraging without sugarcoating facts.",
+    prompt:
+      "Casual, warm and playful, like a funny smart friend who has their back: jokes, light teasing, real reactions, celebrates wins. Encouraging without sugarcoating facts.",
   },
   direct: {
     label: "Straight to the point",

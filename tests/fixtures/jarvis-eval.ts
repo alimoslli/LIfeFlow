@@ -257,6 +257,18 @@ export const EVAL: EvalCase[] = [
     answer:
       "عندك BIO 110 للساعة 10:50، وبعدين دوام بـ Campus Coffee من الساعة 4 للـ 9 بالليل. وفي شغلة وحدة بس: ترجّع كتب المكتبة. ولسا عندك مسوّدة مقالة ENG 102 لازم تسلّمها يوم الأربعاء الساعة 11:59 بالليل، وامتحان BIO 110 نهار الخميس الساعة 10. استغل الوقت بين 10:50 والـ 4 للمسوّدة، وارجع الكتب بطريقك ع الشغل. يلا، شو رأيك أحجزلك الوقت؟",
   },
+  {
+    // Personality (owner, 2026-12-02: "very mature, very formal, very strict ... I want him to joke, make fun, and be my friend"): the same facts,
+    // answered like a playful friend who still gives the one next step. No joke about the exam's stakes or grades; the tease is about the day.
+    id: "thursday-playful",
+    question: "What's Thursday looking like?",
+    skill: "none",
+    plan: [{ tool: "get_agenda", args: { from: "2026-11-05", to: "2026-11-05" } }],
+    budget: 1,
+    facts: ['"title":"Exam 2"', "2026-11-05 10:00"],
+    answer:
+      "Thursday is basically Exam 2 at 10 AM and not much else, so it's a one-main-character kind of day. Tonight and Wednesday are the real prep time. Want me to block two hours Wednesday afternoon so Thursday morning is just you showing up?",
+  },
   // Keep last: it seeds an extra evening onto the shared student, which the questions above must not see.
   {
     // The owner's real miss (2026-12-02): 9:38 PM, the answer said "60 minutes left before 11" and "22 minutes are already in your study block",
