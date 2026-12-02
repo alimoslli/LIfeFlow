@@ -9,7 +9,7 @@
  */
 (() => {
   const cfg = () => window.__fakeVoiceScript ?? {};
-  window.__fakeVoice = { said: [], sent: [], started: 0, updates: [], bytes: 0 };
+  window.__fakeVoice = { said: [], sent: [], started: 0, updates: [], bytes: 0, images: [] };
 
   class FakeChannel {
     readyState = "connecting";
@@ -24,6 +24,9 @@
     send(raw) {
       const msg = JSON.parse(raw);
       window.__fakeVoice.sent.push(msg.type);
+      // a look at the screen goes into the call as one input image (sizes only are kept here, never the picture)
+      const pic = msg.type === "conversation.item.create" ? msg.item?.content?.find((c) => c.type === "input_image") : null;
+      if (pic) window.__fakeVoice.images.push({ chars: String(pic.image_url).length, head: String(pic.image_url).slice(0, 23) });
       if (msg.type === "session.update") {
         // what the real service does with the call's own settings: it keeps them (and says what it runs with), or refuses them with an error about this message
         window.__fakeVoice.updates.push(msg);

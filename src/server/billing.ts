@@ -42,6 +42,8 @@ export const TESTING_LIMITS = {
   webSearchesPerMonth: 60,
   documentsPerMonth: 200,
   tidyRunsPerDay: 10,
+  /** Looks at the screen (owner, 2026-12-02): while testing, 20 a day; after launch no per-person count (dollars guard it). */
+  looksPerDay: 20,
 } as const;
 
 /** The old rolling 30-day window, kept for the older counters. AI allowances reset on the 1st of the calendar month (owner, 2026-11-12). */

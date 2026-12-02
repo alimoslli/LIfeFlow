@@ -2,10 +2,10 @@ import { addDaysStr, formatDateStr, formatIn } from "@/lib/dates";
 import { ASSISTANT_STYLES, assistantProfile, type AssistantProfile } from "@/lib/assistant";
 import { companionOf, isCompanionKey } from "@/lib/companions";
 import type { JarvisModule, MemoryBasis, MemoryCategory, UserPreferences } from "../db/schema";
-import { COACH_MODE } from "@/lib/integrity";
+import { COACH_MODE, SCREEN_COACH } from "@/lib/integrity";
 
 /** Bump whenever the prompt's wording or structure changes; recorded with every run. */
-export const PROMPT_VERSION = "2026-12-02.3";
+export const PROMPT_VERSION = "2026-12-02.4";
 
 const MODULE_HINTS: Record<JarvisModule, string> = {
   home: "the Today screen",
@@ -37,6 +37,8 @@ export type PromptInput = {
   skills?: { title: string; body: string }[];
   /** The request looks like graded work (lib/integrity.ts): coach mode for this turn. */
   coachMode?: boolean;
+  /** The turn carries a picture of their screen (sees-your-screen): coach mode, always, and the money-words-only rule. */
+  screen?: boolean;
   /** Get-to-know questions Jarvis doesn't have answers to yet (only with learning consent, new chats). */
   openQuestions?: string[];
 };
@@ -265,7 +267,7 @@ ${prefs.length ? prefs.map((x) => `- ${x}`).join("\n") : "(defaults)"}
 ${instructions.length ? instructions.map(line).join("\n") : "(none)"}
 
 # What you know about ${p.userName} (approved memories: the core, plus the ones relevant to this request)
-${facts.length ? facts.map(line).join("\n") : "(nothing relevant saved)"}${more}${p.coachMode ? `\n\n${COACH_MODE}` : ""}${
+${facts.length ? facts.map(line).join("\n") : "(nothing relevant saved)"}${more}${p.coachMode && !p.screen ? `\n\n${COACH_MODE}` : ""}${p.screen ? `\n\n${SCREEN_COACH}` : ""}${
     p.openQuestions?.length ? `\n\n# Open questions (things you don't know about ${p.userName} yet)\n${p.openQuestions.map((q) => `- ${q}`).join("\n")}` : ""
   }${
     p.skills?.length

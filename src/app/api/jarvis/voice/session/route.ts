@@ -13,6 +13,8 @@ const body = z.object({
   module: z.enum(["home", "finances", "wealth", "school", "work", "calendar", "tasks", "notes", "settings"]).nullish(),
   /** The chat the call was started from: its transcript continues there. */
   conversationId: z.string().uuid().nullish(),
+  /** The call carries one look at their screen (the Mac app sends the picture itself into the call): counted a day, coach mode for the whole call. */
+  look: z.boolean().optional(),
 });
 
 /** Starts a live voice call: returns a short-lived OpenAI client secret (never the API key). */
@@ -28,7 +30,7 @@ export async function POST(req: Request) {
     await enforceRateLimit(`voice:min:${user.id}`, 4, 60);
     await enforceRateLimit(`voice:day:${user.id}`, 40, 86_400);
     try {
-      return NextResponse.json(await startVoiceSession(user, parsed.data.module ?? null, undefined, parsed.data.conversationId), {
+      return NextResponse.json(await startVoiceSession(user, parsed.data.module ?? null, undefined, parsed.data.conversationId, { look: parsed.data.look }), {
         headers: { "cache-control": "no-store" },
       });
     } catch (e) {

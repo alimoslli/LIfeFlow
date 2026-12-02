@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { SkylingSprite } from "@/components/skylings/sprite";
 import { skylingDoes, skylingDoing } from "@/components/skylings/activity";
+import { cheerSkylings } from "@/components/skylings/night";
+import { prefersReducedMotion } from "@/components/motion/gsap";
 import type { LiveBlock } from "./skyling-ambient";
 import { useSkylingLife } from "./use-skyling-life";
 import { useShell } from "@/components/shell/app-shell";
@@ -32,6 +34,9 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
   const [hint, setHint] = useState(false);
   const [updateNote, setUpdateNote] = useState(false);
   const hintRef = useRef(false);
+  // press and hold the skyling calls a look (the backup for ⌥ Z): 350 ms, never while it is being dragged; the click that follows is not a tap
+  const holdTimer = useRef(0);
+  const holdFired = useRef(false);
   useEffect(() => {
     hintRef.current = hint;
   }, [hint]);
@@ -43,6 +48,10 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
     given: named ? givenName : null,
     open,
     onClick: () => {
+      if (holdFired.current) {
+        holdFired.current = false;
+        return;
+      }
       // a tap while the hint is up keeps the bubble open for the chat (the hint just goes); otherwise it opens and closes it
       setOpen((o) => (hintRef.current ? true : !o));
       setHint(false);
@@ -57,6 +66,15 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
   const { aiConsent } = useShell();
   const [talking, setTalking] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  // a look at the screen (⌥ Z or a press and hold): the call starts with the shell's one picture, which the call sends once and drops
+  const [look, setLook] = useState<{ image: string } | null>(null);
+  const lookOn = useRef(false);
+  // which look the call belongs to, told back to the shell when it ends so a late end never closes a newer look
+  const lookId = useRef(0);
+  const consent = useRef(aiConsent);
+  useEffect(() => {
+    consent.current = aiConsent;
+  }, [aiConsent]);
   // whatever the chat or a call saves (or undoes) shows in the day box at once: the shell passes the nudge on (no content)
   const refresh = useCallback(() => {
     router.refresh();
@@ -124,6 +142,40 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
     };
   });
   useEffect(() => desktop()?.onTalk(() => void talkMenu.current()), []);
+  useEffect(() => {
+    const d = desktop();
+    if (!d) return;
+    const stops = [
+      d.onLookStart((l) => {
+        setOpen(true);
+        setVoiceNote(null);
+        if (!consent.current) {
+          setVoiceNote("Allow your skyling to use AI in LifeFlow's settings first, then ask it to look.");
+          return d.lookEnded(l.id);
+        }
+        lookOn.current = true;
+        lookId.current = l.id;
+        setLook({ image: l.image });
+        setTalking(true);
+        // it rises like the sun, short and small (appears in place under reduced motion)
+        if (!prefersReducedMotion())
+          fx.current?.animate(
+            [
+              { transform: "translateY(18px) scale(0.94)", opacity: 0.35 },
+              { transform: "none", opacity: 1 },
+            ],
+            { duration: 260, easing: "ease-out" },
+          );
+      }),
+      // ⌥ Z again or Esc: hang up now (unmounting the call ends it)
+      d.onLookStop(() => setTalking(false)),
+      // a card from the look was saved: the star
+      d.onLookCheer(() => {
+        cheerSkylings();
+      }),
+    ];
+    return () => stops.forEach((s) => s());
+  }, []);
   // click-through: the window takes the mouse only over the character and the bubble
   useEffect(() => {
     desktop()?.setInteractive(false);
@@ -206,9 +258,16 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
               <DesktopVoice
                 name={name}
                 refresh={refresh}
+                look={look ?? undefined}
                 onEnd={(error) => {
                   setTalking(false);
                   setVoiceNote(error);
+                  if (lookOn.current) {
+                    // the look's call is over: the glow and the note leave, and the picture is gone with the call
+                    lookOn.current = false;
+                    setLook(null);
+                    desktop()?.lookEnded(lookId.current);
+                  }
                   // it says goodbye with a wave when a call ends well
                   if (!error) skylingDoes("wave", 1600);
                 }}
@@ -270,9 +329,21 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
         data-skyling={life.key}
         data-phase={life.phase}
         {...hot}
-        onPointerDown={life.handlers.onPointerDown}
+        onPointerDown={(e) => {
+          life.handlers.onPointerDown(e);
+          holdFired.current = false;
+          window.clearTimeout(holdTimer.current);
+          holdTimer.current = window.setTimeout(() => {
+            if (life.dragging.current) return;
+            holdFired.current = true;
+            desktop()?.callLook();
+          }, 350);
+        }}
         onPointerMove={life.handlers.onPointerMove}
-        onPointerUp={life.handlers.onPointerUp}
+        onPointerUp={() => {
+          window.clearTimeout(holdTimer.current);
+          life.handlers.onPointerUp();
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           desktop()?.showMenu();

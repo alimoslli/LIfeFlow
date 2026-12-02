@@ -6,6 +6,7 @@ const auth = require("./auth.cjs");
 const windows = require("./windows.cjs");
 const prefs = require("./prefs.cjs");
 const calm = require("./calm.cjs");
+const { createLook } = require("./look.cjs");
 const { createUpdater, CHECK_EVERY_MS } = require("./updater.cjs");
 
 /**
@@ -17,6 +18,10 @@ let connectWin = null;
 let signedIn = false;
 let lastMenu = null;
 let appReady = false;
+
+/** The skyling sees your screen (look.cjs): ⌥ Z or a press on the skyling, only when asked. */
+const look = createLook({ windows, isSignedIn: () => signedIn, showConnect: () => showConnect() });
+look.setEnabled(() => prefs.read().look !== false);
 
 /** Updates itself in one click (updater.cjs): checks at start and every 6 hours, and the menu says when a new version is ready. */
 const updater = createUpdater({
@@ -152,6 +157,15 @@ function buildMenu() {
       },
     },
     toggle("box", "Show my day box"),
+    {
+      label: look.keyTaken() ? "Look when I ask (⌥ Z is used by another app)" : "Look when I ask (⌥ Z)",
+      type: "checkbox",
+      checked: prefs.read().look !== false,
+      enabled: signedIn,
+      click: (m) => setLook(m.checked),
+    },
+    { label: "Look at my screen", enabled: signedIn && prefs.read().look !== false, click: () => void look.dispatch("call") },
+    { label: "Circle part of my screen…", enabled: signedIn && prefs.read().look !== false, click: () => void look.dispatch("circle") },
     { label: `Talk to ${prefs.read().skylingName || "your skyling"}`, enabled: signedIn, click: () => void windows.talk() },
     { type: "separator" },
     { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },
@@ -171,6 +185,17 @@ function buildMenu() {
   tray.setContextMenu(lastMenu);
 }
 
+/** "Look when I ask" on or off: off takes ⌥ Z away (and ends a look that is open). Remembered. */
+function setLook(on) {
+  prefs.write({ look: !!on });
+  if (on) look.registerKey();
+  else {
+    look.unregisterKey();
+    void look.dispatch("escape");
+  }
+  buildMenu();
+}
+
 /**
  * lifeflow://show?skyling=1&box=1&top=1 from the "On your Mac" door in LifeFlow's Settings: shows or hides the two windows and sets
  * "keep on top". Only exact known values count (calm.parseShowLink); only when signed in; it never opens or navigates anything.
@@ -183,6 +208,7 @@ function applyShowLink(url) {
     else if (want[kind] === false && windows.isShown(kind)) windows.hide(kind);
   }
   if (want.keepOnTop !== undefined) windows.setKeepOnTop(want.keepOnTop);
+  if (want.look !== undefined) setLook(want.look);
   buildMenu();
   return true;
 }
@@ -255,6 +281,7 @@ app.whenReady().then(async () => {
     showConnect();
     buildMenu();
   });
+  look.registerIpc();
   ipcMain.on("lf:connect", () => auth.startConnect());
   // the skyling says a new version is ready, once (only its own window may ask)
   ipcMain.handle("lf:update-due", (e) => windows.get("skyling")?.webContents === e.sender && updater.sayOnce());
@@ -284,6 +311,7 @@ app.whenReady().then(async () => {
       state: () => ({ signedIn, ORIGIN, APP_URL }),
       showConnect,
       updater,
+      look,
     };
   }
   // opened by a lifeflow:// link on the very first start (Windows and Linux put it in argv)
@@ -294,6 +322,9 @@ app.whenReady().then(async () => {
   } catch {
     /* taken or not allowed: the right-click and opening the app again still work */
   }
+  // ⌥ Z calls the skyling to look (global, so no Input Monitoring); if another app has it, it is skipped quietly and the menu says so
+  if (prefs.read().look !== false) look.registerKey();
+  buildMenu();
   const link = process.argv.find((a) => a.startsWith("lifeflow://"));
   if (link) void onLink(link);
   // look for a newer version now and every 6 hours

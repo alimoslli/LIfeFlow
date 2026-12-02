@@ -71,6 +71,13 @@ export default async function OnYourMac() {
           off={{ label: "Hide", choice: { box: false } }}
         />
         <Choice
+          testid="mac-look"
+          title="Look when I ask"
+          detail={`Press ⌥ Z, or press and hold ${name}, and ${name} looks at the screen under your pointer, only then, only that one picture, and keeps nothing. Everything you want it to look at stays in your hands: you can circle just a part. While LifeFlow is running, ⌥ Z no longer types its special character (Ω on a US keyboard). Off: no key, no looking.`}
+          on={{ label: "Turn on", choice: { look: true } }}
+          off={{ label: "Turn off", choice: { look: false } }}
+        />
+        <Choice
           testid="mac-top"
           title={`Keep ${name} on top`}
           detail="On: your skyling stays above your other apps. Off: other apps cover it like any window."

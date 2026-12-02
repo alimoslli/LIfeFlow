@@ -18,6 +18,8 @@ import { memoriesForTurn } from "./memory-retrieval";
 import { recordRun } from "./metrics";
 import { recordAiQuiet, settleVoiceUsage } from "../services/ai-usage";
 import { reserveAi, subjectFor } from "../services/ai-gate";
+import { takeLook } from "../services/screen";
+import { SCREEN_COACH } from "@/lib/integrity";
 import { buildContext, instructionSection, PROMPT_VERSION } from "./prompt";
 import { toolSpecs } from "./registry";
 
@@ -82,7 +84,7 @@ This is a live voice conversation, and you are the same skyling as in the chat: 
 Never go silent while you work. When the user asks you to change something (add to-dos, move events), first say one short sentence out loud about what you're doing ("Sure, adding that now"), then call the tools in that same response, all together. When the results come back, confirm in one sentence what actually changed, or say what didn't work.`;
 
 /** The safety, health, honesty and integrity sections are the chat's own words, cut from its instructions so they can never drift. */
-export function voiceInstructions(context: string): string {
+export function voiceInstructions(context: string, look = false): string {
   return [
     VOICE_HEAD,
     instructionSection("Academic integrity"),
@@ -91,6 +93,8 @@ export function voiceInstructions(context: string): string {
     instructionSection("What you are"),
     instructionSection("Safety"),
     VOICE_RULES,
+    // a call that carries a look at their screen is coach mode for the whole call, whatever is said (set here by the server, never by the browser)
+    ...(look ? [SCREEN_COACH] : []),
     context,
   ].join("\n\n");
 }
@@ -118,7 +122,7 @@ async function recentLines(user: SessionUser, conversationId: string, limit = 12
     .map((r) => `${r.role === "user" ? "User" : "You"}: ${r.content.replace(/\s+/g, " ").slice(0, 400)}`);
 }
 
-export async function buildVoiceSession(user: SessionUser, module: JarvisModule | null, now = new Date(), history: string[] = []) {
+export async function buildVoiceSession(user: SessionUser, module: JarvisModule | null, now = new Date(), history: string[] = [], look = false) {
   // The same person-context as a typed turn: their approved memories and, on a fresh chat with learning on, the get-to-know questions.
   const { approved, curious } = await withUser(user.id, async (s) => {
     const approved = await listActiveMemories(s, now);
@@ -142,7 +146,7 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
     openQuestions: curious,
   });
   const instructions =
-    voiceInstructions(context) +
+    voiceInstructions(context, look) +
     (history.length ? `\n\n# This conversation so far (they switched from typing to talking; continue naturally, don't recap)\n${history.join("\n")}` : "");
   const all = toolSpecs();
   const tools = VOICE_TOOLS.map((name) => {
@@ -158,7 +162,13 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
  * from (its transcript lands in the same thread, and the model gets the recent messages);
  * from an empty chat it starts a new conversation.
  */
-export async function startVoiceSession(user: SessionUser, module: JarvisModule | null, client?: OpenAI, conversationId?: string | null) {
+export async function startVoiceSession(
+  user: SessionUser,
+  module: JarvisModule | null,
+  client?: OpenAI,
+  conversationId?: string | null,
+  opts: { look?: boolean } = {},
+) {
   const e = env();
   if (!e.OPENAI_API_KEY) throw new Error("Voice isn't available right now.");
   const openai = client ?? new OpenAI({ apiKey: e.OPENAI_API_KEY, baseURL: e.OPENAI_BASE_URL, maxRetries: 1, timeout: 20_000 });
@@ -179,7 +189,9 @@ export async function startVoiceSession(user: SessionUser, module: JarvisModule 
   let session;
   let config;
   try {
-    session = await buildVoiceSession(user, module, new Date(), conversationId ? await recentLines(user, conversationId) : []);
+    // A call that carries a look at their screen counts as one look (20 a day while testing); refused, the call's minutes go back too.
+    if (opts.look) await takeLook(user, { provider: "openai-realtime", model: e.OPENAI_REALTIME_MODEL });
+    session = await buildVoiceSession(user, module, new Date(), conversationId ? await recentLines(user, conversationId) : [], !!opts.look);
     config = {
       type: "realtime" as const,
       // Spoken answers, stated on purpose (the default is audio, but a call must never depend on a default): audio plus its transcript.

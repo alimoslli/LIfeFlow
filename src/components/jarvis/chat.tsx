@@ -30,6 +30,7 @@ import { useShell } from "../shell/app-shell";
 import { AiConsentCard } from "./ai-consent-card";
 import { Markdown } from "./markdown";
 import { LiveVoice, VoiceButton } from "./voice-call";
+import { ScreenLookButton } from "@/components/screen/look-sheet";
 import { defaultFollowUps, FOLLOW_UPS, OFFER_REPLIES, offersToAct, UNDOABLE_TOOLS } from "./suggestions";
 import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
 import { toast } from "@/components/ui/toaster";
@@ -941,6 +942,7 @@ export function JarvisChat({
                 aria-label={`Message ${assistantName}`}
                 className="max-h-[9.75rem] min-h-11 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[1rem] leading-6 placeholder:text-muted"
               />
+              {!busy && <ScreenLookButton disabled={!canSend || refreshing} />}
               {!busy && <VoiceButton assistantName={assistantName} disabled={!canSend || refreshing} onStart={() => setTalking(true)} />}
               {busy ? (
                 <button type="button" onClick={stop} className="lf-chip-night h-11 w-11 shrink-0 rounded-[0.875rem]" aria-label="Stop">
