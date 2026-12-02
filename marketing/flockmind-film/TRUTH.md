@@ -52,6 +52,14 @@ Every app behaviour shown, and where it comes from. Anything without a source ha
 | 14 | Privacy: it only reads what each app says it's doing; never your code, files or messages. | Brief §9 |
 | 15 | The wordmark and "Coming soon". | Brief |
 
+## Final pass (FC3: the Flockmind chat's second check passed all 15 rows against v1.1.81, Dec 2)
+
+1. **Perch and chip:** the default perch shows 4 birds + "+6"; the longest shows 6 + "+4". During the hook flight the chip reads "+3", because the flying bird needs you and no longer counts as working.
+2. **Batteries:** only on visible placards (the bird pointed at); none on unlabelled birds.
+3. **Needs-you flight:** eases out, about 90% of the way in 0.5 s, settled by about 1 s, then a gentle bob.
+4. **Menu bar:** the number counts working plus thinking chats ("10" in shot 5). It shows "1 needs you" during the hook's needs-you moment.
+5. **After the click (shot 8):** the bird stops asking and flies back to its spot (shrinking to perched size) while the sign rolls up. Then the terminal comes forward.
+
 ## Answered by FC2 (removed from the open list)
 
 - How a new bird appears.

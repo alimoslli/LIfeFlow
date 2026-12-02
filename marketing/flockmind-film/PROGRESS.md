@@ -19,7 +19,15 @@ Work folder: `marketing/flockmind-film/`. Outputs: `/tmp/claude-0/-home-user/774
 6. **Full film: done.** `Flockmind - showcase film.mp4`: 44.5 s, 1080x1920, 30 fps, -14.4 LUFS, LRA 5.6 LU, peak -1.2 dBFS.
    `src/film.js`, built with `./build.sh film "<scratchpad>/Flockmind - showcase film.mp4"`, in 45 resumable chunks
    (about 20 s each, 15 min in all).
-7. **Next, if asked:** the owner's VO recording (timings in the VO script); answers to TRUTH.md "Still open";
+7. **Final polish (after FC3): done.** Changes:
+   - The flight curve.
+   - The menu bar shows "1 needs you" during needs-you.
+   - The bird flies back after the click.
+   - The reveal is reframed (menu bar "10", home, perch, wordmark; no murky wide shot).
+   - No dead air at 37 s, 39.5 s or 42 s.
+   - Push-ins: stretch Z 4.6, egg Z 5.0, the limit bird Z 5.2.
+   - Re-rendered only the changed chunks; same output path.
+8. **Next, if asked:** the owner's VO recording (timings in the VO script); answers to TRUTH.md "Still open";
    Bird Choir, Bird Stack and a "You" bird, if the owner wants every game back in.
 
 ## How it works

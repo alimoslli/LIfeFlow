@@ -44,7 +44,7 @@ const doc = {
   },
 };
 const L = (s) => ({ at: -1, segs: s });
-const ANSWER = { at: S.needs[0] + 3.55, typed: 'Friday', enter: S.needs[0] + 4.4 };
+const ANSWER = { at: S.needs[0] + 3.95, typed: 'Friday', enter: S.needs[0] + 4.6 };
 const WINS = {
   billing: termWin('billing', 40, 60, 450, 170, 'billing — claude', -1, 0.95, [L([p_('~/acme/billing '), pr_('❯ '), tx_('claude "plan the invoice export"')]), L([tl_('● '), tx_('Task: read the invoice tables')]), L([tl_('● '), tx_('Writing the plan')])]),
   infra: termWin('infra', 520, 60, 440, 170, 'infra — gemini', -1, 0.96, [L([p_('~/acme/infra '), pr_('❯ '), tx_('gemini -i "why is the build slow?"')]), L([['✦ ', '#8ab4ff'], tx_('Checking the build')])]),
@@ -138,8 +138,8 @@ const HOOK = { fly: 0.75, dur: 0.85 };
 const MIDDLE = { x: 768, y: 433 };
 function flyPos(T, t0) {
   const P0 = perchAt(t0 - 0.01), j = P0.birds.findIndex((b) => b.id === 'mkt'), home = { x: spot(P0.len, P0.n, j < 0 ? 3 : P0.n - 1 - P0.birds[j].slot), y: PERCH_Y - 3 * HS };
-  const k = clamp((T - t0) / HOOK.dur), e = k >= 1 ? 1 : 1 - Math.pow(2, -10 * k) * Math.cos(k * 2.2);
-  const bob = Math.sin((T - t0) * 5.5) * 2.2 * seg(T, t0 + 0.6, t0 + 1.0);
+  const u = Math.max(0, T - t0), e = 1 - Math.exp(-u / 0.217); // FC: about 90% of the way in 0.5 s, settled by about 1 s
+  const bob = Math.sin((T - t0) * 5.5) * 2.2 * seg(T, t0 + 0.9, t0 + 1.3);
   return { x: lerp(home.x, MIDDLE.x, e), y: lerp(home.y, MIDDLE.y, e) - Math.sin(clamp(e) * Math.PI) * 40 + bob };
 }
 function bigBird(kind, mood, T, p, U2) {
@@ -210,7 +210,7 @@ function hookCam(T, t0) {
 SHOT.hook = (T) => {
   const t0 = HOOK.fly, f = (t) => hookCam(t, t0);
   const d = T < t0 ? 0 : 0.65 * seg(T, t0, t0 + 0.25);
-  frame(T, f, () => desk(T, { menu: '10' }), { backBlur: T < t0 ? 0 : 40 * d / 0.65, frontBlur: T < t0 ? 10 : 6 * d, backDim: T < t0 ? 0 : 0.72 * d / 0.65, frontDim: d, hero: T >= t0 ? () => flyingBird(T, t0) : null,
+  frame(T, f, () => desk(T, { menu: T < t0 ? '10' : '1 needs you', menuAlert: T >= t0 }), { backBlur: T < t0 ? 0 : 40 * d / 0.65, frontBlur: T < t0 ? 10 : 6 * d, backDim: T < t0 ? 0 : 0.72 * d / 0.65, frontDim: d, hero: T >= t0 ? () => flyingBird(T, t0) : null,
     glow: T < t0 ? glow(1000, 'rgba(70,80,220,.16)') : glow(780, `rgba(229,72,77,${0.24 * seg(T, t0, t0 + 0.5)})`, 600), motion: motionOf(f, T, CUTS), bloom: 0.3 });
   if (T >= 1.55) titleCard('It finds you.', T - 1.55, 1.45);
 };
@@ -246,15 +246,15 @@ SHOT.fill = (T) => {
 // 4. Stretch the perch: drag its tip; about 6 birds fit and the chip shrinks.
 SHOT.stretch = (T) => {
   const t = T - S.stretch[0], P0 = perchAt(T), G = homeGeo(HOME, P0.len);
-  const f = () => ({ Z: 4.4 * (1 + 0.03 * t / 1.5), cx: 1180, cy: 230 });
+  const f = () => ({ Z: 4.6 * (1 + 0.03 * t / 1.5), cx: 1120, cy: 222 });
   frame(T, f, () => desk(T, { perch: P0, after: () => { const c0 = { x: G.x0W + 70, y: PERCH_Y + 60 }, tip = { x: homeGeo(HOME, P0.len).x0W + 2, y: PERCH_Y + 4 }; const c = t < 0.3 ? glide(T, S.stretch[0], S.stretch[0] + 0.3, c0, { x: homeGeo(HOME, LEN0).x0W + 2, y: PERCH_Y + 4 }) : tip; cursor(c.x, c.y, t > 0.28 && t < 0.6 ? 0.3 : 0); } }),
     { backBlur: 44, backDim: 0.55, glow: glow(900), motion: motionOf(f, T, CUTS), bloom: 0.3 });
 };
 // 5. Pull out to the whole desktop: ten sessions, the home on the edge, the menu bar's bird and "10". Flockmind.
 SHOT.reveal = (T) => {
-  const t = T - S.reveal[0], f = (tt) => { const k = expo(seg(tt, S.reveal[0], S.reveal[0] + 0.9)); return { Z: Math.exp(lerp(Math.log(4.4), Math.log(0.7), k)), cx: lerp(1180, 768, k), cy: lerp(230, 480 + 230 / 0.7 * 0 , k) }; };
-  frame(T, f, () => desk(T, { menu: '10', app: 'Terminal', after: () => { const a = seg(T, S.reveal[0] + 0.3, S.reveal[0] + 0.8); if (a > 0) { g.save(); g.globalAlpha = a; g.strokeStyle = 'rgba(190,200,255,.35)'; g.lineWidth = 2; rrect(sx(0), sy(0), P(SCR.w), P(SCR.h), P(18)); g.stroke(); g.restore(); } } }), { backBlur: 0, glow: glow(960, 'rgba(70,80,220,.2)', 700), motion: motionOf(f, T, CUTS), bloom: 0.3, spot: { x: W / 2, y: 960, r: 700, a: 0.0 } });
-  if (t > 0.7) { const a = seg(t, 0.7, 1.1); g.save(); const tg = g.createLinearGradient(0, 0, 0, 640); tg.addColorStop(0, `rgba(7,8,12,${0.9 * a})`); tg.addColorStop(1, 'rgba(7,8,12,0)'); g.fillStyle = tg; g.fillRect(0, 0, W, 640); g.restore(); wordmark(t - 0.75, 430, 140); }
+  const t = T - S.reveal[0], f = (tt) => { const k = expo(seg(tt, S.reveal[0], S.reveal[0] + 0.85)); return { Z: Math.exp(lerp(Math.log(7), Math.log(3.8), k)) * (1 + 0.025 * seg(tt, S.reveal[0] + 0.85, S.reveal[1])), cx: lerp(1478, 1318, k), cy: lerp(205, 236, k) }; };
+  frame(T, f, () => desk(T, { menu: '10', app: 'Terminal' }), { backBlur: 0, backDim: 0.45, glow: glow(H * 0.42, 'rgba(80,190,255,.22)', 640), motion: motionOf(f, T, CUTS), bloom: 0.32 });
+  if (t > 0.75) { const a = seg(t, 0.75, 1.0); g.save(); const tg = g.createLinearGradient(0, 1100, 0, H); tg.addColorStop(0, 'rgba(7,8,12,0)'); tg.addColorStop(0.4, `rgba(7,8,12,${0.85 * a})`); tg.addColorStop(1, `rgba(7,8,12,${0.9 * a})`); g.fillStyle = tg; g.fillRect(0, 1100, W, H - 1100); g.restore(); wordmark(t - 0.8, 1520, 150); }
 };
 // 6. Point at a bird: one label at a time. Thinking dots; a helper chick.
 SHOT.point = (T) => {
@@ -279,7 +279,7 @@ function eggTrip(T, len) {
 SHOT.egg = (T) => {
   const t = T - S.egg[0], P0 = perchAt(T), trip = eggTrip(T, P0.len), N = nestGeo(P0.len);
   const laid = T >= EGG.start + EGG.arc + EGG.hover, count = laid ? 7 : 6;
-  const f = (tt) => { const k = ease(seg(tt, S.egg[0] + 0.45, S.egg[0] + 1.4)), kb = ease(seg(tt, S.egg[0] + 2.4, S.egg[0] + 3.3)); return { Z: 4.2, cx: lerp(spot(LEN1, 6, 5) + 40, N.x - 60, k * (1 - kb * 0.3)), cy: lerp(205, N.top - 10, k * (1 - kb)) }; };
+  const f = (tt) => { const k = ease(seg(tt, S.egg[0] + 0.45, S.egg[0] + 1.4)), kb = ease(seg(tt, S.egg[0] + 2.4, S.egg[0] + 3.3)); return { Z: 5.0, cx: lerp(spot(LEN1, 6, 5) + 40, N.x - 50, k * (1 - kb * 0.3)), cy: lerp(205, N.top - 6, k * (1 - kb)) }; };
   const birds = P0.birds.map((b) => (b.id === 'api' ? { ...b, hidden: !!trip, mood: 'done', label: t > 3.0 ? { flag: 'done', text: 'Done ✓' } : null } : b));
   frame(T, f, () => desk(T, { perch: P0, birds, nest: [laid ? 4 : 3, count],
     after: () => { if (trip) { const Zh = cam.Z * HS; drawBird({ kind: 'cardinal', mood: 'onit', t: T, cx: sx(trip.x), feetY: sy(trip.y), U: 1.6 * Zh }); if (trip.drop > 0 && trip.drop < 1) pxEgg(sx(N.x), sy(trip.y + 4 + 14 * trip.drop), 5 * Zh, 6 * Zh); }
@@ -295,15 +295,20 @@ SHOT.needs = (T) => {
   const f = (tt) => {
     const u = tt - S.needs[0];
     if (u < 2.8) { const from = { Z: HEROZ * 1.05, cx: MIDDLE.x, cy: MIDDLE.y - 30 + 160 / HEROZ }, k = ease(seg(u, 0, 0.26)); return { Z: Math.exp(lerp(Math.log(from.Z), Math.log(SIGN.Z), k)) * (1 + 0.03 * seg(u, 0.26, 2.8)), cx: lerp(from.cx, SIGN.cx, k), cy: lerp(from.cy, SIGN.cy, k) }; }
-    const k = ease(seg(u, 2.86, 3.25)); return { Z: Math.exp(lerp(Math.log(SIGN.Z * 1.03), Math.log(TERMQ.Z), k)) * (1 + 0.02 * seg(u, 3.25, 6)), cx: lerp(SIGN.cx, TERMQ.cx, k), cy: lerp(SIGN.cy, TERMQ.cy, k) };
+    const k = ease(seg(u, 3.35, 3.75)); return { Z: Math.exp(lerp(Math.log(SIGN.Z * 1.03), Math.log(TERMQ.Z), k)) * (1 + 0.02 * seg(u, 3.25, 6)), cx: lerp(SIGN.cx, TERMQ.cx, k), cy: lerp(SIGN.cy, TERMQ.cy, k) };
   };
   const raised = T >= RAISE, d = raised ? 0.7 * seg(T, RAISE, RAISE + 0.3) : 0;
-  frame(T, f, () => desk(T, { raise: raised, needs: T < CLICK, sign: { roll: rollAt(T, S.needs[0] + 0.1, CLICK + 0.04), name: 'Marketing', c: C.mkt.c, text: ASK }, after: () => {
+  const BACK = [CLICK + 0.05, CLICK + 0.8], P0 = perchAt(T), back = T >= BACK[0] && T < BACK[1];
+  const birds = P0.birds.map((b) => (b.id === 'mkt' && T < BACK[1] ? { ...b, hidden: true } : b));
+  const homeSpot = () => { const PA = perchAt(BACK[1] + 0.01), b = PA.birds.find((q) => q.id === 'mkt'); return { x: b ? spot(PA.len, PA.n, PA.n - 1 - b.slot) : MIDDLE.x, y: PERCH_Y - 3 * HS }; };
+  frame(T, f, () => desk(T, { raise: raised, perch: P0, birds, needs: T < CLICK, sign: { roll: rollAt(T, S.needs[0] + 0.1, CLICK + 0.04), name: 'Marketing', c: C.mkt.c, text: ASK }, after: () => {
       if (T < CLICK) flyingBird(T, S.needs[0] - 3);
       if (t > 2.35 && t < 3.2) { const c0 = { x: G.x1W - 40, y: 430 }, c1 = { x: (G.x0W + G.x1W) / 2 + 40, y: 322 }, c = glide(T, S.needs[0] + 2.35, CLICK - 0.02, c0, c1); cursor(c.x, c.y, T >= CLICK ? seg(T, CLICK, CLICK + 0.4) : 0); }
     } }),
     { backBlur: raised ? 6 * d : 40, backDim: raised ? d : 0.6, frontDim: d, whip: t < 0.3, spot: raised ? null : { x: W / 2, y: H / 2, r: 640, a: 0.6 }, glow: raised ? glow(960, 'rgba(255,180,84,.14)') : glow(H / 2),
-      hero: raised ? () => { const k = easeOut(seg(T, RAISE, RAISE + 0.35)); g.save(); g.translate(0, (1 - k) * 40); windowFrame({ ...WINS.mkt, alpha: 1, scale: 0.96 + 0.04 * k, active: true, focus: 0.6 * k, depth: 1 }, { x: cam.cx, y: cam.cy }); g.restore(); } : null,
+      hero: raised ? () => { const k = easeOut(seg(T, RAISE, RAISE + 0.35)); g.save(); g.translate(0, (1 - k) * 40); windowFrame({ ...WINS.mkt, alpha: 1, scale: 0.96 + 0.04 * k, active: true, focus: 0.6 * k, depth: 1 }, { x: cam.cx, y: cam.cy }); g.restore();
+        if (back) { const e = ease(seg(T, BACK[0], BACK[1])), h = homeSpot(), from = flyPos(BACK[0], S.needs[0] - 3), Zh = cam.Z * HS; // it stops asking and flies back to its spot
+          drawBird({ kind: 'penguin', mood: 'onit', t: T, cx: sx(lerp(from.x, h.x, e)), feetY: sy(lerp(from.y, h.y, e) - Math.sin(e * Math.PI) * 40), U: 1.6 * Zh * lerp(1.5, 1, e) }); } } : null,
       motion: motionOf(f, T, CUTS), bloom: 0.3 });
   if (t >= 3.1 && t < 4.4) titleCard('One click.', t - 3.1, 1.3, 84);
 };
@@ -312,12 +317,13 @@ SHOT.limit = (T) => {
   const t = T - S.limit[0];
   if (t < 0.6) { blank(T); shotPic(PIC.img18, [20, 300, 420, 100], 2, W / 2, 900 + (1 - easeOut(seg(t, 0, 0.3))) * 30, { r: 26 }); return; }
   const P0 = perchAt(T), dead = t >= 1.6, G = homeGeo(HOME, LEN1);
-  const f = () => ({ Z: 2.45 * (1 + 0.03 * seg(t, 0.6, 3)), cx: (G.x0W + G.x1W) / 2 + 22, cy: 290 });
+  const fx = spot(LEN1, 6, 0);
+  const f = (tt) => { const u = tt - S.limit[0], k = ease(seg(u, 2.35, 2.7)); return { Z: Math.exp(lerp(Math.log(2.45 * (1 + 0.03 * seg(u, 0.6, 2.35))), Math.log(5.2), k)), cx: lerp((G.x0W + G.x1W) / 2 + 22, fx - 20, k), cy: lerp(290, 196, k) }; };
   const sign = dead ? { roll: rollAt(T, S.limit[0] + 1.6), name: 'Usage', c: '#6b4f35', text: "You've hit your 5-hour limit. Your birds are out of juice until 5:00 PM." }
     : { roll: rollAt(T, S.limit[0] + 0.62, S.limit[0] + 1.45), name: 'Usage', c: '#6b4f35', text: "You've used 85% of your 5-hour limit. It resets at 5:00 PM." };
   const hov = P0.birds.findIndex((b) => b.id === (dead ? 'docs' : 'api'));
   frame(T, f, () => desk(T, { perch: P0, battery: dead ? 100 : 85, hover: hov, sign, birds: P0.birds.map((b) => (b.id === 'docs' && dead ? { ...b, label: { flag: 'out', text: 'Back at 5:00 PM' } } : b)) }),
-    { backBlur: 40, backDim: 0.6, glow: glow(H / 2), spot: { x: W / 2, y: H / 2 + 120, r: 700, a: 0.5 }, motion: null, bloom: 0.3 });
+    { backBlur: 40, backDim: 0.6, glow: glow(H / 2), spot: { x: W / 2, y: H / 2 + 120, r: 700, a: 0.5 }, motion: motionOf(f, T, CUTS), bloom: 0.3 });
 };
 // 10. Games: Option+X Murmuration (working birds first, up to 20), then Egg Toss with a golden fifth catch.
 SHOT.games = (T) => {
@@ -378,8 +384,8 @@ SHOT.homes = (T) => {
 // 13. The window: click the house; the Flockmind window in dark, a wipe to light; Settings with the four apps.
 SHOT.window = (T) => {
   const t = T - S.window[0]; blank(T, 'rgba(70,80,220,.22)');
-  if (t < 1.4) { const k = easeOut(seg(t, 0, 0.35)), wipe = ease(seg(t, 0.7, 1.15));
-    shotPic(PIC.img19, [0, 0, 900, 680], 1, W / 2, 960 + (1 - k) * 60, { a: k, over: (x, y, w, h) => { if (wipe > 0) { g.save(); g.beginPath(); g.rect(x, y, w * wipe, h); g.clip(); g.drawImage(PIC.img16, x, y); g.restore(); } } });
+  if (t < 1.4) { const k = 0.85 + 0.15 * easeOut(seg(t, 0, 0.3)), wipe = ease(seg(t, 0.7, 1.15));
+    shotPic(PIC.img19, [0, 0, 900, 680], 1, W / 2, 960 + (1 - k) * 300, { a: 1, over: (x, y, w, h) => { if (wipe > 0) { g.save(); g.beginPath(); g.rect(x, y, w * wipe, h); g.clip(); g.drawImage(PIC.img16, x, y); g.restore(); } } });
     titleCard('Light or dark.', t - 0.6, 0.8, 64); return; }
   const u = t - 1.4, k = easeOut(seg(u, 0, 0.3));
   shotPic(PIC.img18, [18, 140, 430, 500], 2, W / 2, 960 - u * 40, { a: k });
@@ -388,13 +394,13 @@ SHOT.window = (T) => {
 SHOT.privacy = (T) => {
   const t = T - S.privacy[0]; blank(T, 'rgba(70,80,220,.2)', 960);
   const lines = ['It only reads what', 'each app says it’s doing.', 'Never your code,', 'files or messages.'];
-  g.save(); g.letterSpacing = '-1.5px'; lines.forEach((l, i) => revealWords(l, W / 2, 800 + i * 96, '600 72px "Inter Display"', t - i * 0.18, { dur: 0.4, rise: 20, color: i < 2 ? '#ffffff' : '#aab4ff' })); g.restore();
+  g.save(); g.letterSpacing = '-1.5px'; lines.forEach((l, i) => revealWords(l, W / 2, 800 + i * 96, '600 72px "Inter Display"', t + 0.3 - i * 0.12, { dur: 0.4, rise: 20, color: i < 2 ? '#ffffff' : '#aab4ff' })); g.restore();
 };
 // 15. End: Flockmind, Coming soon, the perch line.
 SHOT.end = (T) => {
   const t = T - S.end[0], c = OUT; g = OUT; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#07080c'; c.fillRect(0, 0, W, H);
   const rg = c.createRadialGradient(W / 2, 900, 0, W / 2, 900, 640); rg.addColorStop(0, `rgba(70,80,220,${0.26 * seg(t, 0, 0.6)})`); rg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = rg; c.fillRect(0, 0, W, H);
-  g.save(); g.letterSpacing = '-3px'; revealWords('Flockmind', W / 2, 930, '700 150px "Inter Display"', t - 0.05, { dur: 0.55, rise: 26, glow: 'rgba(120,130,255,.5)' }); g.restore();
+  g.save(); g.letterSpacing = '-3px'; revealWords('Flockmind', W / 2, 930, '700 150px "Inter Display"', t + 0.25, { dur: 0.55, rise: 26, glow: 'rgba(120,130,255,.5)' }); g.restore();
   const k = easeOut(seg(t, 0.2, 0.8)), lw = 520 * k; c.save(); c.shadowColor = 'rgba(79,208,255,.9)'; c.shadowBlur = 18; c.fillStyle = 'rgba(160,236,255,.95)'; c.fillRect(W / 2 - lw / 2, 980, lw, 4); c.restore();
   revealWords('Coming soon', W / 2, 1080, '500 52px Inter', t - 0.7, { dur: 0.5, rise: 14, color: '#c6ccef' });
   grain(0.035);
