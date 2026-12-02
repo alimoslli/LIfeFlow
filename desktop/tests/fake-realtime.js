@@ -9,7 +9,7 @@
  */
 (() => {
   const cfg = () => window.__fakeVoiceScript ?? {};
-  window.__fakeVoice = { said: [], sent: [], started: 0 };
+  window.__fakeVoice = { said: [], sent: [], started: 0, updates: [], bytes: 0 };
 
   class FakeChannel {
     readyState = "connecting";
@@ -24,6 +24,17 @@
     send(raw) {
       const msg = JSON.parse(raw);
       window.__fakeVoice.sent.push(msg.type);
+      if (msg.type === "session.update") {
+        // what the real service does with the call's own settings: it keeps them (and says what it runs with), or refuses them with an error about this message
+        window.__fakeVoice.updates.push(msg);
+        if (cfg().refuseSettings)
+          setTimeout(
+            () =>
+              this.emit({ type: "error", error: { type: "invalid_request_error", code: "unknown_parameter", param: "session.tools", event_id: msg.event_id } }),
+            50,
+          );
+        else setTimeout(() => this.emit({ type: "session.updated", session: msg.session }), 50);
+      }
       if (msg.type === "response.create") this.answer();
     }
     answer() {
@@ -56,6 +67,7 @@
       at(1600, () =>
         this.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: c.heard ?? "Add a to-do called Call the dentist." }),
       );
+      if (c.refuseSettings) return;
       if (c.silent) return;
       at(1800, () => {
         this.emit({
@@ -98,12 +110,18 @@
       window.__fakeVoice.gain = gain;
       window.__fakeVoice.started++;
       this.connectionState = "connected";
+      // the sound bytes the call has received: none when the script says the track carries nothing
+      this.getStatsBytes = () => (cfg().noSound ? 0 : (window.__fakeVoice.bytes += 1200));
       setTimeout(() => {
-        this.ontrack?.({ streams: [dest.stream] });
+        this.ontrack?.({ streams: [dest.stream], track: { muted: false } });
         this.channel.readyState = "open";
         this.channel.onopen?.();
         this.channel.script();
       }, 50);
+    }
+    async getStats() {
+      const rows = [{ type: "inbound-rtp", kind: "audio", bytesReceived: this.getStatsBytes?.() ?? 0 }];
+      return { forEach: (fn) => rows.forEach(fn) };
     }
     close() {
       this.connectionState = "closed";

@@ -792,6 +792,59 @@ describe("live voice", () => {
     assert.ok(Date.now() - t0 > 30_000, "not before the silence has lasted");
   });
 
+  it("the call sends its own settings when it opens: spoken answers, the instructions and the small fixed tool set, so it is the skyling and never the service's defaults", async () => {
+    await talk({ callId: `call_${Date.now()}`, args: { tasks: [{ title: "Settings task" }] } });
+    await until(() => sky.evaluate(() => window.__fakeVoice.updates.length > 0), 10_000, "the settings message");
+    const update = await sky.evaluate(() => window.__fakeVoice.updates[0]);
+    assert.equal(update.type, "session.update");
+    assert.equal(update.session.type, "realtime");
+    assert.deepEqual(update.session.output_modalities, ["audio"]);
+    assert.equal(update.session.tool_choice, "auto");
+    assert.ok(update.session.instructions.length > 2000 && update.session.instructions.length < 14_000, "lean instructions");
+    assert.match(update.session.instructions, /skyling/);
+    assert.ok(update.session.tools.length >= 8 && update.session.tools.length <= 20, `a small tool set: ${update.session.tools.length}`);
+    assert.ok(JSON.stringify(update.session.tools).length < 16_000, "small tool schemas");
+    assert.ok(update.session.tools.every((t) => t.type === "function" && t.name && t.parameters));
+    await sky.getByRole("button", { name: "End", exact: true }).click();
+    await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
+  });
+
+  it("when the service refuses the call's settings, the call stops with the plain note and reports only codes", async () => {
+    execFileSync("psql", [DB, "-c", "delete from error_reports where message like 'Voice:%'"]);
+    await talk({ refuseSettings: true });
+    await sky.getByText("Voice isn't available yet.").first().waitFor({ timeout: 15_000 });
+    await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
+    await until(
+      () =>
+        execFileSync("psql", [DB, "-At", "-c", "select message from error_reports where message like 'Voice: invalid_request_error unknown_parameter%'"])
+          .toString()
+          .trim(),
+      10_000,
+      "the error line",
+    );
+    const lines = execFileSync("psql", [DB, "-At", "-c", "select message from error_reports where message like 'Voice:%'"]).toString();
+    assert.doesNotMatch(lines, /dentist|instructions|skyling/i, "codes only, never words");
+  });
+
+  it("a call that answers but makes no sound reports where it broke (yes or no and codes, never words)", async () => {
+    execFileSync("psql", [DB, "-c", "delete from error_reports where message like 'Voice no sound%'"]);
+    await talk({ noSound: true, callId: `call_${Date.now()}`, args: { tasks: [{ title: "Quiet task" }] } });
+    await sky
+      .getByTestId("desktop-caption")
+      .getByText(/I added it to your list/)
+      .waitFor({ timeout: 20_000 });
+    await sky.waitForTimeout(1500);
+    await sky.getByRole("button", { name: "End", exact: true }).click();
+    await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
+    const line = await until(
+      () => execFileSync("psql", [DB, "-At", "-c", "select message from error_reports where message like 'Voice no sound%' limit 1"]).toString().trim(),
+      10_000,
+      "the sound line",
+    );
+    assert.match(line, /asked=audio service=audio\/tools\d+\/instry track=y bytes=0 /);
+    assert.doesNotMatch(line, /dentist|Quiet task|added it/i);
+  });
+
   it("says plainly when voice isn't there (or a limit is reached): no call, no model or setting named, the microphone closed again", async () => {
     await sky.evaluate(() => {
       const real = window.fetch;

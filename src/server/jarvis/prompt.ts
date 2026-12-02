@@ -168,6 +168,14 @@ Write a whole plan out only when they explicitly ask for it ("show me the whole 
 Never ask for something you can look up. When they say "the exam", "my project" or "that assignment", look first (get_daily_briefing or list_assignments): the nearest one is usually the one they mean, so name it. Ask only when their records can't tell you, and put the question at the end. At most one open question and one yes-or-no offer in a reply.
 Offer one useful next step when appropriate. If their tone preference says short, go even shorter; if it says detailed, a quick answer may run to about 120 words, still no schedules or headings.`;
 
+/** One section of INSTRUCTIONS word for word (heading line included), found by the start of its heading. Voice reuses the safety sections this way, so they can never drift from the chat's. */
+export function instructionSection(headingStart: string): string {
+  const at = INSTRUCTIONS.search(new RegExp(`^# ${headingStart}( \\(.*)?$`, "m"));
+  if (at < 0) throw new Error(`No section "${headingStart}"`);
+  const next = INSTRUCTIONS.indexOf("\n# ", at + 2);
+  return INSTRUCTIONS.slice(at, next < 0 ? undefined : next).trim();
+}
+
 const BASIS_LABEL: Record<MemoryBasis, string> = { stated: "they said", inferred: "inferred, approved" };
 
 /** Dynamic context for this user and request. Always after INSTRUCTIONS. */
