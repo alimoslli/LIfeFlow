@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PERCH_HOME, chatTitle, notePlan, clean, cloudId, next, perchKey, perchUrl, stepLine } from "../../scripts/perch-report.mjs";
+import { PERCH_HOME, chatTitle, notePlan, clean, cloudId, next, perchKey, perchUrl, projectName, stepLine } from "../../scripts/perch-report.mjs";
 
 describe("what a chat tells the owner's Perch (owner's yes, 2026-12-01)", () => {
   it("says the kind of work, a command's own description or a helper's job, never a file name, a path, a command or a message", () => {
@@ -110,5 +110,17 @@ describe("what a chat tells the owner's Perch (owner's yes, 2026-12-01)", () => 
     for (let i = 0; i < 4; i++) step({ hook_event_name: "SubagentStop", agent_id: "a1" });
     expect([n.helpers, n.eggs]).toEqual([1, 1]);
     expect((n.finished as { text: string }[])[0].text).toBe("helper:Research hooks");
+  });
+});
+
+describe("projectName", () => {
+  it("names a chat with several repositories by its repositories, never by the folder that holds them", () => {
+    const git = new Set(["/home/user/LIfeFlow/.git", "/home/user/everything-claude-code/.git", "/code/app/.git"]);
+    const exists = (p: string) => git.has(p);
+    const list = () => ["LIfeFlow", "everything-claude-code", ".claude", "notes"];
+    expect(projectName("/home/user", exists, list)).toBe("LIfeFlow + everything-claude-code");
+    expect(projectName("/code/app", exists, list)).toBe("app");
+    expect(projectName("/Users/me/notes", exists, () => ["a.md"])).toBe("notes");
+    expect(projectName(undefined)).toBe("");
   });
 });
