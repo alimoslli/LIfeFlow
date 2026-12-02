@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
+import { PLACES } from "@/lib/places";
 
-/** Moved: what Jarvis knows lives under Jarvis → Memory; personality under Settings → Jarvis. */
+/** Moved: what the skyling knows is part of its one page (one hop, straight to the final place). */
 export default function OldMemorySettings() {
-  redirect("/jarvis/memory");
+  redirect(PLACES.memory.href);
 }

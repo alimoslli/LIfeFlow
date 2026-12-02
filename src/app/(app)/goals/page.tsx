@@ -31,7 +31,7 @@ import { closestAim, squares } from "./closest";
 import { AddSheet, GoalSheet } from "./goal-sheet";
 import { PURPOSE } from "./purpose";
 import { MoneyGoalCard, NewMoneyGoal } from "./money-goal-card";
-import { GoalCheckin, NewPersonalGoal, PersonalGoals } from "./personal-goals";
+import { NewPersonalGoal, PersonalGoals } from "./personal-goals";
 
 export const metadata: Metadata = { title: "Goals" };
 
@@ -193,7 +193,6 @@ function AimingView({ d, locked }: { d: Data; locked: boolean }) {
   ];
   const closest = closestAim(aims);
   const sq = closest && closest.total != null ? squares(closest.done, closest.total) : { filled: 0, count: 0 };
-  const checkinGoals = [...openPersonal.map((g) => ({ id: g.id, title: g.title })), ...activeMoney.map((g) => ({ id: g.id, title: g.name }))];
   const habits = d.habits.filter((h) => h.active);
 
   return (
@@ -341,8 +340,6 @@ function AimingView({ d, locked }: { d: Data; locked: boolean }) {
           </li>
         </ul>
       </section>
-
-      <GoalCheckin goals={checkinGoals} checkins={d.checkins} today={d.today} />
     </>
   );
 }

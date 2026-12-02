@@ -1,4 +1,3 @@
-import { AssistantName } from "@/components/assistant-name";
 import { ActionButton, ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -6,49 +5,14 @@ import { Card, Progress } from "@/components/ui/surface";
 import { formatDateStr } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { goalCheckins, personalGoals } from "@/server/db/schema";
-import { AskJarvisButton } from "@/components/shell/app-shell";
 import { createPersonalGoalAction, deletePersonalGoalAction, setPersonalGoalDoneAction, stepPersonalGoalAction, updatePersonalGoalAction } from "./actions";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
 type Goal = typeof personalGoals.$inferSelect;
 type Checkins = Map<string, (typeof goalCheckins.$inferSelect)[]>;
 
-const CHECKIN_PROMPT = "Check in on my goals with me: ask how I worked toward each one today, then save what I tell you.";
 const said = (c: typeof goalCheckins.$inferSelect) =>
   `${c.note}${c.amountCents ? ` (+$${(c.amountCents / 100).toFixed(c.amountCents % 100 ? 2 : 0)})` : ""}${c.progress ? ` (+${c.progress})` : ""}`;
-
-/** Jarvis asks; you answer in your own words. Today's answers show here. */
-export function GoalCheckin({ goals, checkins, today }: { goals: { id: string; title: string }[]; checkins: Checkins; today: string }) {
-  if (!goals.length) return null;
-  const todays = goals.flatMap((g) => (checkins.get(g.id) ?? []).filter((c) => c.date === today).map((c) => ({ goal: g.title, text: said(c) })));
-  return (
-    <Card className="p-5">
-      <p className="text-xs font-medium tracking-wide text-accent uppercase">Today</p>
-      <p className="mt-1 text-[1.0625rem] font-medium">How did you work toward your goals today?</p>
-      {todays.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-1.5 text-sm">
-          {todays.map((t, i) => (
-            <li key={i} className="flex gap-2">
-              <PixelIcon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              <span>
-                <span className="font-medium">{t.goal}:</span> {t.text}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <AskJarvisButton prompt={CHECKIN_PROMPT} className="lf-sb lf-sb-sun lf-sb-sm mt-3">
-        {todays.length ? (
-          "Add more"
-        ) : (
-          <>
-            Tell <AssistantName />
-          </>
-        )}
-      </AskJarvisButton>
-    </Card>
-  );
-}
 
 /** Goals that aren't about money: done or not, or measured ("4 of 12 books") with a quick +1. */
 export function PersonalGoals({ goals, checkins }: { goals: Goal[]; checkins: Checkins }) {

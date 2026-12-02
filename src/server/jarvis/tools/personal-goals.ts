@@ -3,8 +3,9 @@ import { ServiceError } from "../../services/errors";
 import { createPersonalGoal, deletePersonalGoal, listPersonalGoals, updatePersonalGoal } from "../../services/personal-goals";
 import { createMilestone, deleteMilestone, lifeTimeline, updateMilestone, whenLabel } from "../../services/milestones";
 import { MILESTONE_CATEGORIES } from "../../db/schema";
-import { checkedInOn, logGoalCheckin, openGoals } from "../../services/goal-checkins";
+import { logGoalCheckin, openGoals } from "../../services/goal-checkins";
 import { dateArg, defineTool, idArg, moneyArg, toCents } from "../tool";
+import { PLACES } from "@/lib/places";
 
 /** Goals that aren't about money ("Run a 5K", "Read 12 books"). Money goals are list_goals / create_goal. */
 const present = (g: Awaited<ReturnType<typeof listPersonalGoals>>[number]) => ({
@@ -34,7 +35,7 @@ export const personalGoalTools = [
           note: i.note,
           reachedGoal: i.kind !== "milestone",
         })),
-        viewAt: "/milestones",
+        viewAt: PLACES.done.href,
       };
     },
   }),
@@ -53,7 +54,7 @@ export const personalGoalTools = [
       const m = await ctx.run((s) => createMilestone(s, a, "jarvis"));
       return {
         created: { id: m.id, title: m.title, category: m.category, when: whenLabel({ date: m.happenedOn, precision: m.precision }) },
-        viewAt: "/milestones",
+        viewAt: PLACES.done.href,
       };
     },
   }),
@@ -72,7 +73,7 @@ export const personalGoalTools = [
       const m = await ctx.run((s) => updateMilestone(s, id, change));
       return {
         updated: { id: m.id, title: m.title, category: m.category, when: whenLabel({ date: m.happenedOn, precision: m.precision }) },
-        viewAt: "/milestones",
+        viewAt: PLACES.done.href,
       };
     },
   }),
@@ -87,7 +88,7 @@ export const personalGoalTools = [
     },
     async execute({ id }, ctx) {
       const m = await ctx.run((s) => deleteMilestone(s, id));
-      return { deleted: m.title, viewAt: "/milestones" };
+      return { deleted: m.title, viewAt: PLACES.done.href };
     },
   }),
   defineTool({
@@ -150,13 +151,13 @@ export const personalGoalTools = [
   defineTool({
     name: "goals_today",
     description:
-      "Every open goal (money or not) with its id, kind and progress, and whether the user already checked in on it today. Use it before asking how they worked toward their goals.",
+      "Every open goal (money or not) with its id, kind and progress. Use it to find the goal when the user says what they did toward it, before log_goal_checkin.",
     schema: z.object({}),
     mutates: false,
     async execute(_a, ctx) {
       return ctx.run(async (s) => {
-        const [goals, done] = [await openGoals(s, { money: !ctx.moneyLocked }), await checkedInOn(s, ctx.today)];
-        return { goals: goals.map((g) => ({ ...g, checkedInToday: done.has(g.id) })), moneyHidden: !!ctx.moneyLocked, viewAt: "/goals" };
+        const goals = await openGoals(s, { money: !ctx.moneyLocked });
+        return { goals, moneyHidden: !!ctx.moneyLocked, viewAt: "/goals" };
       });
     },
   }),

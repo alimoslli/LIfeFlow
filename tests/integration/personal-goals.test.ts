@@ -3,8 +3,8 @@ import { closeDb } from "@/server/db/client";
 import { createPersonalGoal, deletePersonalGoal, listPersonalGoals, updatePersonalGoal } from "@/server/services/personal-goals";
 import { goalsWithPlans } from "@/server/services/finance/goals";
 import { createGoal } from "@/server/services/finance/planning";
-import { checkedInOn, logGoalCheckin, openGoals } from "@/server/services/goal-checkins";
-import { DETECTORS } from "@/server/services/proactive/detectors";
+import { logGoalCheckin, openGoals, recentCheckins } from "@/server/services/goal-checkins";
+import { DETECTORS, RUNS } from "@/server/services/proactive/detectors";
 import { makeUser, TZ } from "../helpers";
 
 afterAll(closeDb);
@@ -37,7 +37,7 @@ describe("personal goals (not about money)", () => {
     await expect(b.run((s) => deletePersonalGoal(s, g.id))).rejects.toThrow(/not found/);
   });
 
-  it("check-ins: in the user's words, money adds to the goal, a count moves forward, and Jarvis asks once a day", async () => {
+  it("check-ins: in the user's words, money adds to the goal, a count moves forward, and nothing asks every evening (owner 2026-11-06)", async () => {
     const { run } = await makeUser();
     const today = "2026-11-02";
     const books = await run((s) => createPersonalGoal(s, { title: "Read 12 books", target: 12, unit: "books" }));
@@ -45,17 +45,18 @@ describe("personal goals (not about money)", () => {
     const car = await run((s) => createGoal(s, { name: "Car fund", targetCents: 300_000, savedCents: 80_000 }));
     expect((await run((s) => openGoals(s))).map((g) => `${g.kind}:${g.title}`)).toEqual(["personal:Read 12 books", "personal:Lose 10 lbs", "money:Car fund"]);
 
-    // Jarvis's evening question names the open goals.
-    const ask = async () => run((s) => DETECTORS.goalCheckin({ scope: s, tz: TZ, today, now: new Date(`${today}T23:00:00Z`) }));
-    expect((await ask())[0]).toMatchObject({ kind: "goal_checkin", facts: { goals: "Read 12 books, Lose 10 lbs, Car fund" } });
+    // The owner's rule: no daily "how did you work toward your goals?" prompt, so no detector for it exists.
+    expect(Object.keys(DETECTORS)).not.toContain("goalCheckin");
+    expect(JSON.stringify(RUNS)).not.toContain("goalCheckin");
 
     await run((s) => logGoalCheckin(s, today, { goalKind: "money", goalId: car.id, note: "Skipped takeout", amountCents: 2_000 }));
     await run((s) => logGoalCheckin(s, today, { goalKind: "personal", goalId: walk.id, note: "Walked 30 minutes, ate less" }));
     await run((s) => logGoalCheckin(s, today, { goalKind: "personal", goalId: books.id, note: "Finished Dune", progress: 1 }));
     expect((await run((s) => goalsWithPlans(s, today))).find((g) => g.id === car.id)?.savedCents).toBe(82_000);
     expect((await run(listPersonalGoals)).find((g) => g.id === books.id)?.progress).toBe(1);
-    expect([...(await run((s) => checkedInOn(s, today)))].sort()).toEqual([books.id, walk.id, car.id].sort());
-    expect(await ask()).toEqual([]); // everything checked in: no question tonight
+    // What the person said stays in their words, on the goal.
+    const kept = await run((s) => recentCheckins(s, [books.id, walk.id, car.id], 1));
+    expect(kept.get(car.id)?.[0]).toMatchObject({ note: "Skipped takeout", amountCents: 2_000 });
 
     // Never an amount on a goal that isn't about money.
     await expect(run((s) => logGoalCheckin(s, today, { goalKind: "personal", goalId: walk.id, note: "x", amountCents: 500 }))).rejects.toThrow(

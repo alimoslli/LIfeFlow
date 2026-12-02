@@ -8,6 +8,7 @@ import { listPlaidConnections } from "@/server/integrations/plaid";
 import { smsConfig } from "@/server/integrations/twilio";
 import { integrationStatus } from "@/server/services/integrations";
 import type { Door } from "@/components/settings/door-grid";
+import { PLACES } from "@/lib/places";
 
 export type SettingsDoors = { name: string; email: string; doors: Door[] };
 
@@ -31,7 +32,7 @@ export async function settingsDoors(): Promise<SettingsDoors> {
     { href: "/settings/profile", icon: "person", label: "You and the look", detail: "Name, theme, text size" },
     { href: "/settings/notifications", icon: "bell", label: "Notifications", detail: "What reaches you, and when" },
     { href: "/settings/jarvis", icon: "skyling", label: nameAtStart(d.assistant), detail: "Its name and how it talks" },
-    { href: "/jarvis/memory", icon: "idea", label: `What ${d.assistant} knows`, detail: "See it, fix it, forget it" },
+    { href: PLACES.memory.href, icon: "idea", label: `What ${d.assistant} knows`, detail: "See it, fix it, forget it" },
     { href: "/settings/integrations", icon: "plug", label: "Connected", detail: d.connected ? `${d.connected} connected` : "Nothing yet" },
     { href: "/settings/security", icon: "lock", label: "Sign-in and locks", detail: "Face ID, passwords, two-step" },
     ...(billingConfig() ? [{ href: "/settings/plan", icon: "star", label: "Plan" } satisfies Door] : []),

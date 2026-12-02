@@ -8,7 +8,7 @@ import type { LiveBlock } from "./skyling-ambient";
 import { useSkylingLife } from "./use-skyling-life";
 import { useShell } from "@/components/shell/app-shell";
 import { askOnToday, TodayOwner, TodayReplyCard, useTodayChat } from "@/app/(app)/_today/today-chat";
-import { isAppPath, viewAtName } from "@/lib/app-routes";
+import { appHref, isAppPath, viewAtName } from "@/lib/app-routes";
 import { desktop } from "./bridge";
 import { useMoments } from "./use-moments";
 import { DesktopVoice } from "./desktop-voice";
@@ -162,7 +162,7 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
             {places.length > 0 && (
               <div className="flex flex-wrap gap-2" data-testid="desktop-places">
                 {places.map((href) => (
-                  <button key={href} type="button" onClick={() => desktop()?.openInBrowser(href)} className="lf-sb lf-sb-app lf-sb-sm">
+                  <button key={href} type="button" onClick={() => desktop()?.openInBrowser(appHref(href))} className="lf-sb lf-sb-app lf-sb-sm">
                     Open {viewAtName(href)}
                   </button>
                 ))}

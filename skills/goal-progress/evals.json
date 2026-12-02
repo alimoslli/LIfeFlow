@@ -1,0 +1,7 @@
+[
+  { "prompt": "I saved $20 for my car today by not eating out", "expect": "routes to goal-progress" },
+  { "prompt": "I walked 30 minutes and ate less, log it for my weight goal", "expect": "routes to goal-progress" },
+  { "prompt": "Here's what I did toward my goal today", "expect": "routes to goal-progress" },
+  { "prompt": "I read two chapters for my reading goal", "expect": "routes to goal-progress" },
+  { "prompt": "I ran 3 miles, that's progress on my goal", "expect": "routes to goal-progress" }
+]

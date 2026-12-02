@@ -16,6 +16,7 @@ import { healthSummary } from "./health";
 import { lifeTimeline } from "./milestones";
 import { listPersonalGoals } from "./personal-goals";
 import { listTasks } from "./tasks";
+import { PLACES } from "@/lib/places";
 
 /** Days either side of today in the day picker (and the dense part of the line). */
 export const CLOCK_SPAN = 3;
@@ -135,7 +136,7 @@ export async function dayClockData(scope: UserScope, tz: string, now = new Date(
       start: dayAt(m.date),
       end: null,
       allDay: true,
-      href: m.kind === "money_goal" ? "/money" : "/milestones",
+      href: m.kind === "money_goal" ? "/money" : PLACES.done.href,
       source: reached ? "A goal you reached" : "From your milestones",
       subtitle: null,
       origin: "milestone",

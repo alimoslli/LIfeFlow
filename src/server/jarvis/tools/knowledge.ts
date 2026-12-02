@@ -18,6 +18,7 @@ import {
 import { createNote, getNote, searchNotes, updateNote } from "../../services/notes";
 import { defineTool, idArg, type ToolContext } from "../tool";
 import { recallMemories } from "../memory-retrieval";
+import { PLACES } from "@/lib/places";
 
 export const noteTools = [
   defineTool({
@@ -120,7 +121,7 @@ export const memoryTools = [
         status: r.status,
         note: REMEMBER_NOTES[r.status],
         memory: r.memory && { id: r.memory.id, content: r.memory.content, category: r.memory.category },
-        manageAt: "/jarvis/memory",
+        manageAt: PLACES.memory.href,
       };
     },
   }),
@@ -146,7 +147,7 @@ export const memoryTools = [
             : r.status === "suggestions_off"
               ? "Not changed: memory suggestions are off. Ask the user to say 'update your memory…' or edit it in Settings."
               : "Nothing to change.";
-      return { status: r.status, note, memory: r.memory && { id: r.memory.id, content: r.memory.content }, replaces: r.replaces, manageAt: "/jarvis/memory" };
+      return { status: r.status, note, memory: r.memory && { id: r.memory.id, content: r.memory.content }, replaces: r.replaces, manageAt: PLACES.memory.href };
     },
   }),
   defineTool({
@@ -188,7 +189,7 @@ export const memoryTools = [
     mutates: true,
     async execute({ id }, ctx) {
       const m = await ctx.run((s) => setMemoryStatus(s, id, "archived"));
-      return { forgotten: { id: m.id, content: m.content }, restorableAt: "/jarvis/memory" };
+      return { forgotten: { id: m.id, content: m.content }, restorableAt: PLACES.memory.href };
     },
   }),
 ];

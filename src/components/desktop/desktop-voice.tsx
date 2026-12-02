@@ -6,7 +6,7 @@ import { skylingDoes, skylingMouthSet } from "@/components/skylings/activity";
 import { prefersReducedMotion } from "@/components/motion/gsap";
 import { UNDOABLE_TOOLS } from "@/components/jarvis/suggestions";
 import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
-import { isAppPath, viewAtName } from "@/lib/app-routes";
+import { appHref, isAppPath, viewAtName } from "@/lib/app-routes";
 import { desktop } from "./bridge";
 import { mouthFrame, poseForPhase, VOICE_SILENCE_MS } from "./voice-poses";
 
@@ -111,7 +111,7 @@ export function DesktopVoice({ name, onEnd, refresh }: { name: string; onEnd: (e
             </button>
           )}
           {!t.undone && t.viewAt && isAppPath(t.viewAt) && (
-            <button type="button" onClick={() => desktop()?.openInBrowser(t.viewAt!)} className="lf-sb lf-sb-app lf-sb-sm">
+            <button type="button" onClick={() => desktop()?.openInBrowser(appHref(t.viewAt!))} className="lf-sb lf-sb-app lf-sb-sm">
               Open {viewAtName(t.viewAt)}
             </button>
           )}

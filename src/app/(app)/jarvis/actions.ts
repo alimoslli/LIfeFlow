@@ -46,7 +46,7 @@ export async function importMemoriesAction(_p: ActionState, fd: FormData): Promi
     result = await importMemories(s, text);
     if (!result.suggested) return result.skipped ? "Nothing new to add. Those are already known or were left out for privacy." : "No facts found in that text.";
   });
-  if (r?.ok && result.suggested) redirect(`/jarvis/memory?imported=${result.suggested}`);
+  if (r?.ok && result.suggested) redirect(`/jarvis/profile?imported=${result.suggested}#memory`);
   return r;
 }
 

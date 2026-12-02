@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { SearchHit } from "@/server/services/search";
 import { useShell } from "./app-shell";
 import { SkylingIcon } from "../skylings/sprite";
+import { PLACES } from "@/lib/places";
 
 type Item = { key: string; title: string; subtitle?: string | null; icon: LucideIcon | IconLike | typeof SkylingIcon; run: () => void };
 
@@ -34,11 +35,11 @@ const PAGES: { title: string; href: string; icon: IconLike; words: string }[] = 
   { title: "Bills and subscriptions", href: "/finances/bills", icon: pixel("calendar"), words: "bills subscriptions recurring rent" },
   { title: "Accounts and savings", href: "/finances/accounts", icon: pixel("card"), words: "plaid connect bank savings cards" },
   { title: "Goals", href: "/goals", icon: pixel("target"), words: "savings dreams habits" },
-  { title: "Milestones", href: "/milestones", icon: pixel("goal"), words: "achievements life story import chatgpt" },
+  { title: "Milestones", href: PLACES.done.href, icon: pixel("goal"), words: "achievements life story import chatgpt" },
   { title: "Health", href: "/habits", icon: pixel("health"), words: "sleep steps workouts apple health" },
   { title: "Work", href: "/work", icon: pixel("shift"), words: "shifts jobs pay hours" },
   { title: "Updates", href: "/jarvis/says", icon: pixel("bell"), words: "messages noticed inbox filed" },
-  { title: "What your skyling knows", href: "/jarvis/memory", icon: pixel("idea"), words: "memory remembers forget" },
+  { title: "What your skyling knows", href: PLACES.memory.href, icon: pixel("idea"), words: "memory remembers forget" },
   { title: "Settings", href: "/settings", icon: pixel("cog"), words: "profile security passkey notifications connected" },
 ];
 

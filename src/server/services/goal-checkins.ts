@@ -8,8 +8,8 @@ import { contributeToGoal } from "./finance/goals";
 import { updatePersonalGoal } from "./personal-goals";
 
 /**
- * Goal check-ins: Jarvis asks "how did you work toward your goal today?" and the answer is
- * kept in the user's own words. Goals are just goals: "walked more, ate less" for a health
+ * Goal check-ins: the person tells their skyling what they did toward a goal (never asked daily, owner 2026-11-06) and it is
+ * kept in their own words. Goals are just goals: "walked more, ate less" for a health
  * goal, "skipped eating out, saved $20" for the car fund. A money check-in with an amount
  * also records that contribution; a measured personal goal can move forward.
  */
@@ -108,13 +108,4 @@ export async function recentCheckins(scope: UserScope, goalIds: string[], perGoa
     out.set(r.goalId, list);
   }
   return out;
-}
-
-/** Goal ids checked in on this day. */
-export async function checkedInOn(scope: UserScope, day: string) {
-  const rows = await scope.tx
-    .select({ goalId: goalCheckins.goalId })
-    .from(goalCheckins)
-    .where(and(eq(goalCheckins.userId, scope.userId), eq(goalCheckins.date, day)));
-  return new Set(rows.map((r) => r.goalId));
 }

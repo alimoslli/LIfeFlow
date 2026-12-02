@@ -15,6 +15,7 @@ import { series } from "@/server/db/series";
 import { listProjects, searchNotes } from "@/server/services/notes";
 import { listTasks } from "@/server/services/tasks";
 import { createNoteAction, createProjectAction } from "./actions";
+import { PLACES } from "@/lib/places";
 
 export const metadata: Metadata = { title: "Notes" };
 
@@ -48,7 +49,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
               </AskJarvisButton>
             )}
             {!project && (
-              <Link href="/jarvis/memory" className="lf-sb lf-sb-app lf-sb-sm">
+              <Link href={PLACES.memory.href} className="lf-sb lf-sb-app lf-sb-sm">
                 What <AssistantName /> remembers
               </Link>
             )}

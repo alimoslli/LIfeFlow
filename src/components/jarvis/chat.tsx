@@ -15,7 +15,7 @@ import type { SkyCounts } from "@/lib/sky-home";
 import { rateRunAction } from "@/app/(app)/jarvis/actions";
 import { RATING_REASONS, RATING_REASON_LABELS, type RatingReason } from "@/lib/answer-rating";
 import { cn } from "@/lib/utils";
-import { isAppPath, viewAtName } from "@/lib/app-routes";
+import { appHref, isAppPath, viewAtName } from "@/lib/app-routes";
 import { jsonOf, PlainError, serverWords } from "@/lib/plain-error";
 import { nameAtStart } from "@/lib/assistant";
 import { SkylingSprite } from "@/components/skylings/sprite";
@@ -34,6 +34,7 @@ import { defaultFollowUps, FOLLOW_UPS, OFFER_REPLIES, offersToAct, UNDOABLE_TOOL
 import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
 import { toast } from "@/components/ui/toaster";
 import type { JarvisAvailability, JarvisModule, UiAttachment, UiMemorySuggestion, UiMessage, UiTool } from "./types";
+import { PLACES } from "@/lib/places";
 
 type ServerEvent =
   | { type: "conversation"; id: string; title: string }
@@ -1102,7 +1103,7 @@ function MemoryCard({ s, onDecide }: { s: UiMemorySuggestion; onDecide: (memoryI
         <p className={cn("mt-2 text-[0.8125rem]", s.status === "saved" ? "text-success" : "text-muted")}>
           {s.status === "saved" ? "✓ Saved to memory" : s.status === "dismissed" ? "Not saved" : "Removed from memory"}
           {" · "}
-          <Link href="/jarvis/memory" className="underline-offset-2 hover:underline">
+          <Link href={PLACES.memory.href} className="underline-offset-2 hover:underline">
             Manage memory
           </Link>
         </p>
@@ -1119,7 +1120,7 @@ function OpenLinks({ tools }: { tools: UiTool[] }) {
   return (
     <div className="flex flex-wrap gap-2">
       {places.slice(0, 3).map((href) => (
-        <Link key={href} href={href} className="lf-sb lf-sb-app lf-sb-sm">
+        <Link key={href} href={appHref(href)} className="lf-sb lf-sb-app lf-sb-sm">
           Open {viewAtName(href)}
         </Link>
       ))}

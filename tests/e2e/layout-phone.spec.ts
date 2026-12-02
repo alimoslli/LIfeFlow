@@ -82,7 +82,7 @@ test("393px: 2 taps, no duplicates, nothing clipped or covered", async ({ page }
   for (const m of [
     "/settings/profile",
     "/settings/jarvis",
-    "/jarvis/memory",
+    "/jarvis/profile",
     "/settings/integrations",
     "/settings/notifications",
     "/settings/security",

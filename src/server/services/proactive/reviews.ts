@@ -20,6 +20,7 @@ import { listShifts } from "../work";
 import { lifeLoad } from "../life-load";
 import type { Candidate, DetectContext, Detector } from "./detectors";
 import { courseLabel, examLabel } from "@/lib/course-label";
+import { PLACES } from "@/lib/places";
 
 /**
  * One part of a review's sheet. `money` marks what's about money (spending, money goals, spending patterns), set here where
@@ -458,7 +459,7 @@ export const weeklyLearned: Detector = async ({ scope, today, now }) => {
           ...(runs.length ? [{ heading: "Your ratings", lines: [`${up} helpful, ${down} not helpful`] }] : []),
         ],
       },
-      action: { type: "open", label: "Review what I know", href: "/jarvis/memory" },
+      action: { type: "open", label: "Review what I know", href: PLACES.memory.href },
       priority: 45,
     },
   ];

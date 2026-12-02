@@ -224,7 +224,7 @@ describe("day clock data", () => {
     const goal = data.items.find((i) => i.title === "Run a 10k");
     expect(goal).toMatchObject({ icon: "🎯", allDay: true, kind: "due", start: 2 * 1440, href: "/goals" });
     const story = data.items.find((i) => i.title === "Turned 20");
-    expect(story).toMatchObject({ icon: "🎂", allDay: true, start: -2 * 1440, href: "/milestones", source: "From your milestones" });
+    expect(story).toMatchObject({ icon: "🎂", allDay: true, start: -2 * 1440, href: "/goals?view=done", source: "From your milestones" });
     // The line is the whole timeline: a goal months away is on it, at its day.
     expect(data.items.find((i) => i.title === "Far-off goal")).toMatchObject({ start: 206 * 1440, origin: "goal" });
   });

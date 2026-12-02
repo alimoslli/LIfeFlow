@@ -1,4 +1,5 @@
 import type { ToolResultRecord } from "../db/schema";
+import { PLACES } from "@/lib/places";
 
 const LABELS: Record<string, string> = {
   get_daily_briefing: "Reviewing your day",
@@ -188,10 +189,10 @@ export function describeToolResult(name: string, r: ToolResultRecord): { summary
         approved_by_user: "Saved to memory (you approved)",
         dismissed_by_user: "Suggestion dismissed",
       };
-      return { summary: summaries[String(d.status)] ?? "Done", viewAt: "/jarvis/memory" };
+      return { summary: summaries[String(d.status)] ?? "Done", viewAt: PLACES.memory.href };
     }
     case "forget_memory":
-      return { summary: "Archived. You can restore it in Memory", viewAt: "/jarvis/memory" };
+      return { summary: "Archived. You can restore it in Memory", viewAt: PLACES.memory.href };
     case "save_note":
       return { summary: `Note ${d.action ?? "saved"}`, viewAt };
     case "draft_email":

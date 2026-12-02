@@ -13,7 +13,7 @@ export const maxDuration = 120;
 export async function POST(req: Request) {
   const back = (path: string) => NextResponse.redirect(new URL(path, req.url), 303);
   const user = await getSessionUser();
-  if (!user) return back("/login?next=/inbox");
+  if (!user) return back("/login?next=/jarvis/says");
   try {
     await enforceRateLimit(`inbox-upload:${user.id}`, 30, 3600);
     const form = await req.formData();
@@ -44,8 +44,8 @@ export async function POST(req: Request) {
           attachmentIds: ids,
         });
     });
-    return back("/inbox?shared=1");
+    return back("/jarvis/says?shared=1#filed");
   } catch {
-    return back("/inbox?shared=0");
+    return back("/jarvis/says?shared=0#filed");
   }
 }

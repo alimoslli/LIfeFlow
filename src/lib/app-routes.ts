@@ -1,43 +1,20 @@
+import { KNOWN_PATHS, placeHref, placeName } from "./places";
+
 /**
  * The pages of the app a reply can point to, by name. Tools return where to see a change (`viewAt`, like "/work"); the
- * chat shows that as a tappable link with this name instead of a path.
+ * chat shows that as a tappable link with this name instead of a path. The places themselves are listed once, in `places.ts`.
  */
-const NAMES: Record<string, string> = {
-  "/": "Today",
-  "/plan": "Plan",
-  "/calendar": "Calendar",
-  "/tasks": "To-dos",
-  "/notes": "Notes",
-  "/work": "Work",
-  "/school": "School",
-  "/school/due": "What's due",
-  "/money": "Money",
-  "/wealth": "Wealth",
-  "/goals": "Goals",
-  "/habits": "Health",
-  "/milestones": "Milestones",
-  "/inbox": "Inbox",
-  "/finances": "Money",
-  "/finances/accounts": "Accounts",
-  "/finances/bills": "Bills",
-  "/finances/rules": "Rules",
-  "/finances/transactions": "Transactions",
-  "/jarvis/memory": "What I remember",
-  "/settings": "Settings",
-  "/settings/integrations": "Connections",
-  "/settings/notifications": "Notifications",
-  "/settings/memory": "What I remember",
-};
-
 const split = (href: string) => {
   const m = /^([^?#]*)([?#].*)?$/.exec(href.trim());
   return { path: (m?.[1] ?? "").replace(/(.)\/+$/, "$1"), rest: m?.[2] ?? "" };
 };
 
+/** Where an address really is (a moved one gives its new place); links in the chat use it so nobody bounces through a redirect. */
+export const appHref = placeHref;
+
 /** The page's name when `href` is exactly one of the app's known pages (a query is allowed), else null. */
 export function appRouteName(href: string): string | null {
-  const { path } = split(href);
-  return NAMES[path] ?? null;
+  return placeName(href);
 }
 
 /** A name for any in-app address a tool returned: the known name, else a readable form of its last segment. */
@@ -61,8 +38,7 @@ export const isAppPath = (href: string) => /^\/(?!\/)[\w\-./?=&%#]*$/.test(href)
 export const isChatPage = (path: string) =>
   path.startsWith("/jarvis") && !["/jarvis/says", "/jarvis/memory", "/jarvis/profile", "/jarvis/ideas"].some((x) => path.startsWith(x));
 
-const PATHS = Object.keys(NAMES)
-  .filter((p) => p !== "/")
+const PATHS = [...KNOWN_PATHS]
   .sort((a, b) => b.length - a.length)
   .map((p) => p.replace(/[/]/g, "\\/"))
   .join("|");
@@ -80,7 +56,8 @@ export function linkAppPaths(markdown: string): string {
           if (j % 2 === 1) return seg;
           return seg.replace(FOUND, (_m, p1?: string, q1?: string, pre?: string, p2?: string, q2?: string) => {
             const path = (p1 ?? p2)!;
-            return `${pre ?? ""}[${NAMES[path]}](${path}${q1 ?? q2 ?? ""})`;
+            const target = placeHref(`${path}${q1 ?? q2 ?? ""}`);
+            return `${pre ?? ""}[${placeName(path)}](${target})`;
           });
         })
         .join("");
