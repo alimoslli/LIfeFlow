@@ -72,7 +72,7 @@ export const BOX_MOVE_MS = 260;
 /** The box: how long a tap on a turned wheel waits for a second tap (back to now) before it opens the line. */
 const DOUBLE_TAP_MS = 230;
 /** The box: a pause this long between wheel events is a new swipe (the momentum of the last one has ended). */
-const SWIPE_GAP_MS = 220;
+const SWIPE_GAP_MS = 400;
 const INSET_DEFAULT = 10;
 const WIN_R_DEFAULT = 28;
 

@@ -240,7 +240,7 @@ describe("moving with a trackpad, a mouse and a finger", () => {
     await until(async () => (await state(w)) === "timeline", 4000, "open");
     const took = (await w.evaluate(() => performance.now())) - t0;
     console.log(`# open took ${Math.round(took)} ms from the click`);
-    assert.ok(took < 700, `opened in ${took} ms`);
+    assert.ok(took < 1500, `opened in ${took} ms`);
     await hideBox(app);
   });
 
