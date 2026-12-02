@@ -93,8 +93,22 @@ describe("what a chat tells the owner's Perch (owner's yes, 2026-12-01)", () => 
     notePlan(n, "TaskUpdate", { taskId: "1", status: "in_progress" });
     expect(n.task).toBe("Fixing the sign");
     notePlan(n, "Agent", { description: "Check the build", prompt: "private words" });
-    expect(n.jobs).toEqual(["Check the build"]);
+    expect(n.queue).toEqual(["Check the build"]); // waits for SubagentStart to name the helper that took it
     notePlan(n, "TaskUpdate", { taskId: "1", status: "completed" });
     expect(n.task).toBe("");
+  });
+
+  it("counts each helper once, by its own id, however often it reports stopping", () => {
+    let n: Record<string, unknown> = {};
+    let t = 1_000_000;
+    const step = (e: Record<string, unknown>) => (n = next(n, e, (t += 1000)).notes);
+    step({ hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: { description: "Research hooks" } });
+    step({ hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: { description: "Draw the nest" } });
+    step({ hook_event_name: "SubagentStart", agent_id: "a1" });
+    step({ hook_event_name: "SubagentStart", agent_id: "a2" });
+    expect(n.helpers).toBe(2);
+    for (let i = 0; i < 4; i++) step({ hook_event_name: "SubagentStop", agent_id: "a1" });
+    expect([n.helpers, n.eggs]).toEqual([1, 1]);
+    expect((n.finished as { text: string }[])[0].text).toBe("helper:Research hooks");
   });
 });
