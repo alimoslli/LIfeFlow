@@ -810,9 +810,11 @@ function PhotoCard({ s }: { s: ReelSticker }) {
   const w = (s.w ?? 0.86) * L.width;
   const h = (s.h ?? 0.32) * L.height;
   const k = clamp(f / len);
-  const inn = easeInOut(clamp(f / (0.3 * fps)));
-  const out = easeInOut(clamp((f - (len - 0.3 * fps)) / (0.3 * fps)));
-  const dev = s.develop ? prog(f, 2, 2 + 0.9 * fps) : 1;
+  // it appears only once the split has moved the speaker's face to the bottom half, and is gone before it moves back,
+  // so the photo never passes over their face
+  const inn = easeInOut(clamp((f - 0.2 * fps) / (0.14 * fps)));
+  const out = easeInOut(clamp((f - (len - 0.3 * fps)) / (0.12 * fps)));
+  const dev = s.develop ? prog(f, 0.2 * fps, 0.2 * fps + 0.9 * fps) : 1;
   const top = s.y * L.height - h / 2;
   const sc = 1.03 + 0.09 * k;
   const fx = s.fx ?? 0.5;
@@ -825,7 +827,8 @@ function PhotoCard({ s }: { s: ReelSticker }) {
         top,
         width: w,
         height: h,
-        transform: `translateY(${(out - (1 - inn)) * -(h + top + 40 * L.u)}px)`,
+        transform: `translateY(${(1 - inn) * -24 * L.u}px) scale(${0.97 + 0.03 * inn})`,
+        opacity: inn * (1 - out),
         borderRadius: 40 * L.u,
         overflow: "hidden",
         boxShadow: "0 24px 70px rgb(0 0 0 / 0.5), 0 0 0 3px rgb(255 255 255 / 0.85)",

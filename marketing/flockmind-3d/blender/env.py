@@ -115,7 +115,6 @@ def build_room(coll):
     box("left_wall", (0.02, 4.0, 3.2), (-1.3, -0.8, 1.6), wall_mat, coll=coll)
     box("floor", (6, 6, 0.02), (0, 0, -0.01), principled("floor", (0.05, 0.035, 0.025), 0.6), coll=coll)
     # Sheer curtain gathered at the window's left.
-    build_curtain(coll, wx0 + 0.02, y_wall + 0.02, wz1 + 0.12)
     build_city(coll, y_wall)
     build_fairy_lights(coll, wx0, wx1, wz1, y_wall)
     return dict(window=(wx0, wx1, wz0, wz1), y_wall=y_wall)
@@ -174,18 +173,18 @@ def build_city(coll, y_wall):
     # buildings at 15-45 m, lit windows as small emissive quads
     bm_b = bmesh.new()
     bm_l = [bmesh.new() for _ in light_mats]
-    for k in range(26):
-        d = rnd.uniform(14, 45)
-        x = rnd.uniform(-20, 32)
-        w = rnd.uniform(3, 9)
-        h = rnd.uniform(4, 26)
+    for k in range(40):
+        d = rnd.uniform(35, 90)
+        x = rnd.uniform(-30, 45)
+        w = rnd.uniform(5, 14)
+        h = rnd.uniform(6, 40)
         bmesh.ops.create_cube(bm_b, size=1, matrix=__import__("mathutils").Matrix.LocRotScale(Vector((x, y_wall + d, h / 2 - 2)), None, Vector((w, 3, h))))
-        for _ in range(int(w * h / 3.5)):
+        for _ in range(int(w * h / 1.6)):
             if rnd.random() < 0.55:
                 continue
             lx = x + rnd.uniform(-w / 2 + 0.4, w / 2 - 0.4)
             lz = rnd.uniform(-1.5, h - 2.5)
-            sz = rnd.uniform(0.25, 0.5)
+            sz = rnd.uniform(0.35, 0.7)
             t = bm_l[rnd.randrange(len(bm_l))]
             yy = y_wall + d - 1.52
             vs = [t.verts.new((lx - sz / 2, yy, lz)), t.verts.new((lx + sz / 2, yy, lz)), t.verts.new((lx + sz / 2, yy, lz + sz * 0.7)), t.verts.new((lx - sz / 2, yy, lz + sz * 0.7))]
@@ -196,7 +195,7 @@ def build_city(coll, y_wall):
     # a few bright street lights / distant signs: these become the big round bokeh
     bm_s = bmesh.new()
     for k in range(40):
-        p = Vector((rnd.uniform(-8, 14), y_wall + rnd.uniform(8, 30), rnd.uniform(-3.0, 6.0)))
+        p = Vector((rnd.uniform(-14, 22), y_wall + rnd.uniform(18, 50), rnd.uniform(-4.0, 9.0)))
         bmesh.ops.create_icosphere(bm_s, subdivisions=2, radius=rnd.uniform(0.05, 0.14), matrix=__import__("mathutils").Matrix.Translation(p))
     mesh_obj("street_lights", bm_s, emission("street", (1.0, 0.70, 0.40), 30.0), coll=coll)
 
@@ -237,7 +236,7 @@ def build_props(coll):
     subsurf(base, 1)
     p0 = Vector((-0.40, 0.46, DESK_Z + 0.028))
     p1 = Vector((-0.36, 0.40, DESK_Z + 0.36))
-    p2 = Vector((-0.20, 0.30, DESK_Z + 0.50))
+    p2 = Vector((-0.26, 0.40, DESK_Z + 0.47))
     for i, (a, b) in enumerate(((p0, p1), (p1, p2))):
         d = b - a
         c = cylinder(f"lamp_arm{i}", 0.0065, d.length, mat=brass, segs=16)
@@ -246,21 +245,21 @@ def build_props(coll):
         c.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
     for p in (p1, p2):
         uv_sphere("lamp_joint", 0.013, p, mat=lamp_mat, segs=24, rings=12, coll=coll)
-    shade_dir = (Vector((0.02, -0.06, DESK_Z)) - p2).normalized()
+    shade_dir = (Vector((-0.08, 0.16, DESK_Z)) - p2).normalized()
     shade = lathe("lamp_shade", [(0.012, 0.0), (0.03, -0.006), (0.055, -0.03), (0.075, -0.075), (0.078, -0.09), (0.0765, -0.091)], segs=64, mat=lamp_mat)
     add_mod(shade, "SOLIDIFY", thickness=0.0025, offset=1.0)
     subsurf(shade, 1)
-    inner = principled("shade_inner", (1.0, 0.9, 0.75), 0.5, emit=(1.0, 0.72, 0.42), emit_strength=2.5)
+    inner = principled("shade_inner", (1.0, 0.9, 0.75), 0.5, emit=(1.0, 0.72, 0.42), emit_strength=1.2)
     shade.data.materials.append(inner)
     # solidify gives the inside its own material slot
     shade.modifiers["solidify"].material_offset = 1
     shade.location = p2
     shade.rotation_mode = "QUATERNION"
     shade.rotation_quaternion = Vector((0, 0, -1)).rotation_difference(shade_dir)
-    bulb = uv_sphere("lamp_bulb", 0.022, p2 + shade_dir * 0.05, mat=emission("bulb", (1.0, 0.78, 0.5), 40.0), segs=24, rings=12, coll=coll)
+    bulb = uv_sphere("lamp_bulb", 0.022, p2 + shade_dir * 0.05, mat=emission("bulb", (1.0, 0.78, 0.5), 12.0), segs=24, rings=12, coll=coll)
     # the lamp's light: a warm spot from the shade and a soft glow around the bulb
     spot = bpy.data.lights.new("lamp_spot", "SPOT")
-    spot.energy = 22.0
+    spot.energy = 30.0
     spot.color = (1.0, 0.70, 0.42)
     spot.spot_size = math.radians(115)
     spot.spot_blend = 0.85
@@ -414,7 +413,7 @@ def build_laptop(coll, screen_image_path):
     alu_dark = principled("hinge", (0.06, 0.062, 0.07), 0.35, 1.0)
     keys_mat = principled("keycap", (0.035, 0.036, 0.04), 0.55, sheen=0.25, sheen_rough=0.5)
     well_mat = principled("key_well", (0.01, 0.01, 0.012), 0.6, emit=(1.0, 0.86, 0.66), emit_strength=0.0)
-    pad_mat = principled("trackpad", (0.70, 0.71, 0.73), 0.18, 1.0)
+    pad_mat = principled("trackpad", (0.62, 0.63, 0.65), 0.36, 1.0)
     base = rounded_slab("laptop_base", W, D, BT, 0.010, bevel=0.0018, mat=alu, z0=DESK_Z, coll=coll)
     base.location = (cx, cy, 0)
     top = DESK_Z + BT

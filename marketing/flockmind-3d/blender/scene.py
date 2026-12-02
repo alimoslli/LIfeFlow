@@ -39,6 +39,8 @@ def parse_args():
     p.add_argument("--save", default="")
     p.add_argument("--no-char", action="store_true")
     p.add_argument("--no-blur", action="store_true")
+    p.add_argument("--debugcam", default="", help="x,y,z,tx,ty,tz,lens: a fixed camera to check the layout")
+    p.add_argument("--fast", action="store_true", help="previews: no shadows, no compositor depth of field")
     return p.parse_args(argv)
 
 
@@ -87,17 +89,14 @@ def setup_render(a):
     sc.render.image_settings.color_depth = "8"
     ee = sc.eevee
     ee.taa_render_samples = a.samples
-    ee.use_raytracing = True
-    ee.ray_tracing_method = "SCREEN"
-    ee.ray_tracing_options.resolution_scale = "2"
-    ee.use_fast_gi = True
-    ee.fast_gi_method = "GLOBAL_ILLUMINATION"
-    ee.use_shadows = True
-    ee.shadow_ray_count = 2
-    ee.shadow_step_count = 8
-    ee.bokeh_max_size = 160
-    ee.use_bokeh_jittered = True
-    ee.bokeh_overblur = 6.0
+    # On this CPU (software GL) EEVEE's depth of field and ray tracing cost the most, so: no ray tracing,
+    # shadows only from the lights that need them, and depth of field done in the compositor from the depth pass.
+    ee.use_raytracing = False
+    ee.use_fast_gi = False
+    ee.use_shadows = not a.fast
+    ee.shadow_ray_count = 1
+    ee.shadow_step_count = 6
+    ee.shadow_resolution_scale = 0.75
     ee.volumetric_tile_size = "8"
     sc.render.use_motion_blur = not a.no_blur
     sc.render.motion_blur_shutter = 0.5
@@ -112,12 +111,34 @@ def setup_render(a):
         pass
     vs.exposure = 0.0
     vs.gamma = 1.0
+    sc.view_layers[0].use_pass_z = True
     w = bpy.data.worlds.new("night")
     w.use_nodes = True
     bg = w.node_tree.nodes["Background"]
     bg.inputs[0].default_value = (0.006, 0.008, 0.016, 1)
     bg.inputs[1].default_value = 1.0
     sc.world = w
+
+
+def setup_compositor(a):
+    """The compositor only passes the image through and writes the depth pass; the lens work is done in post.py."""
+    sc = bpy.context.scene
+    ng = bpy.data.node_groups.new("comp", "CompositorNodeTree")
+    ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    sc.compositing_node_group = ng
+    rl = ng.nodes.new("CompositorNodeRLayers")
+    out = ng.nodes.new("NodeGroupOutput")
+    ng.links.new(rl.outputs["Image"], out.inputs[0])
+    fo = ng.nodes.new("CompositorNodeOutputFile")
+    fo.name = "depth_out"
+    fo.format.media_type = "IMAGE"
+    fo.format.file_format = "OPEN_EXR"
+    fo.format.color_mode = "BW"
+    fo.format.color_depth = "32"
+    fo.file_output_items.new("FLOAT", "z")
+    ng.links.new(rl.outputs["Depth"], fo.inputs["z"])
+    fo.mute = a.fast
+    return fo
 
 
 def setup_lights(coll):
@@ -137,7 +158,7 @@ def setup_lights(coll):
         coll.objects.link(ob)
     # a warm kicker from the lamp side onto his hair and shoulder
     ld = bpy.data.lights.new("kicker", "SPOT")
-    ld.energy = 6.0
+    ld.energy = 22.0
     ld.color = (1.0, 0.62, 0.36)
     ld.spot_size = math.radians(40)
     ld.spot_blend = 1.0
@@ -166,7 +187,7 @@ def setup_camera(coll, lap):
     cam_d.lens = 42
     cam_d.sensor_fit = "AUTO"
     cam_d.sensor_width = 36
-    cam_d.dof.use_dof = True
+    cam_d.dof.use_dof = False  # EEVEE's own DOF is off; the compositor reads these settings
     cam_d.dof.aperture_fstop = 2.0
     cam_d.dof.aperture_blades = 7
     cam_d.dof.aperture_rotation = math.radians(10)
@@ -193,8 +214,8 @@ def key_lid_and_camera(lap, cam, target, focus, char=None):
     S = TL["screen"]
     N = TL["frames"]
     # camera positions (world): over his right shoulder, then a push toward the right edge of the screen
-    C0 = Vector((0.20, -0.70, 1.30))
-    C0b = Vector((0.215, -0.66, 1.285))  # slow drift during the opening
+    C0 = Vector((0.45, -0.85, 1.35))
+    C0b = Vector((0.43, -0.80, 1.33))  # slow drift during the opening
     for f in range(-2, N + 3):
         pivot.rotation_euler = (-math.radians(lid_angle(f)), 0, 0)
         pivot.keyframe_insert("rotation_euler", frame=f, index=0)
@@ -206,7 +227,7 @@ def key_lid_and_camera(lap, cam, target, focus, char=None):
         bpy.context.view_layer.update()
         k_drift = smooth(seg(f, 0, p0 + 10))
         c_open = C0.lerp(C0b, k_drift)
-        t_open = Vector((0.02, lap["front_y"] + 0.07, env.DESK_Z + 0.07)).lerp(Vector((0.02, 0.20, env.DESK_Z + 0.13)), smooth(seg(f, 20, 70)))
+        t_open = Vector((0.0, 0.14, env.DESK_Z + 0.10)).lerp(Vector((0.01, 0.18, env.DESK_Z + 0.15)), smooth(seg(f, 20, 70)))
         # the close framing on the home: straight-on-ish to the screen's right side, slightly from his side
         home = screen_point(lap, *HOME_UV)
         nrm = (pivot.matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()
@@ -226,7 +247,7 @@ def key_lid_and_camera(lap, cam, target, focus, char=None):
         focus.location = fz.lerp(home, smooth(seg(f, S["wake"] - 4, S["wake"] + 18)))
         focus.keyframe_insert("location", frame=f)
         # focal length eases a touch longer on the push (compresses, keeps lines clean)
-        cam.data.lens = lerp(40, 46, ease_in_out(seg(f, p0, p1)))
+        cam.data.lens = lerp(38, 46, ease_in_out(seg(f, p0, p1)))
         cam.data.keyframe_insert("lens", frame=f)
         cam.data.dof.aperture_fstop = lerp(2.0, 2.8, ease_in_out(seg(f, p0, p1)))
         cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
@@ -239,11 +260,11 @@ def key_screen(lap):
     for f in range(-2, TL["frames"] + 3):
         k = smoother(seg(f, S["wake"], S["wake"] + S["wakeDur"]))
         # a soft fade-up: the backlight comes on gently
-        wake.default_value = 1.35 * k
+        wake.default_value = 1.0 * k
         wake.keyframe_insert("default_value", frame=f)
         sl.energy = 7.5 * k
         sl.keyframe_insert("energy", frame=f)
-        lap["well"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.35 * smoother(seg(f, S["wake"] + 4, S["wake"] + 26))
+        lap["well"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.10 * smoother(seg(f, S["wake"] + 4, S["wake"] + 26))
         lap["well"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].keyframe_insert("default_value", frame=f)
 
 
@@ -291,6 +312,10 @@ def main():
     props = env.build_props(coll)
     lap = env.build_laptop(coll, first)
     setup_lights(coll)
+    depth_node = setup_compositor(a)
+    for ob in bpy.data.objects:  # only the lamp, the screen and the kicker cast shadows
+        if ob.type == "LIGHT" and ob.name not in ("lamp_spot", "screen_light", "kicker"):
+            ob.data.use_shadow = False
     cam, target, focus = setup_camera(coll, lap)
     char = None
     if not a.no_char:
@@ -301,6 +326,13 @@ def main():
     key_steam(props)
     if char:
         char["animate"]()
+    if a.debugcam:
+        v = [float(x) for x in a.debugcam.split(",")]
+        for ob in (cam, target):
+            ob.animation_data_clear()
+        cam.data.animation_data_clear()
+        cam.location, target.location = v[0:3], v[3:6]
+        cam.data.lens = v[6] if len(v) > 6 else 35
     print(f"BUILD_SECONDS {time.time() - t0:.1f}", flush=True)
     if a.save:
         bpy.ops.wm.save_as_mainfile(filepath=a.save)
@@ -311,14 +343,25 @@ def main():
         frames = list(range(a.range[0], a.range[1] + 1))
     sc = bpy.context.scene
     times = []
+    raw = os.path.join(os.path.dirname(a.out.rstrip("/")), os.path.basename(a.out.rstrip("/")) + "_raw")
+    os.makedirs(raw, exist_ok=True)
+    import post
     for f in frames:
         sc.frame_set(f)
         set_screen_frame(lap, f)
-        sc.render.filepath = os.path.join(a.out, f"f{f:04d}.png")
+        depth_node.directory = raw + "/"
+        depth_node.file_name = f"d{f:04d}_"
+        sc.render.filepath = os.path.join(raw if not a.fast else a.out, f"f{f:04d}.png")
         t = time.time()
         bpy.ops.render.render(write_still=True)
+        t_r = time.time() - t
+        if not a.fast:
+            fwd = cam.matrix_world.to_3x3() @ Vector((0, 0, -1))
+            focus_d = max(0.05, (focus.matrix_world.translation - cam.matrix_world.translation).dot(fwd))
+            post.process(sc.render.filepath, os.path.join(raw, f"d{f:04d}_z.exr"), os.path.join(a.out, f"f{f:04d}.png"),
+                         focus_d, cam.data.dof.aperture_fstop, cam.data.lens, f)
         times.append(time.time() - t)
-        print(f"FRAME {f} {times[-1]:.1f}s", flush=True)
+        print(f"FRAME {f} {times[-1]:.1f}s (render {t_r:.1f}s)", flush=True)
     if times:
         print("RENDER_TIMES", " ".join(f"{x:.1f}" for x in times), flush=True)
 
