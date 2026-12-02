@@ -42,6 +42,11 @@ export type DueItem = {
 /** A delivery on the calendar counts from this far back (open) and this far back (done): older ones are history, not "due". */
 export const EVENT_OPEN_DAYS_BACK = 14;
 export const EVENT_DONE_DAYS_BACK = 60;
+/**
+ * An open assignment more than this long past due is old history (a Canvas import of last term, never ticked): it stays out of
+ * Overdue, To-dos and the door's count, and is still on its class's page, where it can be ticked.
+ */
+export const OVERDUE_DAYS_BACK = 14;
 
 /** Whether something due at `dueAt` is in the window `view` names: the same rules `listAssignments` uses in SQL. Pure. */
 export function inDueView(view: DueView, done: boolean, dueAt: Date | null, tz: string, now: Date): boolean {
@@ -141,7 +146,10 @@ export async function listDue(
 
   // sequential: this runs inside one transaction
   const assigned = await listAssignments(scope, tz, { view, courseId: opts.courseId, limit, now });
+  const staleBefore = now.getTime() - OVERDUE_DAYS_BACK * 86_400_000;
+  const trimsStale = !opts.courseId && (view === "open" || view === "overdue");
   for (const a of assigned) {
+    if (trimsStale && a.status !== "done" && a.dueAt && a.dueAt.getTime() < staleBefore) continue;
     items.push({
       key: `assignment:${a.id}`,
       source: "assignment",

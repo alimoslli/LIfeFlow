@@ -182,6 +182,25 @@ describe("one list of what's due", () => {
     expect(await u.run((s) => openDueCount(s, TZ, NOW))).toBe(1);
   });
 
+  it("an open assignment long past due is left out of Overdue, To-dos and the count, but stays on its class's page", async () => {
+    const { u, bio } = await seed();
+    const old = await u.run((s) => createAssignment(s, TZ, { courseId: bio.id, title: "Last term essay", dueDate: "2026-10-01" }));
+    await u.run((s) => createAssignment(s, TZ, { courseId: bio.id, title: "Last week quiz", dueDate: "2026-11-28" }));
+    await u.run((s) => createAssignment(s, TZ, { courseId: bio.id, title: "No date yet" }));
+    for (const view of ["open", "overdue"] as const) {
+      const titles = (await u.run((s) => listDue(s, TZ, { view, now: NOW }))).map((i) => i.title);
+      expect(titles).not.toContain("Last term essay");
+      expect(titles).toContain("Last week quiz");
+    }
+    expect((await u.run((s) => listDue(s, TZ, { view: "open", now: NOW }))).map((i) => i.title)).toContain("No date yet");
+    expect(await u.run((s) => openDueCount(s, TZ, NOW))).toBe(2);
+    const inClass = await u.run((s) => listDue(s, TZ, { view: "overdue", courseId: bio.id, now: NOW }));
+    expect(inClass.map((i) => i.title)).toContain("Last term essay");
+    // and it can still be ticked there
+    await u.run((s) => updateAssignment(s, TZ, old.assignment.id, { status: "done" }));
+    expect((await u.run((s) => listDue(s, TZ, { view: "completed", now: NOW }))).map((i) => i.title)).toContain("Last term essay");
+  });
+
   it("sees only the signed-in person's things", async () => {
     const mine = await seed();
     const theirs = await seed();
