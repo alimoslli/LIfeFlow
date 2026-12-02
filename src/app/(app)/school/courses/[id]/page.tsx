@@ -12,7 +12,8 @@ import { formatIn, todayIn } from "@/lib/dates";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { series } from "@/server/db/series";
 import { searchNotes } from "@/server/services/notes";
-import { courseGradeReport, getCourse, listAssignments, listMaterials } from "@/server/services/school";
+import { listDue } from "@/server/services/due";
+import { courseGradeReport, getCourse, listMaterials } from "@/server/services/school";
 import { GradeCard } from "../../grade-card";
 import { addMaterialAction, createAssignmentAction, deleteCourseAction, deleteMaterialAction, setGradeWeightsAction, updateCourseAction } from "../../actions";
 import { AssignmentList } from "../../assignment-list";
@@ -29,13 +30,13 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
     if (!course) return null;
     const report = await courseGradeReport(s, u.timezone, id);
     const [upcoming, overdue, done, materials, notes] = await series(
-      () => listAssignments(s, u.timezone, { courseId: id, view: "upcoming" }),
-      () => listAssignments(s, u.timezone, { courseId: id, view: "overdue" }),
-      () => listAssignments(s, u.timezone, { courseId: id, view: "completed" }),
+      () => listDue(s, u.timezone, { courseId: id, view: "upcoming" }),
+      () => listDue(s, u.timezone, { courseId: id, view: "overdue" }),
+      () => listDue(s, u.timezone, { courseId: id, view: "completed" }),
       () => listMaterials(s, id),
       () => searchNotes(s, { courseId: id, limit: 10 }),
     );
-    const undated = (await listAssignments(s, u.timezone, { courseId: id, view: "all" })).filter((a) => !a.dueAt && a.status !== "done");
+    const undated = (await listDue(s, u.timezone, { courseId: id, view: "open" })).filter((a) => !a.dueAt);
     return { course, grade: report.grade, upcoming: [...overdue, ...upcoming, ...undated], done, materials, notes, tz: u.timezone };
   });
   if (!d) notFound();

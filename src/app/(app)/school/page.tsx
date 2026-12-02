@@ -10,7 +10,8 @@ import { dueLabel } from "@/lib/dates";
 import { twelveHourRanges } from "@/lib/utils";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { series } from "@/server/db/series";
-import { listAssignments, listCourses, type AssignmentView } from "@/server/services/school";
+import { listDue } from "@/server/services/due";
+import { listCourses, type AssignmentView } from "@/server/services/school";
 import { DUE_VIEWS, DueList } from "./due-list";
 import { ActionButton } from "@/components/action-form";
 import { createAssignmentAction, createCourseAction, mergeDuplicateClassesAction } from "./actions";
@@ -29,14 +30,14 @@ export default async function SchoolPage({ searchParams }: { searchParams: Promi
   const d = await withCurrentUser(async (s, u) => {
     const [courses, all, canvas, due] = await series(
       () => listCourses(s),
-      () => listAssignments(s, u.timezone, { view: "upcoming", limit: 300 }),
+      () => listDue(s, u.timezone, { view: "upcoming", onlyWithClass: true, limit: 300 }),
       () => canvasConnection(s),
-      () => listAssignments(s, u.timezone, { view }),
+      () => listDue(s, u.timezone, { view, onlyWithClass: true }),
     );
     return { courses, all, canvas, due, tz: u.timezone };
   });
   const nextByCourse = new Map<string, (typeof d.all)[number]>();
-  for (const a of d.all) if (!nextByCourse.has(a.course.id)) nextByCourse.set(a.course.id, a);
+  for (const a of d.all) if (a.course && !nextByCourse.has(a.course.id)) nextByCourse.set(a.course.id, a);
   // The same class listed twice (same code, or same name): offer one tap to fold them together.
   const seenKeys = new Set<string>();
   let hasDuplicates = false;
@@ -47,8 +48,8 @@ export default async function SchoolPage({ searchParams }: { searchParams: Promi
     }
   }
   const openCount = new Map<string, number>();
-  for (const a of d.all) openCount.set(a.course.id, (openCount.get(a.course.id) ?? 0) + 1);
-  const first = d.all[0];
+  for (const a of d.all) if (a.course) openCount.set(a.course.id, (openCount.get(a.course.id) ?? 0) + 1);
+  const first = d.all.find((a) => a.course);
   const firstDue = first ? dueLabel(first.dueAt, first.dueAllDay, d.tz) : null;
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : one.endsWith("s") ? "es" : "s"}`;
 
@@ -93,13 +94,13 @@ export default async function SchoolPage({ searchParams }: { searchParams: Promi
               {first && firstDue ? (
                 <>
                   <Link
-                    href={`/school/courses/${first.course.id}`}
+                    href={`/school/courses/${first.course!.id}`}
                     className="-mt-0.5 -mb-2 line-clamp-2 block max-w-[68%] py-2 font-display text-[1.75rem] leading-[1.1] font-medium tracking-tight break-words"
                   >
                     {first.title}
                   </Link>
                   <p className="mt-1.5 max-w-[68%] text-sm text-white/80">
-                    {courseLabel(first.course) ?? first.course.name} ·{" "}
+                    {courseLabel(first.course!) ?? first.course!.name} ·{" "}
                     <span className={firstDue.overdue ? "font-semibold text-dawn-1" : ""}>{firstDue.text}</span>
                   </p>
                   <p className="lf-sw-glass mt-3 inline-flex rounded-full px-3 py-1 text-xs">

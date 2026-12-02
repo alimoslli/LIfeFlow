@@ -4,7 +4,7 @@ import { lifeAreas } from "@/lib/life";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { series } from "@/server/db/series";
 import { unreadCount } from "@/server/services/proactive/engine";
-import { openTaskCount } from "@/server/services/tasks";
+import { openDueCount } from "@/server/services/due";
 import { listShifts } from "@/server/services/work";
 import type { Door } from "@/components/settings/door-grid";
 
@@ -31,7 +31,7 @@ export async function everythingDoors(now = new Date()): Promise<EverythingDoors
     const areas = lifeAreas(u.preferences?.lifeStage);
     const name = assistantProfile(u.preferences, tz).name;
     const [todos, unread, shifts] = await series(
-      () => openTaskCount(s),
+      () => openDueCount(s, tz, now),
       () => unreadCount(s),
       () => (areas.work ? listShifts(s, tz, today, addDaysStr(today, 14)) : Promise.resolve([])),
     );
