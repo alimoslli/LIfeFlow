@@ -126,7 +126,7 @@ const SCREEN_CAM = {
   egg: (t) => {
     if (t < 1.75) { const p = birdDesk(2); return { cam: [6.25, p.x + 30, p.y, 540, 1080], spot: { x: p.x + 30, y: p.y } }; }
     const k = ease(seg(t, 1.75, 3.6));
-    return { cam: [lerp(2.2, 2.6, k), lerp(520, 470, k), lerp(380, 520, k), 540, 960], spot: null };
+    return { cam: [lerp(2.6, 4.2, k), lerp(520, 405, k), lerp(330, 500, k), 540, 960], spot: k > 0.5 ? { x: 405, y: 500 } : null };
   },
   phoenix: (t) => { const p = homeToDesk(slot(1.5), PERCH_Y - 70); return { cam: [5.2, p.x, p.y - 14, 540, 1000], spot: { x: p.x, y: p.y - 14 } }; },
   limit: (t) => {

@@ -54,7 +54,17 @@ def build_chair(coll):
     return back
 
 
-def build_phone(coll, hand_ctl):
+def bone_parent(o, rig, loc, rot=(0, 0, 0)):
+    """Parent to the right hand bone; loc is relative to the bone's tail (the middle knuckle), in hand axes."""
+    o.parent = rig
+    o.parent_type = "BONE"
+    o.parent_bone = "hand.R"
+    o.matrix_parent_inverse = Matrix.Identity(4)
+    o.location = loc
+    o.rotation_euler = rot
+
+
+def build_phone(coll, rig):
     body = principled("phone_body", (0.02, 0.02, 0.025), 0.3, 0.6)
     glass, nodes, links, b = __import__("util").new_mat("phone_screen")
     b.inputs["Base Color"].default_value = (0.0, 0.0, 0.0, 1)
@@ -65,17 +75,13 @@ def build_phone(coll, hand_ctl):
     sc = rounded_slab("phone_screen", 0.066, 0.142, 0.0004, 0.007, bevel=0, mat=glass, z0=-0.0046, coll=coll)
     # the phone lies on the palm: center 5 cm along the fingers, screen facing out of the palm (-Z of the hand)
     for o in (ph, sc):
-        o.parent = hand_ctl
-        o.location = (0.0, 0.055, -0.024)
-        o.rotation_euler = (math.pi, 0, 0)  # screen side (-Z in the slab) now faces away from the palm
+        bone_parent(o, rig, (0.0, -0.007, -0.024))  # the screen (the slab's -Z face) faces away from the palm
     light = bpy.data.lights.new("phone_light", "AREA")
     light.size, light.size_y, light.shape = 0.066, 0.14, "RECTANGLE"
     light.energy = 0.0
     light.color = (0.6, 0.75, 1.0)
     lo = bpy.data.objects.new("phone_light", light)
-    lo.parent = hand_ctl
-    lo.location = (0.0, 0.055, -0.04)
-    lo.rotation_euler = (0, 0, 0)  # area light shines along its -Z: out of the screen
+    bone_parent(lo, rig, (0.0, -0.007, -0.04))  # area light shines along its -Z: out of the screen
     coll.objects.link(lo)
     return dict(objs=[ph, sc], light=light)
 
@@ -150,13 +156,13 @@ def shot_wait(n, K, cam, tgt, focus, lap, extras):
     for f in range(n + 1):
         t = f / 30
         tap = max(0.0, math.sin(t * 11.0)) ** 4
-        wr, qr, cr = pose_desk(1, 0.20, -0.02)
+        wr, qr, cr = pose_desk(1, 0.185, 0.07)
         wr = wr + Vector((0, 0, 0.012 * tap))
         K.hands(f, "R", wr, qr, cr + 0.25 * tap)
         K.hands(f, "L", *pose_typing(-1))
         K.body(f, lean=2, head=(-6, 0, -2))
         k = ease_in_out(seg(t, 0, 4.0), 1.6)
-        cam.location = Vector((0.47, -0.84, 1.41)).lerp(Vector((0.30, -0.42, 1.24)), k)
+        cam.location = Vector((0.42, -0.82, 1.45)).lerp(Vector((0.28, -0.42, 1.25)), k)
         tgt.location = Vector((0.0, 0.16, 0.88)).lerp(scene.screen_point(lap, 0.30, 0.25), k)
         focus.location = scene.screen_point(lap, 0.3, 0.25)
         for o in (cam, tgt, focus):
@@ -171,7 +177,7 @@ def shot_scroll(n, K, cam, tgt, focus, lap, extras):
         t = f / 30
         lean_k = smooth(seg(t, 0.2, 1.4))
         up_k = ease_in_out(seg(t, 0.5, 1.6))
-        phone_at = Vector((0.03, -0.10, 0.99))
+        phone_at = Vector((0.02, 0.0, 0.95))
         start = pose_desk(1, 0.12, 0.02)
         hold = pose_phone(phone_at)
         thumb = 0.06 * max(0.0, math.sin(t * 7)) ** 6 if t > 1.8 else 0
@@ -179,18 +185,19 @@ def shot_scroll(n, K, cam, tgt, focus, lap, extras):
         K.hands(f, "R", w, q, c + thumb)
         K.hands(f, "L", *pose_desk(-1, 0.16, -0.12))
         K.body(f, lean=lerp(2, -9, lean_k), twist=0, head=(lerp(-6, -24, up_k), 0, lerp(-2, 4, up_k)))
-        ph["light"].energy = 0.35 * up_k
+        ph["light"].energy = 0.5 * up_k
         ph["light"].keyframe_insert("energy", frame=f)
-        cam.location = Vector((0.62, -0.30, 1.16)).lerp(Vector((0.52, -0.27, 1.17)), smooth(t / 4))
-        tgt.location = Vector((0.0, -0.18, 1.10))
-        focus.location = Vector((0.06, -0.30, 1.18))
+        # straight down from above: his hair, the phone glowing in his hands, the laptop going on without him
+        cam.location = Vector((0.07, -0.10, 2.05)).lerp(Vector((0.06, -0.08, 1.90)), smooth(t / 4))
+        tgt.location = Vector((0.03, 0.04, 0.88))
+        focus.location = Vector((0.02, 0.0, 0.95))
         for o in (cam, tgt, focus):
             o.keyframe_insert("location", frame=f)
-        cam.data.lens = 50
+        cam.data.lens = 44
         cam.data.keyframe_insert("lens", frame=f)
 
 
-def phone_pose_static(f, K, ph, energy=0.35, head=(-24, 0, 4), lean=-9, twist=0, phone_at=Vector((0.03, -0.10, 0.99))):
+def phone_pose_static(f, K, ph, energy=0.35, head=(-24, 0, 4), lean=-9, twist=0, phone_at=Vector((0.0, -0.10, 0.93))):
     t = f / 30
     thumb = 0.06 * max(0.0, math.sin(t * 7)) ** 6
     w, q, c = pose_phone(phone_at)
@@ -232,12 +239,12 @@ def shot_lookaway(n, K, cam, tgt, focus, lap, extras):
         K.body(f, lean=-6, twist=lerp(14, 2, turn), head=(lerp(-26, -4, turn), lerp(22, -2, turn), lerp(6, 0, turn)))
         ph["light"].energy = 0.35 * (1 - 0.6 * lower)
         ph["light"].keyframe_insert("energy", frame=f)
-        cam.location = Vector((0.20, -1.02, 1.36)).lerp(Vector((0.18, -0.92, 1.33)), smooth(seg(t, 2.0, 3.8)))
-        tgt.location = Vector((0.02, 0.22, 0.96))
+        cam.location = Vector((0.26, -0.74, 1.31)).lerp(Vector((0.24, -0.66, 1.29)), smooth(seg(t, 2.0, 3.8)))
+        tgt.location = Vector((0.05, 0.24, 0.97))
         focus.location = scene.screen_point(lap, 0.5, 0.55)
         for o in (cam, tgt, focus):
             o.keyframe_insert("location", frame=f)
-        cam.data.lens = 34
+        cam.data.lens = 44
         cam.data.keyframe_insert("lens", frame=f)
 
 
@@ -260,12 +267,12 @@ def shot_warm(n, K, cam, tgt, focus, lap, extras):
         K.hands(f, "R", *pose_mug(mug_at + Vector((0, 0, 0.01 * math.sin(t * 2)))))
         K.hands(f, "L", *pose_desk(-1, 0.16, -0.12))
         K.body(f, lean=lerp(-4, -10, exhale), head=(lerp(-6, 4, exhale), 0, lerp(0, -4, exhale)))
-        cam.location = Vector((0.55, -0.20, 1.12)).lerp(Vector((0.66, -0.26, 1.16)), smooth(t / 2.6))
-        tgt.location = Vector((0.02, -0.18, 1.04))
-        focus.location = Vector((0.05, -0.24, 1.12))
+        cam.location = Vector((0.55, -1.05, 1.42)).lerp(Vector((0.62, -1.20, 1.47)), smooth(t / 2.6))
+        tgt.location = Vector((0.0, -0.05, 1.0))
+        focus.location = Vector((0.05, -0.2, 1.05))
         for o in (cam, tgt, focus):
             o.keyframe_insert("location", frame=f)
-        cam.data.lens = 46
+        cam.data.lens = 36
         cam.data.keyframe_insert("lens", frame=f)
 
 
@@ -323,18 +330,18 @@ def main():
     cam, tgt, focus = scene.setup_camera(coll, lap)
     char = character.build(coll, lap, scene.TL, scene.lid_angle)
     build_chair(coll)
-    extras = dict(phone=build_phone(coll, char["ctl"]["R"]["hand"]), props=props)
+    extras = dict(phone=build_phone(coll, char["rig"]), props=props)
     if a.shot not in ("scroll", "reveal", "lookaway"):
         for o in extras["phone"]["objs"]:
             o.hide_render = True
     if a.shot in ("warm", "payoff"):  # the mug moves into his hand
-        hand = char["ctl"]["R"]["hand"]
         for name in ("mug", "mug_handle", "tea"):
             o = bpy.data.objects[name]
-            o.parent = hand
-            o.matrix_parent_inverse = Matrix.Identity(4)
-            o.location = (0.045, 0.035, -0.07) if name != "tea" else (0.045, 0.035, 0.009)
-            o.rotation_euler = (0, 0, 0)
+            # mug objects are built around their own origin at the desk; move their origin to the mug's base
+            if name != "tea":
+                bone_parent(o, char["rig"], (0.0, -0.02, -0.075), (math.radians(90), 0, 0))
+            else:
+                o.hide_render = True
         for o in props["steam"]["objs"]:
             o.hide_render = True
     lap["pivot"].rotation_euler = (-math.radians(OPEN), 0, 0)
