@@ -158,3 +158,38 @@ describe("Put them on your sky: the rows", () => {
     expect(hm12("16:30")).toBe("4:30 PM");
   });
 });
+
+describe("sharper looks (owner, 2026-12-02)", () => {
+  it("the reader asks for the most detail its model takes: original from gpt-5.4, otherwise high", async () => {
+    const { sharpestDetail } = await import("@/server/services/schedule-photo");
+    expect(sharpestDetail("gpt-5.5")).toBe("original");
+    expect(sharpestDetail("gpt-5.4-mini")).toBe("original");
+    expect(sharpestDetail("gpt-6")).toBe("original");
+    expect(sharpestDetail("gpt-5.2")).toBe("high");
+    expect(sharpestDetail("gpt-4o")).toBe("high");
+    expect(sharpestDetail("something-else")).toBe("high");
+  });
+  it("the circled part's route accepts a picture at its own pixels (a PNG or a JPEG 92 up to 3.2 MB) and the reader is asked sharp", async () => {
+    const { SCREEN_MAX_BYTES } = await import("@/lib/screen");
+    expect(SCREEN_MAX_BYTES).toBeGreaterThanOrEqual(3_000_000);
+    expect(SCREEN_MAX_BYTES).toBeLessThan(4_500_000 * 0.75);
+    const fs = await import("node:fs");
+    const route = fs.readFileSync("src/app/api/jarvis/screen/read/route.ts", "utf8");
+    expect(route).toContain("sharp: true");
+  });
+  it("the live call gets the highest detail, for the first picture and for a circled part, with the circled-part words", async () => {
+    const fs = await import("node:fs");
+    const src = fs.readFileSync("src/components/jarvis/voice-call.tsx", "utf8");
+    expect(src.match(/detail: "high"/g)?.length).toBe(2);
+    expect(src).toContain("This is the part they just circled. Answer about exactly this.");
+    expect(src).toContain('type: "conversation.item.create"');
+  });
+  it("the voice instructions for a look say: answer about the circled part, and when it can't be read, say so and ask them to circle it, never guess a nearby word", async () => {
+    const { voiceInstructions } = await import("@/server/jarvis/voice");
+    const text = voiceInstructions("context", true);
+    expect(text).toContain("This is the part they just circled.");
+    expect(text).toMatch(/can't read something clearly, say so plainly and ask them to circle it/);
+    expect(text).toMatch(/Never guess a word, a number or a name, and never answer about a nearby word/);
+    expect(voiceInstructions("context", false)).not.toContain("ask them to circle it");
+  });
+});

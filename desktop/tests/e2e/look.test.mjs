@@ -31,6 +31,23 @@ const look = (fn, arg) => app.evaluate(fn, arg);
 const stats = () => look(() => ({ ...globalThis.__lifeflow.look.stats }));
 const lookWin = () => app.windows().find((w) => w.url().includes("/desktop/look") && !w.isClosed());
 const waitLook = () => windowAt(app, "/desktop/look", 15_000);
+// the glow and the one note are a window of their own (a file of ours), made for every look
+const glowWin = () => app.windows().find((w) => w.url().includes("look-glow.html") && !w.isClosed());
+const waitGlow = () => until(async () => glowWin(), 15_000, "the glow window");
+const CIRCLED = "This is the part they just circled. Answer about exactly this.";
+const HINT = "Drag around what you want me to read · Esc to cancel";
+const mock = (on) => fetch(`http://127.0.0.1:${process.env.E2E_MODEL_PORT ?? 4090}/__empty?on=${on}`);
+// an ellipse around the blue block, in overlay pixels (the picture is twice as big)
+async function drawLoop(overlay) {
+  const [cx, cy, rx, ry] = [550, 425, 300, 190];
+  await overlay.mouse.move(cx + rx, cy);
+  await overlay.mouse.down();
+  for (let i = 1; i <= 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    await overlay.mouse.move(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
+  }
+  return async () => overlay.mouse.up();
+}
 const seen = async () => (await fetch(`http://127.0.0.1:${process.env.E2E_MODEL_PORT ?? 4090}/__seen`)).json();
 const dayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 
@@ -70,6 +87,7 @@ after(async () => {
 });
 
 const reset = async () => {
+  await mock(0);
   // each test starts from no look and this person's counters at zero (their own keys only)
   await look(() => globalThis.__lifeflow.look.dispatch("escape"));
   await until(async () => !lookWin(), 10_000, "overlay gone");
@@ -108,29 +126,37 @@ describe("⌥ Z calls it", () => {
     await sky.evaluate(() => ((window.__fakeVoice.images = []), (window.__cheers = 0)));
     await look(() => globalThis.__lifeflow.look.pressKey());
     const overlay = await waitLook();
-    await overlay.getByTestId("look-note").waitFor({ timeout: 15_000 });
-    assert.match(await overlay.getByTestId("look-note").innerText(), /Ray is looking at your screen/);
+    const glowPage = await waitGlow();
+    await glowPage.getByTestId("look-note").waitFor({ timeout: 15_000 });
+    assert.match(await glowPage.getByTestId("look-note").innerText(), /is looking at your screen/);
     const s = await stats();
     assert.equal(s.captures, 1, "one picture for the look");
     assert.equal(s.overlays, 1);
+    assert.equal(s.glows, 1);
     assert.equal(await look(() => globalThis.__lifeflow.look.held()), true);
-    // the glow is a hairline edge that ignores the pointer
-    const glow = await overlay.evaluate(() => {
+    // the glow is a solid edge that ignores the pointer, and its window is the highest kind, made after the picture was taken
+    const glow = await glowPage.evaluate(() => {
       const g = document.querySelector(".lf-look-glow");
-      const c = getComputedStyle(g);
-      return { on: g.dataset.on, pointer: c.pointerEvents, anim: c.animationName };
+      return { on: g.dataset.on, pointer: getComputedStyle(g).pointerEvents };
     });
-    assert.deepEqual(glow, { on: "true", pointer: "none", anim: "none" });
+    assert.deepEqual(glow, { on: "true", pointer: "none" });
+    assert.deepEqual(s.order, ["capture:1", "glow:1"], "the picture is taken before the glow exists");
+    assert.deepEqual({ ...s.glowLog.at(-1), id: 0 }, { onTop: true, visible: true, protected: true, id: 0 });
+    assert.equal(await look(() => globalThis.__lifeflow.look.glow().isAlwaysOnTop()), true);
     // the call opens and the picture goes into it once, as an input image (a JPEG whose long side is at most 1280)
     await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ timeout: 15_000 });
     await until(async () => (await sky.evaluate(() => window.__fakeVoice.images.length)) === 1, 15_000, "the picture in the call");
     const img = (await sky.evaluate(() => window.__fakeVoice.images))[0];
-    assert.equal(img.head, "data:image/jpeg;base64,");
-    assert.ok(img.chars > 1000 && img.chars < 400_000, `a picture of ordinary size, not a raw one (${img.chars})`);
+    // the whole screen at up to 2048 on its long side (a flat made-up picture is smallest as a PNG), at the highest detail, in one message
+    assert.match(img.head, /^data:image\/(png|jpeg);base64,/);
+    assert.deepEqual([img.width, img.height, img.detail], [2048, 1280, "high"]);
+    assert.ok(img.chars > 200 && img.chars < 250_000, `fits one data-channel message (${img.chars})`);
+    // the first look says once where the circle is
+    assert.match(await sky.getByTestId("desktop-voice-note").innerText(), /Circle part of the screen/);
     // the session was asked for with the look: one numbers-only record with the screen door, and the call's own
     assert.deepEqual(rows("select feature, door from ai_usage order by feature").sort(), ["screen|screen", "voice|voice_session"]);
     assert.deepEqual(rows("select count(*) from attachments"), ["0"]);
-    await overlay.screenshot({ path: path.join(SHOTS, "01-call.png") });
+    await glowPage.screenshot({ path: path.join(SHOTS, "01-call.png") });
   });
   it("the call answers, and the look ends with it: the glow and note leave, the picture is gone, the state is rest", async () => {
     await until(async () => (await sky.evaluate(() => window.__fakeVoice.said.length)) >= 0, 5000, "ready");
@@ -147,35 +173,43 @@ describe("the lasso, then Put them on your sky", () => {
   it("circle: the overlay takes the mouse, the loop closes itself, the crop is white outside the loop, the card sits beside the area and never over it", async () => {
     await look(() => globalThis.__lifeflow.look.pressKey());
     const overlay = await waitLook();
-    await overlay.getByTestId("look-circle").waitFor({ timeout: 15_000 });
+    const glowPage = await waitGlow();
+    await glowPage.getByTestId("look-circle").waitFor({ timeout: 15_000 });
+    await sky.getByTestId("call-circle").waitFor({ timeout: 15_000 });
+    await sky.evaluate(() => (window.__fakeVoice.images = []));
     // a new window takes its first click a moment after it appears (a person's hand is slower than that)
     await overlay.waitForTimeout(700);
-    await overlay.getByTestId("look-circle").click();
+    assert.equal(await glowPage.getByTestId("look-circle").innerText(), "Circle part of the screen");
+    await glowPage.getByTestId("look-circle").click();
     await overlay.getByTestId("lasso").waitFor();
-    assert.equal(await overlay.locator("[data-testid=look-note]").count(), 1, "one note at a time");
-    // an ellipse around the blue block (overlay pixels: the picture is twice as big)
-    const [cx, cy, rx, ry] = [550, 425, 300, 190];
-    await overlay.mouse.move(cx + rx, cy);
-    await overlay.mouse.down();
-    for (let i = 1; i <= 36; i++) {
-      const a = (i / 36) * Math.PI * 2;
-      await overlay.mouse.move(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
-    }
+    assert.equal(await glowPage.getByTestId("look-note").count(), 1, "one note at a time");
+    assert.equal(await glowPage.locator("#words").innerText(), HINT, "the circle mode says what to do");
+    assert.equal(await glowPage.getByTestId("look-circle").isVisible(), false);
+    const up = await drawLoop(overlay);
+    await glowPage.screenshot({ path: path.join(SHOTS, "03-lasso-hint.png") });
     await overlay.screenshot({ path: path.join(SHOTS, "03-lasso.png") });
-    await overlay.mouse.up();
+    await up();
     await overlay.getByTestId("pin-card").waitFor({ timeout: 20_000 });
-    // what left the shell: the crop with everything outside the loop white, and the middle as it was
+    // what left the shell: the crop at the screen's own pixels with everything outside the loop white, and the middle as it was
     const crop = (await stats()).lastCrop;
     assert.deepEqual(crop.corner.slice(0, 3), [255, 255, 255], "outside the loop is plain white");
     assert.deepEqual(crop.middle.slice(0, 3), [200, 90, 30], "inside the loop is untouched (blue, as BGRA)");
-    assert.ok(Math.max(crop.width, crop.height) <= 1280);
+    // the selection was about 1200 x 760 screen pixels (600 x 380 points at scale 2): the crop is exactly that, never drawn smaller or larger
+    assert.ok(Math.abs(crop.native.width - 1200) <= 4 && Math.abs(crop.native.height - 760) <= 4, JSON.stringify(crop.native));
+    assert.deepEqual([crop.width, crop.height], [crop.native.width, crop.native.height]);
+    assert.deepEqual([crop.read.width, crop.read.height], [crop.native.width, crop.native.height]);
+    // and it went INTO the live call as a new picture, at the highest detail, with the words that make the answer about exactly it
+    const circledIn = () => sky.evaluate(() => window.__fakeVoice.images.filter((i) => i.text.includes("just circled")));
+    await until(async () => (await circledIn()).length === 1, 10_000, "the circled part in the call");
+    const circled = (await circledIn())[0];
+    assert.deepEqual([circled.width, circled.height, circled.detail, circled.text], [crop.native.width, crop.native.height, "high", CIRCLED]);
     // the reader got one picture, with storage off and a cap on what it can write
     const reads = (await seen()).filter((r) => r.format === "schedule_read");
     assert.deepEqual([reads.at(-1).images, reads.at(-1).store], [1, false]);
     assert.ok(reads.at(-1).cap > 0);
     // one card, beside the circled area and never over it, inside the screen, and clear of the skyling's corner
     assert.equal(await overlay.getByTestId("look-card").count(), 1);
-    assert.equal(await overlay.locator("[data-testid=look-note]").count(), 0, "the note left when the card came");
+    assert.equal(await glowPage.getByTestId("look-note").isVisible(), true, "the glow and the note stay while a look is on");
     const geo = await overlay.evaluate(() => {
       const r = (el) => el.getBoundingClientRect();
       const c = r(document.querySelector("[data-testid=look-card]"));
@@ -221,7 +255,7 @@ describe("the lasso, then Put them on your sky", () => {
     assert.deepEqual(rows("select count(*) from tasks where title like 'BIO 110%'"), ["0"]);
     // Done closes the card; the call is still open, so the small note comes back (one thing at a time), and ⌥ Z ends the look: the overlay and the picture are gone
     await overlay.getByRole("button", { name: "Done" }).click();
-    await overlay.getByTestId("look-note").waitFor();
+    await glowWin().getByTestId("look-note").waitFor();
     assert.equal(await overlay.getByTestId("look-card").count(), 0);
     await look(() => globalThis.__lifeflow.look.pressKey());
     await until(async () => !lookWin(), 10_000, "overlay gone");
@@ -291,6 +325,134 @@ describe("press and hold on the skyling is the backup", () => {
     assert.equal(await sky.getByTestId("desktop-bubble").count(), 1, "the call is in the bubble");
     await look(() => globalThis.__lifeflow.look.dispatch("escape"));
     await until(async () => !lookWin(), 10_000, "ended");
+  });
+});
+
+describe("the glow and the note show on every look, above everything, and never in the picture", () => {
+  before(reset);
+  it("look 1, 2 and 3 each make their own always-on-top glow window, visible, content-protected, made after the picture, and destroyed after", async () => {
+    const ids = [];
+    for (let n = 1; n <= 3; n++) {
+      // (testing allows 2 voice calls a day, so each look starts from this person's counters at zero)
+      if (n > 1) await reset();
+      const before = await stats();
+      await look(() => globalThis.__lifeflow.look.pressKey());
+      const glowPage = await until(async () => glowWin(), 15_000, `the glow window of look ${n}`).catch(async (e) => {
+        throw new Error(`${e.message} ${JSON.stringify(await stats())}`);
+      });
+      await glowPage
+        .getByTestId("look-note")
+        .waitFor()
+        .catch(async (e) => {
+          const s = await stats();
+          const page = await glowWin()
+            ?.evaluate(
+              () => `${document.getElementById("note").hidden}|${document.getElementById("words").textContent}|${document.getElementById("glow").dataset.on}`,
+            )
+            .catch((x) => String(x));
+          const why = await sky
+            .getByTestId("desktop-voice-note")
+            .innerText({ timeout: 1000 })
+            .catch(() => "no note");
+          throw new Error(
+            `look ${n}: ${e.message.split("\n")[0]} why=${why} page=${page} glows=${s.glows} order=${s.order.slice(-3)} ${JSON.stringify(s.trace.slice(-4))}`,
+          );
+        });
+      await glowPage.waitForFunction(() => document.getElementById("glow").dataset.on === "true");
+      const s = await stats();
+      assert.equal(s.glows, before.glows + 1, `look ${n}: a new glow window`);
+      const g = s.glowLog.at(-1);
+      assert.deepEqual([g.onTop, g.visible, g.protected], [true, true, true], `look ${n}`);
+      ids.push(g.id);
+      // taken before the glow was made: it is never in the picture
+      assert.deepEqual(s.order.slice(-2), [`capture:${s.captures}`, `glow:${s.captures}`]);
+      // on the display being looked at
+      assert.deepEqual(
+        await look(({ screen }) => (({ x, y, width, height }) => ({ x, y, width, height }))(screen.getPrimaryDisplay().bounds)),
+        await look(() => globalThis.__lifeflow.look.glow().getBounds()),
+      );
+      if (n === 1) await glowPage.screenshot({ path: path.join(SHOTS, "06-glow.png") });
+      await look(() => globalThis.__lifeflow.look.pressKey()); // ends it
+      await until(async () => !glowWin() && !lookWin(), 10_000, `look ${n} closed its windows`);
+      assert.equal(await look(() => globalThis.__lifeflow.look.glow()), null);
+    }
+    assert.equal(new Set(ids).size, 3, "three different windows");
+  });
+});
+
+describe("circling is always one step away", () => {
+  before(reset);
+  it("⌥ ⇧ Z starts the circle directly, from nothing, with the hint, and Esc cancels", async () => {
+    assert.equal(await look(() => globalThis.__lifeflow.look.CIRCLE_SHORTCUT), "Alt+Shift+Z");
+    assert.equal(await look(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+Z")), true);
+    await look(() => globalThis.__lifeflow.look.pressCircleKey());
+    const overlay = await waitLook();
+    await overlay.getByTestId("lasso").waitFor({ timeout: 15_000 });
+    const glowPage = await waitGlow();
+    await glowPage.waitForFunction((t) => document.getElementById("words").textContent === t, HINT);
+    assert.deepEqual(await look(() => globalThis.__lifeflow.look.state()), { voice: false, stage: "circling" });
+    await look(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => !lookWin() && !glowWin(), 10_000, "ended");
+  });
+  it("the right-click menu has it at the top, and it works", async () => {
+    const labels = await look(() => globalThis.__lifeflow.menuLabels());
+    assert.match(labels[0], /^Circle part of the screen/);
+    assert.match(labels[0], /⌥ ⇧ Z/);
+    await look(() => globalThis.__lifeflow.menuClick(0));
+    const overlay = await waitLook();
+    await overlay.getByTestId("lasso").waitFor({ timeout: 15_000 });
+    await look(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => !lookWin(), 10_000, "ended");
+  });
+  it("turning looking off takes ⌥ ⇧ Z away too", async () => {
+    await app.evaluate(() => globalThis.__lifeflow.applyShowLink("lifeflow://show?look=0"));
+    assert.equal(await look(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+Z")), false);
+    await app.evaluate(() => globalThis.__lifeflow.applyShowLink("lifeflow://show?look=1"));
+    assert.equal(await look(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+Z")), true);
+  });
+  it("the call bar has its own Circle button while a look is on, and a circle with nothing dated in it goes to the call only (no card)", async () => {
+    await mock(1);
+    await look(() => globalThis.__lifeflow.look.pressKey());
+    await sky.getByTestId("call-circle").waitFor({ timeout: 15_000 });
+    await sky.evaluate(() => (window.__fakeVoice.images = []));
+    await sky.getByTestId("call-circle").click();
+    const overlay = await waitLook();
+    await overlay.getByTestId("lasso").waitFor({ timeout: 15_000 });
+    await overlay.waitForTimeout(700); // a new window takes its first mouse a moment after it appears
+    const up = await drawLoop(overlay);
+    await up();
+    const circledIn = () => sky.evaluate(() => window.__fakeVoice.images.filter((i) => i.text.includes("just circled")));
+    await until(async () => (await circledIn()).length === 1, 15_000, "the circled part in the call").catch(async (e) => {
+      const s = await stats();
+      const imgs = await sky.evaluate(() => window.__fakeVoice.images.map((i) => i.text.slice(0, 20)));
+      throw new Error(`${e.message} images=${JSON.stringify(imgs)} state=${JSON.stringify(s.trace.slice(-4))} errors=${JSON.stringify(s.errors)}`);
+    });
+    const c = (await circledIn())[0];
+    assert.deepEqual([c.detail, c.text], ["high", CIRCLED]);
+    await until(async () => (await look(() => globalThis.__lifeflow.look.state().stage)) === "note", 20_000, "back to the note, with no card");
+    assert.equal(await overlay.getByTestId("look-card").count(), 0);
+    assert.deepEqual(rows("select count(*) from work_shifts"), ["0"]);
+    await mock(0);
+    await look(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => !lookWin(), 10_000, "ended");
+  });
+  it("a circle with no call open starts one with the crop as its picture", async () => {
+    await mock(0);
+    await sky.evaluate(() => (window.__fakeVoice.images = []));
+    await look(() => globalThis.__lifeflow.look.pressCircleKey());
+    const overlay = await waitLook();
+    await overlay.getByTestId("lasso").waitFor({ timeout: 15_000 });
+    await overlay.waitForTimeout(700);
+    const up = await drawLoop(overlay);
+    await up();
+    await until(async () => (await look(() => globalThis.__lifeflow.look.state().voice)) === true, 15_000, "a call");
+    await until(async () => (await sky.evaluate(() => window.__fakeVoice.images.length)) === 1, 20_000, "the crop as the call's picture");
+    const c = (await sky.evaluate(() => window.__fakeVoice.images))[0];
+    const crop = (await stats()).lastCrop;
+    assert.deepEqual([c.width, c.height, c.detail], [crop.native.width, crop.native.height, "high"]);
+    await overlay.getByTestId("pin-card").waitFor({ timeout: 20_000 });
+    await look(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => !lookWin() && !glowWin(), 10_000, "ended");
   });
 });
 

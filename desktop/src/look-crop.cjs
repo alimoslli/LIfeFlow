@@ -5,6 +5,34 @@
  * A picture here is a BGRA bitmap (four bytes a pixel, as Electron's nativeImage gives it). Nothing is written anywhere.
  */
 const LONG_SIDE = 1280;
+/** What a look sends at most on a long side: the whole screen, or a circled crop at its own pixels (never drawn larger than it is). */
+const SEND_LONG_SIDE = 2048;
+/** JPEG quality for text (never lower than this). */
+const JPEG_QUALITY = 92;
+/** What may go through the live call's data channel as one message (a browser's limit is 256 KiB; the JSON around the picture takes a little). */
+const CALL_BUDGET_BYTES = 180_000;
+/** What may go to the schedule reader (a web request: the host's limit is 4.5 MB, base64 adds a third). */
+const READ_BUDGET_BYTES = 3_200_000;
+const SHRINK = 0.85;
+const MIN_LONG = 640;
+
+/**
+ * The sharpest picture that fits `budget` bytes. `encode(width, height)` answers `{ png, jpeg }` (Buffers: the PNG, and a JPEG at quality 92 or
+ * more) at that size. Starts at the native size (long side at most 2048, never larger than it is), takes the smaller of PNG and JPEG, and only
+ * when even that is over the budget draws it a little smaller (never below a long side of 640; then it is what it is). Pure: made-up encoders in tests.
+ */
+function pickEncoding(w, h, encode, budget = READ_BUDGET_BYTES, max = SEND_LONG_SIDE) {
+  let size = fitLongSide(w, h, max);
+  for (;;) {
+    const { png, jpeg } = encode(size.width, size.height);
+    const best = png.length <= jpeg.length ? { mime: "image/png", buffer: png } : { mime: "image/jpeg", buffer: jpeg };
+    const long = Math.max(size.width, size.height);
+    if (best.buffer.length <= budget || long * SHRINK < MIN_LONG) return { ...best, width: size.width, height: size.height, shrunk: long < Math.max(w, h) };
+    size = fitLongSide(size.width, size.height, Math.floor(long * SHRINK));
+  }
+}
+
+const dataUrl = (e) => `data:${e.mime};base64,${e.buffer.toString("base64")}`;
 
 /** The size a `w` x `h` picture is drawn at so its long side is at most `max` (never larger than it is). */
 function fitLongSide(w, h, max = LONG_SIDE) {
@@ -81,4 +109,17 @@ function cropBitmap(bitmap, width, rect) {
   return out;
 }
 
-module.exports = { LONG_SIDE, fitLongSide, loopRect, cleanLoop, whiteOutside, cropBitmap };
+module.exports = {
+  SEND_LONG_SIDE,
+  JPEG_QUALITY,
+  CALL_BUDGET_BYTES,
+  READ_BUDGET_BYTES,
+  pickEncoding,
+  dataUrl,
+  LONG_SIDE,
+  fitLongSide,
+  loopRect,
+  cleanLoop,
+  whiteOutside,
+  cropBitmap,
+};

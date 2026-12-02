@@ -51,6 +51,13 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
   // the look's overlay page (/desktop/look): where it sits, the lasso, its card
   lookInit: () => ipcRenderer.invoke("lf:look-init"),
   lookCircle: () => ipcRenderer.send("lf:look-circle"),
+  // the skyling's page: the first look says once where the circle button is; a circled part arrives to go into the call
+  circleHintDue: () => ipcRenderer.invoke("lf:circle-hint-due"),
+  onLookCircled: (listener) => {
+    const handler = (_e, c) => listener({ image: String(c?.image ?? ""), id: Number(c?.id) });
+    ipcRenderer.on("lf:look-circled", handler);
+    return () => ipcRenderer.removeListener("lf:look-circled", handler);
+  },
   lookCancel: () => ipcRenderer.send("lf:look-cancel"),
   lookLasso: (points) => ipcRenderer.invoke("lf:look-lasso", points),
   lookReadDone: () => ipcRenderer.send("lf:look-read-done"),

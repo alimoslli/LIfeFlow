@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>LifeFlow</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        font:
+          15px/1.2 -apple-system,
+          BlinkMacSystemFont,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        cursor: default;
+      }
+      .glow {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 160ms ease-out;
+        /* a plain sun-yellow edge you cannot miss on any wallpaper: a dark hairline outside, a solid band, then a soft inner glow */
+        box-shadow:
+          inset 0 0 0 1px rgba(24, 28, 48, 0.55),
+          inset 0 0 0 6px #f5b83d,
+          inset 0 0 0 7px rgba(24, 28, 48, 0.35),
+          inset 0 0 48px 6px rgba(245, 184, 61, 0.55);
+      }
+      .glow[data-on="true"] {
+        opacity: 1;
+      }
+      .note {
+        position: fixed;
+        top: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: calc(100% - 32px);
+        padding: 6px 8px 6px 14px;
+        border-radius: 999px;
+        color: #f4f6fb;
+        background: rgba(28, 34, 56, 0.94);
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+        pointer-events: auto;
+      }
+      .note[data-plain="true"] {
+        padding-right: 14px;
+        pointer-events: none;
+      }
+      .note[hidden] {
+        display: none;
+      }
+      button {
+        min-height: 26px;
+        padding: 2px 12px;
+        border: 0;
+        border-radius: 999px;
+        font: inherit;
+        color: #1c2238;
+        background: #f5b83d;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button + button {
+        color: #f4f6fb;
+        background: rgba(255, 255, 255, 0.16);
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .glow {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="glow lf-look-glow" id="glow" data-on="false" aria-hidden="true"></div>
+    <div class="note" id="note" data-testid="look-note" role="status" hidden>
+      <span id="words"></span>
+      <button type="button" id="circle" data-testid="look-circle">Circle part of the screen</button>
+      <button type="button" id="done" data-testid="look-done">Done</button>
+    </div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const note = $("note");
+      let over = false;
+      const hot = (on) => {
+        if (on === over) return;
+        over = on;
+        window.lookGlow.interactive(on);
+      };
+      note.addEventListener("pointerenter", () => hot(true));
+      note.addEventListener("pointerleave", () => hot(false));
+      $("circle").addEventListener("click", () => window.lookGlow.circle());
+      $("done").addEventListener("click", () => window.lookGlow.end());
+      window.lookGlow.onStage(({ stage, voice, name }) => {
+        $("glow").dataset.on = String(stage !== "none");
+        const who = name || "Your skyling";
+        const buttons = stage === "note" || stage === "card";
+        note.hidden = stage === "none";
+        note.dataset.plain = String(!buttons);
+        $("circle").hidden = !buttons;
+        $("done").hidden = !buttons;
+        $("words").textContent =
+          stage === "circling"
+            ? "Drag around what you want me to read · Esc to cancel"
+            : stage === "reading"
+              ? "Reading that…"
+              : voice
+                ? who + " is looking at your screen."
+                : who + " is looking at the part you circled.";
+        if (!buttons) hot(false);
+      });
+    </script>
+  </body>
+</html>

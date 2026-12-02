@@ -232,3 +232,118 @@ test("while no look is open there is nothing running: no interval, no polling, n
   const src = fs.readFileSync(path.join(__dirname, "../../src/look.cjs"), "utf8");
   assert.equal((src.match(/setInterval|requestAnimationFrame/g) ?? []).length, 0);
 });
+
+// ---- sharper looks (owner, 2026-12-02): native pixels, no upscale, size caps, format ----
+const fake = (sizes) => (w, h) => {
+  // made-up encoders: the PNG and the JPEG weigh what the test says for a picture of w x h
+  const [png, jpeg] = sizes(w, h);
+  return { png: Buffer.alloc(png), jpeg: Buffer.alloc(jpeg) };
+};
+
+test("a crop smaller than 2048 is sent at its own pixels: never drawn larger, never smaller", () => {
+  const e = crop.pickEncoding(
+    1200,
+    760,
+    fake(() => [50_000, 90_000]),
+    crop.READ_BUDGET_BYTES,
+  );
+  assert.deepEqual([e.width, e.height, e.shrunk], [1200, 760, false]);
+  const tiny = crop.pickEncoding(
+    100,
+    40,
+    fake(() => [1_000, 900]),
+    crop.READ_BUDGET_BYTES,
+  );
+  assert.deepEqual([tiny.width, tiny.height], [100, 40], "no upscale");
+});
+
+test("a crop or a screen longer than 2048 is drawn to 2048 on its long side, with the same shape", () => {
+  const e = crop.pickEncoding(
+    2880,
+    1800,
+    fake(() => [10, 20]),
+    crop.READ_BUDGET_BYTES,
+  );
+  assert.deepEqual([e.width, e.height], [2048, 1280]);
+  const tall = crop.pickEncoding(
+    1000,
+    3000,
+    fake(() => [10, 20]),
+    crop.READ_BUDGET_BYTES,
+  );
+  assert.deepEqual([tall.width, tall.height], [683, 2048]);
+  assert.equal(crop.SEND_LONG_SIDE, 2048);
+});
+
+test("the smaller of PNG and JPEG wins, and JPEG is never below quality 92", () => {
+  assert.equal(
+    crop.pickEncoding(
+      800,
+      600,
+      fake(() => [10, 20]),
+    ).mime,
+    "image/png",
+  );
+  assert.equal(
+    crop.pickEncoding(
+      800,
+      600,
+      fake(() => [30, 20]),
+    ).mime,
+    "image/jpeg",
+  );
+  assert.ok(crop.JPEG_QUALITY >= 92);
+  const src = fs.readFileSync(path.join(__dirname, "../../src/look.cjs"), "utf8");
+  assert.match(src, /toJPEG\(crop\.JPEG_QUALITY\)/);
+  assert.doesNotMatch(src, /toJPEG\(80\)/);
+});
+
+test("capture asks for the display's own pixels (bounds x scale factor), never a smaller thumbnail", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../../src/look.cjs"), "utf8");
+  assert.match(src, /thumbnailSize: px/);
+  assert.match(src, /display\.size\.width \* display\.scaleFactor/);
+  assert.doesNotMatch(src, /fitLongSide\(px/);
+});
+
+test("a picture over the budget is drawn a little smaller until it fits one message (never under 640), the data channel's limit", () => {
+  // weight grows with the area: a 2048 x 1280 picture is about 900 KB, and the call's budget is 180 KB
+  const weight = (w, h) => [Math.round(w * h * 0.34), Math.round(w * h * 0.4)];
+  const e = crop.pickEncoding(2880, 1800, fake(weight), crop.CALL_BUDGET_BYTES);
+  assert.ok(e.buffer.length <= crop.CALL_BUDGET_BYTES, String(e.buffer.length));
+  assert.ok(e.shrunk && Math.max(e.width, e.height) < 2048 && Math.max(e.width, e.height) >= 640);
+  assert.ok(Math.abs(e.width / e.height - 2880 / 1800) < 0.01, "same shape");
+  // the reader's budget is a web request: the same picture fits whole
+  assert.equal(crop.pickEncoding(2880, 1800, fake(weight), crop.READ_BUDGET_BYTES).width, 2048);
+  // nothing fits: it stops at a readable size rather than going tiny
+  const floor = crop.pickEncoding(
+    2000,
+    2000,
+    fake(() => [5_000_000, 6_000_000]),
+    1000,
+  );
+  assert.ok(Math.max(floor.width, floor.height) >= 640 * 0.85);
+  // the JSON around a 180 KB picture stays under a data channel's 256 KiB
+  assert.ok(Math.ceil((crop.CALL_BUDGET_BYTES * 4) / 3) + 1000 < 262144);
+});
+
+test("a circle with no call starts one (voiceOn); with a call it changes nothing", () => {
+  const { state } = run(["circle", "lassoDone", "voiceOn"]);
+  assert.deepEqual(state, { voice: true, stage: "reading" });
+  assert.deepEqual(step(REST, "voiceOn"), { state: REST, effects: [] });
+  const withCall = run(["call", "voiceOn"]);
+  assert.deepEqual(withCall.state, { voice: true, stage: "note" });
+});
+
+test("the glow is its own window made for each look: a file of ours, no network, the highest level, and the circle button is on the note", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../../src/look-glow.html"), "utf8");
+  assert.doesNotMatch(html, /https?:\/\//);
+  assert.match(html, /Circle part of the screen/);
+  assert.match(html, /Drag around what you want me to read · Esc to cancel/);
+  const win = fs.readFileSync(path.join(__dirname, "../../src/windows.cjs"), "utf8");
+  assert.match(win, /function createGlowWindow/);
+  assert.match(win, /setAlwaysOnTop\(true, "screen-saver", 1\)/);
+  assert.match(win, /visibleOnFullScreen: true/);
+  const src = fs.readFileSync(path.join(__dirname, "../../src/look.cjs"), "utf8");
+  assert.match(src, /windows\.createGlowWindow/);
+  assert.match(src, /glow\.destroy\(\)/);
+});

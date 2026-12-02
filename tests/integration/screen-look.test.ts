@@ -38,12 +38,12 @@ async function lookUser() {
 const ledger = (userId: string) => withUser(userId, (s) => s.tx.select().from(aiUsage).where(eq(aiUsage.userId, userId)).orderBy(aiUsage.createdAt));
 
 describe("the screen picture that arrives", () => {
-  it("is JPEG or PNG, really that format, and not over 2 MB", () => {
+  it("is JPEG or PNG, really that format, and not over 3.2 MB (a circled part at its own pixels)", () => {
     expect(screenImage(SHOT)).toMatchObject({ mimeType: "image/jpeg" });
     expect(() => screenImage("data:image/gif;base64,AAAA")).toThrow(/couldn't use/);
     expect(() => screenImage(`data:image/png;base64,${JPEG_B64}`)).toThrow(/couldn't use/); // labelled PNG, bytes are a JPEG
     expect(() => screenImage("https://example.com/a.jpg")).toThrow(/couldn't use/);
-    expect(() => screenImage(`data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(2_100_000)]).toString("base64")}`)).toThrow(
+    expect(() => screenImage(`data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(3_300_000)]).toString("base64")}`)).toThrow(
       /too big/,
     );
   });

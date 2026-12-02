@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PinCard } from "@/components/screen/pin-card";
 import { Lasso } from "@/components/screen/lasso";
-import { useShell } from "@/components/shell/app-shell";
 import { placeCard, type Point, type Rect } from "@/lib/screen";
 import type { Proposal } from "@/lib/screen-pin";
 import { desktop, type LookStage } from "./bridge";
@@ -18,7 +17,6 @@ const IDLE_MS = 45_000;
 const SUN = "#f5b83d";
 
 export function LookOverlay({ today }: { today: string }) {
-  const { assistantName } = useShell();
   const [stage, setStage] = useState<LookStage>("none");
   const [bounds, setBounds] = useState<Rect>({ x: 0, y: 0, width: 0, height: 0 });
   const [skyling, setSkyling] = useState<Rect | null>(null);
@@ -80,6 +78,13 @@ export function LookOverlay({ today }: { today: string }) {
     const part = await d?.lookLasso(points);
     if (!part) return;
     setArea(part.area);
+    // the circled part has gone into the call (or started one): the skyling answers about exactly it. The reader runs beside that, and a card
+    // is offered only when it really finds dated things (shifts, classes, due dates) in the circled part
+    const quiet = () => {
+      setLoop(null);
+      setArea(null);
+      d?.lookCardClosed();
+    };
     let next: { proposal?: Proposal; note?: string };
     try {
       const res = await fetch("/api/jarvis/screen/read", {
@@ -89,11 +94,13 @@ export function LookOverlay({ today }: { today: string }) {
       });
       const data = (await res.json().catch(() => ({}))) as { proposal?: Proposal; error?: string };
       const found = data.proposal && (data.proposal.classes.length || data.proposal.jobs.length || (data.proposal.deadlines?.length ?? 0));
+      if (!found && part.call) return quiet();
       next =
         res.ok && found
           ? { proposal: data.proposal }
           : { note: res.ok ? "I couldn't read that. Try circling a smaller part." : (data.error ?? "I couldn't read that. Try again.") };
     } catch {
+      if (part.call) return quiet();
       next = { note: "I couldn't read that. Try again in a moment." };
     }
     setCard(next);
@@ -105,20 +112,17 @@ export function LookOverlay({ today }: { today: string }) {
     const el = cardEl.current;
     if (!el || !area || !card) return;
     const size = { width: el.offsetWidth, height: el.offsetHeight };
-    const at = placeCard(area, size, bounds, skyling ? [skyling] : []);
+    // clear of the skyling's corner and of the note the glow window shows at the top
+    const note = { x: bounds.width / 2 - 340, y: 28, width: 680, height: 60 };
+    const at = placeCard(area, size, bounds, skyling ? [skyling, note] : [note]);
     setPos(at ? { x: at.x, y: at.y } : { x: Math.max(16, bounds.width - size.width - 16), y: 56 });
   }, [area, card, bounds, skyling, stage]);
 
-  const glow = stage !== "none";
   return (
     <main className="lf-look" data-testid="look-overlay" data-stage={stage}>
-      <div className="lf-look-glow" data-on={glow} aria-hidden />
       {stage === "circling" && (
         <>
           <Lasso onLoop={(p) => void read(p)} onCancel={() => desktop()?.lookCancel()} hint="Draw a loop around what you want read" />
-          <p className="lf-look-note lf-look-note-top" data-testid="look-note" role="status">
-            Draw a loop around what you want read. Esc cancels.
-          </p>
         </>
       )}
       {loop && (stage === "reading" || stage === "card") && (
@@ -126,22 +130,6 @@ export function LookOverlay({ today }: { today: string }) {
           <polygon points={loop.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="rgba(24,28,48,0.9)" strokeWidth={7} strokeLinejoin="round" />
           <polygon points={loop.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SUN} strokeWidth={4} strokeLinejoin="round" />
         </svg>
-      )}
-      {stage === "note" && (
-        <div className="lf-look-note lf-look-note-top" data-testid="look-note" role="status" {...hot}>
-          <span>{assistantName} is looking at your screen.</span>
-          <button type="button" onClick={() => desktop()?.lookCircle()} className="lf-look-btn" data-testid="look-circle">
-            Circle
-          </button>
-          <button type="button" onClick={() => desktop()?.lookEnd()} className="lf-look-btn" data-testid="look-done">
-            Done
-          </button>
-        </div>
-      )}
-      {stage === "reading" && (
-        <p className="lf-look-note lf-look-note-top" data-testid="look-note" role="status">
-          Reading that…
-        </p>
       )}
       {stage === "card" && card && (
         <div

@@ -24,18 +24,23 @@ export function DesktopVoice({
   onEnd,
   refresh,
   look,
+  onCircle,
 }: {
   name: string;
-  onEnd: (error: string | null) => void;
+  onEnd: (error: string | null, look?: number) => void;
   refresh: () => void;
   /** One picture of their screen for this call (⌥ Z): sent into the call once when it opens, then dropped. */
-  look?: { image: string };
+  look?: { image: string; id?: number };
+  /** While a look is on: the call bar's own "Circle part of the screen" button. */
+  onCircle?: () => void;
 }) {
   const [caption, setCaption] = useState("");
   const [heard, setHeard] = useState("");
   const [saved, setSaved] = useState<Saved[]>([]);
   const [asks, setAsks] = useState<Ask[]>([]);
   const conversation = useRef<string | null>(null);
+  // which look this call belongs to, fixed when it starts: its end is told with this number, never the current one
+  const myLook = useRef(look?.id);
   const reduced = useRef(false);
   const lastMouth = useRef(0);
 
@@ -106,8 +111,13 @@ export function DesktopVoice({
         onLine={(role, text) => (role === "user" ? setHeard(text) : setCaption(text))}
         onTool={() => undefined}
         onConfirmation={(actionId, summary) => setAsks((l) => [...l, { actionId, summary, status: "pending" }])}
-        onEnd={onEnd}
+        onEnd={(error) => onEnd(error, myLook.current)}
       />
+      {look && onCircle && (
+        <button type="button" onClick={onCircle} className="lf-sb lf-sb-sun lf-sb-sm self-start" data-testid="call-circle">
+          Circle part of the screen
+        </button>
+      )}
       {heard && (
         <p className="px-1 text-xs text-muted" data-testid="desktop-heard">
           You: {heard}

@@ -8,8 +8,8 @@ export const SCREEN_LONG_SIDE = 1280;
 export const SCREEN_JPEG_QUALITY = 0.8;
 /** What a conversation keeps of a look: never the picture (SPEC "What is sent to the AI, kept, and thrown away"). */
 export const SEEN_LINE = "(looked at your screen)";
-/** The most a picture may weigh when it arrives, as bytes (about 1280 x 800 as a JPEG is 150 to 250 KB). */
-export const SCREEN_MAX_BYTES = 2_000_000;
+/** The most a picture may weigh when it arrives, as bytes (a circled part at its own pixels, up to 2048 on its long side, as a PNG or a JPEG 92; a web request may carry 4.5 MB). */
+export const SCREEN_MAX_BYTES = 3_200_000;
 
 /** The size a picture of `w` x `h` is drawn at so its long side is at most `max`; never larger than it is. */
 export function fitLongSide(w: number, h: number, max = SCREEN_LONG_SIDE): { width: number; height: number } {

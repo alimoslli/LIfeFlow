@@ -8,6 +8,7 @@ import http from "node:http";
 
 const port = Number(process.env.FAKE_OPENAI_PORT ?? 4010);
 let n = 0;
+let emptyReads = false;
 // What the last requests looked like, for the tests of "the skyling sees your screen": sizes and flags only. GET /__seen.
 const seen = [];
 const note = (body) => {
@@ -216,6 +217,11 @@ http
   .createServer((req, res) => {
     res.on("error", () => {});
     req.on("error", () => {});
+    // a circled part with nothing dated in it: the reader finds no items (GET /__empty?on=1, off with on=0)
+    if (req.method === "GET" && req.url?.startsWith("/__empty")) {
+      emptyReads = new URL(req.url, "http://x").searchParams.get("on") === "1";
+      return res.end("ok");
+    }
     if (req.method === "GET" && req.url?.startsWith("/__seen")) {
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify(seen));
@@ -254,20 +260,22 @@ http
       if (!body.stream && body.text?.format?.name === "schedule_read" && body.text.format.schema?.properties?.deadlines) {
         const id = `resp_${n++}`;
         const day = (k) => new Date(Date.now() + k * 86_400_000).toISOString().slice(0, 10);
-        const out = {
-          classes: [],
-          jobs: [
-            {
-              name: "Campus Coffee",
-              weekly: [],
-              shifts: [1, 2, 3, 4].map((k) => ({ date: day(k), start_time: k % 2 ? "16:00" : "09:00", end_time: k % 2 ? "21:00" : "15:00" })),
-            },
-          ],
-          deadlines: [
-            { title: "Lab report", course: "BIO 110", kind: "lab", due_date: day(2), due_time: "23:59" },
-            { title: "Reflection", course: null, kind: "assignment", due_date: day(3), due_time: null },
-          ],
-        };
+        const out = emptyReads
+          ? { classes: [], jobs: [], deadlines: [] }
+          : {
+              classes: [],
+              jobs: [
+                {
+                  name: "Campus Coffee",
+                  weekly: [],
+                  shifts: [1, 2, 3, 4].map((k) => ({ date: day(k), start_time: k % 2 ? "16:00" : "09:00", end_time: k % 2 ? "21:00" : "15:00" })),
+                },
+              ],
+              deadlines: [
+                { title: "Lab report", course: "BIO 110", kind: "lab", due_date: day(2), due_time: "23:59" },
+                { title: "Reflection", course: null, kind: "assignment", due_date: day(3), due_time: null },
+              ],
+            };
         res.writeHead(200, { "content-type": "application/json" });
         return res.end(
           JSON.stringify({

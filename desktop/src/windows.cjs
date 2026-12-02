@@ -279,13 +279,70 @@ function createLookWindow(bounds) {
       additionalArguments: ["--lf-kind=look"],
     },
   });
-  win.setAlwaysOnTop(true, "screen-saver");
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  win.setAlwaysOnTop(true, "screen-saver");
   win.setContentProtection(true);
   win.__clickThrough = true;
   win.setIgnoreMouseEvents(true, { forward: true });
   lockNavigation(win);
   void win.loadURL(`${ORIGIN}/desktop/look`);
+  return win;
+}
+
+/**
+ * The glow of one look (look.cjs): the edge light and the one note ("looking at your screen", the Circle button, the hint while circling),
+ * in a window of its own that exists for one look and is destroyed after it. It is LifeFlow's own file on disk (no network, no sign-in, no
+ * server page), so it always paints at once; it is the highest kind of window ("screen-saver" level, on every Space, over full-screen apps),
+ * click-through except over its buttons, never focused, and out of the screen's own picture (the picture is taken before it exists, and it
+ * is content-protected for any later one). The level is set last and again after it is shown, because macOS drops it on show.
+ */
+function createGlowWindow(bounds) {
+  const win = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    transparent: true,
+    frame: false,
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    focusable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    // a panel (macOS) may sit over another app's full-screen Space without taking focus
+    ...(process.platform === "darwin" ? { type: "panel" } : {}),
+    show: false,
+    backgroundColor: "#00000000",
+    webPreferences: {
+      preload: path.join(__dirname, "look-glow-preload.cjs"),
+      partition: PARTITION,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  const top = () => {
+    if (win.isDestroyed()) return;
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    win.setAlwaysOnTop(true, "screen-saver", 1);
+    win.moveTop?.();
+  };
+  top();
+  win.setContentProtection(true);
+  win.__protected = true;
+  win.setIgnoreMouseEvents(true, { forward: true });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.once("ready-to-show", () => {
+    win.showInactive();
+    top();
+  });
+  win.on("show", () => setTimeout(top, 50));
+  void win.loadFile(path.join(__dirname, "look-glow.html"));
   return win;
 }
 
@@ -407,7 +464,7 @@ function registerIpc() {
   ipcMain.on("lf:mic-release", (e) => {
     try {
       const u = new URL(e.senderFrame?.url ?? "");
-      if (u.origin === ORIGIN && u.pathname === "/desktop/skyling") mic.disarm();
+      if (u.origin === ORIGIN && u.pathname === "/desktop/skyling") mic.release();
     } catch {
       /* not a page of ours */
     }
@@ -428,6 +485,12 @@ function registerIpc() {
   ipcMain.handle("lf:hint-due", (e) => {
     if (!isSkylingPage(e) || !prefs.read().hintPending) return false;
     prefs.write({ hintPending: false });
+    return true;
+  });
+  // the first look says once, in the skyling's bubble, where "Circle part of the screen" is
+  ipcMain.handle("lf:circle-hint-due", (e) => {
+    if (!isSkylingPage(e) || prefs.read().circleHintSeen) return false;
+    prefs.write({ circleHintSeen: true });
     return true;
   });
   ipcMain.on("lf:name", (e, name) => {
@@ -480,6 +543,7 @@ function setNameHandler(fn) {
 module.exports = {
   create,
   createLookWindow,
+  createGlowWindow,
   dropSkyling,
   show,
   forgetPlaces,

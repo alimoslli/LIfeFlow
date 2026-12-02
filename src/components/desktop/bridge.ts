@@ -51,7 +51,13 @@ export type DesktopBridge = {
   /** The overlay page: stop drawing a loop. */
   lookCancel(): void;
   /** The overlay page: the loop drawn (points in the overlay's pixels). The shell answers the circled picture (white outside the loop, long side at most 1280) and its box. */
-  lookLasso(points: { x: number; y: number }[]): Promise<{ image: string; area: { x: number; y: number; width: number; height: number } } | null>;
+  lookLasso(
+    points: { x: number; y: number }[],
+  ): Promise<{ image: string; call: boolean; area: { x: number; y: number; width: number; height: number } } | null>;
+  /** The skyling's page: the first look says once, in the bubble, where "Circle part of the screen" is. */
+  circleHintDue(): Promise<boolean>;
+  /** The skyling's page: a part the person circled during the call, to go into the call (a picture at its own pixels). */
+  onLookCircled(listener: (circled: { image: string; id: number }) => void): () => void;
   /** The overlay page: what was read is shown (a card or a plain note). */
   lookReadDone(): void;
   /** The overlay page: the card or note was closed. */
@@ -108,6 +114,8 @@ export const OLDER_APP: DesktopBridge = {
   lookCircle() {},
   lookCancel() {},
   lookLasso: async () => null,
+  circleHintDue: async () => false,
+  onLookCircled: () => () => {},
   lookReadDone() {},
   lookCardClosed() {},
   lookSaved() {},

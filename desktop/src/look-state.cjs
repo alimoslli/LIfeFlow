@@ -38,6 +38,9 @@ function step(state, event) {
       if (s.stage === "none") return { state: { voice: false, stage: "circling" }, effects: ["capture", "overlay:open", "overlay:stage:circling"] };
       if (s.stage === "note" || s.stage === "card") return { state: { ...s, stage: "circling" }, effects: ["overlay:stage:circling"] };
       return { state: s, effects: [] };
+    case "voiceOn":
+      // a circle with no call open starts one with the circled part as its picture: the look now has a call
+      return s.stage === "none" || s.voice ? { state: s, effects: [] } : { state: { ...s, voice: true }, effects: [] };
     case "lassoDone":
       return s.stage === "circling" ? { state: { ...s, stage: "reading" }, effects: ["crop", "overlay:stage:reading"] } : { state: s, effects: [] };
     case "lassoCancel":

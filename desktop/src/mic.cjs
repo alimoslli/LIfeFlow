@@ -28,6 +28,10 @@ function createMicGate({ origin, now = Date.now, windowMs = 15_000 }) {
       armedAt = now();
       taken = false;
     },
+    /** A call hung up: its grant ends with it. A grant that was armed for a NEWER call and not used yet is left alone (a quick second look). */
+    release() {
+      if (taken || !fresh()) armedAt = 0;
+    },
     disarm() {
       armedAt = 0;
     },

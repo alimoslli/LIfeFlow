@@ -1,6 +1,6 @@
 {
   "name": "lifeflow-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "LifeFlow for Mac: your skyling, wheel and timeline on your screen (ADR 0036).",
   "main": "src/main.cjs",

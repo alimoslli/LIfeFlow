@@ -27,6 +27,20 @@ test("the microphone is refused until the person taps the mic, then allowed once
   assert.equal(ask(g), false, "a tap is good for 15 seconds");
 });
 
+test("a call hanging up ends its own grant, but never one armed for the next look and not used yet (a quick second ⌥ Z)", () => {
+  const g = createMicGate({ origin: ORIGIN, now: () => 1000 });
+  g.arm();
+  assert.equal(ask(g), true);
+  g.release(); // the call that used it hangs up
+  assert.equal(ask(g), false);
+  assert.equal(g.isArmed(), false, "its grant is over");
+  // the next look arms; the first call's hang-up arrives a moment later
+  g.arm();
+  g.release();
+  assert.equal(g.isArmed(), true, "the new look's grant survives the old call's hang-up");
+  assert.equal(ask(g), true);
+});
+
 test("every other permission stays refused, tap or not", () => {
   const g = createMicGate({ origin: ORIGIN });
   g.arm();

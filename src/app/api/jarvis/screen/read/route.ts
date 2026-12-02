@@ -13,7 +13,7 @@ import { refusedStatus, screenImage, takeLook } from "@/server/services/screen";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const body = z.object({ image: z.string().max(3_000_000) });
+const body = z.object({ image: z.string().max(4_400_000) });
 
 /**
  * Reads a circled part of the person's screen (sees-your-screen, owner 2026-12-02): the picture is the part they drew a loop around, with
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       { filename: "screen.jpg", mimeType: image.mimeType, base64: image.base64, today: todayIn(user.timezone || "UTC") },
       { userId: user.id, door: "screen" },
       undefined,
-      { deadlines: true },
+      { deadlines: true, sharp: true },
     );
     return NextResponse.json({ ok: true, proposal }, { headers: { "cache-control": "no-store" } });
   } catch (e) {

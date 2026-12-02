@@ -22,11 +22,36 @@
       this.onmessage?.({ data: JSON.stringify(ev) });
     }
     send(raw) {
+      // a real data channel refuses one message over 256 KiB (Chromium's limit); so does this one
+      if (String(raw).length > 262144) throw new TypeError("RTCDataChannel send: message too large");
       const msg = JSON.parse(raw);
       window.__fakeVoice.sent.push(msg.type);
       // a look at the screen goes into the call as one input image (sizes only are kept here, never the picture)
       const pic = msg.type === "conversation.item.create" ? msg.item?.content?.find((c) => c.type === "input_image") : null;
-      if (pic) window.__fakeVoice.images.push({ chars: String(pic.image_url).length, head: String(pic.image_url).slice(0, 23) });
+      if (pic) {
+        // sizes and words only, never the picture: its pixel size is read from the PNG or JPEG header
+        const bin = atob(String(pic.image_url).split(",")[1].slice(0, 100000));
+        const at = (i) => bin.charCodeAt(i);
+        let dims = null;
+        if (at(0) === 0x89)
+          dims = {
+            width: ((at(16) << 24) | (at(17) << 16) | (at(18) << 8) | at(19)) >>> 0,
+            height: ((at(20) << 24) | (at(21) << 16) | (at(22) << 8) | at(23)) >>> 0,
+          };
+        else {
+          for (let i = 2; i < bin.length - 9;) {
+            if (at(i) !== 0xff) break;
+            const m = at(i + 1);
+            if (m >= 0xc0 && m <= 0xc3) {
+              dims = { height: (at(i + 5) << 8) | at(i + 6), width: (at(i + 7) << 8) | at(i + 8) };
+              break;
+            }
+            i += 2 + ((at(i + 2) << 8) | at(i + 3));
+          }
+        }
+        const text = msg.item.content.find((c) => c.type === "input_text")?.text ?? "";
+        window.__fakeVoice.images.push({ chars: String(pic.image_url).length, head: String(pic.image_url).slice(0, 23), detail: pic.detail, text, ...dims });
+      }
       if (msg.type === "session.update") {
         // what the real service does with the call's own settings: it keeps them (and says what it runs with), or refuses them with an error about this message
         window.__fakeVoice.updates.push(msg);

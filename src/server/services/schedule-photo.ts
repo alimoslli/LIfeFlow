@@ -129,11 +129,23 @@ export function proposalFrom(raw: unknown, opts: { deadlines?: boolean } = {}): 
   return { classes: parsed.data.classes, jobs: parsed.data.jobs, ...(opts.deadlines && { deadlines: parsed.data.deadlines }) };
 }
 
+/**
+ * The most detail the Responses API takes for a picture (its schema: low, high, auto, original). "original" keeps up to 10 million pixels
+ * and is for gpt-5.4 and newer; anything else gets "high" (what a model that doesn't know "original" would refuse).
+ */
+export function sharpestDetail(model: string): "original" | "high" {
+  const m = /^gpt-(\d+)(?:\.(\d+))?/.exec(model);
+  if (!m) return "high";
+  const major = Number(m[1]);
+  const minor = Number(m[2] ?? 0);
+  return major > 5 || (major === 5 && minor >= 4) ? "original" : "high";
+}
+
 export async function readSchedulePhoto(
   input: { filename: string; mimeType: string; base64: string; today: string },
   ctx: AiContext,
   llm = extractionClient(),
-  opts: { deadlines?: boolean } = {},
+  opts: { deadlines?: boolean; sharp?: boolean } = {},
 ): Promise<ScheduleProposal> {
   if (!llm) throw new ScheduleReadError("Reading a picture isn't available yet.");
   const subject = await subjectFor(ctx.userId);
@@ -160,7 +172,7 @@ export async function readSchedulePhoto(
           content: [
             { type: "input_text", text: `Today is ${input.today}. Read the schedule in this picture.` },
             input.mimeType.startsWith("image/")
-              ? { type: "input_image", detail: "auto", image_url: `data:${input.mimeType};base64,${input.base64}` }
+              ? { type: "input_image", detail: opts.sharp ? sharpestDetail(llm.model) : "auto", image_url: `data:${input.mimeType};base64,${input.base64}` }
               : { type: "input_file", filename: input.filename, file_data: `data:${input.mimeType};base64,${input.base64}` },
           ],
         },

@@ -15,6 +15,9 @@ import { desktop, type SkylingOrient } from "./bridge";
 import { useMoments } from "./use-moments";
 import { DesktopVoice } from "./desktop-voice";
 
+/** Said once, at the first look, in the bubble: where the circle is. */
+const CIRCLE_TIP = "To show me just one part of your screen, tap Circle part of the screen (here, or on the note at the top), or press ⌥ ⇧ Z.";
+
 /**
  * LifeFlow for Mac's skyling window (ADR 0036): the person's own skyling, drawn by the app's sprite with its real poses, on a
  * transparent window that lets the mouse through everywhere except the character and the bubble. Drag moves the window; a click
@@ -83,7 +86,7 @@ export function SkylingWindow({
   const [talking, setTalking] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   // a look at the screen (⌥ Z or a press and hold): the call starts with the shell's one picture, which the call sends once and drops
-  const [look, setLook] = useState<{ image: string } | null>(null);
+  const [look, setLook] = useState<{ image: string; id: number } | null>(null);
   const lookOn = useRef(false);
   // which look the call belongs to, told back to the shell when it ends so a late end never closes a newer look
   const lookId = useRef(0);
@@ -180,8 +183,10 @@ export function SkylingWindow({
         }
         lookOn.current = true;
         lookId.current = l.id;
-        setLook({ image: l.image });
+        setLook({ image: l.image, id: l.id });
         setTalking(true);
+        // the first look says once where the circle button is
+        void d.circleHintDue().then((due) => due && setVoiceNote(CIRCLE_TIP));
         // it rises like the sun, short and small (appears in place under reduced motion)
         if (!prefersReducedMotion())
           fx.current?.animate(
@@ -192,8 +197,16 @@ export function SkylingWindow({
             { duration: 260, easing: "ease-out" },
           );
       }),
+      // a part they circled during the call: it goes into the call as a new picture (the call's own code sends it)
+      d.onLookCircled((c) => window.dispatchEvent(new CustomEvent("lf-look-circled", { detail: { image: c.image } }))),
       // ⌥ Z again or Esc: hang up now (unmounting the call ends it)
-      d.onLookStop(() => setTalking(false)),
+      // (the shell already counts that look as over, so this call's end, which comes a moment later, must not tell it again: by then a NEW look
+      // may have started, and an "ended" with its number would close it, glow and all)
+      d.onLookStop(() => {
+        lookOn.current = false;
+        setLook(null);
+        setTalking(false);
+      }),
       // a card from the look was saved: the star
       d.onLookCheer(() => {
         cheerSkylings();
@@ -290,7 +303,10 @@ export function SkylingWindow({
                 name={name}
                 refresh={refresh}
                 look={look ?? undefined}
-                onEnd={(error) => {
+                onCircle={() => desktop()?.lookCircle()}
+                onEnd={(error, endedLook) => {
+                  // the end of an OLD look's call (it was hung up by the shell a moment ago) never touches the look that has started since
+                  if (endedLook !== undefined && endedLook !== lookId.current) return;
                   setTalking(false);
                   setVoiceNote(error);
                   if (lookOn.current) {

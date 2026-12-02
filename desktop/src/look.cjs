@@ -4,6 +4,7 @@ const { ORIGIN, TEST } = require("./config.cjs");
 const { step, REST } = require("./look-state.cjs");
 const crop = require("./look-crop.cjs");
 const { skylingFootprint } = require("./geometry.cjs");
+const prefs = require("./prefs.cjs");
 
 /**
  * The skyling sees your screen (owner's yes, 2026-12-02). ⌥ Z (a global shortcut: no Input Monitoring) or pressing and holding the
@@ -13,6 +14,8 @@ const { skylingFootprint } = require("./geometry.cjs");
  * overlay, no timer. The picture is never written to a file, and it is dropped the moment the look is over.
  */
 const SHORTCUT = "Alt+Z";
+/** ⌥ ⇧ Z starts the circle directly (a second chord rather than a double tap: no timing to learn, no clash with ⌥ Z ending a look). */
+const CIRCLE_SHORTCUT = "Alt+Shift+Z";
 const SCREEN_WORDS =
   "To look, LifeFlow needs your Mac's OK to record the screen. Nothing is recorded or kept. Open System Settings, tick LifeFlow, then reopen LifeFlow: a Mac asks for that once.";
 const PRIVACY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
@@ -21,6 +24,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   let state = REST;
   let shot = null; // { image: NativeImage, display }
   let overlay = null;
+  let glow = null;
+  let glowReady = false;
   let overlayStage = "none";
   let ready = false;
   let queue = Promise.resolve();
@@ -28,7 +33,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   let voiceId = 0;
   let keyOn = false;
   let keyTaken = false;
-  const stats = { captures: 0, overlays: 0, calls: 0, dialogs: [] };
+  let circleKeyOn = false;
+  const stats = { captures: 0, overlays: 0, glows: 0, glowLog: [], order: [], calls: 0, dialogs: [] };
 
   const sky = () => {
     const w = windows.get("skyling");
@@ -39,40 +45,73 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     else void dialog.showMessageBox({ type: "info", message: "LifeFlow can't look yet", detail: note, buttons: ["OK"] });
   };
 
-  /** One picture of the display under the pointer, at most 2560 on its long side (held while the look lasts, then dropped). */
+  /** One picture of the display under the pointer, at its full native pixel size (held in memory while the look lasts, then dropped). */
   async function capture() {
     stats.captures++;
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     if (TEST && globalThis.__fakeShot) return { image: nativeImage.createFromBuffer(globalThis.__fakeShot), display };
     if (TEST && globalThis.__screenPermission && globalThis.__screenPermission !== "granted") throw new Error("permission");
+    // the display's own pixels (bounds x scale factor): never a smaller picture that is drawn larger later
     const px = { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) };
-    const fit = crop.fitLongSide(px.width, px.height, 2560);
     if (process.platform === "darwin" && !TEST && systemPreferences.getMediaAccessStatus("screen") !== "granted") {
       // the first ask makes macOS show its own prompt (and list LifeFlow in the Screen Recording pane); the app needs a reopen after it is ticked
       await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }).catch(() => []);
       throw new Error("permission");
     }
-    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: fit });
+    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: px });
     const src = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
     if (!src || src.thumbnail.isEmpty()) throw new Error("permission");
     return { image: src.thumbnail, display };
   }
 
-  /** Its picture, as the call will see it: the whole screen, long side at most 1280, a JPEG at quality 80. */
+  /** Draws a picture at a size and encodes it twice (PNG, and JPEG at quality 92): `pickEncoding` takes the smaller that fits. */
+  const encoder = (img) => (w, h) => {
+    const size = img.getSize();
+    const v = w === size.width && h === size.height ? img : img.resize({ width: w, height: h, quality: "best" });
+    return { png: v.toPNG(), jpeg: v.toJPEG(crop.JPEG_QUALITY) };
+  };
+  const note = (kind, e, native) => {
+    if (TEST) stats[kind] = { width: e.width, height: e.height, mime: e.mime, bytes: e.buffer.length, native, shrunk: e.shrunk };
+  };
+
+  /** Its picture, as the call will see it: the whole screen at up to 2048 on the long side, the smaller of PNG and JPEG 92 that fits one message. */
   function wholeScreen() {
     const size = shot.image.getSize();
-    const fit = crop.fitLongSide(size.width, size.height);
-    return `data:image/jpeg;base64,${shot.image.resize({ width: fit.width, height: fit.height, quality: "good" }).toJPEG(80).toString("base64")}`;
+    const e = crop.pickEncoding(size.width, size.height, encoder(shot.image), crop.CALL_BUDGET_BYTES);
+    note("lastWhole", e, size);
+    return crop.dataUrl(e);
+  }
+
+  const glowStage = () => ({ stage: overlayStage, voice: state.voice, name: prefs.read().skylingName || "Your skyling" });
+  function sendGlow() {
+    if (glow && !glow.isDestroyed() && glowReady) glow.webContents.send("lf:glow-stage", glowStage());
   }
 
   function sendStage(extra = {}) {
     if (overlay && !overlay.isDestroyed() && ready) overlay.webContents.send("lf:look-stage", { stage: overlayStage, ...extra });
+    sendGlow();
   }
 
   function openOverlay() {
     if (overlay && !overlay.isDestroyed()) return;
     stats.overlays++;
     const b = shot.display.bounds;
+    // the glow and the note are a window of their own (a file of ours, no network), made for every look and destroyed after it
+    stats.glows++;
+    glowReady = false;
+    glow = windows.createGlowWindow(b);
+    stats.order.push(`glow:${stats.captures}`);
+    const mine = glow;
+    mine.once(
+      "ready-to-show",
+      () => TEST && stats.glowLog.push({ onTop: mine.isAlwaysOnTop(), visible: mine.isVisible(), protected: !!mine.__protected, id: mine.id }),
+    );
+    mine.on("closed", () => {
+      if (glow === mine) {
+        glow = null;
+        glowReady = false;
+      }
+    });
     overlay = windows.createLookWindow(b);
     ready = false;
     overlay.webContents.once("did-finish-load", () => {
@@ -92,20 +131,29 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     });
   }
   function closeOverlay() {
+    // a look is over: the call it had is no longer anyone's, so its end (which reaches us a moment later from the skyling's page) can never
+    // close the NEXT look, whose own number is only given when its call starts
+    voiceId++;
     try {
       globalShortcut.unregister("Escape");
     } catch {
       /* nothing to do */
     }
     overlayStage = "none";
+    if (glow && !glow.isDestroyed()) glow.destroy();
+    glow = null;
+    glowReady = false;
     if (overlay && !overlay.isDestroyed()) overlay.destroy();
     overlay = null;
     ready = false;
   }
 
   async function run(effect) {
-    if (effect === "capture") shot = await capture();
-    else if (effect === "overlay:open") openOverlay();
+    if (effect === "overlay:reset") closeOverlay();
+    else if (effect === "capture") {
+      shot = await capture();
+      stats.order.push(`capture:${stats.captures}`);
+    } else if (effect === "overlay:open") openOverlay();
     else if (effect.startsWith("overlay:stage:")) {
       overlayStage = effect.slice("overlay:stage:".length);
       if (overlay && !overlay.isDestroyed()) {
@@ -120,7 +168,7 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     else if (effect === "voice:stop") sky()?.webContents.send("lf:look-stop");
   }
 
-  async function startVoice() {
+  async function startVoice(image) {
     const w = windows.show("skyling");
     const armed = await windows.armMic();
     if (!armed.ok) {
@@ -128,7 +176,7 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       return queueEvent("voiceEnded");
     }
     const id = ++voiceId;
-    const send = () => !w.isDestroyed() && w.webContents.send("lf:look-start", { image: wholeScreen(), id });
+    const send = () => !w.isDestroyed() && w.webContents.send("lf:look-start", { image: image ?? wholeScreen(), id });
     if (w.webContents.isLoading()) w.webContents.once("did-finish-load", () => setTimeout(send, 400));
     else send();
   }
@@ -138,6 +186,7 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     queue = queue.then(async () => {
       const r = step(state, event);
       state = r.state;
+      if (TEST) (stats.trace ??= []).push(`${event} -> ${JSON.stringify(r.state)} [${r.effects.join(",")}]`);
       if (event === "call" && r.state.voice) stats.calls++;
       try {
         for (const effect of r.effects) await run(effect);
@@ -165,6 +214,12 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     if (!on()) return;
     void dispatch("call");
   }
+  /** ⌥ ⇧ Z: the circle, straight away (from rest it starts a look with no call; during a look it opens the lasso). */
+  function onCircleKey() {
+    if (!isSignedIn()) return showConnect();
+    if (!on()) return;
+    void dispatch("circle");
+  }
   let enabled = () => true;
   const on = () => enabled();
 
@@ -177,8 +232,19 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       keyOn = false;
     }
     keyTaken = !keyOn;
+    try {
+      circleKeyOn = globalShortcut.register(CIRCLE_SHORTCUT, onCircleKey);
+    } catch {
+      circleKeyOn = false;
+    }
   }
   function unregisterKey() {
+    try {
+      globalShortcut.unregister(CIRCLE_SHORTCUT);
+    } catch {
+      /* nothing to do */
+    }
+    circleKeyOn = false;
     try {
       globalShortcut.unregister(SHORTCUT);
     } catch {
@@ -191,6 +257,15 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     try {
       const u = new URL(e.senderFrame?.url ?? "");
       return u.origin === ORIGIN && u.pathname === path;
+    } catch {
+      return false;
+    }
+  };
+
+  const fromGlow = (e) => {
+    try {
+      const u = new URL(e.senderFrame?.url ?? "");
+      return u.protocol === "file:" && u.pathname.endsWith("/look-glow.html") && !!glow && e.sender === glow.webContents;
     } catch {
       return false;
     }
@@ -214,7 +289,16 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       }
       return { stage: overlayStage, width: b.width, height: b.height, skyling };
     });
-    ipcMain.on("lf:look-circle", (e) => fromPage(e, "/desktop/look") && void dispatch("circle"));
+    ipcMain.on("lf:look-circle", (e) => (fromPage(e, "/desktop/look") || fromPage(e, "/desktop/skyling")) && on() && isSignedIn() && void dispatch("circle"));
+    // the glow window (a file of ours): ready, its buttons, and the mouse over its note
+    ipcMain.on("lf:glow-ready", (e) => {
+      if (!fromGlow(e)) return;
+      glowReady = true;
+      sendGlow();
+    });
+    ipcMain.on("lf:glow-circle", (e) => fromGlow(e) && void dispatch("circle"));
+    ipcMain.on("lf:glow-end", (e) => fromGlow(e) && void dispatch("escape"));
+    ipcMain.on("lf:glow-interactive", (e, on) => fromGlow(e) && glow && !glow.isDestroyed() && glow.setIgnoreMouseEvents(!on, { forward: true }));
     ipcMain.on("lf:look-cancel", (e) => fromPage(e, "/desktop/look") && void dispatch("lassoCancel"));
     ipcMain.on("lf:look-card-closed", (e) => fromPage(e, "/desktop/look") && void dispatch("cardClosed"));
     ipcMain.on("lf:look-read-done", (e) => fromPage(e, "/desktop/look") && void dispatch("readDone"));
@@ -246,7 +330,7 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
         await dispatch("cardClosed");
         return null;
       }
-      const part = shot.image.crop(rect);
+      const part = shot.image.crop(rect); // the circled box at the screen's own pixels, cut from the full-size picture
       const bitmap = Buffer.from(part.toBitmap());
       crop.whiteOutside(
         bitmap,
@@ -256,15 +340,30 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       );
       // toBitmap and createFromBitmap agree on byte order (BGRA on a little-endian machine), so the white stays white
       const painted = nativeImage.createFromBitmap(bitmap, { width: rect.width, height: rect.height });
-      const fit = crop.fitLongSide(rect.width, rect.height);
+      // the crop at its own pixels (long side at most 2048, never larger): the smaller of PNG and JPEG 92. One for the live call (one data-channel
+      // message), one for the schedule reader (a web request); the same picture when the first already fits.
+      const enc = encoder(painted);
+      const forCall = crop.pickEncoding(rect.width, rect.height, enc, crop.CALL_BUDGET_BYTES);
+      const forRead = forCall.shrunk ? crop.pickEncoding(rect.width, rect.height, enc, crop.READ_BUDGET_BYTES) : forCall;
       if (TEST) {
-        // what was sent, in numbers only (never the picture): its size, and a pixel at the box's corner (outside the loop) and at its middle (inside it)
+        // what was sent, in numbers only (never the picture): its sizes, and a pixel at the box's corner (outside the loop) and at its middle (inside it)
         const at = (x, y) => [...bitmap.subarray((y * rect.width + x) * 4, (y * rect.width + x) * 4 + 4)];
-        stats.lastCrop = { width: fit.width, height: fit.height, corner: at(0, 0), middle: at(Math.floor(rect.width / 2), Math.floor(rect.height / 2)) };
+        note("lastCrop", forCall, { width: rect.width, height: rect.height });
+        stats.lastCrop.corner = at(0, 0);
+        stats.lastCrop.middle = at(Math.floor(rect.width / 2), Math.floor(rect.height / 2));
+        stats.lastCrop.read = { width: forRead.width, height: forRead.height, mime: forRead.mime, bytes: forRead.buffer.length };
       }
-      const jpeg = painted.resize({ width: fit.width, height: fit.height, quality: "good" }).toJPEG(80);
+      // a circle during a call goes INTO the call; with no call open, it starts one with the circled part as its picture
+      let call = state.voice;
+      if (call) sky()?.webContents.send("lf:look-circled", { image: crop.dataUrl(forCall), id: voiceId });
+      else {
+        await dispatch("voiceOn");
+        call = true;
+        void startVoice(crop.dataUrl(forCall));
+      }
       return {
-        image: `data:image/jpeg;base64,${jpeg.toString("base64")}`,
+        image: crop.dataUrl(forRead),
+        call,
         // the circled box in the overlay's own pixels, for the card to sit beside
         area: { x: rect.x / k, y: rect.y / k, width: rect.width / k, height: rect.height / k },
       };
@@ -273,7 +372,11 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
 
   return {
     SHORTCUT,
+    CIRCLE_SHORTCUT,
     SCREEN_WORDS,
+    pressCircleKey: onCircleKey,
+    circleKeyOn: () => circleKeyOn,
+    glow: () => glow,
     state: () => state,
     stats,
     dispatch,
@@ -289,4 +392,4 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   };
 }
 
-module.exports = { createLook, SHORTCUT, SCREEN_WORDS };
+module.exports = { createLook, SHORTCUT, CIRCLE_SHORTCUT, SCREEN_WORDS };

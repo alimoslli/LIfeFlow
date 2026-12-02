@@ -138,6 +138,13 @@ function buildMenu() {
   const login = app.getLoginItemSettings().openAtLogin;
   const up = updater.state;
   lastMenu = Menu.buildFromTemplate([
+    // the first thing in the menu: circling is always one click away
+    {
+      label: look.circleKeyOn() ? "Circle part of the screen   ⌥ ⇧ Z" : "Circle part of the screen",
+      enabled: signedIn && prefs.read().look !== false,
+      click: () => void look.dispatch("circle"),
+    },
+    { type: "separator" },
     { label: `LifeFlow ${app.getVersion()}`, enabled: false },
     ...(up.busy
       ? [{ label: "Updating LifeFlow…", enabled: false }]
@@ -165,7 +172,6 @@ function buildMenu() {
       click: (m) => setLook(m.checked),
     },
     { label: "Look at my screen", enabled: signedIn && prefs.read().look !== false, click: () => void look.dispatch("call") },
-    { label: "Circle part of my screen…", enabled: signedIn && prefs.read().look !== false, click: () => void look.dispatch("circle") },
     { label: `Talk to ${prefs.read().skylingName || "your skyling"}`, enabled: signedIn, click: () => void windows.talk() },
     { type: "separator" },
     { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },
@@ -312,6 +318,8 @@ app.whenReady().then(async () => {
       showConnect,
       updater,
       look,
+      menuLabels: () => (lastMenu ? lastMenu.items.map((i) => i.label) : []),
+      menuClick: (n) => lastMenu?.items[n]?.click?.(),
     };
   }
   // opened by a lifeflow:// link on the very first start (Windows and Linux put it in argv)
