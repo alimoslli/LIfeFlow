@@ -123,122 +123,427 @@ after(async () => {
   await browser?.close();
 });
 
-const show = async (kind, size) => {
-  await app.evaluate(
-    (_, [k, sz]) => {
-      globalThis.__lifeflow.windows.setSize(k, sz);
-      globalThis.__lifeflow.windows.show(k);
-    },
-    [kind, size],
-  );
-  const w = await windowAt(app, `/desktop/${kind}`);
-  await w.waitForFunction((sz) => document.querySelector("main")?.dataset.size === sz, size);
-  await w.waitForSelector("[data-testid=day-clock]");
+const boxPage = () => windowAt(app, "/desktop/box");
+const show = async () => {
+  await app.evaluate(() => globalThis.__lifeflow.windows.show("box"));
+  const w = await boxPage();
+  await w.waitForSelector("[data-testid=day-clock][data-ready=true]", { timeout: 15_000 });
   await w.waitForTimeout(1800);
   return w;
 };
-const hide = async (kind) => {
+const hide = async (kind = "box") => {
   await app.evaluate((_, k) => globalThis.__lifeflow.windows.hide(k), kind);
   // until the closed window is gone from the app's list, so the next show() finds the new one
   await until(() => !app.windows().some((x) => x.url().includes(`/desktop/${kind}`) && !x.isClosed()), 10_000, `${kind} closed`);
 };
+// the wheel pours into the line on a tap, as on Today
+const openLine = async (w) => {
+  await w.locator("[data-dc=hit]").click({ position: { x: 180, y: 120 } });
+  await w.waitForSelector(".dc[data-state=timeline]", { timeout: 15_000 });
+  await w.waitForTimeout(1500);
+};
+const boxBounds = () =>
+  app.evaluate(
+    ({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((x) => x.webContents.getURL().includes("/desktop/box"))
+        ?.getBounds() ?? null,
+  );
+const popups = () => app.evaluate(() => globalThis.__menuPopups ?? 0);
 
-describe("the first connection and the menu without the sun", () => {
-  it("after the first Connect the skyling, the large wheel and the medium timeline are up, clear of each other, and the skyling says once where the rest is", async () => {
-    const wheel = await windowAt(app, "/desktop/wheel");
-    const line = await windowAt(app, "/desktop/timeline");
-    await wheel.waitForFunction(() => document.querySelector("main")?.dataset.size === "large");
-    await line.waitForFunction(() => document.querySelector("main")?.dataset.size === "medium");
-    const b = await app.evaluate(({ BrowserWindow }) => {
-      const at = (k) =>
-        BrowserWindow.getAllWindows()
-          .find((w) => w.webContents.getURL().includes(`/desktop/${k}`))
-          .getBounds();
-      const s = at("skyling");
-      return { wheel: at("wheel"), line: at("timeline"), foot: { x: s.x + s.width - 136, y: s.y + s.height - 136, width: 124, height: 124 } };
-    });
-    const hit = (p, q) => p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
-    assert.equal(hit(b.wheel, b.line) || hit(b.wheel, b.foot) || hit(b.line, b.foot), false, `clear of each other: ${JSON.stringify(b)}`);
-    assert.equal(b.wheel.x % 8, 0, "on the grid");
+describe("the first connection: calm by default", () => {
+  it("after the first Connect only the skyling is up (no wheel, no timeline, no box), kept on top, starting at login, and it says once how to bring the box in", async () => {
     const sky = await windowAt(app, "/desktop/skyling");
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.windows.isShown("box")), false);
+    assert.equal(
+      app.windows().some((w) => /\/desktop\/(box|wheel|timeline)/.test(w.url())),
+      false,
+      "nothing but the skyling is on the screen",
+    );
+    const p = await app.evaluate(() => globalThis.__lifeflow.prefs.read());
+    assert.equal(p.skyling, true);
+    assert.equal(p.box, false);
+    assert.equal(p.keepOnTop, true);
+    assert.equal(p.wantLogin, true, "start at login is on for a new install");
     await sky.getByTestId("desktop-hint").waitFor({ timeout: 15_000 });
-    assert.match(await sky.getByTestId("desktop-hint").innerText(), /Right-click me, or use the sun in your menu bar/);
+    assert.match(await sky.getByTestId("desktop-hint").innerText(), /Right-click me to bring in your day box/);
     // said once: a new load of the skyling's page has no hint
     await sky.reload();
     await sky.getByTestId("desktop-character").waitFor();
     await sky.waitForTimeout(2500);
     assert.equal(await sky.getByTestId("desktop-hint").count(), 0, "not said again");
-    await hide("wheel");
-    await hide("timeline");
   });
 
   it("a right-click on the skyling opens the same menu as the menu bar's sun, and doesn't open the bubble", async () => {
     const sky = await windowAt(app, "/desktop/skyling");
-    const before = await app.evaluate(() => globalThis.__menuPopups ?? 0);
+    const before = await popups();
     await sky.getByTestId("desktop-character").click({ button: "right" });
-    await until(async () => (await app.evaluate(() => globalThis.__menuPopups ?? 0)) === before + 1, 5000, "the menu");
+    await until(async () => (await popups()) === before + 1, 5000, "the menu");
     assert.equal(await sky.getByTestId("desktop-bubble").count(), 0, "a right-click is not a tap");
-    // the menu it opens is the tray's: widgets, talk, open, login, sign out, quit
     const labels = await app.evaluate(() =>
       globalThis.__lifeflow
         .menu()
         .items.map((i) => i.label)
         .filter(Boolean),
     );
-    for (const want of ["Wheel", "Timeline", "Open LifeFlow", "Start at login", "Sign out", "Quit LifeFlow"])
+    for (const want of ["Show skyling", "Show my day box", "Open LifeFlow", "Start at login", "Sign out"])
       assert.ok(labels.includes(want), `${want} in ${labels}`);
+    assert.ok(
+      labels.some((l) => /^Keep .+ on top$/.test(l)),
+      `"Keep <name> on top" in ${labels}`,
+    );
     assert.ok(
       labels.some((l) => /^Talk to /.test(l)),
       `Talk to in ${labels}`,
     );
+    assert.ok(labels.includes("Quit LifeFlow (the skyling and your day box go away until you open it again)"), `Quit says what it does: ${labels}`);
+    assert.equal(labels.includes("Wheel") || labels.includes("Timeline"), false, "no separate wheel or timeline");
+  });
+});
+
+describe("how the windows sit", () => {
+  it('the skyling floats above other apps, the box is an ordinary window, and "Keep on top" switches the skyling both ways (remembered)', async () => {
+    const w = await show();
+    const level = (part) =>
+      app.evaluate(
+        ({ BrowserWindow }, p) =>
+          BrowserWindow.getAllWindows()
+            .find((x) => x.webContents.getURL().includes(p))
+            .isAlwaysOnTop(),
+        part,
+      );
+    assert.equal(await level("/desktop/skyling"), true, "the companion stays on top by default");
+    assert.equal(await level("/desktop/box"), false, "the box sits like a widget: other apps cover it");
+    // the right-click menu's own switch
+    await app.evaluate(() =>
+      globalThis.__lifeflow
+        .menu()
+        .items.find((i) => /^Keep .+ on top$/.test(i.label))
+        .click(),
+    );
+    assert.equal(await level("/desktop/skyling"), false, "off: other apps cover the skyling too");
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.prefs.read().keepOnTop), false);
+    // the menu's checkbox follows it
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.menu().items.find((i) => /^Keep .+ on top$/.test(i.label)).checked), false);
+    // and the Settings door's link puts it back
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.applyShowLink("lifeflow://show?top=1")), true);
+    assert.equal(await level("/desktop/skyling"), true);
+    assert.equal(await level("/desktop/box"), false, "the box is still an ordinary window");
+    void w;
+    await hide("box");
   });
 });
 
 describe("finding LifeFlow without the menu bar's sun", () => {
-  const popups = () => app.evaluate(() => globalThis.__menuPopups ?? 0);
-  const widgetsOff = async () => {
-    for (const k of ["wheel", "timeline"]) if (await app.evaluate((_, kind) => globalThis.__lifeflow.windows.isShown(kind), k)) await hide(k);
-  };
-
-  it("opening LifeFlow again while it runs (activate, or a second launch) brings the wheel and the timeline up and opens the menu", async () => {
+  it("opening LifeFlow again (activate, or a second launch) brings back what is set to show, and always the skyling, and opens the menu", async () => {
     for (const how of ["activate", "second-instance"]) {
-      await widgetsOff();
+      // the box is on and both windows are gone (closed without being turned off): they come back
+      await app.evaluate(() => {
+        globalThis.__lifeflow.windows.show("box");
+        globalThis.__lifeflow.windows.closeAll();
+      });
+      await until(() => !app.windows().some((x) => /\/desktop\/(skyling|box)/.test(x.url()) && !x.isClosed()), 10_000, "both closed");
       const before = await popups();
       await app.evaluate(({ app: a }, h) => (h === "activate" ? a.emit("activate") : a.emit("second-instance", {}, ["LifeFlow"], "/")), how);
-      await windowAt(app, "/desktop/wheel");
-      await windowAt(app, "/desktop/timeline");
+      await windowAt(app, "/desktop/skyling");
+      await windowAt(app, "/desktop/box");
       await until(async () => (await popups()) === before + 1, 5000, `the menu after ${how}`);
+      // the person turned both off: opening LifeFlow again still brings the skyling, and not the box they put away
+      await app.evaluate(() => {
+        globalThis.__lifeflow.windows.hide("box");
+        globalThis.__lifeflow.windows.hide("skyling");
+      });
+      await until(() => !app.windows().some((x) => /\/desktop\/(skyling|box)/.test(x.url()) && !x.isClosed()), 10_000, "both off");
+      await app.evaluate(({ app: a }, h) => (h === "activate" ? a.emit("activate") : a.emit("second-instance", {}, ["LifeFlow"], "/")), how);
+      await windowAt(app, "/desktop/skyling");
+      assert.equal(await app.evaluate(() => globalThis.__lifeflow.windows.isShown("box")), false, "the box stays off when it was turned off");
     }
-    await widgetsOff();
+    await hide("box").catch(() => {});
   });
 
-  it("the shortcut Option-Command-L is registered, pops the same menu, and is released when the app quits", async () => {
-    assert.equal(await app.evaluate(() => globalThis.__lifeflow.shortcutOn()), true, "registered (or the keys are taken, which would need another choice)");
-    const before = await popups();
-    await app.evaluate(() => globalThis.__lifeflow.onShortcut());
-    assert.equal(await popups(), before + 1);
-    // released on quit: the handler is wired to will-quit, which unregisters every shortcut
-    await app.evaluate(({ app: a, globalShortcut }) => {
-      a.emit("will-quit", { preventDefault() {} });
-      globalThis.__stillOn = globalShortcut.isRegistered("Alt+CommandOrControl+L");
+  it("closing the box hides it and says once, in plain words, how to bring it back; the Settings link, the menu and the right-click bring it back", async () => {
+    const w = await show();
+    const notes = () => app.evaluate(() => globalThis.__hiddenNotes ?? 0);
+    const before = await notes();
+    await w.getByRole("button", { name: "Hide my day box" }).click();
+    await until(async () => !(await app.evaluate(() => globalThis.__lifeflow.windows.isShown("box"))), 10_000, "the box hidden");
+    assert.equal(await notes(), before + 1, "told once");
+    // a second close says nothing more
+    const w2 = await show();
+    await w2.getByRole("button", { name: "Hide my day box" }).click();
+    await until(async () => !(await app.evaluate(() => globalThis.__lifeflow.windows.isShown("box"))), 10_000, "hidden again");
+    assert.equal(await notes(), before + 1, "said once, not every time");
+    // the Settings door's link brings it back
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.applyShowLink("lifeflow://show?box=1")), true);
+    await boxPage();
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.windows.isShown("box")), true);
+    // the right-click menu (the same as the sun) toggles it both ways
+    const toggle = () =>
+      app.evaluate(() =>
+        globalThis.__lifeflow
+          .menu()
+          .items.find((i) => i.label === "Show my day box")
+          .click(),
+      );
+    await toggle();
+    await until(async () => !(await app.evaluate(() => globalThis.__lifeflow.windows.isShown("box"))), 10_000, "hidden from the menu");
+    await toggle();
+    await boxPage();
+    await hide("box");
+  });
+
+  it("a show link from the Settings door shows and hides the two windows and sets keep-on-top; anything but exact known values does nothing", async () => {
+    const shown = (k) => app.evaluate((_, kind) => globalThis.__lifeflow.windows.isShown(kind), k);
+    const link = (u) => app.evaluate((_, l) => globalThis.__lifeflow.onLink(l), u);
+    assert.equal(await link("lifeflow://show?box=1&top=0"), true);
+    await boxPage();
+    assert.equal(await shown("box"), true);
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.prefs.read().keepOnTop), false);
+    assert.equal(await link("lifeflow://show?skyling=0&top=1"), true);
+    await until(async () => !(await shown("skyling")), 10_000, "the skyling hidden by the link");
+    assert.equal(await link("lifeflow://show?skyling=1"), true);
+    await windowAt(app, "/desktop/skyling");
+    // refused: wrong values, an unknown host, a path, a page or address smuggled in
+    const urlsBefore = app
+      .windows()
+      .map((x) => x.url())
+      .sort();
+    for (const bad of ["lifeflow://show?box=2", "lifeflow://show?box=true", "lifeflow://show?box=0&box=1", "lifeflow://show/x?box=0", "lifeflow://other?box=0"])
+      assert.notEqual(await link(bad), true, bad);
+    assert.equal(await shown("box"), true, "none of those changed anything");
+    // an unknown extra name is ignored, and no window is ever navigated by a link
+    assert.equal(await link("lifeflow://show?box=1&url=https://evil.example&go=/login"), true);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual(
+      app
+        .windows()
+        .map((x) => x.url())
+        .sort(),
+      urlsBefore,
+    );
+    await hide("box");
+  });
+});
+
+describe("the box moves only under a press and drag", () => {
+  it("a hover and a scroll over the closed wheel turn nothing; a press and drag turns it, and Back to now returns it", async () => {
+    const w = await show();
+    const turned = () => w.evaluate(() => !document.querySelector("[data-dc=back]").hidden);
+    assert.equal(await turned(), false);
+    // the pointer passes over it, and a trackpad and a mouse wheel scroll past it: nothing turns
+    for (let i = 0; i <= 30; i++) await w.mouse.move(40 + i * 9, 80 + ((i * 11) % 160));
+    await w.mouse.wheel(500, 0);
+    await w.mouse.wheel(0, 400);
+    await w.mouse.wheel(-300, 80);
+    await w.waitForTimeout(900);
+    assert.equal(await turned(), false, "a hover or a scroll never turns the wheel");
+    // a press and drag does
+    await w.mouse.move(260, 150);
+    await w.mouse.down();
+    await w.mouse.move(110, 150, { steps: 14 });
+    await w.mouse.up();
+    await w.waitForTimeout(900);
+    assert.equal(await turned(), true, "a press and drag turns it");
+    await w.screenshot({ path: path.join(SHOTS, "live-box-turned.png"), omitBackground: true });
+    await w.getByRole("button", { name: "Back to now" }).click();
+    await w.waitForFunction(() => document.querySelector("[data-dc=back]").hidden, null, { timeout: 5000 });
+    await hide("box");
+  });
+
+  it("a hover and a scroll over the open line slide nothing; a press and drag slides it", async () => {
+    const w = await show();
+    await openLine(w);
+    const at = () => w.evaluate(() => document.querySelector("[data-dc=trackWrap]").scrollLeft);
+    const start = await at();
+    for (let i = 0; i <= 30; i++) await w.mouse.move(30 + i * 10, 90 + ((i * 13) % 200));
+    await w.mouse.wheel(600, 0);
+    await w.mouse.wheel(0, 500);
+    await w.mouse.wheel(-400, -100);
+    await w.waitForTimeout(1200);
+    assert.equal(await at(), start, "a hover or a scroll never slides the line");
+    // press on an empty bit of the line and drag
+    await w.mouse.move(300, 170);
+    await w.mouse.down();
+    await w.mouse.move(120, 170, { steps: 12 });
+    await w.mouse.up();
+    await w.waitForTimeout(1200);
+    assert.notEqual(await at(), start, "a press and drag slides it");
+    await hide("box");
+  });
+});
+
+describe("the frame moves the window", () => {
+  // a press and drag on the frame, as events with real screen positions (the window follows the pointer, so a test cannot hold the page's own coordinates still)
+  const press = (w, sel, at) =>
+    w.evaluate(
+      ({ sel, at }) => {
+        const el = document.querySelector(sel);
+        window.__press = (type, sx, sy) =>
+          el.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              pointerId: 7,
+              pointerType: "mouse",
+              button: 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              screenX: sx,
+              screenY: sy,
+              clientX: 4,
+              clientY: 120,
+            }),
+          );
+        window.__press("pointerdown", at[0], at[1]);
+      },
+      { sel, at },
+    );
+  const moveTo = (w, x, y) =>
+    w.evaluate(([x, y]) => new Promise((r) => (window.__press("pointermove", x, y), requestAnimationFrame(() => requestAnimationFrame(r)))), [x, y]);
+
+  it("any empty part of the frame carries the window (a grab cursor, grabbing while it moves); a hover over it moves nothing", async () => {
+    const w = await show();
+    const start = await boxBounds();
+    // the cursor says so
+    for (const sel of ["[data-edge=left]", "[data-edge=right]", "[data-edge=bottom]", "[data-testid=desktop-grip]"])
+      assert.equal(await w.evaluate((s) => getComputedStyle(document.querySelector(s)).cursor, sel), "grab", `${sel} has a grab cursor`);
+    // a hover over the frame, and a click on it, move nothing
+    await w.mouse.move(3, 200);
+    await w.mouse.move(361, 300);
+    await w.mouse.move(180, 379);
+    await w.mouse.click(2, 250);
+    await w.waitForTimeout(400);
+    assert.deepEqual(await boxBounds(), start, "no press and drag, no move");
+    for (const sel of ["[data-edge=left]", "[data-edge=right]", "[data-edge=bottom]", "[data-testid=desktop-grip] .lf-desk-dots"]) {
+      const before = await boxBounds();
+      await press(w, sel, [1000, 700]);
+      await moveTo(w, 1040, 724);
+      await moveTo(w, 1070, 740);
+      assert.equal(await w.evaluate(() => document.querySelector("main").hasAttribute("data-dragging")), true, `${sel}: grabbing while it moves`);
+      assert.equal(await w.evaluate(() => getComputedStyle(document.querySelector("main")).cursor), "grabbing");
+      const mid = await boxBounds();
+      assert.equal(mid.x - before.x, 70, `${sel}: moved right by what the pointer moved`);
+      assert.equal(mid.y - before.y, 40, `${sel}: moved down by what the pointer moved`);
+      await w.evaluate(() => window.__press("pointerup", 1070, 740));
+      await w.waitForTimeout(500);
+      assert.equal(await w.evaluate(() => document.querySelector("main").hasAttribute("data-dragging")), false);
+      // it landed on the tidy grid and is remembered
+      const fixed = await boxBounds();
+      assert.equal(fixed.x % 8, 0);
+      assert.deepEqual(await app.evaluate(() => globalThis.__lifeflow.prefs.read().bounds.box), fixed);
+    }
+    // the close button is a button, not the frame: pressing it moves nothing
+    const before = await boxBounds();
+    await w.evaluate(() => {
+      const b = document.querySelector(".lf-desk-close");
+      b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 8, button: 0, screenX: 1, screenY: 1 }));
+      b.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 8, screenX: 90, screenY: 90 }));
+      b.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 8 }));
     });
-    assert.equal(await app.evaluate(() => globalThis.__stillOn), false);
-    // and put back for whoever runs next in this app
-    await app.evaluate(({ globalShortcut }) => globalShortcut.register("Alt+CommandOrControl+L", globalThis.__lifeflow.onShortcut));
+    await w.waitForTimeout(300);
+    assert.deepEqual(await boxBounds(), before);
+    await hide("box");
+  });
+});
+
+describe("a pin or an edit never draws a sheet inside the box", () => {
+  it("there is no pin sheet in the box, Edit opens LifeFlow, and everything in the window stays inside it", async () => {
+    const w = await show();
+    await openLine(w);
+    const sheets = () => w.evaluate(() => document.querySelectorAll('[role="dialog"], dialog, .lf-sheet, [data-sheet]').length);
+    // "Pin something" is not in the box at all (its sheet would not fit): pinning is in LifeFlow
+    assert.equal(await w.getByRole("button", { name: /Pin/ }).count(), 0, "no pin button in the box");
+    assert.equal(await sheets(), 0, "no sheet in the box");
+    // a tap on an empty spot of the line pins nothing and opens nothing (no sheet would fit)
+    const opened = await app.evaluate(() => globalThis.__opened.length);
+    await w.mouse.click(300, 200);
+    await w.waitForTimeout(700);
+    assert.equal(await sheets(), 0, "still no sheet");
+    assert.equal(await app.evaluate(() => globalThis.__opened.length), opened);
+    // a stop's card: its Edit goes to LifeFlow, and the card and everything else sit inside the window
+    const stop = w.locator(".dc-node", { hasText: "Stats" }).first();
+    await stop.click();
+    await w.locator(".dc-detail .dc-d-open").first().waitFor({ timeout: 10_000 });
+    await w.waitForTimeout(500);
+    const outside = await w.evaluate(() => {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      return [...document.querySelectorAll("main .dc-detail, main .dc-detail *, main .dc-pinbar, main .dc-pinbar *, main .dc-tiles *")]
+        .filter((el) => {
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return (
+            r.width &&
+            r.height &&
+            cs.visibility !== "hidden" &&
+            cs.display !== "none" &&
+            (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5)
+          );
+        })
+        .map((el) => el.className.toString().slice(0, 30));
+    });
+    assert.deepEqual(outside, [], "the card and the pin bar sit inside the window");
+    await w.screenshot({ path: path.join(SHOTS, "live-box-card.png"), omitBackground: true });
+    const edit = w.locator(".dc-detail .dc-d-edit");
+    if (await edit.count()) {
+      await edit.click();
+      assert.equal(await sheets(), 0, "Edit draws no sheet in the box");
+      assert.match(await until(() => app.evaluate(() => globalThis.__opened.at(-1)), 5000), /^https?:/);
+    }
+    await hide("box");
+  });
+});
+
+describe("it costs nothing while nobody is looking", () => {
+  it("no element in the box or the skyling has a backdrop-filter", async () => {
+    const w = await show();
+    const sky = await windowAt(app, "/desktop/skyling");
+    await sky.getByTestId("desktop-character").click();
+    await sky.getByTestId("desktop-bubble").waitFor();
+    for (const page of [w, sky]) {
+      const blurred = await page.evaluate(() =>
+        [...document.querySelectorAll("*")]
+          .filter((el) => {
+            const cs = getComputedStyle(el);
+            return (cs.backdropFilter && cs.backdropFilter !== "none") || (cs.webkitBackdropFilter && cs.webkitBackdropFilter !== "none");
+          })
+          .map((el) => el.className.toString().slice(0, 40)),
+      );
+      assert.deepEqual(blurred, [], "no backdrop-filter in a transparent window");
+    }
+    await sky.getByTestId("desktop-character").click();
+    await hide("box");
+  });
+
+  it("an untouched box holds every animation still and wakes when the pointer comes", async () => {
+    const w = await show();
+    // a window in the background has no focus (the test display has no window manager to take it away)
+    await w.evaluate(() => {
+      document.hasFocus = () => false;
+      window.dispatchEvent(new Event("blur"));
+    });
+    const running = () => w.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
+    // the sky is moving while it is looked at
+    await w.mouse.move(100, 100);
+    await w.waitForTimeout(300);
+    assert.equal(await w.evaluate(() => document.documentElement.hasAttribute("data-lf-idle")), false);
+    // a few seconds with nobody there
+    await w.mouse.move(-5, -5).catch(() => {});
+    await w.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent("pointerleave")));
+    await w.waitForFunction(() => document.documentElement.hasAttribute("data-lf-idle"), null, { timeout: 15_000 });
+    await w.waitForTimeout(300);
+    assert.equal(await running(), 0, "every animation is paused while idle");
+    // touched: it is awake again
+    await w.mouse.move(120, 130);
+    await w.waitForFunction(() => !document.documentElement.hasAttribute("data-lf-idle"), null, { timeout: 5000 });
+    await hide("box");
   });
 });
 
 describe("the page is the widget", () => {
-  const cases = [
-    ["wheel", "small"],
-    ["wheel", "large"],
-    ["timeline", "medium"],
-    ["timeline", "large"],
-  ];
-  for (const [kind, size] of cases)
-    it(`${kind} ${size}: the sky fills the window edge to edge, one corner radius, no card or frame inside`, async () => {
-      const w = await show(kind, size);
-      const m = await w.evaluate(() => {
+  it("the box: the sky fills the window edge to edge, one corner radius, no card or frame inside", async () => {
+    const w = await show();
+    const measure = () =>
+      w.evaluate(() => {
         const W = window.innerWidth;
         const H = window.innerHeight;
         const r = (el) => {
@@ -250,39 +555,29 @@ describe("the page is the widget", () => {
           const cs = getComputedStyle(el);
           return cs.visibility !== "hidden" && Number(cs.opacity) > 0.5 && el.getBoundingClientRect().width > 0;
         };
-        // the sky and the line are the window's first visible surface: the line when it is open, the sky otherwise
         const surface = [...document.querySelectorAll(".dc-trackwrap, .dc-skybg")].find(visible);
         const cs = (el) => {
           const c = getComputedStyle(el);
           return { radius: c.borderTopLeftRadius, shadow: c.boxShadow };
         };
-        // every box that is a card inside the window (a radius or a shadow) except the controls, the stop card and the tiles
-        const cards = [...main.querySelectorAll(".dc-skybg, .dc-trackwrap, .dc-dome, .dc-hit, .dc-body, .lf-desk-body, .lf-desk-shrink")]
+        const cards = [...main.querySelectorAll(".dc-skybg, .dc-trackwrap, .dc-dome, .dc-hit, .dc-body, .lf-desk-body")]
           .map((el) => ({ cls: el.className.toString().slice(0, 30), ...cs(el) }))
           .filter((c) => (c.radius !== "0px" && !c.cls.includes("dc-hit")) || (c.shadow !== "none" && c.shadow !== ""));
-        return {
-          W,
-          H,
-          main: r(main),
-          mainRadius: cs(main).radius,
-          surface: surface ? r(surface) : null,
-          surfaceCls: surface?.className,
-          surfaceStyle: surface ? cs(surface) : null,
-          cards,
-        };
+        return { W, H, main: r(main), mainRadius: cs(main).radius, surface: surface ? r(surface) : null, surfaceStyle: surface ? cs(surface) : null, cards };
       });
-      assert.deepEqual(m.main, [0, 0, m.W, m.H], "the page's window fills the real window exactly");
+    for (const state of ["wheel", "line"]) {
+      if (state === "line") await openLine(w);
+      const m = await measure();
+      assert.deepEqual(m.main, [0, 0, m.W, m.H], `${state}: the page's window fills the real window exactly`);
       assert.equal(m.mainRadius, "20px", "the one corner radius");
-      assert.ok(m.surface, "there is a sky or a line");
+      assert.ok(m.surface, `${state}: there is a sky or a line`);
       assert.equal(m.surface[0], 0, "no gap at the left edge");
       assert.ok(Math.abs(m.surface[2] - m.W) < 0.02, "no gap at the right edge");
       assert.equal(m.surface[1], 0, "no gap at the top edge");
-      // the wheel lets its water fade into the window's own solid surface (the list or the next thing sits there); the line the sky reaches the bottom too
-      if (kind !== "wheel") assert.equal(m.surface[3], m.H, "no gap at the bottom edge");
+      if (state === "line") assert.equal(m.surface[3], m.H, "no gap at the bottom edge");
       assert.equal(m.surfaceStyle.radius, "0px", "the sky has no corners of its own");
       assert.equal(m.surfaceStyle.shadow, "none", "the sky has no shadow of its own");
       assert.deepEqual(m.cards, [], "no inner card or frame");
-      // and the picture itself: opaque on every edge, rounded off at the corners by exactly the radius
       const png = PNG.sync.read(await w.screenshot({ omitBackground: true }));
       const px = (x, y) => png.data[(y * png.width + x) * 4 + 3];
       const s = png.width / m.W;
@@ -297,15 +592,16 @@ describe("the page is the widget", () => {
       assert.equal(px(0, 0), 0, "the corner is rounded off");
       assert.equal(px(Math.round(4 * s), Math.round(4 * s)), 0, "still outside the 20 pt arc at 4 pt");
       assert.equal(px(Math.round(7 * s), Math.round(7 * s)), 255, "inside the arc at 7 pt");
-      await hide(kind);
-    });
+    }
+    await hide("box");
+  });
 });
 
-describe("the widgets work with the same account", () => {
-  it("a stop opens on the wheel as the app's own card, and its Open goes to LifeFlow in the browser", async () => {
-    const w = await show("wheel", "large");
-    await w.getByTestId("desktop-list").waitFor();
-    await w.locator(".lf-desk-row", { hasText: "Stats" }).click();
+describe("the box works with the same account", () => {
+  it("a stop opens as the app's own card, and its Open goes to LifeFlow in the browser", async () => {
+    const w = await show();
+    await openLine(w);
+    await w.locator(".dc-node", { hasText: "Stats" }).first().click();
     const card = w.locator(".dc-detail");
     await card.getByText("Stats").first().waitFor({ timeout: 10_000 });
     assert.ok(await card.locator(".dc-d-open").count(), "the card has its Open button");
@@ -314,45 +610,62 @@ describe("the widgets work with the same account", () => {
     assert.ok(opened.startsWith(BASE), opened);
     assert.doesNotMatch(opened, /desktop/);
     await w.screenshot({ path: path.join(SHOTS, "live-stop-card.png"), omitBackground: true });
-    // "Open in LifeFlow" at the foot of the list opens the next stop, in the browser
-    await hide("wheel");
-    const w2 = await show("wheel", "large");
+    // "Open in LifeFlow" at the foot of the closed wheel opens LifeFlow in the browser
+    await hide("box");
+    const w2 = await show();
     await w2.getByRole("button", { name: "Open in LifeFlow" }).click();
-    assert.match(await until(() => app.evaluate(() => globalThis.__opened.at(-1)), 5000), /\?stop=/);
-    await hide("wheel");
+    assert.ok((await until(() => app.evaluate(() => globalThis.__opened.at(-1)), 5000)).startsWith(BASE));
+    await hide("box");
   });
 
-  it("ticking a to-do in the widget saves it (with its star), offers Undo, and the app sees it", async () => {
-    const w = await show("wheel", "large");
-    await w.getByTestId("desktop-list").waitFor();
+  it("ticking a to-do on its card saves it (with its star), offers Undo, and the app sees it", async () => {
+    const w = await show();
+    await openLine(w);
     const before = rows("select status from tasks where title = 'Lab report'");
     assert.deepEqual(before, ["todo"]);
-    await w.getByRole("button", { name: "Mark Lab report done" }).click();
+    await w.locator(".dc-node", { hasText: "Lab report" }).first().click();
+    await w.locator(".dc-detail .dc-d-done").click();
     await until(() => rows("select status from tasks where title = 'Lab report'")[0] === "done", 10_000, "the to-do done on the server");
     await until(() => rows("select count(*) from sky_rewards where key like 'task:%'")[0] === "1", 10_000, "its star");
-    // the app (a browser on the same account) shows it done: it is no longer among the open to-dos
     await appPage.goto(`${BASE}/tasks`);
     await appPage.waitForLoadState("networkidle");
-    const open = await appPage.locator("main").innerText();
-    assert.ok(open.includes("Email advisor"), "the other to-do is still open in the app");
+    assert.ok((await appPage.locator("main").innerText()).includes("Email advisor"), "the other to-do is still open in the app");
     await w.getByRole("button", { name: "Undo" }).click();
     await until(() => rows("select status from tasks where title = 'Lab report'")[0] === "todo", 10_000, "Undo");
     await until(() => rows("select count(*) from sky_rewards where key like 'task:%'")[0] === "0", 10_000, "its star taken back");
-    await hide("wheel");
+    await hide("box");
   });
 
-  it("a change made in the app shows in the widget within a few seconds", async () => {
-    const w = await show("wheel", "large");
-    await w.locator(".lf-desk-row", { hasText: "Lab report" }).waitFor();
-    // done in the app, the way the app does it: the person's own browser ticks it on the to-dos page
+  it("a change made in the app shows in the box within a few seconds", async () => {
+    const w = await show();
+    await openLine(w);
+    const lab = w.locator(".dc-node", { hasText: "Lab report" }).first();
+    await lab.waitFor();
+    const doneClass = async () => (await w.locator(".dc-node", { hasText: "Lab report" }).first().getAttribute("class")) ?? "";
+    assert.doesNotMatch(await doneClass(), /dc-fin/);
     await appPage.goto(`${BASE}/tasks`);
     await appPage.waitForLoadState("networkidle");
     await appPage.getByLabel('Mark "Lab report" done').first().click();
     await until(() => rows("select status from tasks where title = 'Lab report'")[0] === "done", 10_000, "done in the app");
-    const t0 = Date.now();
-    await w.locator(".lf-desk-row", { hasText: "Lab report" }).waitFor({ state: "detached", timeout: 12_000 });
-    assert.ok(Date.now() - t0 < 12_000);
-    await hide("wheel");
+    await until(async () => /dc-fin/.test(await doneClass()), 14_000, "done in the box");
+    await hide("box");
+  });
+});
+
+describe("the shortcut", () => {
+  it("the shortcut Option-Command-L is registered, pops the same menu, and is released when the app quits", async () => {
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.shortcutOn()), true, "registered (or the keys are taken, which would need another choice)");
+    const before = await popups();
+    await app.evaluate(() => globalThis.__lifeflow.onShortcut());
+    assert.equal(await popups(), before + 1);
+    // released on quit: the handler is wired to will-quit, which unregisters every shortcut
+    await app.evaluate(({ app: a, globalShortcut }) => {
+      a.emit("will-quit", { preventDefault() {} });
+      globalThis.__stillOn = globalShortcut.isRegistered("Alt+CommandOrControl+L");
+    });
+    assert.equal(await app.evaluate(() => globalThis.__stillOn), false);
+    // and put back for whoever runs next in this app
+    await app.evaluate(({ globalShortcut }) => globalShortcut.register("Alt+CommandOrControl+L", globalThis.__lifeflow.onShortcut));
   });
 });
 
@@ -397,9 +710,9 @@ describe("live voice", () => {
     // (Chromium stops a camera request on the page's own policy before the shell is even asked, so the tap is still there)
     assert.equal(await asks({ audio: true }), "granted");
     assert.equal(await asks({ audio: true }), "NotAllowedError", "once per tap");
-    const other = await show("wheel", "small");
+    const other = await show();
     assert.equal((await other.evaluate(() => window.lifeflowDesktop.armMic())).ok, false, "only the skyling's page can arm the microphone");
-    await hide("wheel");
+    await hide("box");
   });
 
   const talk = async (script, via = "mic") => {

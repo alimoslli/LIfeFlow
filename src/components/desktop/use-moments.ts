@@ -6,6 +6,10 @@ import { cheerSkylings } from "@/components/skylings/night";
 import type { DesktopMoment } from "./bridge";
 
 const POLL_MS = 4000;
+/** A window nobody is looking at (use-panel-idle.ts) looks less often: the moments feed every 15 s, the page every 5 minutes. */
+const IDLE_POLL_MS = 15_000;
+const IDLE_REFRESH_MS = 5 * 60_000;
+const idleNow = () => document.documentElement.hasAttribute("data-lf-idle");
 
 /**
  * Keeps a window of LifeFlow for Mac current and lets it feel what happens (ADR 0036).
@@ -19,8 +23,15 @@ export function useMoments(opts: { at?: () => DOMRect | null } = {}) {
   const router = useRouter();
   const { at } = opts;
   useEffect(() => {
-    const id = window.setInterval(() => router.refresh(), 60_000);
-    const onFocus = () => router.refresh();
+    let last = Date.now();
+    const again = () => {
+      last = Date.now();
+      router.refresh();
+    };
+    const id = window.setInterval(() => {
+      if (!idleNow() || Date.now() - last >= IDLE_REFRESH_MS) again();
+    }, 60_000);
+    const onFocus = again;
     window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(id);
@@ -54,7 +65,7 @@ export function useMoments(opts: { at?: () => DOMRect | null } = {}) {
       } catch {
         // offline for a moment: the next look tries again
       }
-      if (!stop) timer = window.setTimeout(tick, POLL_MS);
+      if (!stop) timer = window.setTimeout(tick, idleNow() ? IDLE_POLL_MS : POLL_MS);
     };
     void tick();
     return () => {

@@ -55,6 +55,7 @@ const SCREENS = [
   "/settings/data",
   "/settings/text",
   "/settings/invite",
+  "/settings/mac",
   "/settings/plan",
 ];
 

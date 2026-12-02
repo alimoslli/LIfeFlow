@@ -4,7 +4,7 @@
 1. GitHub, Actions, "LifeFlow desktop build", Run workflow (pick the branch). When it finishes, download the artifact `LifeFlow-mac` and unzip it.
 2. Unzip, drag `LifeFlow.app` to Applications. It is not signed, so the first open is blocked: right-click the app, choose Open, then Open again (or in Terminal: `xattr -dr com.apple.quarantine /Applications/LifeFlow.app`).
 3. A small sun appears in the menu bar. Choose "Connect LifeFlow", sign in on the page that opens in your browser, tap Connect. Your skyling appears; the menu has Wheel, Timeline, Start at login and Sign out.
-   - Can't see the sun? A busy menu bar, or the notch on a MacBook, can hide it. Right-click your skyling for the same menu (widgets, Talk to your skyling, Open LifeFlow, Start at login, Sign out, Quit). The first time you connect, the wheel and the timeline appear by themselves, and your skyling says once where the rest is.
+   - Can't see the sun? A busy menu bar, or the notch on a MacBook, can hide it. Right-click your skyling for the same menu (Show skyling, Keep it on top, Show my day box, Talk to your skyling, Open LifeFlow, Start at login, Sign out, Quit). The first time you connect, only your skyling appears (and LifeFlow starts at login); it says once that the day box comes from its right-click menu, or from LifeFlow's Settings under On your Mac.
 The build talks to `https://lifeflowweb.com`. The windows are `/desktop/...` pages, so the Mac app only works once this branch is deployed there (or point it at another address with `LIFEFLOW_URL` when launching from Terminal).
 
 ## What signing needs (nothing bought or set up yet)

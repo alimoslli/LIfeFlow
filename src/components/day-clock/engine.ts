@@ -118,6 +118,9 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   const BLEED = root.dataset.bleed === "true";
   const INSET = BLEED ? 0 : INSET_DEFAULT;
   const WIN_R = BLEED ? 0 : WIN_R_DEFAULT;
+  // LifeFlow for Mac's box (data-press-only): the wheel turns and the line slides only under a press and drag (or a clear tap).
+  // The pointer passing over it and a trackpad or mouse wheel scrolling past it move nothing (owner, 2026-12-02: "very hard to navigate").
+  const PRESS_ONLY = root.dataset.pressOnly === "true";
   const nowOf = (tz: string, today: string) => opts.example?.now ?? nowMinutes(tz, today);
   let FACE: SkyFace = { tag: "", text: "", stats: [] };
   // The wheel: the time on top is now while it follows, or wherever it was turned to.
@@ -1430,6 +1433,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     hit,
     "wheel",
     (e: WheelEvent) => {
+      if (PRESS_ONLY) return void e.preventDefault();
       if (S.open || S.anim || e.ctrlKey) return;
       const t = performance.now();
       const w = normalizeWheel(e, t - lastWheel);
@@ -1573,6 +1577,8 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     trackWrap,
     "wheel",
     (e: WheelEvent) => {
+      // the line is a scroller, so a sideways trackpad swipe would slide it by itself: in the box it is stopped here
+      if (PRESS_ONLY) return void e.preventDefault();
       if (!S.open || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
       e.preventDefault();
       setSl(SLm + normalizeWheel(e, 100).px);

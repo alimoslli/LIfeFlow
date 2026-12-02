@@ -1,6 +1,7 @@
 "use client";
 import { ShellProvider } from "@/components/shell/app-shell";
 import type { CompanionKey } from "@/lib/companions";
+import "./desktop.css";
 
 /** The shell's context for LifeFlow for Mac's windows, built here because a server layout can't pass it a function. */
 export function DesktopShell({

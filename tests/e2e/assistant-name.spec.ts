@@ -23,6 +23,7 @@ const PAGES = [
   "/school?view=upcoming",
   "/settings",
   "/settings/jarvis",
+  "/settings/mac",
   "/settings/notifications",
   "/settings/integrations",
   "/settings/text", // not found unless texting is set up; then the page itself is checked

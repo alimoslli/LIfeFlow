@@ -3,25 +3,18 @@ const path = require("node:path");
 const { BrowserWindow, screen, session, shell, ipcMain, systemPreferences } = require("electron");
 const { ORIGIN, PARTITION, isWindowUrl, appUrl, TEST } = require("./config.cjs");
 const { clampToWorkArea, cornerOf, WIDGET_SIZES, snap, settle } = require("./geometry.cjs");
+const { windowSetup } = require("./calm.cjs");
 const { createMicGate } = require("./mic.cjs");
 const prefs = require("./prefs.cjs");
 
 /**
- * The floating windows. The skyling is its own window (with room for its bubble); the wheel and the timeline are macOS-widget
- * sized (small 170 x 170, medium 364 x 170, large 364 x 382 pt) and the person picks the size from the menu bar.
+ * The two windows. The skyling has room for its bubble and stays on top (unless the person turns that off); the day box is ONE
+ * size, macOS's large widget (364 x 382 pt), the wheel that opens into the timeline, and sits like a widget at an ordinary level,
+ * so other apps cover it (calm.cjs). Both are on every desktop.
  */
 const KINDS = {
-  skyling: { path: "/desktop/skyling", size: { width: 380, height: 560 }, corner: "bottom-right", level: "floating", clickThrough: true },
-  wheel: { path: "/desktop/wheel", sizes: ["small", "large"], fallback: "large", corner: "top-left", level: "floating", clickThrough: false },
-  timeline: {
-    path: "/desktop/timeline",
-    sizes: ["medium", "large"],
-    fallback: "medium",
-    corner: "top-left",
-    afterX: 380,
-    level: "floating",
-    clickThrough: false,
-  },
+  skyling: { path: "/desktop/skyling", size: { width: 380, height: 560 }, corner: "bottom-right", clickThrough: true },
+  box: { path: "/desktop/box", size: WIDGET_SIZES.large, corner: "top-left", clickThrough: false },
 };
 
 const open = new Map(); // kind -> BrowserWindow
@@ -30,14 +23,8 @@ let onSignedOut = () => {};
 const workAreas = () => screen.getAllDisplays().map((d) => d.workArea);
 const primaryArea = () => screen.getPrimaryDisplay().workArea;
 
-/** The size name a widget is at (the saved pick, or its default). */
-function sizeNameOf(kind) {
-  const k = KINDS[kind];
-  const saved = prefs.read().sizes?.[kind];
-  return k.sizes?.includes(saved) ? saved : k.fallback;
-}
-const sizeOf = (kind) => (KINDS[kind].size ? KINDS[kind].size : WIDGET_SIZES[sizeNameOf(kind)]);
-const urlOf = (kind) => `${ORIGIN}${KINDS[kind].path}${KINDS[kind].sizes ? `?size=${sizeNameOf(kind)}` : ""}`;
+const sizeOf = (kind) => KINDS[kind].size;
+const urlOf = (kind) => `${ORIGIN}${KINDS[kind].path}`;
 
 /** The part of a window that counts as "there" for overlap: all of a widget, only the character of the skyling (its window is mostly bubble room). */
 function footprint(kind, b) {
@@ -60,7 +47,6 @@ function startBounds(kind) {
   const saved = prefs.read().bounds[kind];
   const size = sizeOf(kind);
   const base = saved ? { ...saved, ...size } : cornerOf(primaryArea(), size, k.corner);
-  if (!saved && k.afterX) base.x += k.afterX; // first time: beside where a large wheel sits, never over it
   return tidy(kind, clampToWorkArea(base, workAreas()));
 }
 
@@ -103,10 +89,26 @@ function lockNavigation(win) {
   wc.on("will-attach-webview", (e) => e.preventDefault());
 }
 
+/** The skyling floats above other apps (and full-screen ones); the box is an ordinary window. Both follow the person to every desktop. */
+function applySetup(win, setup) {
+  if (win.isDestroyed()) return;
+  if (setup.alwaysOnTop) win.setAlwaysOnTop(true, setup.level);
+  else win.setAlwaysOnTop(false);
+  win.setVisibleOnAllWorkspaces(setup.allWorkspaces, { visibleOnFullScreen: setup.overFullScreen, skipTransformProcessType: true });
+}
+
+/** "Keep <name> on top": on, the skyling floats over other apps; off, other apps cover it like any window. Remembered. */
+function setKeepOnTop(on) {
+  prefs.write({ keepOnTop: !!on });
+  const w = open.get("skyling");
+  if (w && !w.isDestroyed()) applySetup(w, windowSetup("skyling", prefs.read()));
+}
+
 function create(kind) {
   if (open.has(kind)) return open.get(kind);
   const k = KINDS[kind];
   const b = startBounds(kind);
+  const setup = windowSetup(kind, prefs.read());
   const win = new BrowserWindow({
     ...b,
     transparent: true,
@@ -119,7 +121,7 @@ function create(kind) {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    alwaysOnTop: true,
+    alwaysOnTop: setup.alwaysOnTop,
     show: false,
     backgroundColor: "#00000000",
     webPreferences: {
@@ -131,9 +133,7 @@ function create(kind) {
       additionalArguments: [`--lf-kind=${kind}`],
     },
   });
-  // above ordinary windows and over full-screen apps too, like a widget
-  win.setAlwaysOnTop(true, k.level);
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  applySetup(win, setup);
   win.__clickThrough = k.clickThrough;
   if (k.clickThrough) win.setIgnoreMouseEvents(true, { forward: true });
   lockNavigation(win);
@@ -163,24 +163,10 @@ function create(kind) {
   return win;
 }
 
-/** Picks a widget's size: saved, and applied at once to the open window (kept where it is, then tidied). */
-function setSize(kind, name) {
-  const k = KINDS[kind];
-  if (!k.sizes?.includes(name)) return;
-  prefs.write({ sizes: { ...prefs.read().sizes, [kind]: name } });
-  const w = open.get(kind);
-  if (!w || w.isDestroyed()) return;
-  const b = tidy(kind, { ...w.getBounds(), ...sizeOf(kind) });
-  w.setBounds(b);
-  prefs.write({ bounds: { ...prefs.read().bounds, [kind]: b } });
-  void w.loadURL(urlOf(kind));
-}
-
 /** Forgets where the widgets were put, so they open in their first places again. */
 function forgetPlaces() {
   const bounds = { ...prefs.read().bounds };
-  delete bounds.wheel;
-  delete bounds.timeline;
+  delete bounds.box;
   prefs.write({ bounds });
 }
 
@@ -318,7 +304,10 @@ function registerIpc() {
   ipcMain.on("lf:hide-me", (e) => {
     const w = kindOf(e);
     const kind = [...open.entries()].find(([, v]) => v === w)?.[0];
-    if (kind) hide(kind);
+    if (!kind) return;
+    // the close button puts it away; the person is told once how to bring it back
+    hide(kind);
+    onHidden(kind);
   });
 }
 
@@ -326,6 +315,11 @@ function setSignedOutHandler(fn) {
   onSignedOut = fn;
 }
 let onMenu = () => {};
+let onHidden = () => {};
+/** Called after a window is put away by the person (its close button), to say once how it comes back. */
+function setHiddenHandler(fn) {
+  onHidden = fn;
+}
 function setMenuHandler(fn) {
   onMenu = fn;
 }
@@ -346,8 +340,9 @@ module.exports = {
   create,
   show,
   forgetPlaces,
-  setSize,
-  sizeNameOf,
+  setKeepOnTop,
+  applySetup,
+  setHiddenHandler,
   hide,
   isShown,
   get,

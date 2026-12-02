@@ -458,7 +458,8 @@ export function createSky(root: HTMLElement, reduce: boolean) {
   // reactions move, a cheer and the page's moments (owner, 2026-11-12: "i want the reactions ... that's not enough motion")
   let tick = 0;
   const timer = window.setInterval(() => {
-    if (document.hidden) return;
+    // LifeFlow for Mac sets this on <html> while its window isn't being looked at or touched (use-panel-idle.ts)
+    if (document.hidden || document.documentElement.hasAttribute("data-lf-idle")) return;
     tick++;
     const cheering = performance.now() < cheerUntil;
     const next = pickPose();

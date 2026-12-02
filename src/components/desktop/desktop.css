@@ -1,8 +1,9 @@
-/* LifeFlow for Mac's widgets (ADR 0036): the app's own day clock in macOS widget sizes (small 170 x 170, medium 364 x 170,
-   large 364 x 382 pt), rounded like a widget, with the grip and close button shown only while the pointer is over it. */
+/* LifeFlow for Mac's day box (ADR 0036): Today's wheel that opens into its timeline, in one 364 x 382 pt window, rounded like a
+   widget. The frame (its top edge and the empty strips down the sides and along the bottom) moves the window, with a grab cursor. */
 /* One shape for every window and the skyling's bubble: the corner radius below (desktop/src/geometry.cjs WIDGET_RADIUS says the
    same). The page is the widget: the sky and the line reach every edge, and the window's shadow is the system's, drawn from
-   this shape (hasShadow on the widget windows). The only edge is the hairline over the content in ::after. */
+   this shape (hasShadow on the box). The only edge is the hairline over the content in ::after. These windows use no
+   backdrop-filter and animate transform and opacity only (a transparent window on a busy desktop must stay at 60 frames). */
 .lf-desktop {
   --lf-widget-r: 20px;
 }
@@ -15,6 +16,8 @@
   /* solid: nothing of the desktop shows through a widget's own surface */
   background: var(--bg);
   isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .lf-desk-window::after {
   content: "";
@@ -57,43 +60,22 @@
 .lf-desktop-bubble {
   border-radius: var(--lf-widget-r) !important;
 }
-.lf-desk-rowwrap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-}
-.lf-desk-rowwrap .lf-desk-row {
-  flex: 1;
-  min-width: 0;
-}
-.lf-desk-tick {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  color: var(--muted);
-}
-.lf-desk-tick:hover {
-  color: var(--text);
+/* ---- the frame: any empty part of it moves the window (panel-drag.ts), and the cursor says so ---- */
+.lf-desk-grip,
+.lf-desk-edge {
+  position: absolute;
+  z-index: 50;
+  cursor: grab;
+  touch-action: none;
 }
 .lf-desk-grip {
-  position: absolute;
   left: 0;
   right: 0;
   top: 0;
-  z-index: 50;
   height: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  -webkit-app-region: drag;
-  cursor: grab;
   opacity: 0;
   transition: opacity 0.15s ease;
   background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 80%, transparent), transparent);
@@ -101,6 +83,32 @@
 .lf-desk-window:hover .lf-desk-grip,
 .lf-desk-window:focus-within .lf-desk-grip {
   opacity: 1;
+}
+.lf-desk-edge[data-edge="left"],
+.lf-desk-edge[data-edge="right"] {
+  top: 16px;
+  bottom: 0;
+  width: 8px;
+}
+.lf-desk-edge[data-edge="left"] {
+  left: 0;
+}
+.lf-desk-edge[data-edge="right"] {
+  right: 0;
+}
+.lf-desk-edge[data-edge="bottom"] {
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 8px;
+}
+/* while it is carried, the whole window says "grabbing" and nothing under the pointer reacts */
+.lf-desk-window[data-dragging],
+.lf-desk-window[data-dragging] * {
+  cursor: grabbing !important;
+}
+.lf-desk-window[data-dragging] .dc {
+  pointer-events: none;
 }
 .lf-desk-dots {
   width: 32px;
@@ -118,7 +126,6 @@
   align-items: center;
   justify-content: center;
   color: var(--muted);
-  -webkit-app-region: no-drag;
   background: none;
   border: 0;
   padding: 0;
@@ -129,126 +136,25 @@
 }
 .lf-desk-body {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
+  inset: 0;
 }
 .lf-desk-body .dc {
   height: 100%;
 }
-
-/* ---- large wheel: the wheel on top, what is next under it, scrolling inside ---- */
-.lf-desk-window[data-view="wheel"][data-size="large"] .lf-desk-body {
-  bottom: auto;
-  height: 232px;
-}
-.lf-desk-window .dc-foot,
-.lf-desk-window[data-view="wheel"] .dc-words {
-  display: none;
-}
-.lf-desk-list {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 232px;
-  bottom: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.lf-desk-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex: none;
-  min-height: 32px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  border: 0;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.8125rem;
-  text-align: left;
-  cursor: pointer;
-}
-.lf-desk-row:hover {
-  background: color-mix(in srgb, var(--text) 9%, transparent);
-}
-.lf-desk-row-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.lf-desk-row-time {
-  flex: none;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.lf-desk-empty {
-  margin: 0;
-  padding: 6px 4px;
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-.lf-desk-action {
-  flex: none;
-  align-self: flex-start;
-  margin-top: 4px;
-}
-
-/* ---- medium (the long one): just the line, today with now and what is next; the days are moved through by scrolling or dragging it ---- */
-.lf-desk-window[data-view="timeline"][data-size="medium"] :is(.dc-sub, .dc-tiles, .dc-pinbar, .dc-back, .dc-hint) {
-  display: none;
-}
-
-/* the large timeline has room for the day's tiles but not for "Pin something" under them (a stop's card still takes that place) */
-.lf-desk-window[data-view="timeline"][data-size="large"] .dc-pinbar {
-  display: none;
-}
-
-/* ---- small: the large wheel shown small and still, with the one next thing at its foot ---- */
-.lf-desk-shrink {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.lf-desk-big {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 364px;
-  height: 340px;
-  transform: scale(0.467033);
-  transform-origin: 0 0;
-}
-.lf-desk-big .dc {
-  height: 100%;
-}
 .lf-desk-next {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  padding: 18px 12px 10px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
   border: 0;
+  background: none;
   font: inherit;
   text-align: left;
   cursor: pointer;
   color: var(--text);
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--surface) 94%, transparent) 38%);
 }
 .lf-desk-next-tag {
   font-size: 0.625rem;
@@ -259,13 +165,22 @@
 }
 .lf-desk-next-text {
   max-width: 100%;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.lf-desk-action {
+  flex: none;
+}
+/* nobody is looking at it (use-panel-idle.ts): every animation holds still, so it costs nothing on a busy desktop */
+html[data-lf-idle] .lf-desk-window *,
+html[data-lf-idle] .lf-desk-window *::before,
+html[data-lf-idle] .lf-desk-window *::after {
+  animation-play-state: paused !important;
 }
 
 /* The skyling's own life (LifeFlow for Mac): a walk, and the handover when someone else is up. Transform and opacity only. */
@@ -346,4 +261,13 @@
   from {
     opacity: 0;
   }
+}
+
+/* No backdrop-filter anywhere in these windows (owner, 2026-12-02: "messy, sometimes very low FPS"): the app's glass blur re-reads
+   what is behind a transparent, always-visible window on every frame. Surfaces stay solid (--surface is opaque), the gloss stays. */
+.lf-glass.lf-desktop *,
+.lf-glass.lf-desktop *::before,
+.lf-glass.lf-desktop *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }

@@ -6,7 +6,7 @@ const { app } = require("electron");
 /** Small, non-secret settings: which windows are shown and where. (The session is never here: it lives in Electron's session store.) */
 const file = () => path.join(app.getPath("userData"), "prefs.json");
 let cache = null;
-const DEFAULTS = { skyling: true, wheel: false, timeline: false, bounds: {}, sizes: {} };
+const DEFAULTS = { skyling: true, box: false, keepOnTop: true, bounds: {} };
 
 function read() {
   if (cache) return cache;

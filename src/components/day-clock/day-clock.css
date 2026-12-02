@@ -137,11 +137,15 @@
   animation: dc-tw 3.2s ease-in-out infinite alternate;
 }
 /* the day's mood (sky.ts moodOf): rain and snow, drawn as moving layers, never a forecast */
+/* They move by transform, never by background-position: moving a background repaints the whole layer every frame (measured on
+   LifeFlow for Mac's wheel: half a core, while a transform on the same pattern is the compositor's alone). Each layer is one
+   pattern tile larger than the sky on every side, and travels exactly one tile, so the loop looks the same as it did. */
 .dc-rain,
 .dc-snow {
   position: absolute;
-  inset: 0;
+  inset: -62px;
   opacity: 0;
+  will-change: transform;
   pointer-events: none;
   transition: opacity 0.6s;
 }
@@ -152,7 +156,7 @@
 }
 @keyframes dc-rain {
   to {
-    background-position: -15px 62px;
+    transform: translate(-15px, 62px);
   }
 }
 .dc-snow {
@@ -161,11 +165,12 @@
     radial-gradient(1.5px 1.5px at 130px 20px, #fff 60%, transparent 62%), radial-gradient(2px 2px at 170px 110px, #fff 60%, transparent 62%),
     radial-gradient(1.5px 1.5px at 50px 150px, #fff 60%, transparent 62%);
   background-size: 200px 180px;
+  inset: -200px;
   animation: dc-snow 9s linear infinite;
 }
 @keyframes dc-snow {
   to {
-    background-position: 30px 180px;
+    transform: translate(30px, 180px);
   }
 }
 .dc-lights circle {

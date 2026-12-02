@@ -37,6 +37,7 @@ export async function settingsDoors(): Promise<SettingsDoors> {
     ...(billingConfig() ? [{ href: "/settings/plan", icon: "star", label: "Plan" } satisfies Door] : []),
     ...(smsConfig() ? [{ href: "/settings/text", icon: "chat", label: `Text ${d.assistant}` } satisfies Door] : []),
     { href: "/settings/data", icon: "shield", label: "Privacy and your data", detail: "Download, bring back or delete" },
+    { href: "/settings/mac", icon: "today", label: "On your Mac", detail: "Your skyling and day box on your desktop" },
     { href: "/settings/invite", icon: "gift", label: "Invite and feedback", detail: "Share your link, or tell us what to fix" },
     ...(isAdmin
       ? [

@@ -154,7 +154,7 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
           <div className="lf-desktop-bubble flex max-h-[calc(100dvh-10.5rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-[1.5rem] bg-surface p-3 shadow-lift ring-1 ring-border/70">
             {hint && (
               <p className="px-1 text-sm text-text-2" data-testid="desktop-hint">
-                Right-click me, or use the sun in your menu bar, for the rest.
+                Right-click me to bring in your day box, or use the sun in your menu bar.
               </p>
             )}
             {reply && !talking && <TodayReplyCard name={name} refresh={refresh} />}

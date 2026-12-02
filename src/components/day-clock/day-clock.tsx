@@ -42,6 +42,7 @@ export function DayClock({
   clash = false,
   compact = false,
   bleed = false,
+  panel = false,
   onOpenStop,
   undoable = false,
   example,
@@ -49,6 +50,11 @@ export function DayClock({
 }: {
   /** LifeFlow for Mac: the sky and the line fill the whole window, with no card of their own inside it. */
   bleed?: boolean;
+  /**
+   * LifeFlow for Mac's box: it only moves under a press and drag (a wheel or trackpad passing over it does nothing), and anything
+   * that needs a sheet (Edit, Pin) opens LifeFlow instead, so a sheet is never drawn inside, and cut off by, the small window.
+   */
+  panel?: boolean;
   /** LifeFlow for Mac: a stop's "Open" goes here (the person's browser) instead of navigating this window. */
   onOpenStop?: (href: string) => void;
   /** LifeFlow for Mac: a tick offers Undo (the same action again; the star goes back with it). */
@@ -92,6 +98,7 @@ export function DayClock({
     canUndo.current = undoable;
   });
   const isExample = !!example;
+  const isPanel = panel;
   const exampleNow = example?.now;
   const first = useRef(data);
   // Where a new pin goes (minutes from the start of today), while its sheet is open.
@@ -111,7 +118,8 @@ export function DayClock({
       pileAt: sky.pileAt,
       onOpen: (href) => !isExample && (openStop.current ? openStop.current(href) : router.push(href)),
       onNewDay: () => !isExample && router.refresh(),
-      onPin: ({ start }) => !isExample && setPinAt(start),
+      // in the box nothing pins (a sheet would not fit the small window and was once left open, cut off): pinning is in LifeFlow
+      onPin: ({ start }) => !isExample && !isPanel && setPinAt(start),
       // Done right on the card: the same actions as To-dos and School; the line refreshes in place.
       onDone: async (it, at) => {
         if (!it.ref) return;
@@ -143,6 +151,7 @@ export function DayClock({
         }
       },
       onEdit: async (it) => {
+        if (isPanel) return openStop.current?.(it.href);
         const b = await blockForEditAction(it.id);
         if (b) setEditing(b);
         else router.push(it.href);
@@ -165,7 +174,7 @@ export function DayClock({
       engine.current?.destroy();
       engine.current = null;
     };
-  }, [router, isExample, exampleNow]);
+  }, [router, isExample, exampleNow, isPanel]);
 
   useEffect(() => {
     if (data !== first.current) engine.current?.update(data);
@@ -205,6 +214,8 @@ export function DayClock({
         data-mode={mode}
         data-compact={compact ? "true" : undefined}
         data-bleed={bleed ? "true" : undefined}
+        data-press-only={panel ? "true" : undefined}
+        data-panel={panel ? "true" : undefined}
         data-companion={companion ?? undefined}
         data-example={example ? "" : undefined}
         data-testid="day-clock"
@@ -239,7 +250,7 @@ export function DayClock({
         </div>
         <div data-dc="detail" className="dc-detail" aria-live="polite" />
         {/* Pin anything: here, or tap any empty spot on the line. Hidden while a card is open (CSS). */}
-        <div data-dc="pinbar" className="dc-pinbar" hidden={!!example} style={example ? { display: "none" } : undefined}>
+        <div data-dc="pinbar" className="dc-pinbar" hidden={!!example || panel} style={example || panel ? { display: "none" } : undefined}>
           <button type="button" tabIndex={example ? -1 : undefined} onClick={() => setPinAt(engine.current?.pinTime() ?? 0)}>
             <PixelIcon name="plus" className="h-4 w-4" aria-hidden />
             Pin something
@@ -256,19 +267,23 @@ export function DayClock({
           <input type="checkbox" tabIndex={-1} />
         </label>
       </div>
-      {/* Outside Today: its no-select gesture area mustn't reach the sheets' inputs (iOS Safari). */}
-      <BlockSheet
-        block={editing}
-        // the editor's saves bring the refreshed page back themselves; closing it needs nothing more
-        onClose={() => setEditing(null)}
-      />
-      <PinSheet
-        at={pinAt}
-        today={data.today}
-        onClose={() => setPinAt(null)}
-        // the pin's save brings the refreshed page back itself
-        onSaved={() => setPinAt(null)}
-      />
+      {/* Outside Today: its no-select gesture area mustn't reach the sheets' inputs (iOS Safari). The box has no sheets. */}
+      {!panel && (
+        <BlockSheet
+          block={editing}
+          // the editor's saves bring the refreshed page back themselves; closing it needs nothing more
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {!panel && (
+        <PinSheet
+          at={pinAt}
+          today={data.today}
+          onClose={() => setPinAt(null)}
+          // the pin's save brings the refreshed page back itself
+          onSaved={() => setPinAt(null)}
+        />
+      )}
     </>
   );
 }

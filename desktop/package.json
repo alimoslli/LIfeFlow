@@ -7,7 +7,7 @@
   "author": "LifeFlow",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/unit/shell.test.cjs tests/unit/voice.test.cjs tests/unit/layout.test.cjs",
+    "test": "node --test tests/unit/shell.test.cjs tests/unit/voice.test.cjs tests/unit/layout.test.cjs tests/unit/calm.test.cjs",
     "pack": "npx --yes electron-builder@26 --mac zip --publish never"
   },
   "build": {

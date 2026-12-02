@@ -1,14 +1,15 @@
 "use strict";
 const path = require("node:path");
-const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, shell, globalShortcut } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, shell, globalShortcut, dialog } = require("electron");
 const { APP_URL, ORIGIN, TEST, appUrl } = require("./config.cjs");
 const auth = require("./auth.cjs");
 const windows = require("./windows.cjs");
 const prefs = require("./prefs.cjs");
+const calm = require("./calm.cjs");
 
 /**
- * LifeFlow for Mac (ADR 0036). A menu bar app: no Dock icon, no window of its own. The skyling, the wheel and the timeline are
- * LifeFlow's own /desktop pages in transparent always-on-top windows; this file only opens them, keeps the session and the menu.
+ * LifeFlow for Mac (ADR 0036). A menu bar app: no Dock icon, no window of its own. The skyling and the day box (the wheel that opens into the timeline) are
+ * LifeFlow's own /desktop pages in small windows (the skyling above other apps, the box an ordinary window); this file only opens them, keeps the session and the menu.
  */
 let tray = null;
 let connectWin = null;
@@ -45,26 +46,34 @@ function showConnect() {
 }
 
 /**
- * The first time after the first connection (and once for an install made before this): the skyling, the large wheel and the
- * medium timeline appear at tidy places clear of each other, and the skyling says once where the rest of the menu is. A menu
- * bar sun can be hidden (behind the notch, a full bar), so nothing may depend on finding it. Later, whatever was open last time.
+ * Calm by default (owner, 2026-12-02): the first connection shows only the skyling, kept on top, with LifeFlow starting at login
+ * (a skyling that is gone after a restart would be lost) and one short hint on how to bring in the day box. An install that ran
+ * before, which had turned the wheel and the timeline on by itself, has them turned off once (calm.cjs). A menu bar sun can be
+ * hidden (behind the notch, a full bar), so nothing may depend on finding it.
  */
-function firstRunDefaults() {
-  if (prefs.read().introduced) return;
-  prefs.write({
-    introduced: true,
-    skyling: true,
-    wheel: true,
-    timeline: true,
-    sizes: { ...prefs.read().sizes, wheel: "large", timeline: "medium" },
-    hintPending: true,
-  });
+function startupDefaults() {
+  const patch = calm.startupPatch(prefs.read());
+  if (!patch) return;
+  prefs.write(patch);
+  // a new install starts at login; a development run or a test never touches the person's login items
+  if (patch.wantLogin && app.isPackaged && !TEST) app.setLoginItemSettings({ openAtLogin: true });
+}
+
+/** Says once, in plain words, that a window put away is only hidden and how it comes back. */
+function noteHidden() {
+  if (prefs.read().hideNoted) return;
+  prefs.write({ hideNoted: true });
+  if (TEST) {
+    globalThis.__hiddenNotes = (globalThis.__hiddenNotes ?? 0) + 1;
+    return;
+  }
+  void dialog.showMessageBox({ type: "info", message: "Hidden, not gone", detail: calm.HIDDEN_NOTE, buttons: ["OK"] });
 }
 
 async function afterSignIn() {
   signedIn = true;
   if (connectWin && !connectWin.isDestroyed()) connectWin.close();
-  firstRunDefaults();
+  startupDefaults();
   windows.restore();
   buildMenu();
 }
@@ -85,43 +94,28 @@ function buildMenu() {
     checked: windows.isShown(kind),
     enabled: signedIn,
     click: () => {
-      windows.isShown(kind) ? windows.hide(kind) : windows.show(kind);
+      if (windows.isShown(kind)) {
+        windows.hide(kind);
+        noteHidden();
+      } else windows.show(kind);
       buildMenu();
     },
-  });
-  // a widget: off, or shown at one of its sizes
-  const cap = (t) => t[0].toUpperCase() + t.slice(1);
-  const widget = (kind, label) => ({
-    label,
-    enabled: signedIn,
-    submenu: [
-      {
-        label: "Off",
-        type: "radio",
-        checked: !windows.isShown(kind),
-        click: () => {
-          windows.hide(kind);
-          buildMenu();
-        },
-      },
-      ...windows.KINDS[kind].sizes.map((size) => ({
-        label: cap(size),
-        type: "radio",
-        checked: windows.isShown(kind) && windows.sizeNameOf(kind) === size,
-        click: () => {
-          windows.setSize(kind, size);
-          windows.show(kind);
-          buildMenu();
-        },
-      })),
-    ],
   });
   const login = app.getLoginItemSettings().openAtLogin;
   lastMenu = Menu.buildFromTemplate([
     toggle("skyling", "Show skyling"),
+    {
+      label: `Keep ${prefs.read().skylingName || "your skyling"} on top`,
+      type: "checkbox",
+      checked: prefs.read().keepOnTop !== false,
+      enabled: signedIn,
+      click: (m) => {
+        windows.setKeepOnTop(m.checked);
+        buildMenu();
+      },
+    },
+    toggle("box", "Show my day box"),
     { label: `Talk to ${prefs.read().skylingName || "your skyling"}`, enabled: signedIn, click: () => void windows.talk() },
-    widget("wheel", "Wheel"),
-    widget("timeline", "Timeline"),
     { type: "separator" },
     { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },
     {
@@ -135,12 +129,29 @@ function buildMenu() {
     },
     { type: "separator" },
     signedIn ? { label: "Sign out", click: () => void signOut() } : { label: "Connect LifeFlow…", click: showConnect },
-    { label: "Quit LifeFlow", role: "quit" },
+    { label: "Quit LifeFlow (the skyling and your day box go away until you open it again)", role: "quit" },
   ]);
   tray.setContextMenu(lastMenu);
 }
 
+/**
+ * lifeflow://show?skyling=1&box=1&top=1 from the "On your Mac" door in LifeFlow's Settings: shows or hides the two windows and sets
+ * "keep on top". Only exact known values count (calm.parseShowLink); only when signed in; it never opens or navigates anything.
+ */
+function applyShowLink(url) {
+  const want = calm.parseShowLink(url);
+  if (!want || !signedIn) return false;
+  for (const kind of ["skyling", "box"]) {
+    if (want[kind] === true) windows.show(kind);
+    else if (want[kind] === false && windows.isShown(kind)) windows.hide(kind);
+  }
+  if (want.keepOnTop !== undefined) windows.setKeepOnTop(want.keepOnTop);
+  buildMenu();
+  return true;
+}
+
 async function onLink(url) {
+  if (typeof url === "string" && url.startsWith("lifeflow://show")) return applyShowLink(url);
   const ok = await auth.handleDeepLink(url);
   if (connectWin && !connectWin.isDestroyed()) connectWin.webContents.send("lf:connect-result", ok);
   if (ok) await afterSignIn();
@@ -163,10 +174,11 @@ function popMenu() {
   } else lastMenu.popup();
 }
 
-/** LifeFlow opened again while it runs (Applications, Spotlight, Launchpad), or the shortcut: the widgets come up if they are off, and the menu opens. */
+/** LifeFlow opened again while it runs (Applications, Spotlight, Launchpad), or the shortcut: what is set to show comes back, and the menu opens. */
 function reopen() {
   if (!signedIn) return showConnect();
-  for (const kind of ["wheel", "timeline"]) if (!windows.isShown(kind)) windows.show(kind);
+  // opening LifeFlow again always brings back what is set to show, and the skyling in any case, so nothing can be lost
+  if (prefs.read().box && !windows.isShown("box")) windows.show("box");
   if (!windows.isShown("skyling")) windows.show("skyling");
   buildMenu();
   popMenu();
@@ -196,6 +208,10 @@ app.whenReady().then(async () => {
   windows.registerIpc();
   windows.setNameHandler(buildMenu);
   windows.setMenuHandler(popMenu);
+  windows.setHiddenHandler(() => {
+    noteHidden();
+    buildMenu();
+  });
   windows.setSignedOutHandler(() => {
     // a page found the session gone (signed out elsewhere, expired): back to Connect
     signedIn = false;
@@ -208,7 +224,7 @@ app.whenReady().then(async () => {
   signedIn = await auth.isSignedIn();
   buildMenu();
   if (signedIn) {
-    firstRunDefaults();
+    startupDefaults();
     windows.restore();
   } else showConnect();
   if (TEST) {
@@ -222,6 +238,8 @@ app.whenReady().then(async () => {
       auth,
       windows,
       onLink,
+      applyShowLink,
+      prefs,
       afterSignIn,
       signOut,
       state: () => ({ signedIn, ORIGIN, APP_URL }),
