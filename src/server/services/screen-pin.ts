@@ -4,6 +4,7 @@ import { assignments, calendarEvents, courses, employers, tasks, workShifts } fr
 import type { UserScope } from "../db/with-user";
 import { scheduleSetupSchema, setUpSchedule } from "./schedule-setup";
 import { ServiceError } from "./errors";
+import { alreadyOnSkyLine, findOnSky } from "./on-sky";
 import { importAssignments, resolveCourse } from "./school";
 import { createTask } from "./tasks";
 
@@ -56,8 +57,15 @@ export async function pinToSky(scope: UserScope, tz: string, input: PinInput, op
   const r = await setUpSchedule(scope, tz, { classes: d.classes, jobs }, { now });
   // a due date is an assignment only when its course is shown AND is one the person has; otherwise it is a to-do (the course name stays in its title)
   const withCourse: typeof d.deadlines = [];
+  const already: string[] = [];
   let todos = 0;
   for (const x of d.deadlines) {
+    // the same exam or due date already on their sky (read off the screen before, or told) is never added again
+    const there = await findOnSky(scope, tz, { title: x.title, courseName: x.courseName, date: x.dueDate });
+    if (there) {
+      already.push(alreadyOnSkyLine(there));
+      continue;
+    }
     const found = x.courseName ? await resolveCourse(scope, { courseName: x.courseName }) : null;
     if (found?.course) withCourse.push(x);
     else {
@@ -99,8 +107,10 @@ export async function pinToSky(scope: UserScope, tz: string, input: PinInput, op
     result.assignments && plural(result.assignments, "assignment"),
     result.todos && plural(result.todos, "to-do"),
   ].filter(Boolean);
-  if (!parts.length && !result.jobs) throw new ServiceError("Those are already on your sky.");
-  return { ...result, undo, message: parts.length ? `Added ${parts.join(" and ")}.` : "Added your job." };
+  if (!parts.length && !result.jobs)
+    throw new ServiceError(already.length ? `${already[0][0].toUpperCase()}${already[0].slice(1)}.` : "Those are already on your sky.");
+  const added = parts.length ? `Added ${parts.join(" and ")}.` : "Added your job.";
+  return { ...result, undo, message: already.length ? `${added} Left out, ${already[0]}.` : added };
 }
 
 const idList = z.array(z.string().uuid()).max(300).default([]);

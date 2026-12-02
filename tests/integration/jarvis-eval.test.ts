@@ -8,6 +8,7 @@ import { routeSkills, SKILLS } from "@/server/jarvis/skills";
 import { selectToolGroups } from "@/server/jarvis/tool-select";
 import type { SessionUser } from "@/server/auth/sessions";
 import { seedEvalStudent, seedTonightNight } from "../fixtures/eval-student";
+import { VOICE_TOOLS } from "@/server/jarvis/voice";
 import { EVAL, EVAL_NOW } from "../fixtures/jarvis-eval";
 
 afterAll(closeDb);
@@ -40,6 +41,9 @@ describe("Jarvis eval: right skill, fewest tool calls, real facts", () => {
       const skill = SKILLS.find((s) => s.name === c.skill);
       if (skill) for (const step of c.plan) expect(skill.tools, `${c.skill} allows ${step.tool}`).toContain(step.tool);
       expect(c.plan.length).toBeLessThanOrEqual(c.budget);
+      if (c.voice) for (const step of c.plan) expect(VOICE_TOOLS, `${step.tool} is a tool a call has`).toContain(step.tool);
+      // a question about a piece of work already on their sky never adds a second copy
+      if (c.id === "study-screen-exam") expect(c.answer).toMatch(/already on your sky/);
 
       if (c.seed === "tonight-night") await seedTonightNight(run);
       const ctx = makeToolContext(session, conversationId, c.now ?? EVAL_NOW, c.question);

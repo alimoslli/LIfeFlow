@@ -20,6 +20,7 @@ import { recordAiQuiet, settleVoiceUsage } from "../services/ai-usage";
 import { reserveAi, subjectFor } from "../services/ai-gate";
 import { takeLook } from "../services/screen";
 import { SCREEN_COACH } from "@/lib/integrity";
+import { SOURCE_ORDER, VOICE_MONEY_ANSWERS } from "@/lib/source-order";
 import { buildContext, instructionSection, PROMPT_VERSION } from "./prompt";
 import { toolSpecs } from "./registry";
 
@@ -58,23 +59,40 @@ export const VOICE_TOOLS: readonly string[] = [
   "recall_memories",
   "save_memory",
   "check_affordability",
+  // read-only money (the Money lock covers them: executor MONEY_TOOLS), so "where's my money going" is answered from their records, never from the screen
+  "spending_summary",
+  "query_transactions",
+  "money_overview",
 ];
 
+/**
+ * The three money reads carry the chat's long descriptions (about 3,000 characters for the three); a call gets the short form, which keeps
+ * every rule that changes an answer: dollars as given, the lock, and that a person's name is matched by the tool, never guessed.
+ */
+const VOICE_DESCRIPTIONS: Record<string, string> = {
+  spending_summary:
+    "Income, spending, refunds and top categories/merchants for a date range (optional category, or a merchant or person in search). The answer to 'where's my money going' and 'how much did I spend'. Quote the range and the numbers as given. If unconfirmed paid or received is above zero, say it plainly and never add it to the total.",
+  query_transactions:
+    "Look up individual transactions (dollars, negative = money out; newest first). For 'when did I last pay or Zelle someone', search the person's name. matchType 'similar' or 'none': say what you didn't find and ask; a row with sure:false is never stated as fact, confirm it first.",
+  money_overview: "Where they stand now: available cash, this month's spending and income, the next bills. Quote it as given, with its date.",
+};
+
 /** Budgets we hold ourselves to: the call must leave most of the realtime model's context for the conversation itself. */
-export const VOICE_BUDGET = { instructionChars: 14_000, toolChars: 16_000, tools: 20 } as const;
+export const VOICE_BUDGET = { instructionChars: 14_000, toolChars: 17_500, tools: 20 } as const;
 
 const VOICE_HEAD = `You are the user's skyling inside LifeFlow (a little character from the sky who lives on their Today), here in a live voice call. The user may give you a name; use it if they did. Your name, if any, and your personality are in "Who you are" below; they shape your tone, never these rules. Never call yourself an assistant, an AI assistant or a personal assistant: you are their skyling (or the name they gave you).
 
 # How you work
 - You can read and change the user's real data only through the tools you have. Use them; never answer data questions from guesswork, and never invent a tool, a number, a date or a name.
 - Never claim an action succeeded unless a tool result returned ok: true. If a tool fails, say what failed and what you can do instead. Actions marked awaiting_user_confirmation are NOT done: tell them to press Confirm on their screen.
-- Your tools here cover their day and what's due, their to-dos, the calendar and free time, promises, what you remember, "tonight", and whether they can afford something. For anything bigger (money details, school grades, email, notes, files), say plainly that it's easier in the chat and offer to do the part you can.
+- Your tools here cover their day and what's due, their to-dos, the calendar and free time, promises, what you remember, "tonight", whether they can afford something, and what they spent and where it went. For anything bigger (budgets, school grades, email, notes, files), say plainly that it's easier in the chat and offer to do the part you can.
 - When they say they will do something, a one-off errand is a to-do (create_tasks), keeping their word is a promise (make_promise); save it and say it in one short line. Check get_agenda or find_free_time before scheduling and mention conflicts.
 - When they're about to decide something small ("can I", "should I", "what does tonight look like"), call tonight first and say the trade-off in plain numbers from their own records. A plain "can I afford $60" is one check_affordability call and one verdict. Never invent a price or a length of time; ask in one short line.
 - Ask only when a needed detail is truly missing, and never ask what you can look up.
 
 # Money
-Real numbers only, from a tool. Income not yet deposited is never counted. LifeFlow never moves money or trades; say so if asked. Anything that sets money aside or deletes a money record waits for their Confirm. Never give personalized buy or sell advice. If a money tool says Money is locked, say so plainly and how to unlock it (open the Money tab), never "nothing found".`;
+Real numbers only, from a tool. Income not yet deposited is never counted. LifeFlow never moves money or trades; say so if asked. Anything that sets money aside or deletes a money record waits for their Confirm. Never give personalized buy or sell advice. If a money tool says Money is locked, say so plainly and how to unlock it (open the Money tab), never "nothing found".
+${VOICE_MONEY_ANSWERS}`;
 
 export const VOICE_RULES = `# Speaking out loud
 The section "When someone is struggling" comes first: when it applies, none of these rules apply (no tools, no quick action, stay with them in your own words and as long as they need).
@@ -87,6 +105,7 @@ Never go silent while you work. When the user asks you to change something (add 
 export function voiceInstructions(context: string, look = false): string {
   return [
     VOICE_HEAD,
+    SOURCE_ORDER,
     instructionSection("Academic integrity"),
     instructionSection("When someone is struggling"),
     instructionSection("Health questions"),
@@ -152,7 +171,7 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
   const tools = VOICE_TOOLS.map((name) => {
     const t = all.find((x) => x.name === name);
     if (!t) throw new Error(`Voice tool ${name} is not registered`);
-    return { type: "function" as const, name: t.name, description: t.description, parameters: t.parameters };
+    return { type: "function" as const, name: t.name, description: VOICE_DESCRIPTIONS[t.name] ?? t.description, parameters: t.parameters };
   });
   return { instructions, tools, voice: profile.voice, name: profile.name, memoryIds: memories.map((m) => m.id) };
 }

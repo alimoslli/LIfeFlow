@@ -4,6 +4,7 @@ import { moveToTrash } from "../../services/trash";
 import { addDaysStr, daysBetween, formatIn, localDateOf } from "@/lib/dates";
 import { EVENT_KINDS, busyAgenda, createEvent, findConflicts, freeSlots, getAgenda, getEvent, updateEvent, type AgendaItem } from "../../services/calendar";
 import { dateArg, defineTool, idArg, timeArg, type ToolContext } from "../tool";
+import { alreadyOnSky, beforeSaving, forThisNote } from "../../services/on-sky";
 import { lifeLoad } from "../../services/life-load";
 import { loadFacts } from "@/lib/life-load";
 import { courseArg, withCourseIds } from "./course-arg";
@@ -116,7 +117,7 @@ export const calendarTools = [
   defineTool({
     name: "create_events",
     description:
-      "Add calendar events (classes, study sessions, appointments, exams...). Supports weekly/daily recurrence. Returns any conflicts with existing commitments — never silently double-book; mention conflicts to the user.",
+      "Add calendar events (classes, study sessions, appointments, exams...). Supports weekly/daily recurrence. Returns any conflicts with existing commitments — never silently double-book; mention conflicts to the user. Something already on their sky comes back in alreadyOnSky, unsaved: say so. A study block is linked (forThis) to its exam.",
     schema: z.object({ events: z.array(eventArgs).min(1).max(40) }),
     mutates: true,
     async execute(args, ctx) {
@@ -124,7 +125,21 @@ export const calendarTools = [
         const events = await withCourseIds(s, args.events);
         const created = [];
         const conflicts: { event: string; conflictsWith: string; at: string }[] = [];
-        for (const e of events) {
+        const skipped: ReturnType<typeof alreadyOnSky>[] = [];
+        for (const e0 of events) {
+          // never a copy of what is already on their sky (a class meeting or a repeating event is its own thing); a study block is linked to the exam it is for
+          const check =
+            e0.recurrence || e0.kind === "class"
+              ? { copy: null, forThis: null }
+              : await beforeSaving(s, ctx.tz, { title: e0.title, courseId: e0.courseId, date: e0.date });
+          if (check.copy) {
+            skipped.push(alreadyOnSky(e0.title, check.copy));
+            continue;
+          }
+          const link = check.forThis ? forThisNote(e0.date, check.forThis) : null;
+          const e = check.forThis
+            ? { ...e0, courseId: e0.courseId ?? check.forThis.courseId ?? undefined, description: [e0.description, link!.note].filter(Boolean).join("\n") }
+            : e0;
           const before = await busyAgenda(s, ctx.tz, e.date, e.date);
           const row = await createEvent(s, ctx.tz, { ...e, allDay: e.allDay ?? !e.startTime }, "jarvis");
           const item: AgendaItem = {
@@ -153,9 +168,18 @@ export const calendarTools = [
             start: formatIn(row.startsAt, ctx.tz, "yyyy-MM-dd HH:mm"),
             end: formatIn(row.endsAt, ctx.tz, "yyyy-MM-dd HH:mm"),
             recurring: !!row.recurrence,
+            ...(check.forThis && {
+              forThis: {
+                kind: check.forThis.kind,
+                id: check.forThis.id,
+                title: check.forThis.title,
+                day: check.forThis.date,
+                ...(link!.afterIt && { afterIt: true }),
+              },
+            }),
           });
         }
-        return { created, conflicts, viewAt: `/calendar?date=${events[0].date}` };
+        return { created, conflicts, ...(skipped.length && { alreadyOnSky: skipped }), viewAt: `/calendar?date=${events[0].date}` };
       });
     },
   }),

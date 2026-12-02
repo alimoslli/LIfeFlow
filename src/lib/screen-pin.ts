@@ -9,19 +9,21 @@ import { addDaysStr } from "./dates";
 type DueKind = "assignment" | "exam" | "quiz" | "project" | "reading" | "lab" | "discussion" | "other";
 /** What the reader answered (src/server/services/schedule-photo.ts ScheduleProposal), as the browser receives it. */
 export type Proposal = {
-  classes: { name: string; days: number[]; startTime: string; endTime: string; location?: string | null }[];
+  classes: { name: string; days: number[]; startTime: string; endTime: string; location?: string | null; already?: string | null }[];
   jobs: {
     name: string;
     weekly?: { days: number[]; startTime: string; endTime: string }[];
-    shifts?: { date: string; startTime: string; endTime: string }[];
+    shifts?: { date: string; startTime: string; endTime: string; already?: string | null }[];
   }[];
-  deadlines?: { title: string; courseName?: string | null; kind?: DueKind; dueDate: string; dueTime?: string | null }[];
+  deadlines?: { title: string; courseName?: string | null; kind?: DueKind; dueDate: string; dueTime?: string | null; already?: string | null }[];
 };
 
 export type PinRow = {
   id: string;
   kind: "class" | "weekly" | "shift" | "due";
   keep: boolean;
+  /** Words when this is already saved ("already on your sky: ..."): the row says so and is never kept or saved again. */
+  already?: string;
   /** The class, the thing that is due, or the job (its name is `job`). */
   name: string;
   job?: string;
@@ -39,21 +41,42 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export function rowsFromProposal(p: Proposal): PinRow[] {
   const rows: PinRow[] = [];
   p.classes.forEach((c, i) =>
-    rows.push({ id: `c${i}`, kind: "class", keep: true, name: c.name, days: c.days, start: c.startTime, end: c.endTime, location: c.location ?? null }),
+    rows.push({
+      id: `c${i}`,
+      kind: "class",
+      keep: !c.already,
+      already: c.already ?? undefined,
+      name: c.name,
+      days: c.days,
+      start: c.startTime,
+      end: c.endTime,
+      location: c.location ?? null,
+    }),
   );
   p.jobs.forEach((j, i) => {
     (j.weekly ?? []).forEach((w, k) =>
       rows.push({ id: `w${i}.${k}`, kind: "weekly", keep: true, name: j.name, job: j.name, days: w.days, start: w.startTime, end: w.endTime }),
     );
     (j.shifts ?? []).forEach((s, k) =>
-      rows.push({ id: `s${i}.${k}`, kind: "shift", keep: true, name: j.name, job: j.name, date: s.date, start: s.startTime, end: s.endTime }),
+      rows.push({
+        id: `s${i}.${k}`,
+        kind: "shift",
+        keep: !s.already,
+        already: s.already ?? undefined,
+        name: j.name,
+        job: j.name,
+        date: s.date,
+        start: s.startTime,
+        end: s.endTime,
+      }),
     );
   });
   (p.deadlines ?? []).forEach((d, i) =>
     rows.push({
       id: `d${i}`,
       kind: "due",
-      keep: true,
+      keep: !d.already,
+      already: d.already ?? undefined,
       name: d.title,
       course: d.courseName ?? null,
       date: d.dueDate,
@@ -77,7 +100,7 @@ export function rowOk(r: PinRow): boolean {
 
 /** The kept rows, grouped back the way the server saves them (jobs by name). Rows that are not whole are left out. */
 export function keptFromRows(rows: PinRow[]) {
-  const kept = rows.filter((r) => r.keep && rowOk(r));
+  const kept = rows.filter((r) => r.keep && !r.already && rowOk(r));
   const jobs = new Map<
     string,
     { name: string; weekly: { days: number[]; startTime: string; endTime: string }[]; shifts: { date: string; startTime: string; endTime: string }[] }
@@ -112,7 +135,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** "4 shifts this week. Put them on your sky?" (this week only when every kept thing has a date in the next 7 days). */
 export function pinHeadline(rows: PinRow[], today: string): string {
   const kept = rows.filter((r) => r.keep);
-  if (!kept.length) return "Nothing to put on your sky.";
+  if (!kept.length) return rows.length && rows.every((r) => r.already) ? "That's already on your sky." : "Nothing to put on your sky.";
   const kinds = new Set(kept.map((r) => r.kind));
   const noun =
     kinds.size === 1
@@ -147,6 +170,10 @@ export const daysLabel = (days: number[] = []) =>
 
 /** One row's words: "Campus Coffee", "Thu, Dec 3, 4:00 PM to 9:00 PM". */
 export function rowWords(r: PinRow): { title: string; detail: string } {
+  const w = plainWords(r);
+  return r.already ? { ...w, detail: `Already on your sky. ${w.detail}` } : w;
+}
+function plainWords(r: PinRow): { title: string; detail: string } {
   if (r.kind === "class") return { title: r.name, detail: `${daysLabel(r.days)} ${hm12(r.start)} to ${hm12(r.end)}`.trim() };
   if (r.kind === "weekly") return { title: r.job ?? r.name, detail: `every ${daysLabel(r.days)}, ${hm12(r.start)} to ${hm12(r.end)}` };
   if (r.kind === "shift") return { title: r.job ?? r.name, detail: `${dayLabel(r.date)}, ${hm12(r.start)} to ${hm12(r.end)}` };

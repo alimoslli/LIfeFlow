@@ -3,9 +3,10 @@ import { ASSISTANT_STYLES, assistantProfile, type AssistantProfile } from "@/lib
 import { companionOf, isCompanionKey } from "@/lib/companions";
 import type { JarvisModule, MemoryBasis, MemoryCategory, UserPreferences } from "../db/schema";
 import { COACH_MODE, SCREEN_COACH } from "@/lib/integrity";
+import { SOURCE_ORDER } from "@/lib/source-order";
 
 /** Bump whenever the prompt's wording or structure changes; recorded with every run. */
-export const PROMPT_VERSION = "2026-12-02.4";
+export const PROMPT_VERSION = "2026-12-02.5";
 
 const MODULE_HINTS: Record<JarvisModule, string> = {
   home: "the Today screen",
@@ -267,7 +268,7 @@ ${prefs.length ? prefs.map((x) => `- ${x}`).join("\n") : "(defaults)"}
 ${instructions.length ? instructions.map(line).join("\n") : "(none)"}
 
 # What you know about ${p.userName} (approved memories: the core, plus the ones relevant to this request)
-${facts.length ? facts.map(line).join("\n") : "(nothing relevant saved)"}${more}${p.coachMode && !p.screen ? `\n\n${COACH_MODE}` : ""}${p.screen ? `\n\n${SCREEN_COACH}` : ""}${
+${facts.length ? facts.map(line).join("\n") : "(nothing relevant saved)"}${more}${p.coachMode && !p.screen ? `\n\n${COACH_MODE}` : ""}${p.screen ? `\n\n${SCREEN_COACH}\n\n${SOURCE_ORDER}` : ""}${
     p.openQuestions?.length ? `\n\n# Open questions (things you don't know about ${p.userName} yet)\n${p.openQuestions.map((q) => `- ${q}`).join("\n")}` : ""
   }${
     p.skills?.length

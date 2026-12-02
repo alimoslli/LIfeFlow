@@ -34,6 +34,8 @@ export type EvalCase = {
   /** Another clock for this question (default `EVAL_NOW`), and extra records to seed first (`seedTonightNight`). */
   now?: Date;
   seed?: "tonight-night";
+  /** Asked by voice: every tool of the plan must be one a call is given (`VOICE_TOOLS`). */
+  voice?: boolean;
   /** The skill the router must pick first ("none": no skill, the core tools answer it). */
   skill: string;
   /** The minimal tool plan, in order. */
@@ -207,6 +209,37 @@ export const EVAL: EvalCase[] = [
     // Target shape (about 35 words, no schedule, no headings): the next step with a real time, then one offer to book it.
     answer:
       "Start with the ENG 102 essay draft in your open time from 10:50 to 4 today, it's due Wednesday night. Then BIO 110 Exam 2 prep before Thursday at 10. Want me to block both around your shifts?",
+  },
+  {
+    // The owner's real miss (2026-12-02, Mac 0.2.1): by voice it talked too long, didn't know his spending, and said "let me look at the screen".
+    // Money is answered from the records (one spending_summary), in two sentences, never from the screen.
+    id: "voice-spending",
+    voice: true,
+    question: "Where's my money going? I've been spending too much. Just look at how much I spent last month, you know this information.",
+    skill: "budget-coach",
+    plan: [{ tool: "spending_summary", args: { from: "2026-10-01", to: "2026-10-31" } }],
+    budget: 1,
+    facts: ['"netSpending":2328.26', '"income":1304.13', '"name":"Housing"', '"amount":1052.73'],
+    answer:
+      "In October you spent $2,328.26 and $1,304.13 came in. Housing was the biggest piece at $1,052.73. Want me to look at what you could trim from shopping and food?",
+  },
+  {
+    // The owner's real miss (2026-12-02): "What's this exam?" was read off the screen, then "I have to study for it" added another exam.
+    // The exam is already on the sky (BIO 110 Exam 2): the study block is saved linked to it, and no second exam appears.
+    id: "study-screen-exam",
+    voice: true,
+    question: "I have to study for this exam, find me two hours on Wednesday afternoon",
+    skill: "study-coach",
+    plan: [
+      {
+        tool: "create_events",
+        args: { events: [{ title: "Study for BIO 110 Exam 2", date: "2026-11-04", startTime: "14:00", endTime: "16:00", kind: "study" }] },
+      },
+    ],
+    budget: 1,
+    facts: ['"forThis":{"kind":"assignment"', '"title":"Exam 2"', '"day":"2026-11-05"', '"conflicts":[]'],
+    answer:
+      "Booked: Study for BIO 110 Exam 2, Wednesday 2 to 4 PM, linked to the Exam 2 that's already on your sky for Thursday at 10. I didn't add the exam again.",
   },
   // Keep last: it seeds an extra evening onto the shared student, which the questions above must not see.
   {

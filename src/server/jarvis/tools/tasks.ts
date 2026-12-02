@@ -4,6 +4,7 @@ import { localDateOf, localTimeOf, startOfLocalDay, addDaysStr } from "@/lib/dat
 import { createTask, getTask, listTasks, updateTask } from "../../services/tasks";
 import { createProject, listProjects } from "../../services/notes";
 import { hasStar } from "../../services/sky-home";
+import { alreadyOnSky, beforeSaving, forThisNote } from "../../services/on-sky";
 import { dateArg, defineTool, idArg, timeArg, type ToolContext } from "../tool";
 import { courseArg, withCourseIds } from "./course-arg";
 
@@ -72,22 +73,46 @@ export const taskTools = [
   defineTool({
     name: "create_tasks",
     description:
-      'Create one or more to-dos (with optional subtasks): one-off errands and tasks with a clear finish line ("pick up my meds", "email my professor"). A commitment about their own follow-through ("I\'m not eating out tonight") is a promise (make_promise) and a weeks-long outcome is a goal. Returns the saved records with ids.',
+      'Create one or more to-dos (with optional subtasks): one-off errands and tasks with a clear finish line ("pick up my meds", "email my professor"). A commitment about their own follow-through ("I\'m not eating out tonight") is a promise (make_promise) and a weeks-long outcome is a goal. Something already on their sky comes back in alreadyOnSky, unsaved: say so. Study for an exam is linked (forThis). Returns the saved records with ids.',
     schema: z.object({ tasks: z.array(newTask).min(1).max(50) }),
     mutates: true,
     async execute(a, ctx) {
+      const skipped: ReturnType<typeof alreadyOnSky>[] = [];
       const created = await ctx.run(async (s) => {
         const out = [];
-        for (const t of await withCourseIds(s, a.tasks)) {
+        for (const t0 of await withCourseIds(s, a.tasks)) {
+          // never a copy of what is already on their sky; a study block is linked to the exam or work it is for
+          const check = await beforeSaving(s, ctx.tz, { title: t0.title, courseId: t0.courseId, date: t0.dueDate });
+          if (check.copy) {
+            skipped.push(alreadyOnSky(t0.title, check.copy));
+            continue;
+          }
+          const link = check.forThis ? forThisNote(t0.dueDate!, check.forThis) : null;
+          const t = check.forThis
+            ? { ...t0, courseId: t0.courseId ?? check.forThis.courseId ?? undefined, notes: [t0.notes, link!.note].filter(Boolean).join("\n") }
+            : t0;
           const task = await createTask(s, ctx.tz, t, "jarvis");
           const subs = [];
           for (const title of t.subtasks ?? [])
             subs.push(await createTask(s, ctx.tz, { title, parentId: task.id, courseId: t.courseId, projectId: t.projectId }, "jarvis"));
-          out.push({ ...presentTask(task, ctx), subtasks: subs.map((x) => ({ id: x.id, title: x.title })), reminder: !!task.remindAt });
+          out.push({
+            ...presentTask(task, ctx),
+            subtasks: subs.map((x) => ({ id: x.id, title: x.title })),
+            reminder: !!task.remindAt,
+            ...(check.forThis && {
+              forThis: {
+                kind: check.forThis.kind,
+                id: check.forThis.id,
+                title: check.forThis.title,
+                day: check.forThis.date,
+                ...(link!.afterIt && { afterIt: true }),
+              },
+            }),
+          });
         }
         return out;
       });
-      return { created, viewAt: "/tasks" };
+      return { created, ...(skipped.length && { alreadyOnSky: skipped }), viewAt: "/tasks" };
     },
   }),
   defineTool({

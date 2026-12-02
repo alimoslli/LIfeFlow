@@ -101,11 +101,17 @@ export function PinCard({
               const w = rowWords(r);
               const open = fixing === r.id;
               return (
-                <li key={r.id} className={cn("rounded-xl bg-surface-2 px-2.5 py-2", !r.keep && "opacity-55")} data-testid="pin-row">
+                <li
+                  key={r.id}
+                  className={cn("rounded-xl bg-surface-2 px-2.5 py-2", !r.keep && "opacity-55")}
+                  data-testid="pin-row"
+                  data-already={r.already ? "true" : undefined}
+                >
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => patch(r.id, { keep: !r.keep })}
+                      disabled={!!r.already}
                       aria-label={r.keep ? `Leave out ${w.title}` : `Keep ${w.title}`}
                       aria-pressed={r.keep}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
@@ -116,7 +122,7 @@ export function PinCard({
                       <span className="block truncate text-[0.9375rem]">{w.title}</span>
                       <span className="block truncate text-xs text-muted">{w.detail}</span>
                     </span>
-                    {r.keep && (
+                    {r.keep && !r.already && (
                       <button
                         type="button"
                         onClick={() => setFixing(open ? null : r.id)}

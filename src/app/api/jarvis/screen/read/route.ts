@@ -4,6 +4,8 @@ import { todayIn } from "@/lib/dates";
 import { AI_CONSENT_NEEDED, aiAllowed } from "@/lib/ai-consent";
 import { getSessionUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
+import { withUser } from "@/server/db/with-user";
+import { markOnSky } from "@/server/services/on-sky";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/server/http";
 import { AiRefusedError } from "@/server/services/ai-gate";
 import { recordError } from "@/server/services/error-reports";
@@ -36,12 +38,14 @@ export async function POST(req: Request) {
       if (e instanceof AiRefusedError) throw new HttpError(refusedStatus(e), e.message);
       throw e;
     }
-    const proposal = await readSchedulePhoto(
+    const read = await readSchedulePhoto(
       { filename: "screen.jpg", mimeType: image.mimeType, base64: image.base64, today: todayIn(user.timezone || "UTC") },
       { userId: user.id, door: "screen" },
       undefined,
       { deadlines: true, sharp: true },
     );
+    // what is already on their sky is marked, so the card says so and leaves it out of the save (never treated as new)
+    const proposal = await withUser(user.id, (s) => markOnSky(s, user.timezone || "UTC", read));
     return NextResponse.json({ ok: true, proposal }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (e instanceof HttpError) return errorResponse(e);
