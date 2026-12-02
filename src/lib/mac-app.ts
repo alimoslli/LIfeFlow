@@ -8,9 +8,40 @@
  * MAC_APP_DOWNLOAD_URL (https only) when the zip has a home; until then this placeholder path answers "not found".
  */
 export const MAC_APP_PLACEHOLDER = "/downloads/LifeFlow-for-Mac.zip";
-export function macAppDownloadUrl(env: string | undefined = process.env.MAC_APP_DOWNLOAD_URL): string {
+export function macAppDownloadUrl(
+  env: string | undefined = process.env.MAC_APP_DOWNLOAD_URL,
+  latestJson: string | undefined = process.env.MAC_APP_LATEST_JSON,
+): string {
   const given = env?.trim();
-  return given && /^https:\/\/[^\s]+$/.test(given) ? given : MAC_APP_PLACEHOLDER;
+  if (given && /^https:\/\/[^\s]+$/.test(given)) return given;
+  // no separate address set: the zip the version file points at is the download too (one setting to publish a version)
+  return macAppLatest(latestJson)?.url ?? MAC_APP_PLACEHOLDER;
+}
+
+/** Vercel Blob's public stores: the one outside host the Mac app will update from (desktop/src/updater.cjs says the same). */
+const BLOB_HOST = /^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/;
+export type MacLatest = { version: string; url: string; sha256: string; size: number };
+
+/**
+ * The Mac app's version file (what /api/desktop/latest serves): `MAC_APP_LATEST_JSON` holds {version, url, sha256, size}, written by
+ * `npm run release` in desktop/. Anything off (not https, a host other than a Blob store or this site, a bad hash) is "no update", never passed on.
+ */
+export function macAppLatest(raw: string | undefined = process.env.MAC_APP_LATEST_JSON, appUrl: string | undefined = process.env.APP_URL): MacLatest | null {
+  if (!raw?.trim()) return null;
+  try {
+    const j = JSON.parse(raw) as Partial<MacLatest>;
+    const { version, url, sha256, size } = j;
+    if (typeof version !== "string" || !/^\d+(\.\d+){0,2}$/.test(version)) return null;
+    if (typeof url !== "string" || typeof sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(sha256)) return null;
+    if (typeof size !== "number" || !Number.isInteger(size) || size <= 0) return null;
+    const u = new URL(url);
+    const own = appUrl ? new URL(appUrl).host : null;
+    if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+    if (!BLOB_HOST.test(u.hostname) && u.host !== own) return null;
+    return { version, url, sha256: sha256.toLowerCase(), size };
+  } catch {
+    return null;
+  }
 }
 
 /**

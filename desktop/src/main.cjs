@@ -6,6 +6,7 @@ const auth = require("./auth.cjs");
 const windows = require("./windows.cjs");
 const prefs = require("./prefs.cjs");
 const calm = require("./calm.cjs");
+const { createUpdater, CHECK_EVERY_MS } = require("./updater.cjs");
 
 /**
  * LifeFlow for Mac (ADR 0036). A menu bar app: no Dock icon, no window of its own. The skyling and the day box (the wheel that opens into the timeline) are
@@ -16,6 +17,34 @@ let connectWin = null;
 let signedIn = false;
 let lastMenu = null;
 let appReady = false;
+
+/** Updates itself in one click (updater.cjs): checks at start and every 6 hours, and the menu says when a new version is ready. */
+const updater = createUpdater({
+  version: app.getVersion(),
+  origin: ORIGIN,
+  execPath: process.execPath,
+  dataDir: app.getPath("userData"),
+  relaunch: () => {
+    app.relaunch();
+    app.exit(0);
+  },
+  onState: () => {
+    buildMenu();
+    const sky = windows.get("skyling");
+    if (updater.state.available && sky && !sky.isDestroyed()) sky.webContents.send("lf:update-ready");
+  },
+  onProblem: (message) => {
+    if (TEST) {
+      globalThis.__updateProblems = [...(globalThis.__updateProblems ?? []), message];
+      return;
+    }
+    // can't update itself here (or it failed): say so plainly and open the download page
+    void dialog.showMessageBox({ type: "info", message: "LifeFlow couldn't update itself", detail: message, buttons: ["Open the download page"] }).then(() => {
+      const url = appUrl("/settings/mac");
+      if (url) void shell.openExternal(url);
+    });
+  },
+});
 
 function trayIcon() {
   const img = nativeImage.createFromPath(path.join(__dirname, "..", "assets", "icon.png"));
@@ -102,7 +131,15 @@ function buildMenu() {
     },
   });
   const login = app.getLoginItemSettings().openAtLogin;
+  const up = updater.state;
   lastMenu = Menu.buildFromTemplate([
+    { label: `LifeFlow ${app.getVersion()}`, enabled: false },
+    ...(up.busy
+      ? [{ label: "Updating LifeFlow…", enabled: false }]
+      : up.available
+        ? [{ label: "Update LifeFlow (new version ready)", click: () => void updater.run() }]
+        : []),
+    { type: "separator" },
     toggle("skyling", "Show skyling"),
     {
       label: `Keep ${prefs.read().skylingName || "your skyling"} on top`,
@@ -219,6 +256,8 @@ app.whenReady().then(async () => {
     buildMenu();
   });
   ipcMain.on("lf:connect", () => auth.startConnect());
+  // the skyling says a new version is ready, once (only its own window may ask)
+  ipcMain.handle("lf:update-due", (e) => windows.get("skyling")?.webContents === e.sender && updater.sayOnce());
   tray = new Tray(trayIcon());
   tray.setToolTip("LifeFlow");
   signedIn = await auth.isSignedIn();
@@ -244,6 +283,7 @@ app.whenReady().then(async () => {
       signOut,
       state: () => ({ signedIn, ORIGIN, APP_URL }),
       showConnect,
+      updater,
     };
   }
   // opened by a lifeflow:// link on the very first start (Windows and Linux put it in argv)
@@ -256,6 +296,9 @@ app.whenReady().then(async () => {
   }
   const link = process.argv.find((a) => a.startsWith("lifeflow://"));
   if (link) void onLink(link);
+  // look for a newer version now and every 6 hours
+  void updater.check();
+  setInterval(() => void updater.check(), CHECK_EVERY_MS).unref();
 });
 
 // the menu bar keeps it alive with no windows

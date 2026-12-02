@@ -30,6 +30,7 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLInputElement>(null);
   const [hint, setHint] = useState(false);
+  const [updateNote, setUpdateNote] = useState(false);
   const hintRef = useRef(false);
   useEffect(() => {
     hintRef.current = hint;
@@ -84,6 +85,25 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
         timer = window.setTimeout(() => (setHint(false), setOpen(false)), 12_000);
       });
     return () => window.clearTimeout(timer);
+  }, []);
+  // the shell found a newer LifeFlow for Mac: said once, in the bubble, with where to click
+  useEffect(() => {
+    let timer = 0;
+    const ask = () =>
+      void desktop()
+        ?.updateDue()
+        .then((due) => {
+          if (!due) return;
+          setUpdateNote(true);
+          setOpen(true);
+          timer = window.setTimeout(() => (setUpdateNote(false), setOpen(false)), 14_000);
+        });
+    ask();
+    const stop = desktop()?.onUpdateReady(ask);
+    return () => {
+      stop?.();
+      window.clearTimeout(timer);
+    };
   }, []);
   const startTalk = useCallback(async () => {
     setOpen(true);
@@ -159,6 +179,11 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
             {hint && (
               <p className="px-1 text-sm text-text-2" data-testid="desktop-hint">
                 Right-click me to bring in your day box, or use the sun in your menu bar.
+              </p>
+            )}
+            {updateNote && (
+              <p className="px-1 text-sm text-text-2" data-testid="desktop-update-note">
+                A new version of LifeFlow is ready. Right-click me and choose Update LifeFlow.
               </p>
             )}
             {reply && !talking && <TodayReplyCard name={name} refresh={refresh} />}

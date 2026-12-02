@@ -24,6 +24,10 @@ export type DesktopBridge = {
   showMenu(): void;
   /** True once, the first time after the first connection: the skyling then says where the rest of the menu is. */
   hintDue(): Promise<boolean>;
+  /** True once, when LifeFlow for Mac has found a newer version of itself: the skyling then says so in its bubble. */
+  updateDue(): Promise<boolean>;
+  /** The shell found a newer version while the window was open. Returns how to stop listening. */
+  onUpdateReady(listener: () => void): () => void;
   /** "Talk to <name>" in the menu bar: the shell has already armed the mic; the window starts the call. Returns how to stop listening. */
   onTalk(listener: () => void): () => void;
   /** Tells the shell the skyling's name, for the menu bar's "Talk to <name>". */
@@ -56,6 +60,8 @@ export const OLDER_APP: DesktopBridge = {
   releaseMic() {},
   showMenu() {},
   hintDue: async () => false,
+  updateDue: async () => false,
+  onUpdateReady: () => () => {},
   onTalk: () => () => {},
   setName() {},
   notifyChanged() {},

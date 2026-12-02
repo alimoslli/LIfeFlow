@@ -12,6 +12,12 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
   releaseMic: () => ipcRenderer.send("lf:mic-release"),
   showMenu: () => ipcRenderer.send("lf:menu"),
   hintDue: () => ipcRenderer.invoke("lf:hint-due"),
+  updateDue: () => ipcRenderer.invoke("lf:update-due"),
+  onUpdateReady: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on("lf:update-ready", handler);
+    return () => ipcRenderer.removeListener("lf:update-ready", handler);
+  },
   onTalk: (listener) => {
     const handler = () => listener();
     ipcRenderer.on("lf:talk", handler);

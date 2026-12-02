@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { macAppDownloadUrl, MAC_APP_PLACEHOLDER, macShowLink } from "@/lib/mac-app";
+import { macAppDownloadUrl, macAppLatest, MAC_APP_PLACEHOLDER, macShowLink } from "@/lib/mac-app";
 import { OLDER_APP, withFallbacks } from "@/components/desktop/bridge";
 
 const calm = createRequire(import.meta.url)(path.resolve(import.meta.dirname, "../../desktop/src/calm.cjs")) as {
@@ -46,5 +46,33 @@ describe("an older copy of the app", () => {
     b.onChanged(() => {})();
     expect(notifyChanged).toHaveBeenCalledOnce();
     expect(off).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the Mac app's version file", () => {
+  const sha = "a".repeat(64);
+  const file = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({ version: "0.3.0", url: "https://abc123.public.blob.vercel-storage.com/LifeFlow-0.3.0.zip", sha256: sha, size: 1000, ...over });
+  it("is served only when every field is right and the host is a Blob store or this site", () => {
+    expect(macAppLatest(file(), "https://lifeflowweb.com")).toMatchObject({ version: "0.3.0", size: 1000 });
+    expect(macAppLatest(file({ url: "https://lifeflowweb.com/x.zip" }), "https://lifeflowweb.com")).not.toBeNull();
+    for (const bad of [
+      file({ url: "http://abc123.public.blob.vercel-storage.com/a.zip" }),
+      file({ url: "https://evil.example.com/a.zip" }),
+      file({ url: "https://abc123.public.blob.vercel-storage.com.evil.com/a.zip" }),
+      file({ sha256: "nope" }),
+      file({ size: -1 }),
+      file({ version: "latest" }),
+      "{not json",
+      "",
+    ]) {
+      expect(macAppLatest(bad, "https://lifeflowweb.com")).toBeNull();
+    }
+    expect(macAppLatest(undefined, undefined)).toBeNull();
+  });
+  it("the download button uses the same zip when no separate address is set", () => {
+    expect(macAppDownloadUrl(undefined, file())).toBe("https://abc123.public.blob.vercel-storage.com/LifeFlow-0.3.0.zip");
+    expect(macAppDownloadUrl("https://example.com/LifeFlow.zip", file())).toBe("https://example.com/LifeFlow.zip");
+    expect(macAppDownloadUrl(undefined, "garbage")).toBe(MAC_APP_PLACEHOLDER);
   });
 });
