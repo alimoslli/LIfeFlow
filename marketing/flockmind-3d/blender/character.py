@@ -23,11 +23,11 @@ HEAD_BASE = Vector((0.0, -0.35, 1.075))
 HEAD_C = Vector((0.0, -0.345, 1.205))
 SHOULDER_X, SHOULDER_Z, SHOULDER_Y = 0.165, 0.975, -0.345
 UPPER, FORE = 0.27, 0.255
-FINGERS = {  # name: (x at knuckle, knuckle y, segment lengths, thickness)
-    "index": (-0.0150, 0.060, (0.025, 0.017, 0.015), 0.0102),
-    "middle": (-0.0048, 0.063, (0.027, 0.018, 0.016), 0.0106),
-    "ring": (0.0055, 0.061, (0.025, 0.017, 0.015), 0.0100),
-    "pinky": (0.0155, 0.056, (0.019, 0.013, 0.013), 0.0090),
+FINGERS = {  # name: (x at knuckle, knuckle y, segment lengths, width) - chunky, rounded, clearly separate
+    "index": (-0.0155, 0.060, (0.028, 0.019, 0.017), 0.0090),
+    "middle": (-0.0049, 0.063, (0.030, 0.020, 0.018), 0.0094),
+    "ring": (0.0054, 0.061, (0.028, 0.019, 0.017), 0.0089),
+    "pinky": (0.0158, 0.056, (0.022, 0.015, 0.015), 0.0080),
 }
 THUMB = ((-0.021, 0.014, -0.004), (0.021, 0.019, 0.018))
 
@@ -223,8 +223,10 @@ def build_hand(coll, rig, side, M, skin):
             r = bmesh.ops.extrude_discrete_faces(bm, faces=[f])
             f = r["faces"][0]
             c = f.calc_center_median()
+            sxx, szz = sc if isinstance(sc, tuple) else (sc, sc)
             for v in f.verts:
-                v.co = c + (v.co - c) * sc + off
+                d = v.co - c
+                v.co = c + Vector((d.x * sxx, d.y, d.z * szz)) + off
                 for k in list(v[dl].keys()):
                     del v[dl][k]
                 for bn, w in weights.items():
@@ -252,8 +254,9 @@ def build_hand(coll, rig, side, M, skin):
         tgt_y = ky - 0.004
         target_w = th
         cur_w = max(v.co.x for v in f.verts) - min(v.co.x for v in f.verts)
+        cur_h = max(v.co.z for v in f.verts) - min(v.co.z for v in f.verts)
         steps = [
-            (Vector((0, tgt_y - c.y + 0.002, 0.0003)), target_w / cur_w * 0.98, {hb: 0.5, b0: 0.5}),
+            (Vector((0, tgt_y - c.y + 0.002, 0.0005)), (target_w / cur_w, th * 1.08 / cur_h), {hb: 0.5, b0: 0.5}),
             (Vector((0, 0.005, 0)), 0.98, {b0: 1.0}),
             (Vector((0, lens[0] - 0.0085, 0)), 0.95, {b0: 1.0}),
             (Vector((0, 0.0035, 0)), 1.0, {b0: 0.5, b1: 0.5}),
@@ -296,63 +299,63 @@ def build_hand(coll, rig, side, M, skin):
 
 # ---------------------------------------------------------------- sleeves
 def build_sleeve(coll, rig, side, sgn, fabric, cuff_mat):
+    """A fleece sleeve: soft folds that bunch above the cuff and at the elbow, and a ribbed cuff the hand comes out of."""
     pb = rig.data.bones
     sh, el, wr = pb[f"upper.{side}"].head_local, pb[f"upper.{side}"].tail_local, pb[f"fore.{side}"].tail_local
-    rings, weights = [], []
-    n = 20
-    # (point, radius x, radius z, weights)
-    plan = []
-    for t in (0.0, 0.25, 0.5, 0.75, 0.92):
-        plan.append((sh.lerp(el, t), lerp(0.054, 0.046, t), lerp(0.053, 0.045, t), {f"upper.{side}": 1.0}))
-    plan.append((el, 0.046, 0.046, {f"upper.{side}": 0.5, f"fore.{side}": 0.5}))
-    for t in (0.1, 0.3, 0.55, 0.78, 0.86):
-        plan.append((el.lerp(wr, t), lerp(0.045, 0.040, t), lerp(0.044, 0.038, t), {f"fore.{side}": 1.0}))
-    # ribbed cuff: narrower, a little past the wrist so the hand comes out of it
-    for t, r in ((0.88, 0.037), (0.95, 0.034), (1.02, 0.034), (1.05, 0.031), (1.055, 0.026)):
-        plan.append((el.lerp(wr, t), r, r * 0.92, {f"fore.{side}": 1.0}))
+    n = 32
+    plan = []  # (point, radius, weights, fold amount, rib)
+    steps = 26
+    for i in range(steps + 1):
+        u = i / steps  # 0 shoulder .. 1 top of the cuff
+        p = sh.lerp(el, u / 0.5) if u <= 0.5 else el.lerp(wr, (u - 0.5) / 0.5 * 0.86)
+        r = lerp(0.049, 0.043, u / 0.5) if u <= 0.5 else lerp(0.043, 0.038, (u - 0.5) / 0.5)
+        wf = clamp((u - 0.42) / 0.16)
+        w = {f"upper.{side}": 1 - wf, f"fore.{side}": wf}
+        fold = 0.035 + 0.06 * math.exp(-((u - 0.5) / 0.08) ** 2) + 0.08 * math.exp(-((u - 0.88) / 0.08) ** 2)
+        plan.append((p, r, w, fold, 0, u))
+    for t, r in ((0.89, 0.0345), (0.93, 0.0335), (0.98, 0.0335), (1.03, 0.0335), (1.055, 0.031), (1.06, 0.027)):
+        plan.append((el.lerp(wr, t), r, {f"fore.{side}": 1.0}, 0.0, 1, t))
     bm = bmesh.new()
     dl = bm.verts.layers.deform.verify()
-    prev = None
-    allrings = []
-    for i, (p, rx, rz, w) in enumerate(plan):
+    rings = []
+    for i, (p, r, w, fold, rib, u) in enumerate(plan):
         nxt = plan[min(i + 1, len(plan) - 1)][0]
         prv = plan[max(i - 1, 0)][0]
         axis = (nxt - prv).normalized()
-        pts = ellipse_ring(p, rx, rz, n, z_axis=axis, x_axis=(1, 0, 0))
-        # soft folds: a little noise on the radius so the fleece bunches
+        pts = ellipse_ring(p, r, r * 0.96, n, z_axis=axis, x_axis=(1, 0, 0))
         ring = []
         for k, q in enumerate(pts):
-            wob = 1.0 + 0.05 * math.sin(k * 2.0 + i * 1.7) * (1 if 2 < i < len(plan) - 5 else 0.2)
-            v = bm.verts.new(p + (q - p) * wob)
+            th = 2 * math.pi * k / n
+            if rib:
+                m = 1.0 + (0.045 if k % 2 == 0 else -0.03)
+            else:  # diagonal folds plus rings of bunching
+                m = 1.0 + fold * (0.55 * math.sin(2 * th + 18 * u + sgn) + 0.45 * math.sin(3 * th - 31 * u + 1.3)) + 0.02 * math.sin(5 * th + 7 * u)
+            v = bm.verts.new(p + (q - p) * m)
             for bn, ww in w.items():
-                v[dl][0 if bn.startswith("upper") else 1] = ww
+                if ww > 0:
+                    v[dl][0 if bn.startswith("upper") else 1] = ww
             ring.append(v)
-        allrings.append(ring)
-    for a, b in zip(allrings, allrings[1:]):
+        rings.append(ring)
+    for a_, b_ in zip(rings, rings[1:]):
         for k in range(n):
-            bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
-    # close the shoulder end inside the body
-    c = bm.verts.new(sum((v.co for v in allrings[0]), Vector()) / n)
+            bm.faces.new((a_[k], a_[(k + 1) % n], b_[(k + 1) % n], b_[k]))
+    c = bm.verts.new(sum((v.co for v in rings[0]), Vector()) / n)
     c[dl][0] = 1.0
     for k in range(n):
-        bm.faces.new((allrings[0][(k + 1) % n], allrings[0][k], c))
-    # cuff end: turn inward a little so the opening has thickness
-    last = allrings[-1]
+        bm.faces.new((rings[0][(k + 1) % n], rings[0][k], c))
+    last = rings[-1]
     inner = []
     for v in last:
-        q = bm.verts.new(v.co + (sum((u.co for u in last), Vector()) / n - v.co) * 0.18 + (wr - el).normalized() * -0.012)
+        q = bm.verts.new(v.co + (sum((u_.co for u_ in last), Vector()) / n - v.co) * 0.18 + (wr - el).normalized() * -0.012)
         q[dl][1] = 1.0
         inner.append(q)
     for k in range(n):
         bm.faces.new((last[k], last[(k + 1) % n], inner[(k + 1) % n], inner[k]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # cuff faces get the ribbed material
     ob = mesh_obj(f"sleeve.{side}", bm, [fabric, cuff_mat], coll=coll)
-    cuff_start = len(plan) - 5
+    cuff_start = steps + 1
     for poly in ob.data.polygons:
-        vi = poly.vertices[0]
-        ring_index = vi // n
-        if ring_index >= cuff_start:
+        if min(poly.vertices) // n >= cuff_start or (min(poly.vertices) >= len(plan) * n):
             poly.material_index = 1
     ob.vertex_groups.new(name=f"upper.{side}")
     ob.vertex_groups.new(name=f"fore.{side}")
@@ -566,8 +569,8 @@ def build_hair(coll, mat):
 def build(coll, lap, TL, lid_angle):
     rig, rest = build_armature(coll)
     skin = skin_material()
-    fabric = fabric_material("hoodie_fleece", (0.36, 0.105, 0.055))
-    cuff = fabric_material("hoodie_rib", (0.33, 0.095, 0.05), scale=60.0, rib=True)
+    fabric = fabric_material("hoodie_fleece", (0.030, 0.080, 0.078))
+    cuff = fabric_material("hoodie_rib", (0.024, 0.064, 0.062), scale=60.0)
     hair_m = hair_material()
     hands = {s: build_hand(coll, rig, s, rest[s], skin) for s in ("R", "L")}
     sleeves = {s: build_sleeve(coll, rig, s, 1 if s == "R" else -1, fabric, cuff) for s in ("R", "L")}
