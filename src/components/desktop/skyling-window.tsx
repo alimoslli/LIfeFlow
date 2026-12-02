@@ -11,7 +11,7 @@ import { useSkylingLife } from "./use-skyling-life";
 import { useShell } from "@/components/shell/app-shell";
 import { askOnToday, TodayOwner, TodayReplyCard, useTodayChat } from "@/app/(app)/_today/today-chat";
 import { appHref, isAppPath, viewAtName } from "@/lib/app-routes";
-import { desktop } from "./bridge";
+import { desktop, type SkylingOrient } from "./bridge";
 import { useMoments } from "./use-moments";
 import { DesktopVoice } from "./desktop-voice";
 
@@ -25,7 +25,19 @@ import { DesktopVoice } from "./desktop-voice";
  * put down, wakes when poked in its sleep, and between those does what the real day says (skyling-ambient.ts). Never a model or
  * the network. With reduced motion the idle life and walking stay still; the reactions still play (CLAUDE.md, Motion).
  */
-export function SkylingWindow({ userId, name: givenName, named, live }: { userId: string; name: string; named: boolean; live: LiveBlock[] }) {
+export function SkylingWindow({
+  userId,
+  name: givenName,
+  named,
+  live,
+  orient: first,
+}: {
+  userId: string;
+  name: string;
+  named: boolean;
+  live: LiveBlock[];
+  orient: SkylingOrient;
+}) {
   const { skyling: serverSkyling, companion: choice, tz } = useShell();
   const router = useRouter();
   const { reply, busy } = useTodayChat();
@@ -34,6 +46,10 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
   const [hint, setHint] = useState(false);
   const [updateNote, setUpdateNote] = useState(false);
   const hintRef = useRef(false);
+  // which side of the screen it stands on, and which way its bubble opens (set by the shell after a drop, never while it is carried)
+  const [orient, setOrient] = useState<SkylingOrient>(first);
+  const root = useRef<HTMLElement>(null);
+  const mirrored = orient.side === "left";
   // press and hold the skyling calls a look (the backup for ⌥ Z): 350 ms, never while it is being dragged; the click that follows is not a tap
   const holdTimer = useRef(0);
   const holdFired = useRef(false);
@@ -142,6 +158,15 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
     };
   });
   useEffect(() => desktop()?.onTalk(() => void talkMenu.current()), []);
+  // after a drop the shell flips the window: one clean change with a short fade in (it just appears under reduced motion)
+  useEffect(
+    () =>
+      desktop()?.onOrient((o) => {
+        setOrient(o);
+        if (!prefersReducedMotion()) root.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+      }),
+    [],
+  );
   useEffect(() => {
     const d = desktop();
     if (!d) return;
@@ -223,7 +248,13 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
   }
 
   return (
-    <main className="fixed inset-0 flex flex-col items-end justify-end gap-2 p-3" data-testid="desktop-skyling">
+    <main
+      ref={root}
+      className={`fixed inset-0 flex justify-end gap-2 p-3 ${orient.vertical === "down" ? "flex-col-reverse" : "flex-col"} ${mirrored ? "items-start" : "items-end"}`}
+      data-testid="desktop-skyling"
+      data-side={orient.side}
+      data-vertical={orient.vertical}
+    >
       <TodayOwner userId={userId} />
       {open && (
         <div className="w-full" {...hot} data-testid="desktop-bubble">
@@ -349,9 +380,9 @@ export function SkylingWindow({ userId, name: givenName, named, live }: { userId
           desktop()?.showMenu();
         }}
         className="lf-sk-walker touch-none cursor-grab rounded-full active:cursor-grabbing"
-        style={{ transform: `translateX(${life.walk.x}px)`, transitionDuration: `${life.walk.ms}ms` }}
+        style={{ transform: `translateX(${mirrored ? -life.walk.x : life.walk.x}px)`, transitionDuration: `${life.walk.ms}ms` }}
       >
-        <span className="lf-sk-flip block" style={life.walk.flip ? { transform: "scaleX(-1)" } : undefined}>
+        <span className="lf-sk-flip block" style={life.walk.flip !== mirrored ? { transform: "scaleX(-1)" } : undefined}>
           <span
             ref={fx}
             className={`lf-sk-fx block ${life.phase === "leaving" ? "lf-sk-leave" : life.phase === "arriving" ? (life.float ? "lf-sk-arrive-moon" : "lf-sk-arrive") : ""}${life.float ? " lf-sk-float" : ""}`}

@@ -94,4 +94,62 @@ function settle(rect, others, workArea, gap = 12) {
   return [start, ...candidates].sort((a, b) => covered(a) - covered(b) || Math.hypot(a.x - rect.x, a.y - rect.y) - Math.hypot(b.x - rect.x, b.y - rect.y))[0];
 }
 
-module.exports = { clampToWorkArea, cornerOf, WIDGET_SIZES, WIDGET_RADIUS, overlaps, snap, settle };
+/**
+ * Where the skyling stands in its window and which way its bubble opens (owner, 2026-12-02): the character is a 124 pt box 12 pt in from a
+ * corner of its window; on the left half of the screen it stands at the window's left and the bubble opens to its right, on the right half the
+ * mirror; in the upper half it stands at the top and the bubble opens below it, in the lower half the mirror. It is decided from where the character
+ * is (its centre) against the centre of the work area it is on, so flipping it (which keeps the character exactly where it was) can never flip it back.
+ */
+const SKYLING_CHAR = 124;
+const SKYLING_MARGIN = 12;
+const ORIENT_DEFAULT = Object.freeze({ side: "right", vertical: "up" });
+
+const skylingFootprint = (b, o = ORIENT_DEFAULT) => ({
+  x: o.side === "left" ? b.x + SKYLING_MARGIN : b.x + b.width - SKYLING_CHAR - SKYLING_MARGIN,
+  y: o.vertical === "down" ? b.y + SKYLING_MARGIN : b.y + b.height - SKYLING_CHAR - SKYLING_MARGIN,
+  width: SKYLING_CHAR,
+  height: SKYLING_CHAR,
+});
+
+/** The window that puts the character's box exactly at `fp` for this orientation. */
+const skylingWindow = (fp, o, size) => ({
+  width: size.width,
+  height: size.height,
+  x: o.side === "left" ? fp.x - SKYLING_MARGIN : fp.x + fp.width + SKYLING_MARGIN - size.width,
+  y: o.vertical === "down" ? fp.y - SKYLING_MARGIN : fp.y + fp.height + SKYLING_MARGIN - size.height,
+});
+
+const orientFor = (fp, area) => ({
+  side: fp.x + fp.width / 2 < area.x + area.width / 2 ? "left" : "right",
+  vertical: fp.y + fp.height / 2 < area.y + area.height / 2 ? "down" : "up",
+});
+
+/**
+ * Drops the skyling: its character box is kept inside the work area (12 pt from every edge, so it reaches every corner and the top), clear of the
+ * other windows, then its orientation is decided and the window is put where that keeps the character exactly in place (and the whole window,
+ * so the bubble, inside the work area). Pure.
+ */
+function placeSkyling(b, o, area, others, size) {
+  const inner = { x: area.x + SKYLING_MARGIN, y: area.y + SKYLING_MARGIN, width: area.width - 2 * SKYLING_MARGIN, height: area.height - 2 * SKYLING_MARGIN };
+  const fp = settle(clampToWorkArea(skylingFootprint(b, o), [inner]), others, inner);
+  const next = orientFor(fp, area);
+  const win = clampToWorkArea(skylingWindow(fp, next, size), [area]);
+  return { bounds: win, orient: next, footprint: skylingFootprint(win, next) };
+}
+
+module.exports = {
+  ORIENT_DEFAULT,
+  SKYLING_CHAR,
+  SKYLING_MARGIN,
+  skylingFootprint,
+  skylingWindow,
+  orientFor,
+  placeSkyling,
+  clampToWorkArea,
+  cornerOf,
+  WIDGET_SIZES,
+  WIDGET_RADIUS,
+  overlaps,
+  snap,
+  settle,
+};

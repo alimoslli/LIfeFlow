@@ -24,6 +24,12 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
     return () => ipcRenderer.removeListener("lf:talk", handler);
   },
   setName: (name) => ipcRenderer.send("lf:name", String(name).slice(0, 40)),
+  // which way the skyling's bubble opens: told after a drop, with a short fade (the page never moves mid-drag)
+  onOrient: (listener) => {
+    const handler = (_e, o) => listener({ side: o?.side === "left" ? "left" : "right", vertical: o?.vertical === "down" ? "down" : "up" });
+    ipcRenderer.on("lf:orient", handler);
+    return () => ipcRenderer.removeListener("lf:orient", handler);
+  },
   // the skyling sees your screen (owner's yes, 2026-12-02). The skyling's page: a press-and-hold calls a look, the shell hands it its one picture, and tells it when to stop.
   callLook: () => ipcRenderer.send("lf:look-call"),
   lookEnded: (id) => ipcRenderer.send("lf:look-ended", Number(id)),

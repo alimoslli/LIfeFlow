@@ -86,6 +86,7 @@ test("laptop browser: the person picks, one frame is taken and the share stops, 
   await sheet.getByLabel(/Ask .* about it/).fill("what is on my screen?");
   await page.getByTestId("screen-ask").click();
   await expect(page.getByTestId("screen-answer")).toContainText("I can see a picture of your screen.");
+  if (process.env.SHOTS_DIR) await page.getByTestId("screen-look").screenshot({ path: `${process.env.SHOTS_DIR}/02-answer.png` });
   // the picture is dropped once the answer is in
   await expect(page.getByTestId("screen-picture")).toHaveCount(0);
 
