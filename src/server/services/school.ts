@@ -264,8 +264,10 @@ export async function deleteAssignment(scope: UserScope, id: string) {
 
 /** "week" is the calendar week (what the skyling means by "this week"); "next7" rolls: today and the 7 days after it. */
 export type AssignmentView = "today" | "week" | "next7" | "upcoming" | "overdue" | "completed" | "all";
+/** `open` is every assignment not done, dated or not (To-dos lists them all). */
+type ReadView = AssignmentView | "open";
 
-export async function listAssignments(scope: UserScope, tz: string, opts: { view?: AssignmentView; courseId?: string; limit?: number; now?: Date } = {}) {
+export async function listAssignments(scope: UserScope, tz: string, opts: { view?: ReadView; courseId?: string; limit?: number; now?: Date } = {}) {
   const now = opts.now ?? new Date();
   const today = todayIn(tz, now);
   const startToday = startOfLocalDay(today, tz);
@@ -283,6 +285,7 @@ export async function listAssignments(scope: UserScope, tz: string, opts: { view
   if (view === "upcoming") conds.push(open, gte(assignments.dueAt, now));
   if (view === "overdue") conds.push(open, lt(assignments.dueAt, now));
   if (view === "completed") conds.push(eq(assignments.status, "done"));
+  if (view === "open") conds.push(open);
   const read = () =>
     scope.tx
       .select({ assignment: assignments, course: { id: courses.id, name: courses.name, code: courses.code, color: courses.color } })

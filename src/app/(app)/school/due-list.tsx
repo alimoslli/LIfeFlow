@@ -3,10 +3,11 @@ import { AssistantName } from "@/components/assistant-name";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { Card, EmptyState, Tabs } from "@/components/ui/surface";
 import { todayIn } from "@/lib/dates";
-import type { AssignmentView, listAssignments } from "@/server/services/school";
+import type { DueItem } from "@/server/services/due";
+import type { AssignmentView } from "@/server/services/school";
 import { AssignmentList } from "./assignment-list";
 
-type Item = Awaited<ReturnType<typeof listAssignments>>[number];
+type Item = DueItem;
 
 export const DUE_VIEWS: { key: AssignmentView; label: string }[] = [
   { key: "today", label: "Today" },
@@ -16,10 +17,11 @@ export const DUE_VIEWS: { key: AssignmentView; label: string }[] = [
   { key: "completed", label: "Done" },
 ];
 
-/** Groups assignments by class, in the order their first item comes up (so the soonest class is first). */
+/** Groups what's due (assignments, and the to-dos tied to a class) by class, in the order their first item comes up (so the soonest class is first). */
 function byClass(items: Item[]) {
   const groups = new Map<string, { key: string; name: string; color: string; items: Item[] }>();
   for (const a of items) {
+    if (!a.course) continue;
     const g = groups.get(a.course.id) ?? {
       key: a.course.id,
       name: a.course.code ? `${a.course.code} · ${a.course.name}` : a.course.name,

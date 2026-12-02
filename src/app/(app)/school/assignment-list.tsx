@@ -12,64 +12,97 @@ import { DateField, TimeField } from "@/components/ui/pickers";
 import { Sheet } from "@/components/ui/sheet";
 import { dueLabel, localDateOf, localTimeOf } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import type { listAssignments } from "@/server/services/school";
+import type { DueItem } from "@/server/services/due";
+import { toggleHandInAction } from "../calendar/actions";
+import { deleteTaskAction, toggleTaskAction } from "../tasks/actions";
 import { deleteAssignmentAction, toggleAssignmentAction, updateAssignmentAction } from "./actions";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { courseLabel } from "@/lib/course-label";
 
-type A = Awaited<ReturnType<typeof listAssignments>>[number];
+type A = NonNullable<DueItem["assignment"]>;
 
 const KIND_TONE: Record<string, "danger" | "warning" | "info" | "neutral"> = { exam: "danger", quiz: "warning", project: "info" };
 const KINDS = ["assignment", "exam", "quiz", "project", "reading", "lab", "discussion", "other"] as const;
 
-/** Assignments: tap to edit in a sheet, swipe right to complete, left to delete (with Undo). */
-export function AssignmentList({ items, tz, showCourse = true, today }: { items: A[]; tz: string; showCourse?: boolean; today: string }) {
+/**
+ * What's due, from every source (the one list, `listDue`): an assignment taps open an editor sheet; a to-do opens its page; a
+ * delivery opens its day. Each is ticked through its own record's action, so the stars are the ones that record always gave.
+ * Swipe right to complete, left to delete (with Undo; a delivery is only ticked).
+ */
+export function AssignmentList({ items, tz, showCourse = true, today }: { items: DueItem[]; tz: string; showCourse?: boolean; today: string }) {
   const [editing, setEditing] = useState<A | null>(null);
   return (
     <>
       <ul className="lf-rows px-2 pb-2">
-        {items.map((a) => {
-          const due = dueLabel(a.dueAt, a.dueAllDay, tz);
-          const done = a.status === "done";
+        {items.map((it) => {
+          const due = dueLabel(it.dueAt, it.dueAllDay, tz);
+          const done = it.done;
+          const a = it.assignment;
+          const toggle = a
+            ? toggleAssignmentAction.bind(null, it.id)
+            : it.source === "task"
+              ? toggleTaskAction.bind(null, it.id)
+              : toggleHandInAction.bind(null, it.id);
+          const remove = a ? deleteAssignmentAction.bind(null, it.id) : it.source === "task" ? deleteTaskAction.bind(null, it.id) : undefined;
+          const where = it.source === "task" ? `/tasks/${it.id}` : `/calendar?date=${it.dueAt ? localDateOf(it.dueAt, tz) : today}`;
+          const rowClass = "flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left";
+          const body = (
+            <>
+              {/* the name includes what's on screen, so voice control can say what it sees (WCAG 2.5.3) */}
+              <span className="sr-only">{a ? "Edit " : "Open "}</span>
+              <span className="min-w-0 flex-1">
+                <span className={cn("line-clamp-2 text-[0.9375rem] leading-snug", done && "text-muted line-through")}>{it.title}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                  {showCourse && it.course && (
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: it.course.color ?? "var(--accent)" }} />
+                      {courseLabel(it.course) ?? it.course.name}
+                    </span>
+                  )}
+                  {a && a.kind !== "assignment" && (
+                    <span className={cn(KIND_TONE[a.kind] === "danger" && "font-medium text-danger")}>
+                      {showCourse ? "· " : ""}
+                      {a.kind[0].toUpperCase() + a.kind.slice(1)}
+                    </span>
+                  )}
+                  {it.source === "task" && <span>{showCourse && it.course ? "· To-do" : "To-do"}</span>}
+                  {it.source === "event" && <span>{showCourse && it.course ? "· Delivery" : "Delivery"}</span>}
+                  {a?.source === "jarvis" && (
+                    <span>
+                      · added by <AssistantName />
+                    </span>
+                  )}
+                </span>
+              </span>
+              <span
+                className={cn(
+                  "shrink-0 text-right text-xs",
+                  !done && due.overdue ? "font-medium text-danger" : !done && due.soon ? "text-warning" : "text-muted",
+                )}
+              >
+                {due.text || "No date"}
+              </span>
+            </>
+          );
           return (
-            <li key={a.id} data-testid="assignment-row">
-              <SwipeRow done={done} onComplete={toggleAssignmentAction.bind(null, a.id)} onDelete={deleteAssignmentAction.bind(null, a.id)}>
+            <li key={it.key} data-testid="assignment-row" data-source={it.source}>
+              <SwipeRow done={done} taskId={it.source === "task" ? it.id : undefined} onComplete={toggle} onDelete={remove}>
                 <div className="flex items-center gap-3 px-4 py-1.5 sm:px-5">
-                  <TaskCheck done={done} action={toggleAssignmentAction.bind(null, a.id)} label={`Mark ${a.title} ${done ? "not done" : "done"}`} />
-                  <button type="button" onClick={() => setEditing(a)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left">
-                    {/* the name includes what's on screen, so voice control can say what it sees (WCAG 2.5.3) */}
-                    <span className="sr-only">Edit </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("line-clamp-2 text-[0.9375rem] leading-snug", done && "text-muted line-through")}>{a.title}</span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
-                        {showCourse && (
-                          <span className="flex items-center gap-1.5">
-                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: a.course.color ?? "var(--accent)" }} />
-                            {courseLabel(a.course) ?? a.course.name}
-                          </span>
-                        )}
-                        {a.kind !== "assignment" && (
-                          <span className={cn(KIND_TONE[a.kind] === "danger" && "font-medium text-danger")}>
-                            {showCourse ? "· " : ""}
-                            {a.kind[0].toUpperCase() + a.kind.slice(1)}
-                          </span>
-                        )}
-                        {a.source === "jarvis" && (
-                          <span>
-                            · added by <AssistantName />
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 text-right text-xs",
-                        !done && due.overdue ? "font-medium text-danger" : !done && due.soon ? "text-warning" : "text-muted",
-                      )}
-                    >
-                      {due.text || "No date"}
-                    </span>
-                  </button>
+                  <TaskCheck
+                    done={done}
+                    action={toggle}
+                    taskId={it.source === "task" ? it.id : undefined}
+                    label={`Mark ${it.title} ${done ? "not done" : "done"}`}
+                  />
+                  {a ? (
+                    <button type="button" onClick={() => setEditing(a)} className={rowClass}>
+                      {body}
+                    </button>
+                  ) : (
+                    <Link href={where} className={rowClass}>
+                      {body}
+                    </Link>
+                  )}
                 </div>
               </SwipeRow>
             </li>
