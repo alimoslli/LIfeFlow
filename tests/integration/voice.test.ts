@@ -5,8 +5,8 @@ import type OpenAI from "openai";
 import { closeDb } from "@/server/db/client";
 import { jarvisRuns, voiceSessions } from "@/server/db/schema";
 import { listMessages } from "@/server/jarvis/conversations";
-import { REPLY_SHAPE, buildSystemPrompt } from "@/server/jarvis/prompt";
-import { buildVoiceSession, recordVoiceRun, relayVoiceTool, saveVoiceTranscript, startVoiceSession } from "@/server/jarvis/voice";
+import { REPLY_SHAPE, instructionSection } from "@/server/jarvis/prompt";
+import { VOICE_BUDGET, VOICE_TOOLS, buildVoiceSession, recordVoiceRun, relayVoiceTool, saveVoiceTranscript, startVoiceSession } from "@/server/jarvis/voice";
 import { listTasks } from "@/server/services/tasks";
 import type { SessionUser } from "@/server/auth/sessions";
 import { makeUser, TZ } from "../helpers";
@@ -41,25 +41,14 @@ describe("live voice", () => {
     expect(v.voice).toBe("cedar");
     expect(v.instructions).toContain("Your name is Nova.");
     expect(v.instructions).toMatch(/live voice conversation/);
-    expect(v.tools.length).toBeGreaterThan(40);
+    expect(v.tools.length).toBeGreaterThan(8);
     expect(v.tools.every((t) => t.type === "function" && t.name && t.parameters)).toBe(true);
   });
 
   it("a voice call is the same skyling as a typed turn: same instructions and person-context, and the call sends them again when it opens", async () => {
     const { session } = await voiceUser({ assistantName: "Nova", assistantStyle: "warm", jarvisTone: "detailed" });
     const v = await buildVoiceSession(session, "home");
-    const chat = buildSystemPrompt({
-      userName: session.name.split(" ")[0],
-      tz: session.timezone,
-      now: new Date(),
-      accountKind: "standard",
-      module: "home",
-      memories: [],
-      preferences: session.preferences,
-    });
-    // everything before the spoken-style section is what a typed turn gets: the static rules, the persona and name, the tone, the reply shape
-    const shared = chat.slice(0, chat.indexOf("# Reply shape"));
-    expect(v.instructions.startsWith(shared.slice(0, 4000))).toBe(true);
+    // the persona, the person's context and the reply shape are the typed turn's own (buildContext)
     expect(v.instructions).toContain("Your name is Nova.");
     expect(v.instructions).toContain("You are the user's skyling inside LifeFlow");
     expect(v.instructions).toContain(REPLY_SHAPE);
@@ -72,11 +61,35 @@ describe("live voice", () => {
     const r = await startVoiceSession(session, "home", client);
     const minted = (calls[0] as { session: { instructions: string; tools: unknown[]; audio: { input: { transcription: { prompt: string } } } } }).session;
     expect(minted.instructions).toContain("You are the user's skyling inside LifeFlow");
-    expect(minted.tools.length).toBeGreaterThan(40);
+    expect(minted.tools.length).toBeGreaterThan(8);
+    expect(minted).toMatchObject({ output_modalities: ["audio"], tool_choice: "auto" });
     expect(minted.audio.input.transcription.prompt).toMatch(/return nothing/);
     const again = (r as unknown as { session: { instructions: string; tools: unknown[] } }).session;
     expect(again.instructions).toBe(minted.instructions);
     expect(again.tools).toEqual(minted.tools);
+  });
+
+  it("the minted call stays inside the budget and keeps the safety, money and integrity rules (a full chat prompt plus every tool filled the model's context and it answered like a generic chatbot)", async () => {
+    const { session } = await voiceUser({ assistantName: "Nova" });
+    const { client, calls } = fakeOpenAI();
+    process.env.OPENAI_API_KEY ||= "sk-test";
+    await startVoiceSession(session, "home", client);
+    const minted = (calls[0] as { session: { instructions: string; tools: { name: string; description: string; parameters: unknown }[] } }).session;
+    expect(minted.instructions.length).toBeLessThan(VOICE_BUDGET.instructionChars);
+    expect(JSON.stringify(minted.tools).length).toBeLessThan(VOICE_BUDGET.toolChars);
+    expect(minted.tools.length).toBeLessThanOrEqual(VOICE_BUDGET.tools);
+    expect(minted.tools.map((t) => t.name)).toEqual([...VOICE_TOOLS]);
+    expect(minted.tools.map((t) => t.name)).not.toContain("load_tools");
+    // total input before anyone speaks: about 4 characters a token, and far under the context a call needs for its conversation
+    expect((minted.instructions.length + JSON.stringify(minted.tools).length) / 4).toBeLessThan(8_000);
+    for (const heading of ["When someone is struggling", "Health questions", "What you are", "Academic integrity", "Safety"]) {
+      expect(minted.instructions).toContain(instructionSection(heading));
+    }
+    expect(minted.instructions).toMatch(/never call yourself an assistant/i);
+    expect(minted.instructions).toMatch(/LifeFlow never moves money/);
+    expect(minted.instructions).toMatch(/Never claim an action succeeded unless a tool result returned ok: true/);
+    expect(minted.instructions).toContain("988");
+    expect(minted.instructions).toMatch(/Never name the model, company or provider/);
   });
 
   it("returns only a short-lived client secret (never the API key) and opens a conversation", async () => {

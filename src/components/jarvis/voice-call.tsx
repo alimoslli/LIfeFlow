@@ -20,6 +20,18 @@ const MIC_HEARD = 0.008;
 const BENIGN = new Set(["input_audio_buffer_commit_empty", "conversation_already_has_active_response", "response_cancel_not_active"]);
 
 const REALTIME_URL = "https://api.openai.com/v1/realtime/calls";
+/** The id on the call's own settings message, so an error the service sends back about it can be recognised. */
+const SETTINGS_EVENT_ID = "lf-call-settings";
+const UNAVAILABLE = "Voice isn't available yet.";
+
+/** What a finished call tells us about its sound, with no words in it: only yes/no, counts and the service's error codes. */
+export function soundSummary(d: { modalities: string; effective: string; track: boolean; bytes: number; playing: boolean; muted: boolean; errors: string[] }) {
+  const yn = (b: boolean) => (b ? "y" : "n");
+  return `Voice no sound: asked=${d.modalities} service=${d.effective || "?"} track=${yn(d.track)} bytes=${d.bytes > 0 ? "some" : "0"} playing=${yn(d.playing)} trackMuted=${yn(d.muted)} errors=${d.errors.slice(0, 5).join(",") || "none"}`.slice(
+    0,
+    300,
+  );
+}
 
 /** Mic button in the composer: starts talking with the skyling right in this chat. */
 export function VoiceButton({
@@ -126,6 +138,8 @@ export function LiveVoice({
     heardNote: false,
     micPeak: 0,
     metering: false,
+    // the call's sound, without any words: for the one line sent when a call that answered never made a sound
+    diag: { modalities: "", effective: "", track: false, bytes: 0, playing: false, muted: false, errors: [] as string[], sampling: false, sentLine: false },
   });
 
   const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -135,6 +149,11 @@ export function LiveVoice({
       const l = live.current;
       if (l.ended) return;
       l.ended = true;
+      // a call that answered but never made a sound says exactly where it broke (codes and yes/no only, never words)
+      if (!l.diag.sentLine && (l.stats.responses > 0 || l.caption) && !(l.diag.bytes > 0 && l.diag.playing)) {
+        l.diag.sentLine = true;
+        void post("/api/errors", { message: soundSummary(l.diag), route: "/jarvis (voice)" }).catch(() => {});
+      }
       cancelAnimationFrame(l.raf);
       clearInterval(l.timer);
       l.dc?.close();
@@ -206,6 +225,22 @@ export function LiveVoice({
       }
     }
 
+    /** Reads how many sound bytes have arrived from the service (a number only), now and then, for the call's sound line. */
+    function sampleSound() {
+      const d = l.diag;
+      if (d.sampling || !l.pc || l.ended || typeof l.pc.getStats !== "function") return;
+      d.sampling = true;
+      void l.pc
+        .getStats()
+        .then((report) => {
+          report.forEach((r) => {
+            if (r.type === "inbound-rtp" && (r.kind === "audio" || r.mediaType === "audio")) d.bytes = Math.max(d.bytes, Number(r.bytesReceived ?? 0));
+          });
+        })
+        .catch(() => {})
+        .finally(() => (d.sampling = false));
+    }
+
     async function onEvent(ev: { type: string; [k: string]: unknown }) {
       if (ev.type !== "error") l.lastActive = performance.now();
       switch (ev.type) {
@@ -227,7 +262,17 @@ export function LiveVoice({
           l.lastUserText = String(ev.transcript ?? "");
           saveLine("user", l.lastUserText);
           break;
+        case "session.created":
+        case "session.updated": {
+          // what the service really runs with: its answer modes and how many tools it kept
+          const eff = (ev.session ?? {}) as { output_modalities?: string[]; tools?: unknown[]; instructions?: string };
+          l.diag.effective = `${(eff.output_modalities ?? []).join("+")}/tools${eff.tools?.length ?? 0}/instr${eff.instructions ? "y" : "n"}`;
+          break;
+        }
         case "response.output_audio_transcript.delta":
+          // words are coming, so sound must be too: make sure the element is really playing
+          if (l.audio?.paused) void l.audio.play().catch(() => {});
+          sampleSound();
           setPhase("speaking");
           l.caption += String(ev.delta ?? "");
           cb.current.onCaption?.(l.caption, false);
@@ -258,15 +303,24 @@ export function LiveVoice({
           break;
         }
         case "error": {
-          const err = (ev.error ?? {}) as { code?: string; type?: string };
+          const err = (ev.error ?? {}) as { code?: string; type?: string; event_id?: string; param?: string };
           if (err.code && BENIGN.has(err.code)) break;
-          if (err.code === "insufficient_quota" || err.type === "insufficient_quota") {
-            hangUp("Voice isn't available yet.");
+          const code = `${err.type ?? "error"} ${err.code ?? ""}`.trim();
+          l.diag.errors.push(err.code ?? err.type ?? "error");
+          // Only the error's type, code and the setting's name, never what was said, so the owner sees voice problems on Admin → Errors.
+          const param = typeof err.param === "string" ? ` ${err.param.slice(0, 40)}` : "";
+          void post("/api/errors", { message: `Voice: ${code}${param}`, route: "/jarvis (voice)" }).catch(() => {});
+          // The service refused the call's own settings (or ran out of room or quota): carrying on would be a generic chatbot, so stop and say so.
+          if (
+            err.code === "insufficient_quota" ||
+            err.type === "insufficient_quota" ||
+            err.event_id === SETTINGS_EVENT_ID ||
+            err.type === "invalid_request_error"
+          ) {
+            hangUp(UNAVAILABLE);
             break;
           }
           console.warn("[voice]", err.type, err.code);
-          // Only the error's type and code, never what was said, so the owner sees voice problems on Admin → Errors.
-          void post("/api/errors", { message: `Voice: ${err.type ?? "error"} ${err.code ?? ""}`.trim(), route: "/jarvis (voice)" }).catch(() => {});
           setNote("I didn't catch that. Try saying it again.");
           setPhase("listening");
           break;
@@ -336,7 +390,11 @@ export function LiveVoice({
             },
           );
         };
+        audio.addEventListener("playing", () => (l.diag.playing = true));
+        audio.addEventListener("pause", () => (l.diag.playing = false));
         pc.ontrack = (e) => {
+          l.diag.track = true;
+          l.diag.muted = !!e.track?.muted;
           audio.srcObject = e.streams[0];
           startPlaying();
           animateOrb(e.streams[0], mic);
@@ -351,12 +409,14 @@ export function LiveVoice({
         };
         dc.onopen = () => {
           // the call's own settings, again, so it is the skyling with its tools and never the service's defaults
-          if (s.session) send({ type: "session.update", session: s.session });
+          l.diag.modalities = Array.isArray(s.session?.output_modalities) ? (s.session.output_modalities as string[]).join("+") : "none";
+          if (s.session) send({ type: "session.update", event_id: SETTINGS_EVENT_ID, session: s.session });
           l.started = l.lastActive = performance.now();
           setPhase("listening");
           l.timer = window.setInterval(() => {
             const secs = Math.round((performance.now() - l.started) / 1000);
             setSeconds(secs);
+            sampleSound();
             if (secs >= s.maxSeconds) hangUp();
             // nothing said by either side for a while: the call ends by itself (LifeFlow for Mac)
             const quiet = cb.current.silenceEndMs;

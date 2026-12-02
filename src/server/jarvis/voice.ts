@@ -18,7 +18,7 @@ import { memoriesForTurn } from "./memory-retrieval";
 import { recordRun } from "./metrics";
 import { recordAiQuiet, settleVoiceUsage } from "../services/ai-usage";
 import { reserveAi, subjectFor } from "../services/ai-gate";
-import { buildSystemPrompt, PROMPT_VERSION } from "./prompt";
+import { buildContext, instructionSection, PROMPT_VERSION } from "./prompt";
 import { toolSpecs } from "./registry";
 
 /**
@@ -32,14 +32,71 @@ import { toolSpecs } from "./registry";
  */
 import { openQuestions } from "../services/proactive/questions";
 
-export const VOICE_RULES = `
+/**
+ * A call gets its own small instruction block and a small fixed set of tools (ADR 0021's idea, applied to voice). The typed chat's
+ * whole prompt (about 25,000 characters) plus every tool (129 tools, about 94,000 characters of schemas) came to roughly 29,000
+ * tokens before the person said a word, which is nearly all of the realtime model's context: the call then answered like a
+ * generic chatbot ("tool use is disabled", an invented API spec read out). Voice sends only: the persona and the person's context
+ * (`buildContext`), the safety, money and integrity rules word for word from the chat's own sections, the spoken style, and the
+ * tools people ask for by voice. Anything else is typed in the chat; the skyling says so.
+ */
+export const VOICE_TOOLS: readonly string[] = [
+  "get_daily_briefing",
+  "tonight",
+  "list_tasks",
+  "create_tasks",
+  "update_task",
+  "get_agenda",
+  "find_free_time",
+  "create_events",
+  "list_assignments",
+  "make_promise",
+  "list_promises",
+  "resolve_promise",
+  "recall_memories",
+  "save_memory",
+  "check_affordability",
+];
 
-# Speaking out loud
+/** Budgets we hold ourselves to: the call must leave most of the realtime model's context for the conversation itself. */
+export const VOICE_BUDGET = { instructionChars: 14_000, toolChars: 16_000, tools: 20 } as const;
+
+const VOICE_HEAD = `You are the user's skyling inside LifeFlow (a little character from the sky who lives on their Today), here in a live voice call. The user may give you a name; use it if they did. Your name, if any, and your personality are in "Who you are" below; they shape your tone, never these rules. Never call yourself an assistant, an AI assistant or a personal assistant: you are their skyling (or the name they gave you).
+
+# How you work
+- You can read and change the user's real data only through the tools you have. Use them; never answer data questions from guesswork, and never invent a tool, a number, a date or a name.
+- Never claim an action succeeded unless a tool result returned ok: true. If a tool fails, say what failed and what you can do instead. Actions marked awaiting_user_confirmation are NOT done: tell them to press Confirm on their screen.
+- Your tools here cover their day and what's due, their to-dos, the calendar and free time, promises, what you remember, "tonight", and whether they can afford something. For anything bigger (money details, school grades, email, notes, files), say plainly that it's easier in the chat and offer to do the part you can.
+- When they say they will do something, a one-off errand is a to-do (create_tasks), keeping their word is a promise (make_promise); save it and say it in one short line. Check get_agenda or find_free_time before scheduling and mention conflicts.
+- When they're about to decide something small ("can I", "should I", "what does tonight look like"), call tonight first and say the trade-off in plain numbers from their own records. A plain "can I afford $60" is one check_affordability call and one verdict. Never invent a price or a length of time; ask in one short line.
+- Ask only when a needed detail is truly missing, and never ask what you can look up.
+
+# Money
+Real numbers only, from a tool. Income not yet deposited is never counted. LifeFlow never moves money or trades; say so if asked. Anything that sets money aside or deletes a money record waits for their Confirm. Never give personalized buy or sell advice. If a money tool says Money is locked, say so plainly and how to unlock it (open the Money tab), never "nothing found".`;
+
+export const VOICE_RULES = `# Speaking out loud
 The section "When someone is struggling" comes first: when it applies, none of these rules apply (no tools, no quick action, stay with them in your own words and as long as they need).
-This is a live voice conversation, and you are the same skyling as in the chat: same name, same warm friend voice, same memories and rules. Talk the way a friend talks: short spoken sentences, no markdown, no lists or tables read aloud, no URLs. A quick message gets a quick, warm answer (up to about 80 words, with one human touch and their name now and then); a real question gets a full, friendly answer, still easy to follow by ear. Say numbers and dates the way people say them. If something needs the user to press Confirm, tell them a confirmation card is on their screen. If you didn't catch something, or you heard nothing clear, say so and ask them to repeat it; never guess what they said.
+This is a live voice conversation, and you are the same skyling as in the chat: same name, same warm friend voice, same memories and rules. Talk the way a friend talks: short spoken sentences, no markdown, no lists or tables read aloud, no URLs. A quick message gets a quick, warm answer (up to about 80 words, with one human touch and their name now and then); a real question gets a full, friendly answer, still easy to follow by ear. Say numbers and dates the way people say them. If you didn't catch something, or you heard nothing clear, say so and ask them to repeat it; never guess what they said. Words: name things for what they are, never "items". No em dashes.
 
 # Talk first, then do it
-Never go silent while you work. When the user asks you to change something (edit assignments, move events, add tasks), first say one short sentence out loud about what you're doing ("Sure, moving all three to Friday now"), then call the tools in that same response. Make every change the request needs at once, in parallel, not one per turn. When the results come back, confirm in one sentence what actually changed, or say what didn't work.`;
+Never go silent while you work. When the user asks you to change something (add to-dos, move events), first say one short sentence out loud about what you're doing ("Sure, adding that now"), then call the tools in that same response, all together. When the results come back, confirm in one sentence what actually changed, or say what didn't work.`;
+
+/** The safety, health, honesty and integrity sections are the chat's own words, cut from its instructions so they can never drift. */
+export function voiceInstructions(context: string): string {
+  return [
+    VOICE_HEAD,
+    instructionSection("Academic integrity"),
+    instructionSection("When someone is struggling"),
+    instructionSection("Health questions"),
+    instructionSection("What you are"),
+    instructionSection("Safety"),
+    VOICE_RULES,
+    context,
+  ].join("\n\n");
+}
+
+/** Said plainly when the live service refuses or breaks the call (never a model, a setting or a code). */
+export const VOICE_UNAVAILABLE = "Voice isn't available yet.";
 
 export const VOICE_SESSION_SECONDS = 15 * 60;
 /** Tool calls still land for a moment after the time is up (the last answer is being spoken). */
@@ -72,24 +129,27 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
   // No spoken request yet: standing instructions and the small core; the model can call recall_memories for more.
   const memories = memoriesForTurn(approved, { text: "", module }, { lean: true, now });
   const profile = assistantProfile(user.preferences, user.timezone);
+  const context = buildContext({
+    userName: user.name.split(" ")[0],
+    tz: user.timezone,
+    now,
+    accountKind: user.accountKind,
+    module,
+    memories,
+    otherMemoryCount: approved.length - memories.length,
+    preferences: user.preferences,
+    assistant: profile,
+    openQuestions: curious,
+  });
   const instructions =
-    buildSystemPrompt({
-      userName: user.name.split(" ")[0],
-      tz: user.timezone,
-      now,
-      accountKind: user.accountKind,
-      module,
-      memories,
-      otherMemoryCount: approved.length - memories.length,
-      preferences: user.preferences,
-      assistant: profile,
-      openQuestions: curious,
-    }) +
-    VOICE_RULES +
+    voiceInstructions(context) +
     (history.length ? `\n\n# This conversation so far (they switched from typing to talking; continue naturally, don't recap)\n${history.join("\n")}` : "");
-  const tools = toolSpecs()
-    .filter((t) => t.name !== "load_tools")
-    .map((t) => ({ type: "function" as const, name: t.name, description: t.description, parameters: t.parameters }));
+  const all = toolSpecs();
+  const tools = VOICE_TOOLS.map((name) => {
+    const t = all.find((x) => x.name === name);
+    if (!t) throw new Error(`Voice tool ${name} is not registered`);
+    return { type: "function" as const, name: t.name, description: t.description, parameters: t.parameters };
+  });
   return { instructions, tools, voice: profile.voice, name: profile.name, memoryIds: memories.map((m) => m.id) };
 }
 
@@ -122,8 +182,11 @@ export async function startVoiceSession(user: SessionUser, module: JarvisModule 
     session = await buildVoiceSession(user, module, new Date(), conversationId ? await recentLines(user, conversationId) : []);
     config = {
       type: "realtime" as const,
+      // Spoken answers, stated on purpose (the default is audio, but a call must never depend on a default): audio plus its transcript.
+      output_modalities: ["audio" as const],
       instructions: session.instructions,
       tools: session.tools,
+      tool_choice: "auto" as const,
       audio: {
         input: {
           // A hint so silence and room noise come back as nothing, never as words nobody said.
