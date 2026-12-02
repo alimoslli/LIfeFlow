@@ -297,6 +297,9 @@
   flex-direction: column;
   gap: var(--sp-1);
   color: var(--text);
+  /* always the room of its header and three rows, so the wheel and the horizon (sized from what is left above it) never move
+     while the hours turn and the list holds 0 to 3 rows; fewer rows sit centred in that room */
+  min-height: calc(var(--lf-ctl-s) + var(--sp-1) + 3 * var(--lf-row));
 }
 .lf-desk-list-head {
   display: flex;
@@ -320,7 +323,9 @@
 }
 .lf-desk-rows {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  justify-content: center;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -405,8 +410,10 @@
   margin-right: var(--sp-1);
 }
 .lf-desk-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
   margin: 0;
-  padding: var(--sp-2) 0;
   font-size: var(--t-body);
   color: var(--muted);
 }

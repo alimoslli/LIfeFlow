@@ -757,7 +757,11 @@ export function createSky(root: HTMLElement, reduce: boolean) {
         el("path", { d, fill: night ? "#1d3157" : "#ffffff", opacity: ((night ? 0.4 : 0.16) * kc).toFixed(3) }, layer);
       }
     const glowAt = el("g", {}, layer);
-    el("rect", { x: box.l, y: (hy - 1).toFixed(1), width: W - box.l - box.r, height: 2, fill: "#ffffff", opacity: (0.6 * kc).toFixed(3) }, layer);
+    el(
+      "rect",
+      { "data-horizon": "", x: box.l, y: (hy - 1).toFixed(1), width: W - box.l - box.r, height: 2, fill: "#ffffff", opacity: (0.6 * kc).toFixed(3) },
+      layer,
+    );
     // December: a string of lights along the horizon
     if (md.festive && kc > 0) {
       const lights = el("g", { opacity: kc.toFixed(3), class: "dc-lights" }, layer);

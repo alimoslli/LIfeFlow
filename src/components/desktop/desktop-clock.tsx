@@ -192,7 +192,7 @@ function BoxList({
       </div>
       {shown.length === 0 ? (
         <p className="lf-desk-empty" data-testid="desktop-next">
-          Nothing planned yet
+          Nothing else today
         </p>
       ) : (
         <ul className="lf-desk-rows">
