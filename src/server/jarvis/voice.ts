@@ -30,12 +30,13 @@ import { toolSpecs } from "./registry";
  * the browser, which relays them here, where they run through the same
  * executor as typed chat (validation, RLS, confirmations, audit).
  */
+import { openQuestions } from "../services/proactive/questions";
 
 export const VOICE_RULES = `
 
 # Speaking out loud
 The section "When someone is struggling" comes first: when it applies, none of these rules apply (no tools, no quick action, stay with them in your own words and as long as they need).
-This is a live voice conversation. Keep replies short and natural, like talking to a friend: one to three sentences, no markdown, no lists or tables, no URLs. Say numbers and dates the way people say them. If something needs the user to press Confirm, tell them a confirmation card is on their screen. If you didn't catch something, ask them to repeat it.
+This is a live voice conversation, and you are the same skyling as in the chat: same name, same warm friend voice, same memories and rules. Talk the way a friend talks: short spoken sentences, no markdown, no lists or tables read aloud, no URLs. A quick message gets a quick, warm answer (up to about 80 words, with one human touch and their name now and then); a real question gets a full, friendly answer, still easy to follow by ear. Say numbers and dates the way people say them. If something needs the user to press Confirm, tell them a confirmation card is on their screen. If you didn't catch something, or you heard nothing clear, say so and ask them to repeat it; never guess what they said.
 
 # Talk first, then do it
 Never go silent while you work. When the user asks you to change something (edit assignments, move events, add tasks), first say one short sentence out loud about what you're doing ("Sure, moving all three to Friday now"), then call the tools in that same response. Make every change the request needs at once, in parallel, not one per turn. When the results come back, confirm in one sentence what actually changed, or say what didn't work.`;
@@ -61,7 +62,13 @@ async function recentLines(user: SessionUser, conversationId: string, limit = 12
 }
 
 export async function buildVoiceSession(user: SessionUser, module: JarvisModule | null, now = new Date(), history: string[] = []) {
-  const approved = await withUser(user.id, (s) => listActiveMemories(s, now));
+  // The same person-context as a typed turn: their approved memories and, on a fresh chat with learning on, the get-to-know questions.
+  const { approved, curious } = await withUser(user.id, async (s) => {
+    const approved = await listActiveMemories(s, now);
+    const found = user.preferences?.jarvis?.learning && history.length === 0 ? (await openQuestions(s, user.preferences, approved)).questions : [];
+    const day = Math.floor(now.getTime() / 86_400_000);
+    return { approved, curious: [0, 1, 2].filter((i) => i < found.length).map((i) => found[(day + i) % found.length].ask) };
+  });
   // No spoken request yet: standing instructions and the small core; the model can call recall_memories for more.
   const memories = memoriesForTurn(approved, { text: "", module }, { lean: true, now });
   const profile = assistantProfile(user.preferences, user.timezone);
@@ -76,6 +83,7 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
       otherMemoryCount: approved.length - memories.length,
       preferences: user.preferences,
       assistant: profile,
+      openQuestions: curious,
     }) +
     VOICE_RULES +
     (history.length ? `\n\n# This conversation so far (they switched from typing to talking; continue naturally, don't recap)\n${history.join("\n")}` : "");
@@ -109,27 +117,33 @@ export async function startVoiceSession(user: SessionUser, module: JarvisModule 
   const hold = await reserveAi(subject, { feature: "voice", seconds: maxSeconds }, { holdId: voiceSessionId });
   let secret;
   let session;
+  let config;
   try {
     session = await buildVoiceSession(user, module, new Date(), conversationId ? await recentLines(user, conversationId) : []);
+    config = {
+      type: "realtime" as const,
+      instructions: session.instructions,
+      tools: session.tools,
+      audio: {
+        input: {
+          // A hint so silence and room noise come back as nothing, never as words nobody said.
+          transcription: {
+            model: "gpt-4o-mini-transcribe",
+            prompt:
+              "Someone talking to their skyling about school, work, to-dos and money. Transcribe only words that are clearly spoken; for silence or noise, return nothing.",
+          },
+          // Semantic turn detection: it listens to what's said, so a mid-sentence pause ("so I need to... um") waits,
+          // and a finished thought gets an answer. The client also has a Done button for noisy places.
+          turn_detection: { type: "semantic_vad" as const, eagerness: "auto" as const, create_response: true, interrupt_response: true },
+          // Far-field suits laptop mics and phones on speaker, and keeps room noise from sounding like speech.
+          noise_reduction: { type: "far_field" as const },
+        },
+        output: { voice: session.voice },
+      },
+    };
     secret = await openai.realtime.clientSecrets.create({
       expires_after: { anchor: "created_at", seconds: 120 },
-      session: {
-        type: "realtime",
-        model: e.OPENAI_REALTIME_MODEL,
-        instructions: session.instructions,
-        tools: session.tools,
-        audio: {
-          input: {
-            transcription: { model: "gpt-4o-mini-transcribe" },
-            // Semantic turn detection: it listens to what's said, so a mid-sentence pause ("so I need to... um") waits,
-            // and a finished thought gets an answer. The client also has a Done button for noisy places.
-            turn_detection: { type: "semantic_vad", eagerness: "auto", create_response: true, interrupt_response: true },
-            // Far-field suits laptop mics and phones on speaker, and keeps room noise from sounding like speech.
-            noise_reduction: { type: "far_field" },
-          },
-          output: { voice: session.voice },
-        },
-      },
+      session: { ...config, model: e.OPENAI_REALTIME_MODEL },
     });
   } catch (err) {
     // No call was made: give the minutes back.
@@ -163,6 +177,8 @@ export async function startVoiceSession(user: SessionUser, module: JarvisModule 
   return {
     voiceSessionId: conversation.voiceSessionId,
     clientSecret: secret.value,
+    // The same settings, sent again by the call itself the moment it opens, so a call never runs on the service's defaults (a generic chatbot).
+    session: config,
     expiresAt: secret.expires_at,
     model: e.OPENAI_REALTIME_MODEL,
     conversationId: conversation.id,

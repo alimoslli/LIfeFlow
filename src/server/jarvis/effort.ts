@@ -96,12 +96,20 @@ export function chooseEffort(i: { text: string; skills: SkillFile[]; hasFiles: b
 const REAL_HELP =
   /\b(explain|walk me through|break\w* (it|this|that|the|my|down)|step by step|the steps|how (do|does|can|should|would) (i|you|we|it|this|that)\b|how to\b|teach me|in detail|tell me more|help me understand|what (does|is) [a-z ]{3,40} mean)\b/i;
 
+/** A plain save or a plain lookup ("add a to-do ...", "remind me ...", "what's due today"): short and to the point. */
+const PLAIN_SAVE =
+  /^(please |can you |could you )?(add|remind me|put|schedule|create|make a|mark|tick|check off|log|save|set|move|push|delete|remove|cancel|reschedule)\b/;
+
 /**
- * How long the model's own answer-length setting lets a reply run. Short by default (owner, 2026-11-09: a prompt rule alone
- * left week plans at 800+ words). Medium when they chose detailed answers, or asked for real help (owner, 2026-11-26: "there
- * shouldn't be a strict cap to messages as some do require a big response for help, same for the breakdown and steps").
+ * How long the model's own answer-length setting lets a reply run. Owner, 2026-12-02 ("replies are getting way too short and
+ * strict"): low only for a plain save or a plain lookup, or when they chose short answers; medium for everything else, a
+ * hello or a thanks included, so there is room for a warm word. Medium when they chose detailed answers, or asked for real
+ * help (2026-11-26: no strict cap on a breakdown or steps). The prompt, not this setting, keeps plans out of chat.
  * Not measured on the real model yet.
  */
 export function chooseVerbosity(text: string, tone?: string): "low" | "medium" {
-  return tone === "detailed" || REAL_HELP.test(text) ? "medium" : "low";
+  const t = text.toLowerCase().trim();
+  if (tone === "detailed" || REAL_HELP.test(t)) return "medium";
+  if (tone === "short") return "low";
+  return t.length <= 160 && (PLAIN_SAVE.test(t) || LOOKUP.test(t)) ? "low" : "medium";
 }
