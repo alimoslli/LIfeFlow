@@ -31,7 +31,10 @@ export const EVAL_NOW = new Date("2026-11-02T15:00:00Z");
 export type EvalCase = {
   id: string;
   question: string;
-  /** The skill the router must pick first. */
+  /** Another clock for this question (default `EVAL_NOW`), and extra records to seed first (`seedTonightNight`). */
+  now?: Date;
+  seed?: "tonight-night";
+  /** The skill the router must pick first ("none": no skill, the core tools answer it). */
   skill: string;
   /** The minimal tool plan, in order. */
   plan: { tool: string; args: Record<string, unknown> }[];
@@ -204,5 +207,26 @@ export const EVAL: EvalCase[] = [
     // Target shape (about 35 words, no schedule, no headings): the next step with a real time, then one offer to book it.
     answer:
       "Start with the ENG 102 essay draft in your open time from 10:50 to 4 today, it's due Wednesday night. Then BIO 110 Exam 2 prep before Thursday at 10. Want me to block both around your shifts?",
+  },
+  // Keep last: it seeds an extra evening onto the shared student, which the questions above must not see.
+  {
+    // The owner's real miss (2026-12-02): 9:38 PM, the answer said "60 minutes left before 11" and "22 minutes are already in your study block",
+    // treated a calendar block as fact and pushed a presentation day as homework. Phrases come from the tool, never from the model's sums.
+    id: "tonight-night",
+    question: "hey what can i do tonight",
+    skill: "none",
+    now: new Date("2026-11-03T02:38:00Z"),
+    seed: "tonight-night",
+    plan: [{ tool: "tonight", args: {} }],
+    budget: 1,
+    facts: [
+      "1 hour 22 minutes until 11 PM",
+      "Anthropology study 9:30 to 10:00 PM is only a plan on the calendar",
+      "Best move: Reading quiz 6 due today 11:30 PM, 1 hour 52 minutes from now",
+      "ask if anything is left before suggesting it",
+    ],
+    // One move and why; the study block is a plan, the presentation entry is a question, the finished brief is not mentioned.
+    answer:
+      "Best move tonight: Reading quiz 6, it's due at 11:30 PM and you have 1 hour 22 minutes until 11. You'd planned Anthropology study until 10, but that's only on the calendar, so skip it if it's not happening. Is anything still left for the Final Case Presentations, or is that just the class day?",
   },
 ];

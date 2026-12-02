@@ -7,16 +7,17 @@ import { toolSpecs, toolSpecsFor } from "@/server/jarvis/registry";
 import { routeSkills, SKILLS } from "@/server/jarvis/skills";
 import { selectToolGroups } from "@/server/jarvis/tool-select";
 import type { SessionUser } from "@/server/auth/sessions";
-import { seedEvalStudent } from "../fixtures/eval-student";
+import { seedEvalStudent, seedTonightNight } from "../fixtures/eval-student";
 import { EVAL, EVAL_NOW } from "../fixtures/jarvis-eval";
 
 afterAll(closeDb);
 
 let session: SessionUser;
 let conversationId: string;
+let run: Awaited<ReturnType<typeof seedEvalStudent>>["run"];
 
 beforeAll(async () => {
-  ({ session, conversationId } = await seedEvalStudent());
+  ({ session, conversationId, run } = await seedEvalStudent());
 }, 120_000);
 
 describe("Jarvis eval: right skill, fewest tool calls, real facts", () => {
@@ -25,7 +26,7 @@ describe("Jarvis eval: right skill, fewest tool calls, real facts", () => {
   for (const c of EVAL) {
     it(`${c.id}: ${c.question}`, async () => {
       const routed = routeSkills(c.question).map((s) => s.name);
-      expect(routed[0], "routes to the expected skill first").toBe(c.skill);
+      expect(routed[0] ?? "none", "routes to the expected skill first").toBe(c.skill);
 
       // Jarvis is sent only the tool groups this question needs: they must still cover the whole plan, at a fraction of the size.
       const sent = toolSpecsFor(selectToolGroups({ text: c.question, skills: routeSkills(c.question), history: [{ type: "user", text: c.question }] }));
@@ -36,11 +37,12 @@ describe("Jarvis eval: right skill, fewest tool calls, real facts", () => {
         ).toContain(step.tool);
       expect(JSON.stringify(sent).length).toBeLessThan(JSON.stringify(toolSpecs()).length * 0.5);
 
-      const skill = SKILLS.find((s) => s.name === c.skill)!;
-      for (const step of c.plan) expect(skill.tools, `${c.skill} allows ${step.tool}`).toContain(step.tool);
+      const skill = SKILLS.find((s) => s.name === c.skill);
+      if (skill) for (const step of c.plan) expect(skill.tools, `${c.skill} allows ${step.tool}`).toContain(step.tool);
       expect(c.plan.length).toBeLessThanOrEqual(c.budget);
 
-      const ctx = makeToolContext(session, conversationId, EVAL_NOW, c.question);
+      if (c.seed === "tonight-night") await seedTonightNight(run);
+      const ctx = makeToolContext(session, conversationId, c.now ?? EVAL_NOW, c.question);
       const outputs: unknown[] = [];
       for (const [i, step] of c.plan.entries()) {
         const out = await executeToolCall(step.tool, JSON.stringify(step.args), ctx, `${c.id}-${i}`);

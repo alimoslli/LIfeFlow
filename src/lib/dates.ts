@@ -69,6 +69,22 @@ export function formatIn(instant: Date | string, tz: string, pattern: string): s
   return format(new TZDate(d, tz), pattern);
 }
 
+/** A length of time in words, computed here so a model never does the sums: 82 => "1 hour 22 minutes", 60 => "1 hour", 0 => "0 minutes". */
+export function durationWords(totalMinutes: number): string {
+  const m = Math.max(0, Math.round(totalMinutes));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  const hours = h ? `${h} hour${h === 1 ? "" : "s"}` : "";
+  const mins = r || !h ? `${r} minute${r === 1 ? "" : "s"}` : "";
+  return [hours, mins].filter(Boolean).join(" ");
+}
+
+/** A clock time said plainly: "11 PM" on the hour, "9:30 PM" otherwise, in the person's zone. */
+export function clockIn(instant: Date | string, tz: string): string {
+  const d = typeof instant === "string" ? new Date(instant) : instant;
+  return formatIn(d, tz, new TZDate(d, tz).getMinutes() === 0 ? "h a" : "h:mm a");
+}
+
 /**
  * A shift's hours as one line: "9:00 to 5:30 PM" when both ends share AM/PM, "10:00 PM to 6:30 AM" when they don't (a night shift
  * must never read "10:00 to 6:30 AM", which looks like ten in the morning; test student p1027).
