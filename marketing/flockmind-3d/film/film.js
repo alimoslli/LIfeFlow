@@ -23,6 +23,13 @@ function flight(from, to, k, arc = 30) { const e = ease(k); return { x: lerp(fro
 
 // ---------------------------------------------------------------- desktop state for each shot at shot-local time t (s), global frame f
 const STATE = {
+  open: (t, f) => ({ f, editor: { run: { label: 'Working', elapsed: 14 * 60 + 1 + t } } }),
+  phone: (t, f) => ({ f, editor: { run: { label: 'Working', elapsed: 14 * 60 + 6 + t } } }),
+  away: (t, f) => {
+    const home = { x: slot(3), y: PERCH_Y - 3 }, k = seg(t, 2.5, 3.5);
+    const b3 = k <= 0 ? { mood: 'working' } : { mood: 'needs', at: k < 1 ? flight(home, MID, k, 40) : { x: MID.x + Math.sin((t - 3.5) * 3) * 4, y: MID.y + Math.sin((t - 3.5) * 6) * 3 } };
+    return { f, editor: {}, menu: k > 0 ? { text: '1 needs you', alert: true } : menuWorking(), home: { perchLen: LEN, working: true, needs: k > 0, birds: working({ 1: { mood: 'thinking' }, 2: { helpers: 2 }, 3: b3 }) } };
+  },
   wait: (t, f) => ({ f, editor: { run: { label: 'Working', elapsed: 14 * 60 + 1 + t } } }),
   scroll: (t, f) => ({ f, editor: { run: { label: 'Working', elapsed: 14 * 60 + 5 + t } } }),
   reveal: (t, f) => {
@@ -227,7 +234,7 @@ window.FILMAPI = {
       OX.setTransform(1, 0, 0, 1, 0, 0); OX.globalAlpha = 1;
       if (s.kind === '3d') { OX.fillStyle = '#000'; OX.fillRect(0, 0, 1080, 1920); if (im && im.naturalWidth) { OX.imageSmoothingEnabled = true; OX.drawImage(im, 0, 0, 1080, 1920); } }
       else drawScreenShot(s, t, n);
-      for (const [a, b, text] of s.words) bigWords(text, fadeIn(t, a, b), s.id === 'payoff' ? 820 : 330, s.id === 'payoff' ? 150 : 104);
+      for (const [a, b, text, y, size] of s.words) bigWords(text, fadeIn(t, a, b >= s.dur - 0.01 ? 1e9 : b), y ?? 330, size ?? 104);
       for (const [a, b, text] of s.vo) caption(text, fadeIn(t, a, b, 0.12));
     });
     return OUT.toDataURL('image/png');
