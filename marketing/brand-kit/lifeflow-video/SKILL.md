@@ -5,9 +5,11 @@ description: How LifeFlow videos look, move and sound. Use for ANY LifeFlow vide
 
 # LifeFlow video look
 
-Read this whole file before editing. Use it with **lifeflow-brand** (the logo, the five skylings, the pixel clouds tool,
-fonts, colours and words, in `lifeflow-brand/`). That skill says the editing style is open; this one is the style the
-owner picked, so follow it unless he asks for something new.
+Read this whole file before editing, every time. Use it with **lifeflow-brand** (the logo, the five skylings, the pixel
+clouds tool, fonts, colours and words, in `lifeflow-brand/`). That skill says the editing style is open: **it no longer
+is.** This file is the style the owner (Ali) chose, and it is fixed. Do not invent new effect styles, backgrounds, card
+designs or fonts. If you have an idea that isn't in this file, finish the video the way this file says, then list the
+idea in the hand-over report (section 10) so Ali can say yes or no.
 
 The look in one line: **real people on camera, the real app on screen, and the app's own pixel world (clouds, icons,
 skylings, the day wheel) reacting to what the person says.** It is the look of our best videos (the campfire and pier
@@ -33,6 +35,15 @@ videos, and "Canvas users", Dec 1): warm, cinematic, playful, never generic shor
 5. **Our pixel art stays ours.** Skylings, clouds, icons and the logo come from the kit files and are scaled only in
    whole steps with no smoothing. Never redraw, restyle or AI-generate them.
 6. **The owner posts.** You deliver the file. Never post, schedule or upload to TikTok or Instagram yourself.
+7. **Backgrounds stay real.** Behind the person is only the real room they filmed in. Never replace or cover it with:
+   - a website or a landing page (not even lifeflowweb.com);
+   - app screens used as wallpaper;
+   - a store, a photo of somewhere else, or an AI-made or stock background;
+   - blurred text, or any random collage.
+   The app appears only in the split screen (section 4), where it can be read. If the room is messy, punch in tighter;
+   don't swap the background. The only thing ever drawn behind the person is the app's day wheel in the hook.
+8. **One idea on screen at a time.** At any moment the viewer sees the person, the caption, and at most one kind of
+   extra: clouds, skylings, the split screen, a title or the wheel. Never two kinds at once, never text over text.
 
 ## 2. Format and export
 - 1080 x 1920, 30 fps, H.264, high bitrate (CRF 16 to 18 or about 16 Mbps). **Never 720p**: 720 x 1280 looks soft on
@@ -52,6 +63,28 @@ videos, and "Canvas users", Dec 1): warm, cinematic, playful, never generic shor
 - **Drop takes that repeat** the line before them, and anything off-topic. Keep the person's real words and order.
 - Captions are what the person actually said. Transcribe, then check by ear. Fix misheard names ("light flow" and
   "Life Flow" are **LifeFlow**).
+
+## 3b. Step by step, every video (do them in this order)
+1. **Watch every clip with sound** and write down each line the person says, with its clip name and times.
+2. **Check every claim** against section 9. Mark any words to cut (a feature that isn't built, a wrong URL, a banned
+   word, a name of someone who hasn't said yes).
+3. **Pick the order** using the structure below. Drop repeated and off-topic takes.
+4. **Cut** with punch-ins (section 3). Fix the colour (section 2) before anything else touches the footage.
+5. **Add the look** (section 4) at the exact spoken words, one kind of extra at a time.
+6. **Sound** (section 5). Then export (section 2).
+7. **Watch the export twice on a phone with sound**, once for the story and once for mistakes. Fill in the checklist
+   (section 7) and the hand-over report (section 10). Fix anything that fails before sending.
+
+## 3c. The structure of every talking video (about 30 to 50 s)
+| Part | Time | What's on screen |
+|---|---|---|
+| Hook | 0 to 3 s | The title on frame 1 (who it's for, why stay), the day wheel behind them, captions hidden while the title is up |
+| Who I am | 3 to 8 s | Their name cloud over their head; chips that pile up if they list how much is on them |
+| The problem | about 5 s | Their own words, punch-ins, one cloud if they name a thing |
+| How LifeFlow helps | 15 to 25 s | Split screens with the real app proving each line; clouds with icons on the items they name; the five skylings on "LifeFlow" |
+| The payoff | about 5 s | The thing they're working for (their goal on the sky, real screen); the gold frame on "everything" |
+| Sign-off | 3 s | The LifeFlow ending, "Let's clear your sky." or a checked line, lifeflowweb.com |
+Chapters (1/3, 2/3, 3/3) are welcome when the video has three clear parts.
 
 ## 4. The look, piece by piece (all specs at 1080 x 1920)
 
@@ -149,6 +182,22 @@ From Tyler's "My real week" edit (Dec 2) and the Canvas video:
 - **"Comment SKY and I'll send you the waitlist link":** a strong call to action, as long as someone really answers the
   comments.
 
+## 6b. "My real week" v5 (Dec 2): keep and fix
+Keep: the hook, the chapters, the pile of chips, "Did you do your outreach tonight?" with "+1 star", "One sky." with
+the five, "Comment SKY", Fraunces captions with the gold word.
+
+Fix next time:
+- **720 x 1280** export. Make it 1080 x 1920.
+- **A website and app screens behind him**, plus a store backdrop and collage. Keep his real room (rule 7), and show
+  the app only in the split screen.
+- **The Gucci logo and store.** Say "Gucci" in his words only (rule 4).
+- **Coworkers' names and job titles** on screen. Only with their yes (rule 4).
+- **A "Rent ... before payday" card.** Rent is banned in ads.
+- **"Macros" and "Calories" chips.** Not features (rule 2). Cut those spoken words with a punch-in.
+- **A tiny phone mockup** ("It finds the time for you") **and a made-up "Monthly sales goal" card.** Use the real
+  screens, big, in a split screen.
+- **Three kinds of extras at once** (chips, a website and a phone). One at a time (rule 8).
+
 ## 7. Before you hand it over
 - [ ] 1080 x 1920, 30 fps, -14 LUFS, colour tone-mapped (not washed out)
 - [ ] Readable hook on frame 1
@@ -158,6 +207,8 @@ From Tyler's "My real week" edit (Dec 2) and the Canvas video:
 - [ ] Captions match the audio word for word; "LifeFlow" spelled right; no em dashes; no banned words
 - [ ] Effect sounds quiet, voice clearly on top, music about 6 dB under
 - [ ] Ends on the LifeFlow sign-off with lifeflowweb.com
+- [ ] Behind the person is only their real room; the app shows only in the split screen (rule 7)
+- [ ] Never more than one kind of extra on screen at a time (rule 8)
 
 ## 8. Making it (any editor)
 The specs above work in CapCut, Premiere or Final Cut. If you edit with code, the LifeFlow studio has a free pipeline
@@ -178,3 +229,12 @@ that does all of this, `marketing/studio/reel/` in the LifeFlow repo (README the
   your skyling).
 - Live on the web at lifeflowweb.com; the waitlist is open; the iPhone app is next ("early January 2027" is the date
   the team has said on camera).
+
+## 10. The hand-over report (send it with every video)
+Write this short report and send it to Ali with the file. Don't post until he says yes.
+1. **File:** name, length, 1080 x 1920, loudness (LUFS).
+2. **The script as cut:** every line, in order, with the clip it came from.
+3. **Claims:** each claim the video makes, and the line in section 9 that makes it true. Any words you cut, and why.
+4. **People and brands:** who is shown or named, and that they said yes; any logos, and why they're allowed.
+5. **The checklist** (section 7), each box ticked or explained.
+6. **New ideas** you didn't use because they aren't in this file (Ali decides).
