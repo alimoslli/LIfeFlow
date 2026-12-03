@@ -91,7 +91,19 @@ function setup({ displays, prefsFile }) {
     displays,
     getAllDisplays: () => screen.displays,
     getPrimaryDisplay: () => screen.displays[0],
-    getDisplayMatching: (r) => g.nearestArea(r, screen.displays.map((d) => d.workArea)) && screen.displays.find((d) => d.workArea === g.nearestArea(r, screen.displays.map((x) => x.workArea))),
+    getDisplayMatching: (r) =>
+      g.nearestArea(
+        r,
+        screen.displays.map((d) => d.workArea),
+      ) &&
+      screen.displays.find(
+        (d) =>
+          d.workArea ===
+          g.nearestArea(
+            r,
+            screen.displays.map((x) => x.workArea),
+          ),
+      ),
   };
   const fake = {
     app: { isPackaged: false, getPath: () => prefsFile },
@@ -171,7 +183,13 @@ test("a saved place on a display that is gone is dropped and the skyling opens a
   const dir = tmp();
   fs.writeFileSync(
     path.join(dir, "prefs.json"),
-    JSON.stringify({ lastDisplay: "7", places: { 7: { x: 3500, y: 5000, width: 380, height: 560, side: "left", vertical: "down" }, 1: { x: 10, y: 10, width: 380, height: 560, side: "left", vertical: "down" } } }),
+    JSON.stringify({
+      lastDisplay: "7",
+      places: {
+        7: { x: 3500, y: 5000, width: 380, height: 560, side: "left", vertical: "down" },
+        1: { x: 10, y: 10, width: 380, height: 560, side: "left", vertical: "down" },
+      },
+    }),
   );
   const s = setup({ displays: [display(1, AREA)], prefsFile: dir });
   t.after(s.done);
@@ -226,7 +244,12 @@ test("Bring back: forgets every saved place, shows the skyling at the default co
   const dir = tmp();
   fs.writeFileSync(
     path.join(dir, "prefs.json"),
-    JSON.stringify({ skyling: false, lastDisplay: "1", places: { 1: { x: 5, y: 5000, width: 380, height: 560, side: "right", vertical: "up" } }, bounds: { skyling: { x: 5, y: 5000, width: 380, height: 560 } } }),
+    JSON.stringify({
+      skyling: false,
+      lastDisplay: "1",
+      places: { 1: { x: 5, y: 5000, width: 380, height: 560, side: "right", vertical: "up" } },
+      bounds: { skyling: { x: 5, y: 5000, width: 380, height: 560 } },
+    }),
   );
   const s = setup({ displays: [display(1, AREA)], prefsFile: dir });
   t.after(s.done);
@@ -242,7 +265,10 @@ test("Bring back: forgets every saved place, shows the skyling at the default co
 
 test("forgetPlaces clears the skyling's places, last display and box", (t) => {
   const dir = tmp();
-  fs.writeFileSync(path.join(dir, "prefs.json"), JSON.stringify({ lastDisplay: "1", places: { 1: { x: 1, y: 1 } }, bounds: { box: { x: 1 }, skyling: { x: 1 } } }));
+  fs.writeFileSync(
+    path.join(dir, "prefs.json"),
+    JSON.stringify({ lastDisplay: "1", places: { 1: { x: 1, y: 1 } }, bounds: { box: { x: 1 }, skyling: { x: 1 } } }),
+  );
   const s = setup({ displays: [display(1, AREA)], prefsFile: dir });
   t.after(s.done);
   s.windows.forgetPlaces();

@@ -25,6 +25,10 @@ export function LookOverlay({ today }: { today: string }) {
   const [card, setCard] = useState<{ proposal?: Proposal; note?: string } | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const cardEl = useRef<HTMLDivElement>(null);
+  // where the skyling points (the overlay's own pixels): one ring and at most four words, never over the spot; a new point replaces the old
+  const [point, setPoint] = useState<{ x: number; y: number; label?: string; skyling?: Rect } | null>(null);
+  const [labelAt, setLabelAt] = useState<{ x: number; y: number } | null>(null);
+  const labelEl = useRef<HTMLDivElement>(null);
   const idle = useRef(0);
   const circling = useRef(false);
 
@@ -43,12 +47,21 @@ export function LookOverlay({ today }: { today: string }) {
       setSkyling(i.skyling);
       setStage(i.stage);
     });
-    return d?.onLookStage((s) => {
+    const stopStage = d?.onLookStage((s) => {
       circling.current = s.stage === "circling";
       // a new note or a new circle replaces what was there: one thing at a time
       if (s.stage === "note" || s.stage === "circling") clear();
+      if (s.stage === "none") setPoint(null);
       setStage(s.stage);
     });
+    const stopPoint = d?.onPoint((p) => {
+      setLabelAt(null);
+      setPoint(p ? { x: p.x, y: p.y, label: p.label, skyling: p.skyling } : null);
+    });
+    return () => {
+      stopStage?.();
+      stopPoint?.();
+    };
   }, [clear]);
 
   // the window takes the mouse only over the note and the card (the shell opens all of it while a loop is drawn)
@@ -118,8 +131,53 @@ export function LookOverlay({ today }: { today: string }) {
     setPos(at ? { x: at.x, y: at.y } : { x: Math.max(16, bounds.width - size.width - 16), y: 56 });
   }, [area, card, bounds, skyling, stage]);
 
+  // the label sits beside the ring, clear of it, of the skyling's corner and of a card; a card the ring or its words would touch goes (the older one goes)
+  useLayoutEffect(() => {
+    if (!point) return;
+    const ring = { x: point.x - 18, y: point.y - 18, width: 36, height: 36 };
+    let rect: Rect = ring;
+    if (point.label && labelEl.current) {
+      const size = { width: labelEl.current.offsetWidth, height: labelEl.current.offsetHeight };
+      const card = cardEl.current?.getBoundingClientRect();
+      // clear of the skyling's corner, of where it stands to point (so it never covers the words), and of a card
+      const avoid: Rect[] = [
+        ...(skyling ? [skyling] : []),
+        ...(point.skyling ? [point.skyling] : []),
+        ...(card ? [{ x: card.x, y: card.y, width: card.width, height: card.height }] : []),
+      ];
+      const at = placeCard(ring, size, bounds, avoid, 8);
+      if (at) {
+        setLabelAt({ x: at.x, y: at.y });
+        rect = {
+          x: Math.min(ring.x, at.x),
+          y: Math.min(ring.y, at.y),
+          width: Math.max(ring.x + 36, at.x + at.width) - Math.min(ring.x, at.x),
+          height: Math.max(ring.y + 36, at.y + at.height) - Math.min(ring.y, at.y),
+        };
+      }
+    }
+    const card = cardEl.current?.getBoundingClientRect();
+    if (card && card.x < rect.x + rect.width && rect.x < card.x + card.width && card.y < rect.y + rect.height && rect.y < card.y + card.height) closeCard();
+  }, [point, bounds, skyling, closeCard]);
+
   return (
     <main className="lf-look" data-testid="look-overlay" data-stage={stage}>
+      {point && (
+        <>
+          <div className="lf-look-ring" data-testid="point-ring" style={{ left: point.x - 18, top: point.y - 18 }} aria-hidden />
+          {point.label && (
+            <div
+              ref={labelEl}
+              className="lf-look-point-label"
+              data-testid="point-label"
+              style={{ left: labelAt?.x ?? 0, top: labelAt?.y ?? 0, visibility: labelAt ? "visible" : "hidden" }}
+              aria-hidden
+            >
+              {point.label}
+            </div>
+          )}
+        </>
+      )}
       {stage === "circling" && (
         <>
           <Lasso onLoop={(p) => void read(p)} onCancel={() => desktop()?.lookCancel()} hint="Draw a loop around what you want read" />

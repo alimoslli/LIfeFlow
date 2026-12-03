@@ -2,6 +2,8 @@
  * What LifeFlow for Mac's shell (desktop/src/preload.cjs) gives its pages. Outside the app (a browser, a test) there is no bridge
  * and every call is a no-op, so the /desktop pages also open in a plain browser. The shell holds no business logic (ADR 0036).
  */
+import { LOOK_UNAVAILABLE_OLD_APP } from "@/lib/screen-point";
+
 export type DesktopBridge = {
   /** The window takes the mouse (over the character or the bubble) or lets it through to what's under it. */
   setInteractive(on: boolean): void;
@@ -68,6 +70,24 @@ export type DesktopBridge = {
   lookEnd(): void;
   /** The overlay page: what the look is showing now. Returns how to stop listening. */
   onLookStage(listener: (s: { stage: LookStage }) => void): () => void;
+  /**
+   * The skyling's page, in a call: the call asked to look. The shell takes ONE fresh picture of the screen now (the edge glow shows while it looks, the
+   * picture is held only in memory and handed over once) and answers it, or says in plain words why not. An older app answers "not available".
+   */
+  lookNow(): Promise<{ ok: true; image: string; id: number } | { ok: false; reason: string }>;
+  /**
+   * The skyling's page, in a call: show where something is in the newest picture sent into the call. x and y are 0 to 1 in that picture; the shell maps
+   * them to the screen, drops a point outside it, rings the spot, and the skyling glides beside it and back. Answers at once (not when it is over).
+   */
+  pointAt(p: { x: number; y: number; label?: string; reduced: boolean }): Promise<{ ok: boolean; reason?: string }>;
+  /** The skyling's page: the person clicked the skyling while it points: it goes home now. */
+  pointEnd(): void;
+  /** The skyling's page: the shell says it is pointing now (show the pointing pose, hide the bubble) or has stopped. Returns how to stop listening. */
+  onPointPose(listener: (on: boolean, toward: "left" | "right") => void): () => void;
+  /** The look's overlay page: draw a ring at this spot (the overlay's own pixels) with its label, or take it away (null). Returns how to stop listening. */
+  onPoint(
+    listener: (p: { x: number; y: number; label?: string; reduced: boolean; skyling?: { x: number; y: number; width: number; height: number } } | null) => void,
+  ): () => void;
   /** Something was saved or ticked in this window (the skyling's chat or voice): the shell tells the other windows to look again at once. */
   notifyChanged(): void;
   /** Another window of the app saved something: look again now (the day box). Returns how to stop listening. */
@@ -121,9 +141,18 @@ export const OLDER_APP: DesktopBridge = {
   lookSaved() {},
   lookEnd() {},
   onLookStage: () => () => {},
+  lookNow: async () => ({ ok: false, reason: LOOK_UNAVAILABLE_OLD_APP }),
+  pointAt: async () => ({ ok: false, reason: LOOK_UNAVAILABLE_OLD_APP }),
+  pointEnd() {},
+  onPointPose: () => () => {},
+  onPoint: () => () => {},
   notifyChanged() {},
   onChanged: () => () => {},
 };
+
+/** True when this copy of the app can take a fresh picture on request (an older app has no `lookNow`, so its calls are not offered the look). */
+export const shellCanLook = (): boolean =>
+  typeof window !== "undefined" && typeof (window.lifeflowDesktop as Partial<DesktopBridge> | undefined)?.lookNow === "function";
 
 /** Fills in what an older shell lacks, so a page never calls a missing function. */
 export function withFallbacks(given: Partial<DesktopBridge>): DesktopBridge {

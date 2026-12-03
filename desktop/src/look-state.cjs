@@ -14,7 +14,7 @@
 const REST = Object.freeze({ voice: false, stage: "none" });
 
 /**
- * Events: call (⌥ Z or a press on the skyling), circle (menu item or the note's button), lassoDone, lassoCancel, readDone (the card is
+ * Events: call (⌥ Z or a press on the skyling), lookNow (the call asked to look), circle (menu item or the note's button), lassoDone, lassoCancel, readDone (the card is
  * ready), cardClosed, voiceEnded (the call ended by itself or was hung up), escape.
  * Effects: capture, overlay:open, overlay:close, overlay:stage:<stage>, voice:start, voice:stop, crop, drop (forget the picture).
  */
@@ -34,6 +34,11 @@ function step(state, event) {
           "voice:start",
         ],
       };
+    case "lookNow":
+      // the call asked to look (their words: "look at this"): ONE fresh picture now. From rest a look opens (the edge glow is the always-visible sign:
+      // no picture without it) and belongs to the call that asked; during a look it is only a new picture, whatever the overlay is showing.
+      if (s.stage === "none") return { state: { voice: true, stage: "note" }, effects: ["capture", "overlay:open", "overlay:stage:note"] };
+      return { state: { ...s, voice: true }, effects: ["capture"] };
     case "circle":
       if (s.stage === "none") return { state: { voice: false, stage: "circling" }, effects: ["capture", "overlay:open", "overlay:stage:circling"] };
       // a circle is always cut from the screen as it is NOW (a fresh picture each time): the page may have been scrolled or changed since the

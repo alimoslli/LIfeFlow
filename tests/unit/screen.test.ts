@@ -180,7 +180,8 @@ describe("sharper looks (owner, 2026-12-02)", () => {
   it("the live call gets the highest detail, for the first picture and for a circled part, with the circled-part words", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync("src/components/jarvis/voice-call.tsx", "utf8");
-    expect(src.match(/detail: "high"/g)?.length).toBe(2);
+    // the first picture, a circled part, and a picture taken because they asked it to look (look now, Mac calls)
+    expect(src.match(/detail: "high"/g)?.length).toBe(3);
     expect(src).toContain("This is the part they just circled. Answer about exactly this.");
     expect(src).toContain('type: "conversation.item.create"');
   });

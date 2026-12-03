@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LiveVoice, type VoicePhase } from "@/components/jarvis/voice-call";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { skylingDoes, skylingMouthSet } from "@/components/skylings/activity";
@@ -7,7 +7,7 @@ import { prefersReducedMotion } from "@/components/motion/gsap";
 import { UNDOABLE_TOOLS } from "@/components/jarvis/suggestions";
 import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
 import { appHref, isAppPath, viewAtName } from "@/lib/app-routes";
-import { desktop } from "./bridge";
+import { desktop, shellCanLook } from "./bridge";
 import { CallCaption, useCallCaption } from "./call-caption";
 import { mouthFrame, poseForPhase, VOICE_SILENCE_MS } from "./voice-poses";
 
@@ -27,6 +27,7 @@ export function DesktopVoice({
   refresh,
   look,
   onCircle,
+  onLookNow,
 }: {
   name: string;
   onEnd: (error: string | null, look?: number) => void;
@@ -37,6 +38,8 @@ export function DesktopVoice({
   look?: { image: string; id?: number };
   /** While a look is on: the call bar's own "Circle part of the screen" button. */
   onCircle?: () => void;
+  /** The call looked at their screen on request (not at its start): the shell's look number for this call, so the look ends with the call. */
+  onLookNow?: (id: number) => void;
 }) {
   const captions = useCallCaption();
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -71,6 +74,29 @@ export function DesktopVoice({
     skylingMouthSet(mouthFrame(them, reduced.current));
   }, []);
 
+  // LifeFlow for Mac, a shell new enough to take a fresh picture on request: the call may look when asked and show where something is
+  const lookNowTold = useRef(onLookNow);
+  useEffect(() => {
+    lookNowTold.current = onLookNow;
+  });
+  const hands = useMemo(
+    () =>
+      shellCanLook()
+        ? {
+            take: async () => {
+              const r = await desktop()!.lookNow();
+              if (!r.ok) return { error: r.reason };
+              lookNowTold.current?.(r.id);
+              return { image: r.image };
+            },
+            point: async (p: { x: number; y: number; label?: string }) => {
+              const r = await desktop()!.pointAt({ ...p, reduced: prefersReducedMotion() });
+              return { ok: r.ok, error: r.reason };
+            },
+          }
+        : undefined,
+    [],
+  );
   const undo = async (t: Saved) => {
     if (!conversation.current) return;
     const r = await undoChatToolsAction(conversation.current, [t.callId]).catch(() => null);
@@ -102,6 +128,7 @@ export function DesktopVoice({
         conversationId={null}
         silenceEndMs={VOICE_SILENCE_MS}
         look={look}
+        desktopLook={hands}
         onPhase={onPhase}
         onLevel={onLevel}
         onCaption={(text, final) => captions.feed({ who: "her", text, final })}

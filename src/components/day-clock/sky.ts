@@ -293,7 +293,7 @@ function lineHitsBox(x1: number, y1: number, x2: number, y2: number, l: number, 
 const overlaps = (a: Tile, x: number, y: number, w: number, h: number) => Math.abs(a.x - x) < (a.w + w) / 2 + 6 && Math.abs(a.y - y) < (a.h + h) / 2 + 6;
 
 /** The poses that still move with reduced motion: its reactions to the page (owner, 2026-11-12). */
-const REACTIONS = new Set<string>(["wave", "think", "surprised", "talk", "listen"]);
+const REACTIONS = new Set<string>(["wave", "think", "surprised", "talk", "listen", "point"]);
 
 export function createSky(root: HTMLElement, reduce: boolean) {
   const svgQ = root.querySelector<SVGSVGElement>("[data-dc=dome]");

@@ -3,6 +3,7 @@ const { desktopCapturer, ipcMain, nativeImage, screen, shell, dialog, systemPref
 const { ORIGIN, TEST } = require("./config.cjs");
 const { step, REST } = require("./look-state.cjs");
 const crop = require("./look-crop.cjs");
+const { createPointer, frameOf, cropFrame } = require("./point.cjs");
 const { skylingFootprint } = require("./geometry.cjs");
 const prefs = require("./prefs.cjs");
 const { createFixPermission, FIX_LABEL } = require("./fix-permission.cjs");
@@ -32,6 +33,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   let queue = Promise.resolve();
   // which call is the look's own: a call that ended late (the last look's, hung up a moment ago) never ends a newer look
   let voiceId = 0;
+  // the newest picture sent into the call (the whole screen or the circled part), for mapping a point back to the screen; dropped with the look
+  let frame = null;
   let keyOn = false;
   let keyTaken = false;
   let circleKeyOn = false;
@@ -41,6 +44,17 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     const w = windows.get("skyling");
     return w && !w.isDestroyed() ? w : null;
   };
+  // pointing (point.cjs): one ring in the overlay and the skyling beside the spot, then home
+  const pointer = createPointer({
+    sky,
+    overlay: () => (overlay && !overlay.isDestroyed() && ready ? overlay : null),
+    frame: () => frame,
+    areaOf: (b) => screen.getDisplayMatching(b).workArea,
+    othersOf: () => {
+      const box = windows.get("box");
+      return box && !box.isDestroyed() && box.isVisible() ? [box.getBounds()] : [];
+    },
+  });
   const say = (note) => {
     if (TEST) stats.dialogs.push(note);
     else void dialog.showMessageBox({ type: "info", message: "LifeFlow can't look yet", detail: note, buttons: ["OK"] });
@@ -153,6 +167,9 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     });
   }
   function closeOverlay() {
+    // a look that is over takes any point with it: home at once, the ring gone, the picture's frame forgotten
+    pointer.end({ instant: true });
+    frame = null;
     // a look is over: the call it had is no longer anyone's, so its end (which reaches us a moment later from the skyling's page) can never
     // close the NEXT look, whose own number is only given when its call starts
     voiceId++;
@@ -198,6 +215,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       return queueEvent("voiceEnded");
     }
     const id = ++voiceId;
+    // the picture this call starts with is the whole screen, or the circled part whose frame the circle already set
+    if (!image && shot) frame = frameOf(shot.display.bounds);
     const send = () => !w.isDestroyed() && w.webContents.send("lf:look-start", { image: image ?? wholeScreen(), id });
     if (w.webContents.isLoading()) w.webContents.once("did-finish-load", () => setTimeout(send, 400));
     else send();
@@ -206,6 +225,7 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   function dispatch(event) {
     if (TEST) (stats.events ??= []).push(event);
     queue = queue.then(async () => {
+      const before = state;
       const r = step(state, event);
       state = r.state;
       if (TEST) (stats.trace ??= []).push(`${event} -> ${JSON.stringify(r.state)} [${r.effects.join(",")}]`);
@@ -215,10 +235,19 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       } catch (e) {
         // no permission (or nothing to capture): the look never started, so nothing is left open
         if (TEST) stats.errors = [...(stats.errors ?? []), String(e && e.stack ? e.stack : e).slice(0, 400)];
-        state = REST;
-        shot = null;
-        closeOverlay();
-        sky()?.webContents.send("lf:look-stop");
+        if (event === "lookNow") {
+          // a look asked for in a call that is going on: the call carries on (it is told, in words, that no picture came); only what this look opened closes
+          state = before;
+          if (before.stage === "none") {
+            shot = null;
+            closeOverlay();
+          }
+        } else {
+          state = REST;
+          shot = null;
+          closeOverlay();
+          sky()?.webContents.send("lf:look-stop");
+        }
         if (e instanceof Error && e.message === "permission") void sayWithFix(SCREEN_WORDS);
         else say("LifeFlow couldn't look at your screen just now. Try again in a moment.");
       }
@@ -294,6 +323,26 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     // the skyling: pressed and held (the backup when ⌥ Z is taken) and the call ended
     ipcMain.on("lf:look-call", (e) => fromPage(e, "/desktop/skyling") && isSignedIn() && on() && void dispatch(state.voice ? "noop" : "call"));
     ipcMain.on("lf:look-ended", (e, id) => fromPage(e, "/desktop/skyling") && id === voiceId && void dispatch("voiceEnded"));
+    // the call asked to look (their words, never on its own): one fresh picture of the screen, handed over once and kept only in memory
+    ipcMain.handle("lf:look-now", async (e) => {
+      if (!fromPage(e, "/desktop/skyling")) return { ok: false, reason: "Not available here." };
+      if (!isSignedIn()) return { ok: false, reason: "LifeFlow isn't connected." };
+      if (!on()) return { ok: false, reason: 'Looking is turned off. They can turn on "Look when I ask" in the menu bar.' };
+      const mine = state.voice;
+      await dispatch("lookNow");
+      if (!shot || !state.voice) return { ok: false, reason: "I couldn't look at their screen just now." };
+      frame = frameOf(shot.display.bounds);
+      // a look that began with the call has its number; one made in a plain call gets its own, so its end (the call's) closes it
+      return { ok: true, image: wholeScreen(), id: mine ? voiceId : ++voiceId };
+    });
+    // show where: x and y in the newest picture. Answered at once; the ring and the glide go on by themselves and end by themselves
+    ipcMain.handle("lf:point", (e, raw) => {
+      if (!fromPage(e, "/desktop/skyling")) return { ok: false, reason: "Not available here." };
+      const x = Number(raw?.x);
+      const y = Number(raw?.y);
+      return pointer.point({ x, y, label: typeof raw?.label === "string" ? raw.label.slice(0, 40) : undefined, reduced: !!raw?.reduced });
+    });
+    ipcMain.on("lf:point-end", (e) => fromPage(e, "/desktop/skyling") && pointer.end());
     // the overlay
     ipcMain.handle("lf:look-init", (e) => {
       if (!fromPage(e, "/desktop/look") || !overlay) return null;
@@ -372,6 +421,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
         stats.lastCrop.middle = at(Math.floor(rect.width / 2), Math.floor(rect.height / 2));
         stats.lastCrop.read = { width: forRead.width, height: forRead.height, mime: forRead.mime, bytes: forRead.buffer.length };
       }
+      // the circled part is now the newest picture: a point is mapped through its box
+      frame = cropFrame(shot.display.bounds, rect, size);
       // a circle during a call goes INTO the call; with no call open, it starts one with the circled part as its picture
       let call = state.voice;
       if (call) sky()?.webContents.send("lf:look-circled", { image: crop.dataUrl(forCall), id: voiceId });
@@ -397,6 +448,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     pressCircleKey: onCircleKey,
     circleKeyOn: () => circleKeyOn,
     glow: () => glow,
+    pointer,
+    frame: () => frame,
     state: () => state,
     stats,
     dispatch,

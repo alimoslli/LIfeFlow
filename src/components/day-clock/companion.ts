@@ -13,7 +13,7 @@ export type Pose = "idle" | "walk" | "celebrate" | "sleep" | Activity;
  * stretches in the morning, reads through your class, sips coffee on your shift, thinks while it works on your answer and
  * looks surprised at a clash. Always from your real day, never random (skylings/activity.ts picks one).
  */
-export type Activity = "wave" | "stretch" | "read" | "sip" | "think" | "surprised" | "talk" | "listen";
+export type Activity = "wave" | "stretch" | "read" | "sip" | "think" | "surprised" | "talk" | "listen" | "point";
 type Pixel = [x: number, y: number, col: string];
 
 const INK = "#262320";
@@ -32,7 +32,7 @@ type Frame = {
   lift: number;
   feet: [number, number] | null;
   /** "wave" raises one arm with its hand high, "stretch" both, "mug" holds a mug, "book" a book, "chin" a hand to the chin */
-  arms: number | "up" | "wave" | "stretch" | "mug" | "book" | "chin";
+  arms: number | "up" | "wave" | "stretch" | "mug" | "book" | "chin" | "point";
   eyes: "open" | "closed" | "happy" | "content" | "squeeze" | "focus" | "look" | "big";
   mouth?: "open" | "tiny" | "smile" | "line" | "soft" | "o" | "yawn" | "hmm";
   /** brows: both raised (surprised) or the right one (thinking) */
@@ -107,6 +107,11 @@ export const FRAMES: Record<Pose, Frame[]> = {
   listen: [
     { lift: 0, feet: [0, 0], arms: 0, eyes: "open", mouth: "soft", ear: 2 },
     { lift: 0, feet: [0, 0], arms: 0, eyes: "closed", mouth: "soft", ear: 2 },
+  ],
+  // LifeFlow for Mac's pointing (owner's yes, 2026-12-03): one arm straight out toward the spot, a steady look at it, a small smile
+  point: [
+    { lift: 0, feet: [0, 0], arms: "point", eyes: "look", mouth: "smile" },
+    { lift: 0, feet: [0, 0], arms: "point", eyes: "open", mouth: "smile" },
   ],
   surprised: [
     { lift: -2, feet: [0, 0], arms: "up", eyes: "big", mouth: "o", brows: "up", bang: true },
@@ -452,6 +457,16 @@ export function pixels(info: CompanionInfo, pose: Pose, frame: number, night: bo
     } else if (f.arms === "mug") {
       side(S.L + S.inset[7] - 1, -1);
       mitten(15, t + 8);
+    } else if (f.arms === "point") {
+      // the right arm straight out to the side (three pixels beyond the body, ink all round), the other at its side
+      const sx = S.R - S.inset[7] + 1;
+      for (let x = sx; x <= sx + 2; x++) {
+        put(x, t + 6, INK);
+        put(x, t + 7, c.body);
+        put(x, t + 8, INK);
+      }
+      put(sx + 3, t + 7, INK);
+      side(S.L + S.inset[7] - 1, -1);
     } else if (f.arms === "chin") {
       // a hand to the chin, the other at its side
       mitten(8, ey + 4);
