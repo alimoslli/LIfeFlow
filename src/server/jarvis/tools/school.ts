@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { neededOnFinal } from "@/lib/grades";
 import { moveToTrash } from "../../services/trash";
-import { localDateOf, localTimeOf } from "@/lib/dates";
+import { dayWords, localDateOf, localTimeOf } from "@/lib/dates";
 import {
   courseGradeReport,
   ASSIGNMENT_KINDS,
@@ -46,6 +46,7 @@ export function presentAssignment(
     kind: a.kind,
     status: a.status,
     due: a.dueAt ? (a.dueAllDay ? localDateOf(a.dueAt, ctx.tz) : `${localDateOf(a.dueAt, ctx.tz)} ${localTimeOf(a.dueAt, ctx.tz)}`) : null,
+    dueDay: a.dueAt ? dayWords(localDateOf(a.dueAt, ctx.tz), ctx.today) : undefined,
     source: a.source,
     url: a.url ?? undefined,
   };

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { moveToTrash } from "../../services/trash";
-import { localDateOf, localTimeOf, startOfLocalDay, addDaysStr } from "@/lib/dates";
+import { localDateOf, localTimeOf, startOfLocalDay, addDaysStr, dayWords } from "@/lib/dates";
 import { createTask, getTask, listTasks, updateTask } from "../../services/tasks";
 import { createProject, listProjects } from "../../services/notes";
 import { hasStar } from "../../services/sky-home";
@@ -31,6 +31,7 @@ export function presentTask(
     status: t.status,
     priority: t.priority,
     due: t.dueAt ? (t.dueAllDay ? localDateOf(t.dueAt, ctx.tz) : `${localDateOf(t.dueAt, ctx.tz)} ${localTimeOf(t.dueAt, ctx.tz)}`) : null,
+    dueDay: t.dueAt ? dayWords(localDateOf(t.dueAt, ctx.tz), ctx.today) : undefined,
     notes: t.notes ?? undefined,
     parentId: t.parentId ?? undefined,
     courseId: t.courseId ?? undefined,

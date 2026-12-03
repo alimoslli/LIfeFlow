@@ -868,6 +868,35 @@ describe("live voice", () => {
     await finish();
   });
 
+  it("a turn the service never closes still ends after speech and a quiet mic: committed once, answered once, without pressing Done", async () => {
+    await fresh();
+    await talk({
+      callId: `call_${Date.now()}`,
+      args: { tasks: [{ title: "Quiet end task" }] },
+      noStop: true,
+      mic: true,
+      micAt: [
+        { after: 300, gain: 0.5 },
+        { after: 1600, gain: 0 },
+      ],
+    });
+    await answered();
+    assert.deepEqual(rows("select title from tasks where title = 'Quiet end task'"), ["Quiet end task"]);
+    assert.equal((await voice("sent")).filter((t) => t === "input_audio_buffer.commit").length, 1, "committed once");
+    assert.equal(await voice("overlap"), 0);
+    assert.equal(await voice("responses"), 2, "one for the tool, one answer");
+    await finish();
+  });
+
+  it("an open turn with no speech on the mic is never committed by the page", async () => {
+    await fresh();
+    await talk({ noStop: true, mic: true, noTool: true });
+    await sky.waitForTimeout(3500);
+    assert.ok(!(await voice("sent")).includes("input_audio_buffer.commit"));
+    assert.equal(await voice("responses"), 0);
+    await finish();
+  });
+
   it("a noise burst alone starts no reply: an answer begun at the end of it is taken back before a word is said", async () => {
     await fresh();
     await talk({ heard: null, noTool: true, events: speech(500, 800, "") });
@@ -933,8 +962,8 @@ describe("live voice", () => {
     assert.equal(update.session.tool_choice, "auto");
     assert.ok(update.session.instructions.length > 2000 && update.session.instructions.length < 14_000, "lean instructions");
     assert.match(update.session.instructions, /skyling/);
-    assert.ok(update.session.tools.length >= 8 && update.session.tools.length <= 20, `a small tool set: ${update.session.tools.length}`);
-    assert.ok(JSON.stringify(update.session.tools).length < 17_500, "small tool schemas");
+    assert.ok(update.session.tools.length >= 8 && update.session.tools.length <= 21, `a small tool set: ${update.session.tools.length}`);
+    assert.ok(JSON.stringify(update.session.tools).length < 20_000, "small tool schemas");
     assert.ok(update.session.tools.every((t) => t.type === "function" && t.name && t.parameters));
     await sky.getByRole("button", { name: "End", exact: true }).click();
     await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });

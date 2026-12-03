@@ -1,5 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { createResponseQueue, earlyCancelLine, interrupts, isFillerTranscript } from "@/lib/voice-responses";
+import { createQuietEnd, createResponseQueue, earlyCancelLine, interrupts, isFillerTranscript, QUIET_END_MS, SPEECH_LEVEL } from "@/lib/voice-responses";
+
+describe("quiet end of a turn the service never closes", () => {
+  const loud = SPEECH_LEVEL + 0.05;
+  it("fires once after speech then a quiet mic for the full wait", () => {
+    const q = createQuietEnd();
+    q.begin();
+    expect(q.level(loud, 0, false)).toBe(false);
+    expect(q.level(0, 100, false)).toBe(false);
+    expect(q.level(0, 100 + QUIET_END_MS - 1, false)).toBe(false);
+    expect(q.level(0, 100 + QUIET_END_MS, false)).toBe(true);
+    expect(q.level(0, 100 + QUIET_END_MS * 3, false)).toBe(false);
+  });
+  it("never fires without speech in the turn, outside a turn, or after the turn ended", () => {
+    const q = createQuietEnd();
+    expect(q.level(loud, 0, false)).toBe(false);
+    expect(q.level(0, 5000, false)).toBe(false);
+    q.begin();
+    expect(q.level(0, 0, false)).toBe(false);
+    expect(q.level(0, 9000, false)).toBe(false);
+    q.begin();
+    q.level(loud, 0, false);
+    q.end();
+    expect(q.level(0, 9000, false)).toBe(false);
+  });
+  it("sound coming back restarts the wait; a running response holds it off", () => {
+    const q = createQuietEnd();
+    q.begin();
+    q.level(loud, 0, false);
+    q.level(0, 100, false);
+    q.level(loud, 900, false);
+    expect(q.level(0, 1000, false)).toBe(false);
+    expect(q.level(0, 1000 + QUIET_END_MS - 1, false)).toBe(false);
+    expect(q.level(0, 5000, true)).toBe(false);
+    expect(q.level(0, 5001, false)).toBe(true);
+  });
+  it("is once per turn, and a new turn can fire again", () => {
+    const q = createQuietEnd();
+    q.begin();
+    q.level(loud, 0, false);
+    q.level(0, 10, false);
+    expect(q.level(0, 10 + QUIET_END_MS, false)).toBe(true);
+    q.begin();
+    q.level(loud, 5000, false);
+    q.level(0, 5010, false);
+    expect(q.level(0, 5010 + QUIET_END_MS, false)).toBe(true);
+  });
+});
 
 const make = () => {
   const sent: string[] = [];

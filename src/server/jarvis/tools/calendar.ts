@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ServiceError } from "../../services/errors";
 import { moveToTrash } from "../../services/trash";
-import { addDaysStr, daysBetween, formatIn, localDateOf } from "@/lib/dates";
+import { addDaysStr, dayWords, daysBetween, formatIn, localDateOf } from "@/lib/dates";
 import { EVENT_KINDS, busyAgenda, createEvent, findConflicts, freeSlots, getAgenda, getEvent, updateEvent, type AgendaItem } from "../../services/calendar";
 import { dateArg, defineTool, idArg, timeArg, type ToolContext } from "../tool";
 import { alreadyOnSky, beforeSaving, forThisNote } from "../../services/on-sky";
@@ -18,6 +18,7 @@ export function presentAgendaItem(i: AgendaItem, ctx: ToolContext) {
     kind: i.kind,
     start: i.allDay ? localDateOf(i.startsAt, ctx.tz) : fmt(i.startsAt),
     end: i.endsAt && !i.allDay ? fmt(i.endsAt) : undefined,
+    day: dayWords(localDateOf(i.startsAt, ctx.tz), ctx.today),
     allDay: i.allDay || undefined,
     detail: i.subtitle ?? undefined,
     blocksTime: i.blocksTime,

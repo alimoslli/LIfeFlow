@@ -124,6 +124,20 @@ export function relativeDayLabel(date: DateStr, today: DateStr): string {
   return formatDateStr(date, "MMM d");
 }
 
+/**
+ * Plain words for a local date next to today, for what the skyling reads out: "today", "tomorrow (Friday)", "in 4 days (Monday)",
+ * "yesterday", "3 days ago". Worked out from the person's own today, so a late-night "tomorrow" is never mistaken for tonight.
+ */
+export function dayWords(date: DateStr, today: DateStr): string {
+  const diff = daysBetween(today, date);
+  const weekday = formatDateStr(date, "EEEE");
+  if (diff === 0) return "today";
+  if (diff === 1) return `tomorrow (${weekday})`;
+  if (diff === -1) return `yesterday (${weekday})`;
+  if (diff < 0) return `${-diff} days ago (${weekday})`;
+  return `in ${diff} days (${weekday})`;
+}
+
 /** "Today 5:00 PM", "Tomorrow", "Fri 9:00 AM", "Nov 3" — for due dates. */
 export function dueLabel(dueAt: Date | null, allDay: boolean, tz: string, now: Date = new Date()): { text: string; overdue: boolean; soon: boolean } {
   if (!dueAt) return { text: "", overdue: false, soon: false };

@@ -74,6 +74,11 @@
           );
         else setTimeout(() => this.emit({ type: "session.updated", session: msg.session }), 50);
       }
+      if (msg.type === "input_audio_buffer.commit" && cfg().noStop)
+        setTimeout(
+          () => this.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: cfg().heard ?? "Add a to-do called Call the dentist." }),
+          150,
+        );
       if (msg.type === "response.create") this.respond();
       if (msg.type === "response.cancel" || msg.type === "output_audio_buffer.clear") this.cancel();
       window.__fakeVoice.log.push(msg.type);
@@ -147,8 +152,11 @@
     script() {
       const c = cfg();
       const at = (ms, fn) => setTimeout(fn, ms);
+      for (const m of c.micAt ?? []) at(m.after, () => window.__fakeVoice.micGain && (window.__fakeVoice.micGain.gain.value = m.gain));
       if (c.heard !== null) {
         at(400, () => this.emit({ type: "input_audio_buffer.speech_started" }));
+        // noStop: the service's own detector never closes the turn (background sound); only a commit ends it, and the transcript follows that
+        if (c.noStop) return void (c.refuseSettings || c.silent || (c.events ?? []).forEach((e) => at(e.after, () => this.emit(e.ev))));
         at(1500, () => this.emit({ type: "input_audio_buffer.speech_stopped" }));
         at(1600, () =>
           this.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: c.heard ?? "Add a to-do called Call the dentist." }),
@@ -208,4 +216,25 @@
     }
   }
   window.RTCPeerConnection = FakePeer;
+
+  // A mic whose loudness the script sets (script.mic: true; script.micAt: [{ after, gain }]), so the page's own level reading sees speech and quiet.
+  const realGetUserMedia = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+  if (realGetUserMedia)
+    navigator.mediaDevices.getUserMedia = (c) => {
+      if (!cfg().mic || !c?.audio) return realGetUserMedia(c);
+      const ctx = new AudioContext();
+      const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(gain).connect(dest);
+      src.start();
+      window.__fakeVoice.micGain = gain;
+      return Promise.resolve(dest.stream);
+    };
 })();

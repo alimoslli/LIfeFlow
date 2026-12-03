@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { nameAtStart } from "@/lib/assistant";
 import { SEEN_LINE } from "@/lib/screen";
 import { gsap, prefersReducedMotion } from "../motion/gsap";
-import { createResponseQueue, earlyCancelLine, EARLY_CANCEL_MS, interrupts, isFillerTranscript } from "@/lib/voice-responses";
+import { createQuietEnd, createResponseQueue, earlyCancelLine, EARLY_CANCEL_MS, interrupts, isFillerTranscript } from "@/lib/voice-responses";
 import { statusWord } from "./status";
 import type { JarvisModule } from "./types";
 
@@ -177,6 +177,7 @@ export function LiveVoice({
     turn: null as { during: boolean; at: number; ms: number; id: string; early?: boolean } | null,
     turns: [] as { during: boolean; at: number; ms: number; id: string; early?: boolean }[],
     manualTurn: false,
+    quiet: createQuietEnd(),
     spoke: false,
     cancels: 0,
     metering: false,
@@ -243,6 +244,14 @@ export function LiveVoice({
     const queue = (l.queue = createResponseQueue(send));
     /** The skyling is talking: a response is running, or her voice is still coming out of the speakers. */
     const talking = () => queue.isActive() || performance.now() - l.voiceAt < 500;
+    /** The page ends a turn the service never closed: commit what was heard and ask for the answer through the queue (as Done does). */
+    const endQuietTurn = () => {
+      if (l.dc?.readyState !== "open") return;
+      send({ type: "input_audio_buffer.commit" });
+      l.manualTurn = true;
+      queue.request();
+      setPhase("thinking");
+    };
     const saveLine = (role: "user" | "assistant", text: string) => {
       if (!text.trim() || !l.conversationId) return;
       cb.current.onLine(role, text);
@@ -303,6 +312,7 @@ export function LiveVoice({
           // Sound that starts while she talks (her own voice in the mic, a video, the room) is only a candidate until it has lasted
           // long enough and the transcriber has heard real words; until then she keeps talking and nothing changes on screen.
           l.micPeak = 0;
+          l.quiet.begin();
           const t = { during: talking(), at: performance.now(), ms: 0, id: String(ev.item_id ?? "") };
           l.turn = t;
           l.turns.push(t);
@@ -314,6 +324,7 @@ export function LiveVoice({
           break;
         }
         case "input_audio_buffer.speech_stopped":
+          l.quiet.end();
           if (l.turn) l.turn.ms = performance.now() - l.turn.at;
           if (l.turn && !l.turn.during) {
             // The end of a turn answers at once (a finished sentence never waits for Done or for the transcript); if the transcript
@@ -600,7 +611,6 @@ export function LiveVoice({
     function animateOrb(remote: MediaStream, local: MediaStream) {
       // the orb breathes with the voices unless motion is reduced; the skyling's mouth (LifeFlow for Mac) always follows the level
       const wantsLevel = !!cb.current.onLevel;
-      if (!wantsLevel && (!orb.current || prefersReducedMotion())) return;
       const ctx = new AudioContext();
       l.ctx = ctx;
       void ctx.resume().catch(() => {});
@@ -620,6 +630,8 @@ export function LiveVoice({
         const [a, b] = [them(), me()];
         if (b > l.micPeak) l.micPeak = b;
         if (a > 0.02) l.voiceAt = performance.now();
+        // a turn the service never closes (background sound keeps it open): after speech, a quiet mic ends it, once
+        if (l.quiet.level(b, performance.now(), queue.isActive())) endQuietTurn();
         setScale?.(1 + Math.min(0.35, Math.max(a, b * 0.6) * 1.6));
         cb.current.onLevel?.(a, b);
         l.raf = requestAnimationFrame(tick);
@@ -645,6 +657,7 @@ export function LiveVoice({
     const l = live.current;
     dc.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
     l.manualTurn = true;
+    l.quiet.end();
     l.queue?.request();
     setPhase("thinking");
   };
