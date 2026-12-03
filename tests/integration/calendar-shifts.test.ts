@@ -5,7 +5,8 @@ import { calendarEvents, workShifts } from "@/server/db/schema";
 import { saveGoogleConnection, syncGoogleCalendar } from "@/server/integrations/google";
 import { shiftJobFor } from "@/server/services/calendar-shifts";
 import { getAgenda } from "@/server/services/calendar";
-import { createEmployer, createShift, listShifts, updateEmployer } from "@/server/services/work";
+import { moveToTrash, restoreFromTrash } from "@/server/services/trash";
+import { archiveEmployer, createEmployer, createShift, listShifts, updateEmployer, updateShift } from "@/server/services/work";
 import { makeUser, TZ } from "../helpers";
 
 afterAll(closeDb);
@@ -61,6 +62,13 @@ describe("which calendar events are shifts (strict)", () => {
       "Network shifts in demand: lecture",
     ])
       expect(shiftJobFor(ev(t, 14, 22), one), t).toBeNull();
+  });
+
+  it("never finds a job by a one- or two-letter name", () => {
+    const go = [{ id: "j9", name: "Go" }, cafe];
+    expect(shiftJobFor(ev("Go shift", 14, 22), go)).toBeNull();
+    expect(shiftJobFor(ev("Lets go work out", 14, 22), go)).toBeNull();
+    expect(shiftJobFor(ev("Campus Cafe shift", 14, 22), go)?.id).toBe("j2");
   });
 
   it("never takes an all-day event, a very short or a 20-hour block, a short name-only event, or a title naming two jobs", () => {
@@ -140,5 +148,64 @@ describe("a Google Calendar shift counts as a shift, once", () => {
     await u.run((s) => s.tx.update(workShifts).set({ status: "worked" }).where(eq(workShifts.userId, s.userId)));
     await sync(u, []);
     expect(await shifts(u)).toHaveLength(1);
+  });
+
+  it("a shift the person deletes stays deleted (and comes back if they restore it); one they edited by hand keeps their times", async () => {
+    const u = await connected();
+    const day = (id: string, h1: string, h2: string) => g(id, "Target shift", `2026-12-05T${h1}:00Z`, `2026-12-05T${h2}:00Z`);
+    await sync(u, [day("s1", "14:00", "22:00"), day("s2", "09:00", "12:00")]);
+    const [first, second] = (await shifts(u)).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+    // deleted in Work (it goes to the trash): the next syncs never make it again, and no event copy appears
+    const trashed = await u.run((s) => moveToTrash(s, "shift", first.id));
+    await sync(u, [day("s1", "14:00", "22:00"), day("s2", "09:00", "12:00")]);
+    await sync(u, [day("s1", "14:00", "22:00"), day("s2", "09:00", "12:00")]);
+    expect((await shifts(u)).map((x) => x.providerShiftId)).toEqual([second.providerShiftId]);
+    expect(await events(u)).toHaveLength(0);
+    // restoring it takes the deletion back
+    await u.run((s) => restoreFromTrash(s, trashed.trashId));
+    expect(await shifts(u)).toHaveLength(2);
+    // edited by hand: times and notes are theirs, Google moving the event doesn't move it back
+    await u.run((s) => updateShift(s, TZ, second.id, { startTime: "10:00", endTime: "13:00", notes: "swapped" }));
+    const mine = (await shifts(u)).find((x) => x.id === second.id)!;
+    await sync(u, [day("s1", "14:00", "22:00"), g("s2", "Target shift", "2026-12-05T08:00:00Z", "2026-12-05T11:00:00Z")]);
+    const after = (await shifts(u)).find((x) => x.id === second.id)!;
+    expect([after.startsAt.getTime(), after.endsAt.getTime(), after.notes]).toEqual([mine.startsAt.getTime(), mine.endsAt.getTime(), "swapped"]);
+    // but when the event itself is removed from Google, it goes
+    await sync(u, [day("s1", "14:00", "22:00")]);
+    expect((await shifts(u)).map((x) => x.providerShiftId)).toEqual(["s1"]);
+  });
+
+  it("renaming or archiving the job keeps its calendar-made shifts (tied to the job, not its name)", async () => {
+    const u = await connected();
+    const shift = g("s1", "Target shift", "2026-12-05T14:00:00Z", "2026-12-05T22:00:00Z");
+    await sync(u, [shift]);
+    await u.run((s) => updateEmployer(s, u.job.id, { name: "Target Corp (new name)" }));
+    await sync(u, [shift]);
+    expect(await shifts(u)).toHaveLength(1);
+    expect(await events(u)).toHaveLength(0);
+    await u.run((s) => archiveEmployer(s, u.job.id));
+    await sync(u, [shift]);
+    expect((await shifts(u)).map((x) => x.employerId)).toEqual([u.job.id]);
+    expect(await events(u)).toHaveLength(0);
+    // a title that is plainly something else now makes it a calendar event again
+    await sync(u, [g("s1", "Dentist", "2026-12-05T14:00:00Z", "2026-12-05T22:00:00Z")]);
+    expect(await shifts(u)).toHaveLength(0);
+    expect(await events(u)).toHaveLength(1);
+  });
+
+  it("a calendar list that stopped early never drops shifts after the part it read; a whole one drops what Google no longer has", async () => {
+    const u = await connected();
+    const far = g("far", "Target shift", "2027-01-20T14:00:00Z", "2027-01-20T22:00:00Z");
+    await sync(u, [far]);
+    expect(await shifts(u)).toHaveLength(1);
+    // 2000 events (the most one sync reads) all before that shift: the list was cut short, so nothing past them is judged
+    const filler = Array.from({ length: 2000 }, (_, i) =>
+      g(`f${i}`, `Study block ${i}`, new Date(Date.UTC(2026, 11, 4, 0, i)).toISOString(), new Date(Date.UTC(2026, 11, 4, 0, i + 1)).toISOString()),
+    );
+    await sync(u, filler);
+    expect((await shifts(u)).map((x) => x.providerShiftId)).toEqual(["far"]);
+    // a short list is the whole calendar: the shift is gone from it, so it goes
+    await sync(u, filler.slice(0, 5));
+    expect(await shifts(u)).toHaveLength(0);
   });
 });
