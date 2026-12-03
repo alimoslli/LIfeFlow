@@ -14,7 +14,7 @@ test("Plan my week on a phone: plain lines, Book it books, one line back with Un
   );
   await queryAsUser(
     email,
-    "insert into assignments (user_id, course_id, title, kind, due_at) values (current_setting('app.user_id')::uuid, $1, 'Essay draft', 'assignment', now() + interval '3 days')",
+    "insert into assignments (user_id, course_id, title, kind, due_at, dedupe_key) values (current_setting('app.user_id')::uuid, $1, 'Essay draft', 'assignment', now() + interval '3 days', 'e2e-essay')",
     [course.id],
   );
 
