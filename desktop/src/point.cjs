@@ -18,12 +18,15 @@ const FADE_MS = 160;
 const GAP = 28;
 /** A mapped point is kept this far inside the picture's edge, so a ring at the very edge is still whole. */
 const EDGE = 6;
+/** A point is only drawn on a picture taken in the last two minutes. */
+const MAX_PICTURE_AGE_MS = 120_000;
 
 const finite01 = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
 /** The frame of a picture: the display it shows (screen points) and the part of that display it covers, as fractions (the whole screen by default). */
-function frameOf(bounds, rect = { x: 0, y: 0, width: 1, height: 1 }) {
-  return { bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }, rect: { ...rect } };
+function frameOf(bounds, rect = { x: 0, y: 0, width: 1, height: 1 }, at = Date.now()) {
+  // `at`: when the picture was taken; a point is only drawn on a picture from the last two minutes
+  return { bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }, rect: { ...rect }, at };
 }
 /** The frame of a circled part: its box in the full picture's pixels, over that picture's size. */
 function cropFrame(bounds, rectPx, size) {
@@ -79,6 +82,10 @@ const ease = (t) => 1 - (1 - t) * (1 - t);
 function createPointer(deps, opts = {}) {
   const o = { holdMs: HOLD_MS, glideMs: GLIDE_MS, stepMs: STEP_MS, fadeMs: FADE_MS, releaseMs: 450, ...opts };
   let active = null; // { home, reduced, timer }
+  // the true home while the skyling is still gliding or fading back: a point made in that moment must not take a mid-flight place for home
+  let returning = null;
+  let endSeq = 0;
+  const now = o.now ?? (() => Date.now());
   let token = 0; // a newer move cancels the one running
   const stats = { points: 0, dropped: 0, ends: 0, glides: 0, fades: 0 };
 
@@ -123,6 +130,10 @@ function createPointer(deps, opts = {}) {
     const overlay = deps.overlay();
     const frame = deps.frame();
     if (!alive(sky) || !overlay || !frame) return { ok: false, reason: "There is no picture of your screen to point at." };
+    if (frame.at != null && now() - frame.at > MAX_PICTURE_AGE_MS) {
+      stats.dropped++;
+      return { ok: false, reason: "That picture is too old to point at. Look again, then point." };
+    }
     const spot = mapPoint(frame, p);
     if (!spot) {
       stats.dropped++;
@@ -133,7 +144,8 @@ function createPointer(deps, opts = {}) {
     const reduced = !!p.reduced;
     if (active) clearTimeout(active.timer);
     else {
-      active = { home: sky.getBounds(), reduced, timer: 0 };
+      active = { home: returning ?? sky.getBounds(), reduced, timer: 0 };
+      returning = null;
       sky.__pointing = true;
     }
     active.reduced = reduced;
@@ -164,11 +176,18 @@ function createPointer(deps, opts = {}) {
     if (!alive(sky)) return true;
     // `__pointing` stays on a moment after it is home, so the system's trailing "moved" never re-saves the place
     const release = () => setTimeout(() => !active && alive(sky) && (sky.__pointing = false), o.releaseMs);
+    returning = instant ? null : a.home;
+    const mineEnd = ++endSeq;
     if (instant) {
       sky.setBounds(a.home);
       sky.setOpacity?.(1);
       release();
-    } else void move(sky, a.home, a.reduced).then(release);
+    } else
+      void move(sky, a.home, a.reduced).then(() => {
+        // home again (a newer point has taken the home over by then)
+        if (!active && endSeq === mineEnd) returning = null;
+        release();
+      });
     return true;
   }
 

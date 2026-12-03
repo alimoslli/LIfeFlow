@@ -119,6 +119,27 @@
       v.responses++;
       // the service says a response has begun (the page's own bookkeeping starts from it)
       setTimeout(() => this.emit({ type: "response.created", response: {} }), 10);
+      // script.toolSeq: [{ tool, args }, ...]: each turn's first response asks for the next tool, and the response after its result answers aloud
+      if (c.toolSeq && !this.afterTool && (this.seqAt ?? 0) < c.toolSeq.length) {
+        const t = c.toolSeq[(this.seqAt = (this.seqAt ?? 0) + 1) - 1];
+        this.afterTool = true;
+        v.active++;
+        setTimeout(() => {
+          this.emit({
+            type: "response.function_call_arguments.done",
+            call_id: `call_seq_${Date.now()}_${this.seqAt}`,
+            name: t.tool,
+            arguments: JSON.stringify(t.args ?? {}),
+          });
+          v.active--;
+          this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
+        }, 100);
+        return;
+      }
+      if (c.toolSeq) {
+        this.afterTool = false;
+        return this.answer();
+      }
       if (!this.toolDone && !c.noTool) {
         this.toolDone = true;
         v.active++;

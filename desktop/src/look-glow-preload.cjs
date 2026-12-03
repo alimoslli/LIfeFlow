@@ -9,6 +9,11 @@ contextBridge.exposeInMainWorld("lookGlow", {
     ipcRenderer.send("lf:glow-ready");
     return () => ipcRenderer.removeListener("lf:glow-stage", handler);
   },
+  onPulse: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on("lf:glow-pulse", handler);
+    return () => ipcRenderer.removeListener("lf:glow-pulse", handler);
+  },
   circle: () => ipcRenderer.send("lf:glow-circle"),
   end: () => ipcRenderer.send("lf:glow-end"),
   interactive: (on) => ipcRenderer.send("lf:glow-interactive", !!on),

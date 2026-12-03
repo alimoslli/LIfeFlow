@@ -1321,12 +1321,84 @@ describe("live voice", () => {
     // asking again from a page that is already in a look: one more capture, one more look, still one glow
     await resetLook();
     const b2 = await lookStats();
-    await talk({ callId: `call_${Date.now()}`, tool: "look_at_screen", args: {}, answer: "Got it." });
+    await talk({ callId: `call_${Date.now()}`, tool: "look_at_screen", args: {}, heard: "What's on my screen?", answer: "Got it." });
     await answered();
     await sky.evaluate(() => window.lifeflowDesktop.lookNow());
     const s2 = await lookStats();
     assert.equal(s2.captures - b2.captures, 2, "two asks, two pictures");
     assert.equal(s2.glows - b2.glows, 1, "one glow for the one call");
+    // the glow is clearly seen on every look: the first one opens it, the second (made while it is open) pulses it once
+    assert.equal(s2.pulses - b2.pulses, 1, "the second look pulsed the glow once");
+    await until(
+      async () =>
+        (await app.evaluate(() => globalThis.__lifeflow.look.glow()?.webContents.executeJavaScript("document.getElementById('glow').dataset.pulses"))) === "1",
+      5000,
+      "the glow page pulsed",
+    );
+    await finish();
+  });
+
+  // ---- "It never looks unless they tell it to" (owner, 2026-12-03): a gate in code, not only in the prompt ----
+  const REFUSED =
+    'They haven\'t asked you to look, so nothing was looked at. If a look would help, ask them in their own language: "Want me to look at your screen?" and only look if they say yes.';
+  it("the model asking to look on its own (a to-do request, a video-like line) is refused: nothing counted, nothing captured, no glow, and it is told to ask", async () => {
+    await resetLook();
+    const before = await lookStats();
+    const counted = () => Number(rows("select count(*) from ai_usage where feature = 'screen'")[0]);
+    const looks0 = counted();
+    await talk({
+      callId: `call_${Date.now()}`,
+      tool: "look_at_screen",
+      args: {},
+      heard: "Add a to-do called Call the dentist.",
+      answer: "Want me to look at your screen?",
+    });
+    await answered();
+    await sky.waitForTimeout(500);
+    const after = await lookStats();
+    assert.equal(after.captures, before.captures, "no capture");
+    assert.equal(after.overlays, before.overlays, "no glow");
+    assert.equal(counted(), looks0, "no look counted");
+    const outs = await sky.evaluate(() => window.__fakeVoice.outputs);
+    assert.deepEqual(JSON.parse(outs[0]), { ok: false, error: REFUSED });
+    assert.equal(await sky.evaluate(() => window.__fakeVoice.images.length), 0);
+    await finish();
+    // a line that sounds like a video playing near the microphone, with no look word in it
+    await resetLook();
+    await talk({
+      callId: `call_${Date.now()}`,
+      tool: "look_at_screen",
+      args: {},
+      heard: "Welcome back to the channel, today we are reviewing three new phones.",
+      answer: "Okay.",
+    });
+    await answered();
+    assert.equal((await lookStats()).captures, before.captures);
+    assert.equal(JSON.parse((await sky.evaluate(() => window.__fakeVoice.outputs))[0]).ok, false);
+    await finish();
+  });
+
+  it("the skyling asks first and they say yes: exactly one look goes through, and nothing is captured before the yes", async () => {
+    await resetLook();
+    const before = await lookStats();
+    await talk({
+      toolSeq: [
+        { tool: "look_at_screen", args: {} },
+        { tool: "look_at_screen", args: {} },
+      ],
+      heard: "What is this thing here?",
+      answer: "Want me to look at your screen?",
+      events: speech(9000, 600, "yes"),
+    });
+    await until(async () => (await sky.evaluate(() => window.__fakeVoice.outputs)).length >= 1, 20_000, "the first tool answer");
+    const first = JSON.parse((await sky.evaluate(() => window.__fakeVoice.outputs))[0]);
+    assert.deepEqual(first, { ok: false, error: REFUSED });
+    assert.equal((await lookStats()).captures, before.captures, "nothing captured before the yes");
+    await until(async () => (await sky.evaluate(() => window.__fakeVoice.outputs)).length >= 2, 30_000, "the second tool answer");
+    const second = JSON.parse((await sky.evaluate(() => window.__fakeVoice.outputs))[1]);
+    assert.equal(second.ok, true, JSON.stringify(second));
+    assert.equal((await lookStats()).captures - before.captures, 1, "exactly one look after the yes");
+    assert.equal(await sky.evaluate(() => window.__fakeVoice.images.length), 1);
     await finish();
   });
 
@@ -1342,7 +1414,7 @@ describe("live voice", () => {
           ? Promise.resolve(new Response(JSON.stringify({ error: w }), { status: 429, headers: { "content-type": "application/json" } }))
           : window.__realFetch(input, init);
     }, words);
-    await talk({ callId: `call_${Date.now()}`, tool: "look_at_screen", args: {}, answer: "I can't look right now." });
+    await talk({ callId: `call_${Date.now()}`, tool: "look_at_screen", args: {}, heard: "Look at my screen", answer: "I can't look right now." });
     await answered();
     await sky.evaluate(() => (window.fetch = window.__realFetch));
     const s = await lookStats();

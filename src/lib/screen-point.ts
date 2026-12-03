@@ -47,5 +47,8 @@ export function cleanLabel(raw: unknown): string | undefined {
 
 /** Said to the model when a point can't be shown. */
 export const NO_PICTURE_TO_POINT = "There is no picture of their screen yet. Look first, then point.";
+/** A point is only drawn on a picture taken in the last two minutes; an older one is dropped and the model is told to look again. */
+export const POINT_PICTURE_MAX_MS = 120_000;
+export const PICTURE_TOO_OLD = "That picture is too old to point at. Look again (if they ask), then point.";
 /** Said when the look can't be made. */
 export const LOOK_UNAVAILABLE_OLD_APP = "Looking isn't available in this version of LifeFlow for Mac. Update the app to use it.";

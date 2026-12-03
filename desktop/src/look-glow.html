@@ -37,6 +37,18 @@
       .glow[data-on="true"] {
         opacity: 1;
       }
+      /* every look pulses the glow once (a look made while one is already open): brighter and thicker for a moment, then back */
+      .glow.pulse {
+        animation: pulse 700ms ease-out 1;
+      }
+      @keyframes pulse {
+        0% {
+          box-shadow:
+            inset 0 0 0 1px rgba(24, 28, 48, 0.55),
+            inset 0 0 0 14px #f5b83d,
+            inset 0 0 90px 24px rgba(245, 184, 61, 0.9);
+        }
+      }
       .note {
         position: fixed;
         top: 40px;
@@ -105,6 +117,13 @@
       note.addEventListener("pointerleave", () => hot(false));
       $("circle").addEventListener("click", () => window.lookGlow.circle());
       $("done").addEventListener("click", () => window.lookGlow.end());
+      window.lookGlow.onPulse(() => {
+        const g = $("glow");
+        g.classList.remove("pulse");
+        void g.offsetWidth;
+        g.classList.add("pulse");
+        g.dataset.pulses = String(Number(g.dataset.pulses || 0) + 1);
+      });
       window.lookGlow.onStage(({ stage, voice, name }) => {
         $("glow").dataset.on = String(stage !== "none");
         const who = name || "Your skyling";

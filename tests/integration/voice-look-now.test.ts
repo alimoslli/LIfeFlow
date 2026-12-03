@@ -53,6 +53,7 @@ const callOf = (c: Awaited<ReturnType<typeof startVoiceSession>>, name: string, 
   callId: id,
   name,
   arguments: "{}",
+  userText: "Look at my screen",
 });
 
 describe("a call from the Mac app may look when asked", () => {
@@ -124,6 +125,17 @@ describe("a call from the Mac app may look when asked", () => {
     expect((e as Error).message).not.toMatch(/model|token|setting/i);
     // the refused ask can be tried again tomorrow: its claim was given back
     await expect(relayVoiceTool(session, callOf(c, LOOK_TOOL, "look-21"))).rejects.toThrow(/20 looks/);
+  });
+
+  it("the server refuses a look the person did not ask for, before anything is counted", async () => {
+    const { session } = await person();
+    const c = await startVoiceSession(session, "home", fake().client, undefined, { desktop: true });
+    const e = await relayVoiceTool(session, { ...callOf(c, LOOK_TOOL, "unasked"), userText: "Add a to-do called Call the dentist." }).catch((x) => x);
+    expect((e as Error).message).toMatch(/haven't asked you to look/);
+    await expect(relayVoiceTool(session, { ...callOf(c, LOOK_TOOL, "none"), userText: undefined })).rejects.toThrow(/haven't asked/);
+    expect((await ledger(session.id)).filter((x) => x.feature === "screen")).toHaveLength(0);
+    // the same call id can still be used once they do ask
+    expect((await relayVoiceTool(session, callOf(c, LOOK_TOOL, "unasked"))).ok).toBe(true);
   });
 
   it("is refused in a call that was never given the look (a plain call, or the pointer, which never reaches the server)", async () => {

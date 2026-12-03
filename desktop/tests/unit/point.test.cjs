@@ -244,3 +244,56 @@ test("the windows keep the skyling's saved place while it points (the guards are
   assert.match(w, /win\.__dragging \|\| win\.__pointing/);
   assert.match(w, /w\.__pointing\) return;/);
 });
+
+test("a point made while the skyling is still gliding home keeps the TRUE home, not a place in mid-flight", async () => {
+  const { sky, pointer } = rig({ holdMs: 5000, glideMs: 160 });
+  const home = sky.getBounds();
+  pointer.point({ x: 0.25, y: 0.5, reduced: false });
+  await wait(220);
+  pointer.end(); // starts the glide home (160 ms)
+  await wait(50);
+  assert.notDeepEqual(sky.getBounds(), home, "still on its way");
+  pointer.point({ x: 0.7, y: 0.3, reduced: false });
+  assert.deepEqual(pointer.home(), home, "home is the real home");
+  pointer.end();
+  await wait(300);
+  assert.deepEqual(sky.getBounds(), home);
+});
+
+test("the same during the reduced-motion fade home", async () => {
+  const { sky, pointer } = rig({ holdMs: 5000, fadeMs: 80 });
+  const home = sky.getBounds();
+  pointer.point({ x: 0.25, y: 0.5, reduced: true });
+  await wait(150);
+  pointer.end();
+  await wait(20);
+  pointer.point({ x: 0.6, y: 0.6, reduced: true });
+  assert.deepEqual(pointer.home(), home);
+  pointer.end();
+  await wait(250);
+  assert.deepEqual(sky.getBounds(), home);
+});
+
+test("a point is only drawn on a picture from the last two minutes", () => {
+  let t = 1_000_000;
+  const sky = fakeWindow({ x: 1040, y: 255, width: 380, height: 560 });
+  const overlay = fakeWindow({ x: 0, y: 0, ...DISPLAY });
+  const pointer = createPointer(
+    { sky: () => sky, overlay: () => overlay, frame: () => frameOf(DISPLAY, undefined, 1_000_000), areaOf: () => DISPLAY, othersOf: () => [] },
+    { ...FAST, now: () => t },
+  );
+  t = 1_000_000 + 119_000;
+  assert.equal(pointer.point({ x: 0.5, y: 0.5 }).ok, true);
+  pointer.end({ instant: true });
+  t = 1_000_000 + 121_000;
+  const old = pointer.point({ x: 0.5, y: 0.5 });
+  assert.equal(old.ok, false);
+  assert.match(old.reason, /too old/);
+});
+
+test("a look that cannot take its picture drops the old one and says so (source guard)", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../../src/look.cjs"), "utf8");
+  assert.match(src, /lookNowFailed = true;\s*[\s\S]*?shot = null;/);
+  assert.match(src, /if \(lookNowFailed \|\| !shot \|\| !state\.voice\)/);
+  assert.match(src, /if \(wasOpen\) pulseGlow\(\)/);
+});

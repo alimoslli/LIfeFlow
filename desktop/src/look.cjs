@@ -35,10 +35,12 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   let voiceId = 0;
   // the newest picture sent into the call (the whole screen or the circled part), for mapping a point back to the screen; dropped with the look
   let frame = null;
+  // a look asked for in a call that is going on could not take its picture (the old one is then dropped, never offered as "right now")
+  let lookNowFailed = false;
   let keyOn = false;
   let keyTaken = false;
   let circleKeyOn = false;
-  const stats = { captures: 0, overlays: 0, glows: 0, glowLog: [], order: [], calls: 0, dialogs: [] };
+  const stats = { pulses: 0, captures: 0, overlays: 0, glows: 0, glowLog: [], order: [], calls: 0, dialogs: [] };
 
   const sky = () => {
     const w = windows.get("skyling");
@@ -118,6 +120,10 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     return crop.dataUrl(e);
   }
 
+  function pulseGlow() {
+    stats.pulses++;
+    if (glow && !glow.isDestroyed() && glowReady) glow.webContents.send("lf:glow-pulse");
+  }
   const glowStage = () => ({ stage: overlayStage, voice: state.voice, name: prefs.read().skylingName || "Your skyling" });
   function sendGlow() {
     if (glow && !glow.isDestroyed() && glowReady) glow.webContents.send("lf:glow-stage", glowStage());
@@ -238,10 +244,11 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
         if (event === "lookNow") {
           // a look asked for in a call that is going on: the call carries on (it is told, in words, that no picture came); only what this look opened closes
           state = before;
-          if (before.stage === "none") {
-            shot = null;
-            closeOverlay();
-          }
+          lookNowFailed = true;
+          // the picture held from the earlier look is NOT the screen right now: it is dropped, and no point is mapped through it
+          shot = null;
+          frame = null;
+          if (before.stage === "none") closeOverlay();
         } else {
           state = REST;
           shot = null;
@@ -329,9 +336,13 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
       if (!isSignedIn()) return { ok: false, reason: "LifeFlow isn't connected." };
       if (!on()) return { ok: false, reason: 'Looking is turned off. They can turn on "Look when I ask" in the menu bar.' };
       const mine = state.voice;
+      const wasOpen = !!(overlay && !overlay.isDestroyed());
+      lookNowFailed = false;
       await dispatch("lookNow");
-      if (!shot || !state.voice) return { ok: false, reason: "I couldn't look at their screen just now." };
+      if (lookNowFailed || !shot || !state.voice) return { ok: false, reason: "I couldn't look at their screen just now, so nothing was looked at." };
       frame = frameOf(shot.display.bounds);
+      // the glow is clearly seen on EVERY look: a look made while one is already open pulses it once
+      if (wasOpen) pulseGlow();
       // a look that began with the call has its number; one made in a plain call gets its own, so its end (the call's) closes it
       return { ok: true, image: wholeScreen(), id: mine ? voiceId : ++voiceId };
     });

@@ -25,6 +25,7 @@ import { TRANSCRIBE_MODEL, voiceEstimateMicros, type VoiceTokenDetail } from "..
 import { todayIn } from "@/lib/dates";
 import { takeLook } from "../services/screen";
 import { SCREEN_COACH } from "@/lib/integrity";
+import { LOOK_NOT_ASKED, lookAllowedFor } from "@/lib/look-gate";
 import { LOOK_TOOL, POINT_TOOL, POINT_LABEL_MAX_CHARS } from "@/lib/screen-point";
 import { SOURCE_ORDER, VOICE_MONEY_ANSWERS } from "@/lib/source-order";
 import { buildContext, instructionSection, PROMPT_VERSION } from "./prompt";
@@ -422,6 +423,8 @@ export async function relayVoiceTool(
   // A call only ever runs the tools it was given: anything else is refused before it can run. (The look is the one tool of a Mac call that the
   // server runs: it counts it. Pointing never reaches the server: the page and the shell do it.)
   const isLook = input.name === LOOK_TOOL;
+  // the gate the model can't pass on its own, mirrored here before anything is counted: the line the page sent must ask for a look
+  if (isLook && !lookAllowedFor(input.userText)) throw new HttpError(400, LOOK_NOT_ASKED);
   if (!isLook && !VOICE_TOOLS.includes(input.name)) throw new HttpError(400, "That isn't something I can do in a call. Try it in the chat.");
   // A server-issued, unexpired call of this user and this conversation, and one claim per call id: a repeat gets the first result.
   const claim = await withUser(user.id, async (s) => {
