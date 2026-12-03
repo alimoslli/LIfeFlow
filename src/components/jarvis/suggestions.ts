@@ -73,4 +73,4 @@ export function offersToAct(text: string): boolean {
 }
 
 /** Tools whose results the chat can take back with Undo (what a turn created); the server checks the same list. */
-export const UNDOABLE_TOOLS = ["create_tasks", "create_events"] as const;
+export const UNDOABLE_TOOLS = ["create_tasks", "create_events", "book_week_plan"] as const;

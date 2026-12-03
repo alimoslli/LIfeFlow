@@ -54,7 +54,7 @@ export const GROUP_TOOLS: Record<ToolGroup, string[]> = {
     "missed_practice",
     "find_school_dates",
   ],
-  calendar: ["life_load", "get_agenda", "find_free_time", "create_events", "update_event", "delete_event", "set_up_schedule"],
+  calendar: ["life_load", "get_agenda", "find_free_time", "create_events", "update_event", "delete_event", "set_up_schedule", "plan_my_week", "book_week_plan"],
   // Looking things up. Changes are in money_edit, sent only when the user asks to change something.
   money: [
     "money_overview",

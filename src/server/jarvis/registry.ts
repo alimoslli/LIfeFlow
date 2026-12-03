@@ -14,6 +14,7 @@ import { paperPackTools } from "./tools/paper-pack";
 import { draftTools } from "./tools/drafts";
 import { practiceTools } from "./tools/practice";
 import { schoolDateTools } from "./tools/school-dates";
+import { planWeekTools } from "./tools/plan-week";
 import { setupTools } from "./tools/setup";
 import { taskTools } from "./tools/tasks";
 import { tonightTools } from "./tools/tonight";
@@ -31,6 +32,7 @@ export const ALL_TOOLS: ToolDefinition[] = [
   ...practiceTools,
   ...schoolDateTools,
   ...calendarTools,
+  ...planWeekTools,
   ...financeTools,
   ...moneyCoachTools,
   ...workTools,
