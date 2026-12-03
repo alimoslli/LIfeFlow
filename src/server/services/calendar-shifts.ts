@@ -1,8 +1,8 @@
-import { and, eq, gte, inArray, isNull, lte, notInArray } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, lte, notInArray } from "drizzle-orm";
 import { calendarEvents, employers, workShifts } from "../db/schema";
 import type { UserScope } from "../db/with-user";
 import { breakForLength } from "./work";
-import type { ShiftMemory, ShiftSource } from "./calendar-shift-memory";
+import { isRemembered, pruneShiftMarks, type ShiftSource } from "./calendar-shift-memory";
 
 /**
  * A work shift in a connected calendar (Google, Outlook) counts as a shift (owner, 2026-12-03): on the sky, in Work and in
@@ -105,8 +105,8 @@ const SAME_START_MS = 30 * 60_000;
 /**
  * Called by a calendar sync for each event. When the event is a shift of one of the person's jobs it is kept as that
  * shift (added, or its times followed) and true comes back: the caller then saves no calendar event for it. Otherwise false.
- * What the person did stays: a shift they deleted is never made again (`memory.dismissed`), one they edited by hand keeps
- * their version (`memory.edited`), one they worked or cancelled isn't touched, and a shift already typed or filled in for
+ * What the person did stays: a shift they deleted is never made again (`dismissedShifts`), one they edited by hand keeps
+ * their version (`editedShifts`), one they worked or cancelled isn't touched, and a shift already typed or filled in for
  * the same job and time is the record, so nothing is doubled. A shift made earlier stays tied to its job (by id) when the job is
  * renamed or archived, and goes only when the calendar event is gone (`dropStaleCalendarShifts`) or is clearly not a shift now.
  */
@@ -116,7 +116,6 @@ export async function claimCalendarShift(
   providerId: string,
   ev: { title: string; startsAt: Date; endsAt: Date; allDay: boolean },
   jobs: Job[],
-  memory: ShiftMemory,
 ): Promise<boolean> {
   const [mine] = await scope.tx
     .select()
@@ -131,7 +130,8 @@ export async function claimCalendarShift(
       return false;
     }
     await dropEventCopy(scope, source, providerId);
-    if (open && !memory.edited.has(providerId) && (mine.startsAt.getTime() !== ev.startsAt.getTime() || mine.endsAt.getTime() !== ev.endsAt.getTime()))
+    const moved = mine.startsAt.getTime() !== ev.startsAt.getTime() || mine.endsAt.getTime() !== ev.endsAt.getTime();
+    if (open && moved && !(await isRemembered(scope, source, "editedShifts", providerId)))
       await scope.tx
         .update(workShifts)
         .set({ startsAt: ev.startsAt, endsAt: ev.endsAt, updatedAt: new Date() })
@@ -141,7 +141,8 @@ export async function claimCalendarShift(
   if (!job) return false;
   // the same event saved earlier as a plain calendar event becomes the shift
   await dropEventCopy(scope, source, providerId);
-  if (memory.dismissed.has(providerId)) return true; // the person deleted this shift: it stays deleted
+  // asked right before acting (not once at the start of the sync): a shift deleted while the sync runs isn't made again
+  if (await isRemembered(scope, source, "dismissedShifts", providerId)) return true; // the person deleted this shift: it stays deleted
   const near = await scope.tx
     .select({ id: workShifts.id })
     .from(workShifts)
@@ -184,7 +185,7 @@ export async function calendarJobs(scope: UserScope): Promise<Job[]> {
  * After a sync: shifts the calendar made whose event is gone (deleted there) go, but only inside the part of the calendar the sync
  * fully read: `keep` is every event id it read and `to` the end of what it read. A shift whose job was renamed or archived stays. One the person worked, cancelled or recorded stays.
  */
-export async function dropStaleCalendarShifts(scope: UserScope, source: ShiftSource, from: Date, to: Date, keep: string[]) {
+export async function dropStaleCalendarShifts(scope: UserScope, source: ShiftSource, from: Date, to: Date, keep: string[], opts: { cut?: boolean } = {}) {
   const stale = await scope.tx
     .select({ id: workShifts.id, providerShiftId: workShifts.providerShiftId })
     .from(workShifts)
@@ -195,11 +196,17 @@ export async function dropStaleCalendarShifts(scope: UserScope, source: ShiftSou
         eq(workShifts.status, "scheduled"),
         isNull(workShifts.recordedStart),
         gte(workShifts.startsAt, from),
-        lte(workShifts.startsAt, to),
+        // a list that stopped early was read only before its last start time (events share one), so that time itself isn't judged
+        opts.cut ? lt(workShifts.startsAt, to) : lte(workShifts.startsAt, to),
         ...(keep.length ? [notInArray(workShifts.providerShiftId, keep)] : []),
       ),
     );
   const ids = stale.filter((r) => r.providerShiftId).map((r) => r.id);
   if (ids.length) await scope.tx.delete(workShifts).where(and(eq(workShifts.userId, scope.userId), inArray(workShifts.id, ids)));
+  await pruneShiftMarks(
+    scope,
+    source,
+    stale.flatMap((r) => (r.providerShiftId ? [r.providerShiftId] : [])),
+  );
   return ids.length;
 }
