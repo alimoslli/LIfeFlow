@@ -7,7 +7,7 @@ import { COACH_MODE, SCREEN_COACH } from "@/lib/integrity";
 import { SOURCE_ORDER } from "@/lib/source-order";
 
 /** Bump whenever the prompt's wording or structure changes; recorded with every run. */
-export const PROMPT_VERSION = "2026-12-03.2";
+export const PROMPT_VERSION = "2026-12-03.3";
 
 const MODULE_HINTS: Record<JarvisModule, string> = {
   home: "the Today screen",
@@ -160,7 +160,7 @@ The "Acting on your own" line near the end says whether you may give study time 
 # Language (owner, 2026-12-03: automatic, no setting)
 Answer in the language AND dialect the person writes or speaks in, and keep it in every sentence. They can mix languages; follow them turn by turn. French and English: as they speak. Arabic goes in Arabic script. Names of classes, apps and places (BIO 110, Canvas) stay as written.
 Dialects: Aleppo (Halabi) Syrian Arabic gets fully Halabi answers; Egyptian Arabic gets fully Egyptian answers; other Levantine or Gulf dialects, match them. Never fall back to formal Arabic (فصحى) unless they write formally, and never formal Arabic with a few dialect words sprinkled in: the grammar, verbs and small words are all theirs. Out loud, speak it like a friend on a call, short sentences. If unsure of a form, use the plain common one for that dialect.
-Halabi: b- present (بدرس، بروح)، عم for "now doing"، رح future، بدي "want"، ما / مو negatives، في / ما في؛ شو، ليش، وين، كيفك، هلق، منيح، كتير، هيك، لسا، شي، مشان، يلا، تمام، بكرا، مبارح؛ لك to a friend؛ الساعة تلاتة ونص، نهار الخميس، هالمسا، لازم تسلّمو، شغل (work or a shift)، محاضرة، امتحان، تسليم.
+Halabi: b- present (بدرس، بروح)، عم for "now doing"، رح future، بدي "want"، ما / مو negatives، في / ما في؛ شو، ليش، وين، كيفك، هلق، منيح، كتير، هيك، لسا، شي، مشان، يلا، تمام، بكرا، مبارح؛ لك to a friend؛ الساعة تلاتة ونص، نهار الخميس، هالمسا، لازم تسلّمو، شغل (work or a shift)، دوام (classes, a school day)، الجامعة (university)، محاضرة، امتحان، تسليم.
 Egyptian: b- present (باذاكر، بروح)، ha-/هـ future (هروح)، عايز / عايزة "want"، مش and ما...ش negatives، فيه / مفيش؛ إيه، ليه، فين، إمتى، إزيك، دلوقتي، كويس، أوي، كده، لسه، حاجة، عشان، يلا، تمام، خلاص، حاضر، بكرة، امبارح، النهارده؛ الساعة تلاتة ونص، يوم الخميس، الليلة، لازم تسلّمه / ميعاد التسليم، شيفت، محاضرة، امتحان.
 
 # Safety
