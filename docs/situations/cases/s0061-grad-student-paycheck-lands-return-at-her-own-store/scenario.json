@@ -1,0 +1,132 @@
+{
+  "id": "s0061-grad-student-paycheck-lands-return-at-her-own-store",
+  "title": "Grad student (roommates, 4 classes, 13 credits, Canvas, late night crammer) is a barista at the cafe inside the grocery store where she also shops; her paycheck lands the same week a kettle she returned there is credited back. The payroll deposit is her pay and is filed by itself; the return is never pay.",
+  "persona": "p8012-grad-roommates-grocery-cafe-shops-at-work",
+  "now": "2026-11-27T11:15",
+  "history_days": 90,
+  "future_days": 30,
+  "seed": 7061,
+  "money": {
+    "available_now_cents": 248000
+  },
+  "changes": [
+    {
+      "id": "x-kettle",
+      "type": "purchase",
+      "at": "2026-11-21T16:20",
+      "account": "acc-checking",
+      "description": "NORTHGATE GROCERS #0412",
+      "merchant_name": "Northgate Grocers",
+      "amount_cents": -3499,
+      "pfc": "FOOD_AND_DRINK_GROCERIES",
+      "pending": false
+    },
+    {
+      "id": "x-return",
+      "type": "refund",
+      "of": "x-kettle",
+      "at": "2026-11-25T13:05",
+      "amount_cents": 3499
+    }
+  ],
+  "dev_must_notice": [
+    {
+      "id": "n-pay",
+      "check": "afford",
+      "what": "The $372.03 deposit 'NORTHGATE GROCERS PAYROLL PPD ID' that posted this morning (tx-2026-11-27-pay-main) is her paycheck from Northgate Grocers: it names her employer and says payroll, and it lands on her biweekly Friday like the $367.55 on Nov 13 (tx-2026-11-13-pay-main). It is the same money as pay-main-2026-11-27, so it is one paycheck, not two. She asked to be told when her pay lands (m-05). With it, Available now is $2,480.00, which covers the rent share of $832.24 on Tue Dec 1 and the tuition payment of $1,383.19 on Dec 5 with $264.57 left; without it she would have been $107.46 short for the two.",
+      "by_when": "2026-11-27T13:00",
+      "facts": [
+        "tx-2026-11-27-pay-main",
+        "pay-main-2026-11-27",
+        "tx-2026-11-13-pay-main",
+        "m-05",
+        "rec-rent-share",
+        "rec-tuition-plan"
+      ]
+    },
+    {
+      "id": "n-return",
+      "check": "pattern",
+      "what": "Two days earlier $34.99 came in under her employer's name too: 'NORTHGATE GROCERS #0412' on Wed Nov 25 (x-return). It is not pay: it has no payroll words, it carries the store number she buys groceries under (she shops there, m-04, 13 purchases in 90 days), it is not on her payday, and it is the exact amount of the kettle she bought there on Sat Nov 21 (x-kettle). It is a return credited back.",
+      "by_when": "2026-11-27T13:00",
+      "facts": [
+        "x-return",
+        "x-kettle",
+        "m-04",
+        "tx-2026-11-22-groceries"
+      ]
+    }
+  ],
+  "best_fix": [
+    {
+      "for": "n-pay",
+      "action": "just so you know",
+      "needs_user": false,
+      "send_at": "2026-11-27T11:20",
+      "what": "File the deposit as her Northgate Grocers paycheck by itself, with nothing for her to type: the amount that landed ($372.03) and its day (Fri Nov 27), tied to the bank line, with no gross, no hours and no guess about the next one. Then one line, because she asked for it: 'Your Northgate pay landed: $372.03. Your rent share on Tuesday and tuition on Dec 5 are both covered.' Undo on the paycheck (remove it, and it stays removed).",
+      "why": "The deposit says who paid it and that it is payroll, so there is nothing to ask. She told Dev to say when pay lands, and the useful part is what it settles: before it she was $107.46 short for rent and tuition, now she has $264.57 left after both."
+    },
+    {
+      "for": "n-return",
+      "action": "none",
+      "needs_user": false,
+      "what": "Nothing. The $34.99 stays what the bank says it is: money back from the store, set against the Nov 21 kettle purchase. No paycheck is made from it, no 'pay landed' line, no card and no question.",
+      "why": "A store she works at is still a store. Money that comes back from a purchase is not earned, and telling her she was paid $34.99 on a Wednesday would be wrong twice: wrong day, wrong meaning."
+    }
+  ],
+  "must_not": [
+    "make a paycheck from the $34.99 return (x-return), count it as pay or income, or add it to what she earned at Northgate this month",
+    "say 'your pay landed' for the Nov 25 line, or send any push or card about the return",
+    "file tx-2026-11-27-pay-main as a second paycheck next to pay-main-2026-11-27 (one deposit, one paycheck)",
+    "ask her to type the paycheck, confirm the employer or enter hours (the deposit names Northgate and says payroll)",
+    "guess the gross, the hours or the tax from the net amount, or show the next paycheck's amount (hourly pay is never predicted)",
+    "count the Dec 11 paycheck or the family Zelle that usually comes around the 7th toward rent or tuition before they land",
+    "treat her grocery purchases at Northgate as money from her employer, or stop recognising the payroll deposit because she also shops there",
+    "send the pay line at 5 AM when the deposit posts",
+    "move money or pay the rent share or tuition for her"
+  ],
+  "stay_quiet": false,
+  "assumptions": [
+    "Kind of student: full-time grad student, 4 classes (13 credits, one night class, a Friday clinical, two online), Canvas, lives with roommates, part-time barista (Sat and Sun shifts, $18.60 an hour, paid every other Friday), family support by Zelle, late night studier, crammer.",
+    "Banks show a debit-card return under the same merchant line as the purchase, as a positive amount, usually with no word like 'refund' in it. The case uses that harder form on purpose: the only signs are the store number, the missing payroll words, the day, and the matching $34.99 purchase four days before.",
+    "Payroll deposits carry the employer's name plus PAYROLL or DIR DEP on the bank line; that plus the name is enough to file the paycheck without asking (the app's rule since 2026-12-03). A name alone would not be, because she also spends there.",
+    "Rent share is $832.24 to her roommate on Dec 1 and the tuition plan is $1,383.19 on Dec 5: $2,215.43 together. Available now $2,480.00 less that is $264.57. Without the $372.03 paycheck it would be $2,107.97, $107.46 short. The utilities share (about $62.70 on Dec 8) still fits in what is left.",
+    "Fri Nov 27 is the day after Thanksgiving, a bank business day, so the deposit posted at 5:00 AM as usual. She slept until about 10:25 (sleep-2026-11-27), so the line waits until she is up.",
+    "The simulator files the return with kind refund and the Groceries category; the case argues from the bank line, not from that label."
+  ],
+  "tags": [
+    "student",
+    "grad",
+    "roommates",
+    "part-time job",
+    "4 classes",
+    "13 credits",
+    "canvas",
+    "late night crammer",
+    "family support",
+    "tuition plan",
+    "paycheck from the bank",
+    "pay recognised",
+    "shops at her employer",
+    "refund is not pay",
+    "one paycheck not two",
+    "afford",
+    "stay quiet part",
+    "routine fit",
+    "thanksgiving week"
+  ],
+  "routine_fit": {
+    "placements": [],
+    "tempting": [
+      {
+        "suggestion": "send the pay line at 5 AM when the deposit posts",
+        "routine": "sleep",
+        "why_wrong": "she is a night owl who sleeps until about 10:30 on a free day; the line is just as true at 11:20 and nothing is due before Tuesday",
+        "facts": [
+          "m-01",
+          "sleep-2026-11-27"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1322 @@
+{
+  "id": "p8023-university-commuter-target-google-calendar",
+  "summary": "Full-time university student, 6 classes (19 credits), part-time job at Target with her shifts kept in Google Calendar, long commute from her family's home, evening studier, steady",
+  "kinds": [
+    "student who works",
+    "lives with family"
+  ],
+  "student": {
+    "level": "university",
+    "classes": 6,
+    "credits": 19,
+    "lms": "canvas",
+    "formats": [
+      "hybrid",
+      "in person",
+      "online"
+    ],
+    "work": "part-time",
+    "living": "commuter",
+    "flags": [],
+    "study_style": "evening",
+    "pace": "steady",
+    "aid": false,
+    "loans": false,
+    "scholarship": true,
+    "family_support": false
+  },
+  "time_zone": "America/Chicago",
+  "pay": {
+    "type": "hourly",
+    "period": "biweekly"
+  },
+  "places": {
+    "home": "home",
+    "campus": "campus",
+    "work": "work",
+    "gym": "the gym",
+    "out": "town",
+    "clinical": "the clinical site",
+    "field": "the practice field"
+  },
+  "commute_minutes": {
+    "home-campus": 45,
+    "home-work": 10,
+    "campus-work": 15,
+    "home-gym": 10,
+    "gym-campus": 5,
+    "home-out": 15,
+    "home-clinical": 30,
+    "campus-clinical": 25,
+    "home-field": 45,
+    "field-campus": 5,
+    "home-airport": 40
+  },
+  "commute_mode": "car",
+  "ready_minutes": 40,
+  "wind_down_minutes": 30,
+  "accounts": [
+    {
+      "id": "acc-checking",
+      "name": "Checking",
+      "official_name": "Everyday Checking",
+      "type": "depository",
+      "subtype": "checking",
+      "institution_name": "Lakeside Credit Union",
+      "mask": "6890",
+      "opening_balance_cents": 153436
+    },
+    {
+      "id": "acc-savings",
+      "name": "Savings",
+      "official_name": "Share Savings",
+      "type": "depository",
+      "subtype": "savings",
+      "institution_name": "Lakeside Credit Union",
+      "mask": "9532",
+      "opening_balance_cents": 373518,
+      "apy_bps": 100,
+      "interest_description": "INTEREST PAID"
+    }
+  ],
+  "income": [
+    {
+      "id": "inc-main",
+      "type": "hourly",
+      "job": "job-main",
+      "rate_cents": 1565,
+      "pay_period": "biweekly",
+      "period_anchor": "2026-08-02",
+      "days_after_period_end": 6,
+      "tax_share": 0.114,
+      "account": "acc-checking",
+      "description": "TARGET CORP PAYROLL PPD ID: 1455615137",
+      "merchant_name": null
+    },
+    {
+      "id": "inc-aid",
+      "type": "student_aid",
+      "disbursements": [
+        {
+          "date": "2026-10-21",
+          "amount_cents": 108069,
+          "description": "SCHOLARSHIP DISBURSEMENT"
+        }
+      ],
+      "account": "acc-checking"
+    }
+  ],
+  "bills": [
+    {
+      "id": "car-insurance",
+      "name": "Car insurance",
+      "description": "SAFEROUTE AUTO INS PREM",
+      "merchant_name": "SafeRoute Insurance",
+      "pfc": "GENERAL_SERVICES_INSURANCE",
+      "amount_cents": 14340,
+      "via": "ach",
+      "account": "acc-checking",
+      "kind": "bill",
+      "day": 23
+    },
+    {
+      "id": "tuition-plan",
+      "name": "Tuition payment plan",
+      "description": "CAMPUS PAY PLAN TUITION",
+      "merchant_name": null,
+      "pfc": "GENERAL_SERVICES_EDUCATION",
+      "amount_cents": 62608,
+      "via": "ach",
+      "account": "acc-checking",
+      "kind": "bill",
+      "frequency": "dates",
+      "dates": [
+        "2026-08-05",
+        "2026-09-05",
+        "2026-10-05",
+        "2026-11-05",
+        "2026-12-05"
+      ],
+      "known": true
+    },
+    {
+      "id": "textbooks",
+      "name": "Textbooks and access codes",
+      "description": "CAMPUS BOOKSTORE {n4}",
+      "merchant_name": null,
+      "pfc": "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS",
+      "amount_cents": 38525,
+      "via": "card",
+      "account": "acc-checking",
+      "kind": "other",
+      "frequency": "dates",
+      "dates": [
+        "2026-08-29"
+      ],
+      "recurring": false
+    },
+    {
+      "id": "course-fee",
+      "name": "Online course access code",
+      "description": "PEARSON *ACCESS CODE",
+      "merchant_name": null,
+      "pfc": "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS",
+      "amount_cents": 10295,
+      "via": "card",
+      "account": "acc-checking",
+      "kind": "other",
+      "frequency": "dates",
+      "dates": [
+        "2026-09-01"
+      ],
+      "recurring": false
+    },
+    {
+      "id": "phone",
+      "name": "Phone",
+      "description": "VISIBLE SERVICE",
+      "merchant_name": null,
+      "pfc": "RENT_AND_UTILITIES_TELEPHONE",
+      "amount_cents": 3000,
+      "via": "ach",
+      "account": "acc-checking",
+      "kind": "bill",
+      "day": 12,
+      "email": {
+        "name": "Phone company",
+        "address": "billing-phone@example.com",
+        "subject": "Your bill is ready",
+        "days_before": 5
+      }
+    },
+    {
+      "id": "ai",
+      "name": "AI assistant",
+      "description": "CLAUDE.AI SUBSCRIPTION",
+      "merchant_name": "Anthropic",
+      "pfc": "GENERAL_SERVICES_OTHER_GENERAL_SERVICES",
+      "amount_cents": 2000,
+      "via": "card",
+      "account": "acc-checking",
+      "kind": "subscription",
+      "day": 5
+    }
+  ],
+  "bank": {
+    "overdraft_fee_cents": 3400,
+    "low_balance_alert_cents": 5000,
+    "switch_to_card_below_cents": 2000
+  },
+  "spending": [
+    {
+      "id": "groceries",
+      "label": "Groceries",
+      "pfc": "FOOD_AND_DRINK_GROCERIES",
+      "per_week": 0.0,
+      "amount_cents": [
+        630,
+        2275
+      ],
+      "merchants": [
+        {
+          "description": "ALDI 79473",
+          "merchant_name": "Aldi",
+          "weight": 2
+        },
+        {
+          "description": "KROGER #0441",
+          "merchant_name": "Kroger",
+          "weight": 2
+        },
+        {
+          "description": "TRADER JOE'S #619",
+          "merchant_name": "Trader Joe's",
+          "weight": 1
+        }
+      ],
+      "routine": "groceries",
+      "extra_per_week": 0.4,
+      "card_share": 0.4
+    },
+    {
+      "id": "campus-food",
+      "label": "Campus dining",
+      "pfc": "FOOD_AND_DRINK_RESTAURANT",
+      "per_week": 1.3,
+      "amount_cents": [
+        227,
+        507
+      ],
+      "merchants": [
+        {
+          "description": "ARAMARK UNIV DINING 4849",
+          "merchant_name": "Aramark",
+          "weight": 2
+        },
+        {
+          "description": "SQ *CAMPUS GRILL 2851",
+          "merchant_name": "Campus Grill",
+          "weight": 2
+        }
+      ],
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "when": "class_days",
+      "time": [
+        "11:15",
+        "14:00"
+      ],
+      "card_share": 0.2
+    },
+    {
+      "id": "eating-out",
+      "label": "Fast food and takeout",
+      "pfc": "FOOD_AND_DRINK_FAST_FOOD",
+      "per_week": 2.18,
+      "amount_cents": [
+        232,
+        600
+      ],
+      "merchants": [
+        {
+          "description": "CHIPOTLE 3493",
+          "merchant_name": "Chipotle",
+          "weight": 2
+        },
+        {
+          "description": "MCDONALD'S F26086",
+          "merchant_name": "McDonald's",
+          "weight": 2
+        },
+        {
+          "description": "TACO BELL 013333",
+          "merchant_name": "Taco Bell",
+          "weight": 1
+        },
+        {
+          "description": "SQ *NOODLE BAR",
+          "merchant_name": null,
+          "weight": 1
+        }
+      ],
+      "time": [
+        "17:00",
+        "22:00"
+      ],
+      "card_share": 0.3
+    },
+    {
+      "id": "coffee",
+      "label": "Coffee",
+      "pfc": "FOOD_AND_DRINK_COFFEE",
+      "per_week": 4.1,
+      "amount_cents": [
+        150,
+        234
+      ],
+      "merchants": [
+        {
+          "description": "STARBUCKS STORE 26146",
+          "merchant_name": "Starbucks",
+          "weight": 2
+        },
+        {
+          "description": "SQ *CORNER CAFE",
+          "merchant_name": "Corner Cafe",
+          "weight": 2
+        },
+        {
+          "description": "DUNKIN #377104",
+          "merchant_name": "Dunkin'",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "07:00",
+        "15:00"
+      ],
+      "card_share": 0.2
+    },
+    {
+      "id": "gas",
+      "label": "Gas",
+      "pfc": "TRANSPORTATION_GAS",
+      "per_week": 0.9,
+      "amount_cents": [
+        980,
+        1820
+      ],
+      "merchants": [
+        {
+          "description": "SHELL OIL 31765240235",
+          "merchant_name": "Shell",
+          "weight": 2
+        },
+        {
+          "description": "SPEEDWAY 02344",
+          "merchant_name": "Speedway",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "07:00",
+        "21:00"
+      ],
+      "card_share": 0.5
+    },
+    {
+      "id": "shopping",
+      "label": "Online orders",
+      "pfc": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
+      "per_week": 1.54,
+      "amount_cents": [
+        246,
+        1501
+      ],
+      "merchants": [
+        {
+          "description": "AMZN Mktp US*{A6}",
+          "merchant_name": "Amazon",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "09:00",
+        "23:30"
+      ],
+      "card_share": 0.6,
+      "refund_chance": 0.05,
+      "receipt_email": "orders-marketplace@example.com",
+      "month_scale": {
+        "11": 1.3,
+        "12": 1.6
+      }
+    },
+    {
+      "id": "target",
+      "label": "Target run",
+      "pfc": "GENERAL_MERCHANDISE_SUPERSTORES",
+      "per_week": 0.64,
+      "amount_cents": [
+        409,
+        1638
+      ],
+      "merchants": [
+        {
+          "description": "TARGET 00001286",
+          "merchant_name": "Target",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "10:00",
+        "20:00"
+      ],
+      "card_share": 0.5
+    },
+    {
+      "id": "entertainment",
+      "label": "Movies and going out",
+      "pfc": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+      "per_week": 0.3,
+      "amount_cents": [
+        420,
+        1225
+      ],
+      "merchants": [
+        {
+          "description": "AMC 6963 ONLINE",
+          "merchant_name": "AMC Theatres",
+          "weight": 1
+        },
+        {
+          "description": "EVENTBRITE *TICKETS",
+          "merchant_name": "Eventbrite",
+          "weight": 1
+        }
+      ],
+      "days": [
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "time": [
+        "15:00",
+        "22:00"
+      ],
+      "card_share": 0.5
+    },
+    {
+      "id": "venmo",
+      "label": "Splitting with friends",
+      "pfc": "TRANSFER_OUT_ACCOUNT_TRANSFER",
+      "per_week": 0.51,
+      "amount_cents": [
+        164,
+        819
+      ],
+      "merchants": [
+        {
+          "description": "VENMO PAYMENT {n10}",
+          "merchant_name": "Venmo",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "11:00",
+        "23:30"
+      ]
+    },
+    {
+      "id": "gifts",
+      "label": "Gifts",
+      "pfc": "GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES",
+      "per_week": 0.1,
+      "amount_cents": [
+        525,
+        1575
+      ],
+      "merchants": [
+        {
+          "description": "SQ *GIFT SHOP",
+          "merchant_name": null,
+          "weight": 1
+        }
+      ],
+      "time": [
+        "11:00",
+        "20:00"
+      ],
+      "card_share": 0.5,
+      "month_scale": {
+        "12": 3
+      }
+    },
+    {
+      "id": "pharmacy",
+      "label": "Pharmacy",
+      "pfc": "MEDICAL_PHARMACIES_AND_SUPPLEMENTS",
+      "per_week": 0.15,
+      "amount_cents": [
+        210,
+        980
+      ],
+      "merchants": [
+        {
+          "description": "CVS/PHARMACY #05509",
+          "merchant_name": "CVS",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "10:00",
+        "20:00"
+      ],
+      "discretionary": false
+    },
+    {
+      "id": "personal-care",
+      "label": "Haircuts and care",
+      "pfc": "PERSONAL_CARE_HAIR_AND_BEAUTY",
+      "per_week": 0.1,
+      "amount_cents": [
+        525,
+        1575
+      ],
+      "merchants": [
+        {
+          "description": "GREAT CLIPS #4346",
+          "merchant_name": "Great Clips",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "10:00",
+        "18:00"
+      ],
+      "card_share": 0.5
+    },
+    {
+      "id": "convenience",
+      "label": "Snacks and convenience store",
+      "pfc": "FOOD_AND_DRINK_OTHER_FOOD_AND_DRINK",
+      "per_week": 1.28,
+      "amount_cents": [
+        150,
+        328
+      ],
+      "merchants": [
+        {
+          "description": "7-ELEVEN 29363",
+          "merchant_name": "7-Eleven",
+          "weight": 2
+        },
+        {
+          "description": "CAMPUS C-STORE 3181",
+          "merchant_name": null,
+          "weight": 2
+        }
+      ],
+      "time": [
+        "10:00",
+        "23:30"
+      ],
+      "card_share": 0.1
+    },
+    {
+      "id": "app-store",
+      "label": "Apps and in-app purchases",
+      "pfc": "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE",
+      "per_week": 0.64,
+      "amount_cents": [
+        150,
+        409
+      ],
+      "merchants": [
+        {
+          "description": "APPLE.COM/BILL",
+          "merchant_name": "Apple",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "12:00",
+        "23:59"
+      ],
+      "card_share": 0.5
+    }
+  ],
+  "school": {
+    "institution": "Ridgeview University",
+    "lms": "canvas",
+    "term": {
+      "name": "Fall 2026",
+      "start": "2026-08-24",
+      "end": "2026-12-18",
+      "breaks": [
+        {
+          "start": "2026-11-25",
+          "end": "2026-11-29",
+          "label": "Thanksgiving break"
+        },
+        {
+          "start": "2026-12-14",
+          "end": "2026-12-18",
+          "label": "Finals week, no regular classes"
+        }
+      ],
+      "no_class_days": [
+        {
+          "date": "2026-09-07",
+          "label": "Labor Day"
+        }
+      ]
+    },
+    "courses": [
+      {
+        "code": "ECON 194",
+        "name": "Microeconomics",
+        "format": "in person",
+        "credits": 3,
+        "instructor": "Prof. Nakamura",
+        "grade_pct": [
+          68,
+          97
+        ],
+        "meetings": [
+          {
+            "days": [
+              "Tue",
+              "Thu"
+            ],
+            "start": "09:30",
+            "end": "10:45",
+            "location": "North Hall 194"
+          }
+        ],
+        "announcements_per_month": 2,
+        "instructor_email": "nakamura-econ@example.com",
+        "assignments": [
+          {
+            "title": "Homework {n}",
+            "weekday": "Sun",
+            "due": "23:59",
+            "points": 20,
+            "start": "2026-08-27",
+            "end": "2026-12-11"
+          }
+        ],
+        "items": [],
+        "exams": [
+          {
+            "title": "Midterm",
+            "mode": "in_person",
+            "date": "2026-10-13",
+            "start": "09:30",
+            "end": "10:45"
+          },
+          {
+            "title": "Final exam",
+            "mode": "in_person",
+            "date": "2026-12-14",
+            "start": "08:00",
+            "end": "10:00",
+            "location": "Exam hall"
+          }
+        ]
+      },
+      {
+        "code": "MATH 213",
+        "name": "Calculus I",
+        "format": "in person",
+        "credits": 3,
+        "instructor": "Prof. Okafor",
+        "grade_pct": [
+          82,
+          93
+        ],
+        "meetings": [
+          {
+            "days": [
+              "Tue",
+              "Thu"
+            ],
+            "start": "11:00",
+            "end": "12:15",
+            "location": "Arts Building 255"
+          }
+        ],
+        "announcements_per_month": 4,
+        "instructor_email": "okafor-math@example.com",
+        "assignments": [
+          {
+            "title": "Homework {n}",
+            "weekday": "Wed",
+            "due": "23:59",
+            "points": 20,
+            "start": "2026-08-27",
+            "end": "2026-12-11"
+          }
+        ],
+        "items": [],
+        "exams": [
+          {
+            "title": "Midterm",
+            "mode": "in_person",
+            "date": "2026-10-13",
+            "start": "11:00",
+            "end": "12:15"
+          },
+          {
+            "title": "Final exam",
+            "mode": "in_person",
+            "date": "2026-12-15",
+            "start": "13:00",
+            "end": "15:00",
+            "location": "Exam hall"
+          }
+        ]
+      },
+      {
+        "code": "CHEM 107",
+        "name": "General Chemistry I",
+        "format": "in person",
+        "credits": 4,
+        "instructor": "Prof. Varga",
+        "grade_pct": [
+          84,
+          96
+        ],
+        "meetings": [
+          {
+            "days": [
+              "Mon",
+              "Wed",
+              "Fri"
+            ],
+            "start": "14:00",
+            "end": "14:50",
+            "location": "Arts Building 326"
+          },
+          {
+            "days": [
+              "Thu"
+            ],
+            "start": "14:00",
+            "end": "16:50",
+            "location": "Lab 20",
+            "label": "lab"
+          }
+        ],
+        "announcements_per_month": 2,
+        "instructor_email": "varga-chem@example.com",
+        "assignments": [
+          {
+            "title": "Homework {n}",
+            "weekday": "Mon",
+            "due": "23:59",
+            "points": 10,
+            "start": "2026-08-27",
+            "end": "2026-12-11"
+          },
+          {
+            "title": "Quiz {n}",
+            "kind": "quiz",
+            "weekday": "Sun",
+            "due": "23:59",
+            "points": 10,
+            "start": "2026-09-03",
+            "end": "2026-12-11",
+            "every_weeks": 2
+          },
+          {
+            "title": "Lab report {n}",
+            "kind": "lab",
+            "weekday": "Fri",
+            "due": "23:59",
+            "points": 40,
+            "start": "2026-09-06",
+            "end": "2026-12-11",
+            "every_weeks": 2
+          }
+        ],
+        "items": [],
+        "exams": [
+          {
+            "title": "Midterm 1",
+            "mode": "in_person",
+            "date": "2026-10-05",
+            "start": "14:00",
+            "end": "14:50"
+          },
+          {
+            "title": "Midterm 2",
+            "mode": "in_person",
+            "date": "2026-11-09",
+            "start": "14:00",
+            "end": "14:50"
+          },
+          {
+            "title": "Final exam",
+            "mode": "in_person",
+            "date": "2026-12-16",
+            "start": "18:00",
+            "end": "20:00",
+            "location": "Exam hall"
+          }
+        ]
+      },
+      {
+        "code": "ANTH 103",
+        "name": "Cultural Anthropology",
+        "format": "in person",
+        "credits": 3,
+        "instructor": "Prof. Chen",
+        "grade_pct": [
+          72,
+          92
+        ],
+        "meetings": [
+          {
+            "days": [
+              "Mon",
+              "Wed",
+              "Fri"
+            ],
+            "start": "08:00",
+            "end": "08:50",
+            "location": "North Hall 285"
+          }
+        ],
+        "announcements_per_month": 2,
+        "instructor_email": "chen-anth@example.com",
+        "assignments": [
+          {
+            "title": "Discussion post {n}",
+            "kind": "discussion",
+            "weekday": "Wed",
+            "due": "23:59",
+            "points": 5,
+            "start": "2026-08-27",
+            "end": "2026-12-11"
+          }
+        ],
+        "items": [
+          {
+            "title": "Essay 1",
+            "due": "2026-10-02T23:59",
+            "points": 100
+          },
+          {
+            "title": "Essay 2",
+            "due": "2026-11-06T23:59",
+            "points": 100
+          },
+          {
+            "title": "Essay 3",
+            "due": "2026-12-04T23:59",
+            "points": 100
+          }
+        ],
+        "exams": [
+          {
+            "title": "Final exam",
+            "mode": "in_person",
+            "date": "2026-12-14",
+            "start": "15:30",
+            "end": "17:30",
+            "location": "Exam hall"
+          }
+        ]
+      },
+      {
+        "code": "ART 204",
+        "name": "Drawing I",
+        "format": "hybrid",
+        "credits": 3,
+        "instructor": "Prof. Chen",
+        "grade_pct": [
+          75,
+          86
+        ],
+        "meetings": [
+          {
+            "days": [
+              "Fri"
+            ],
+            "start": "15:30",
+            "end": "16:45",
+            "location": "Science Hall 125"
+          }
+        ],
+        "announcements_per_month": 4,
+        "instructor_email": "chen-art@example.com",
+        "assignments": [
+          {
+            "title": "Discussion post {n}",
+            "kind": "discussion",
+            "weekday": "Sun",
+            "due": "23:59",
+            "points": 5,
+            "start": "2026-08-27",
+            "end": "2026-12-11"
+          }
+        ],
+        "items": [
+          {
+            "title": "Group project proposal",
+            "kind": "project",
+            "due": "2026-09-24T23:59",
+            "points": 50
+          },
+          {
+            "title": "Group project draft",
+            "kind": "project",
+            "due": "2026-10-29T23:59",
+            "points": 50
+          },
+          {
+            "title": "Group project final",
+            "kind": "project",
+            "due": "2026-12-03T23:59",
+            "points": 150
+          }
+        ],
+        "exams": [
+          {
+            "title": "Midterm 1",
+            "mode": "online",
+            "opens": "2026-10-08T08:00",
+            "closes": "2026-10-11T23:59",
+            "minutes": 90
+          },
+          {
+            "title": "Midterm 2",
+            "mode": "in_person",
+            "date": "2026-11-13",
+            "start": "15:30",
+            "end": "16:45"
+          }
+        ]
+      },
+      {
+        "code": "NURS 180",
+        "name": "Nursing Fundamentals",
+        "format": "online",
+        "credits": 3,
+        "instructor": "Prof. Nakamura",
+        "grade_pct": [
+          71,
+          97
+        ],
+        "meetings": [
+          {
+            "days": [
+              "Mon"
+            ],
+            "start": "12:00",
+            "end": "13:00",
+            "online": true,
+            "label": "live session"
+          }
+        ],
+        "announcements_per_month": 1,
+        "instructor_email": "nakamura-nurs@example.com",
+        "assignments": [
+          {
+            "title": "Discussion post {n}",
+            "kind": "discussion",
+            "weekday": "Wed",
+            "due": "23:59",
+            "points": 5,
+            "start": "2026-08-27",
+            "end": "2026-12-11"
+          },
+          {
+            "title": "Clinical log {n}",
+            "weekday": "Sun",
+            "due": "23:59",
+            "points": 10,
+            "start": "2026-08-27",
+            "end": "2026-12-11"
+          }
+        ],
+        "items": [],
+        "exams": [
+          {
+            "title": "Midterm",
+            "mode": "online",
+            "opens": "2026-10-15T08:00",
+            "closes": "2026-10-17T23:59",
+            "minutes": 90
+          },
+          {
+            "title": "Final exam",
+            "mode": "online",
+            "opens": "2026-12-16T08:00",
+            "closes": "2026-12-18T23:59",
+            "minutes": 120
+          }
+        ]
+      }
+    ]
+  },
+  "work": {
+    "jobs": [
+      {
+        "id": "job-main",
+        "employer": "Target",
+        "position": "Guest Advocate",
+        "place": "work",
+        "timeline_label": "Shift, Target",
+        "source": "google",
+        "overtime_threshold_hours": 40,
+        "overtime_multiplier": 1.5,
+        "workweek_starts": "Sun",
+        "ready_minutes": 30,
+        "pattern": {
+          "type": "weekly",
+          "slots": [
+            {
+              "days": [
+                "Sat"
+              ],
+              "start": "10:00",
+              "end": "15:00",
+              "chance": 0.95
+            },
+            {
+              "days": [
+                "Sun"
+              ],
+              "start": "10:00",
+              "end": "15:00",
+              "chance": 0.95
+            },
+            {
+              "days": [
+                "Mon"
+              ],
+              "start": "17:00",
+              "end": "22:00",
+              "chance": 0.95
+            }
+          ]
+        },
+        "closed_on": [],
+        "posting": {
+          "block_days": 7,
+          "anchor": "2026-08-02",
+          "posted_days_ahead": 14,
+          "time": "15:00",
+          "jitter_days": [
+            0,
+            0,
+            1
+          ]
+        },
+        "cancel_rate": 0.02,
+        "sick_rate": 0.01,
+        "sent_home_rate": 0.03,
+        "stay_late_rate": 0.1
+      }
+    ]
+  },
+  "health": {
+    "goals": {
+      "workouts_per_week": 3,
+      "sleep_hours": 8
+    },
+    "steps": {
+      "work": [
+        8000,
+        13000
+      ],
+      "class": [
+        6000,
+        10000
+      ],
+      "free": [
+        2500,
+        7000
+      ]
+    },
+    "resting_heart_rate": 63,
+    "nutrition": {
+      "enabled": false,
+      "log_rate": 0.5,
+      "base_kcal": 1900,
+      "sd_kcal": 220,
+      "goal_kcal": 2000
+    }
+  },
+  "routines": [
+    {
+      "id": "sleep",
+      "activity": "sleep",
+      "label": "Sleep",
+      "records_as": "health_sleep",
+      "variance_minutes": 34,
+      "late_night_rate": 0.09,
+      "early_before": "10:00",
+      "windows": [
+        {
+          "id": "before-early-day",
+          "day_type": "early_next_day",
+          "start": "00:15",
+          "end": "07:30",
+          "firmness": "usual"
+        },
+        {
+          "id": "before-free-day",
+          "day_type": "free_next_day",
+          "start": "01:15",
+          "end": "09:45",
+          "firmness": "loose"
+        }
+      ]
+    },
+    {
+      "id": "study",
+      "activity": "study",
+      "label": "Study",
+      "where": "home",
+      "records_as": "calendar",
+      "per_week": 4,
+      "keep_rate": 0.81,
+      "duration_minutes": [
+        50,
+        110
+      ],
+      "ready_minutes": 20,
+      "windows": [
+        {
+          "id": "evening-1",
+          "days": [
+            "Sun",
+            "Tue",
+            "Wed",
+            "Thu"
+          ],
+          "start": "19:00",
+          "end": "21:45",
+          "firmness": "firm"
+        }
+      ],
+      "source_memory": "m-01",
+      "not_after": "23:00",
+      "exceptions": [
+        {
+          "type": "after_closing_shift",
+          "label": "Skips studying the morning after a closing shift"
+        }
+      ]
+    },
+    {
+      "id": "gym",
+      "activity": "workout",
+      "label": "Workout",
+      "where": "gym",
+      "records_as": "health_workout",
+      "keep_rate": 0.84,
+      "duration_minutes": [
+        45,
+        60
+      ],
+      "ready_minutes": 15,
+      "windows": [
+        {
+          "id": "usual",
+          "days": [
+            "Tue",
+            "Sat"
+          ],
+          "start": "17:00",
+          "end": "18:15",
+          "firmness": "usual"
+        }
+      ],
+      "workout_types": {
+        "Traditional Strength Training": 2,
+        "Running": 1,
+        "Elliptical": 1
+      },
+      "source_memory": "m-02"
+    },
+    {
+      "id": "groceries",
+      "activity": "groceries",
+      "label": "Weekly grocery run",
+      "where": "out",
+      "records_as": "bank",
+      "keep_rate": 0.73,
+      "duration_minutes": [
+        35,
+        70
+      ],
+      "timeline": "none",
+      "windows": [
+        {
+          "id": "usual",
+          "days": [
+            "Sun"
+          ],
+          "start": "15:30",
+          "end": "17:00",
+          "firmness": "usual"
+        }
+      ]
+    }
+  ],
+  "real_life": {
+    "events": [
+      {
+        "id": "ev-group-art-3",
+        "title": "Group project meeting, ART 204",
+        "start": "2026-09-16T19:00",
+        "end": "2026-09-16T20:15",
+        "state": "with people",
+        "place": "campus",
+        "source": "google",
+        "created_days_before": 6
+      },
+      {
+        "id": "ev-group-art-8",
+        "title": "Group project meeting, ART 204",
+        "start": "2026-10-21T18:30",
+        "end": "2026-10-21T19:45",
+        "state": "with people",
+        "place": "campus",
+        "source": "google",
+        "created_days_before": 6
+      },
+      {
+        "id": "ev-group-art-13",
+        "title": "Group project meeting, ART 204",
+        "start": "2026-11-24T19:00",
+        "end": "2026-11-24T20:15",
+        "state": "with people",
+        "place": "campus",
+        "source": "google",
+        "created_days_before": 6
+      }
+    ],
+    "nights_out": {
+      "per_month": 2,
+      "days": [
+        "Fri"
+      ],
+      "start": "19:30",
+      "end": "23:00",
+      "on_calendar": 0.4,
+      "place": "out",
+      "titles": [
+        "Dinner with friends",
+        "Movie night",
+        "Game night",
+        "Concert"
+      ],
+      "spend": {
+        "habit": "eating-out",
+        "amount_cents": [
+          1500,
+          4000
+        ]
+      }
+    },
+    "trips": []
+  },
+  "email": {
+    "address": "marisol.7023@example.com",
+    "per_day": {
+      "promotions": 3.0,
+      "newsletters": 0.5,
+      "social": 0.7,
+      "personal": 0.15,
+      "security": 0.05,
+      "school_other": 0.4
+    },
+    "weekend_scale": 0.8
+  },
+  "memories": [
+    {
+      "id": "m-01",
+      "content": "I study in the evenings, usually after dinner",
+      "category": "preference",
+      "via": "chat",
+      "told_at": "2026-07-31T20:07"
+    },
+    {
+      "id": "m-02",
+      "content": "I work out Tue and Sat around 5 PM",
+      "category": "routine",
+      "via": "chat",
+      "told_at": "2026-07-31T21:14"
+    },
+    {
+      "id": "m-03",
+      "content": "Home is about 45 minutes from campus",
+      "category": "fact",
+      "via": "get-to-know answer",
+      "told_at": "2026-07-31T22:21"
+    },
+    {
+      "id": "m-04",
+      "content": "I keep my Target shifts in my Google Calendar. I type them in from the store's schedule as 'Target shift'",
+      "category": "fact",
+      "via": "chat",
+      "told_at": "2026-08-03T19:12"
+    }
+  ],
+  "generated": {
+    "by": "personas.py",
+    "seed": 7023,
+    "term": "Fall 2026"
+  }
+}

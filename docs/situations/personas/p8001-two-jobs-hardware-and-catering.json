@@ -1,0 +1,827 @@
+{
+  "id": "p8001-two-jobs-hardware-and-catering",
+  "summary": "Works two jobs, no school: weekdays at a hardware store and weekend banquet shifts for a caterer whose pay comes through a payroll service with no employer name",
+  "kinds": [
+    "shift worker",
+    "two jobs",
+    "lives with family"
+  ],
+  "time_zone": "America/New_York",
+  "pay": {
+    "type": "hourly",
+    "period": "biweekly at the hardware store, weekly from the caterer"
+  },
+  "places": {
+    "home": "home",
+    "campus": "campus",
+    "work": "work",
+    "gym": "the gym",
+    "out": "town",
+    "venue": "the banquet hall"
+  },
+  "commute_minutes": {
+    "home-work": 15,
+    "home-gym": 10,
+    "home-out": 15,
+    "home-care": 20,
+    "work-care": 25,
+    "home-school": 8,
+    "home-airport": 40,
+    "home-venue": 25,
+    "work-venue": 30
+  },
+  "commute_mode": "car",
+  "ready_minutes": 40,
+  "wind_down_minutes": 30,
+  "accounts": [
+    {
+      "id": "acc-checking",
+      "name": "Checking",
+      "official_name": "Everyday Checking",
+      "type": "depository",
+      "subtype": "checking",
+      "institution_name": "Lakeside Credit Union",
+      "mask": "9513",
+      "opening_balance_cents": 173360
+    },
+    {
+      "id": "acc-savings",
+      "name": "Savings",
+      "official_name": "Share Savings",
+      "type": "depository",
+      "subtype": "savings",
+      "institution_name": "Lakeside Credit Union",
+      "mask": "6069",
+      "opening_balance_cents": 702943,
+      "apy_bps": 100,
+      "interest_description": "INTEREST PAID"
+    },
+    {
+      "id": "acc-card",
+      "name": "Visa",
+      "official_name": "Rewards Visa",
+      "type": "credit",
+      "subtype": "credit card",
+      "institution_name": "Lakeside Credit Union",
+      "mask": "6871",
+      "credit_limit_cents": 500000,
+      "opening_balance_cents": 38879,
+      "last_statement_cents": 38879,
+      "statement_day": 21,
+      "due_days": 25,
+      "apr_bps": 2799,
+      "autopay": "statement",
+      "autopay_from": "acc-checking",
+      "payment_description": "CARD PAYMENT AUTOPAY",
+      "payment_received": "PAYMENT RECEIVED THANK YOU"
+    }
+  ],
+  "income": [
+    {
+      "id": "inc-main",
+      "type": "hourly",
+      "job": "job-main",
+      "rate_cents": 1875,
+      "pay_period": "biweekly",
+      "period_anchor": "2026-08-02",
+      "days_after_period_end": 6,
+      "tax_share": 0.13,
+      "account": "acc-checking",
+      "description": "SUMMIT HARDWARE PAYROLL PPD ID: 1455440919",
+      "merchant_name": null
+    }
+  ],
+  "bills": [
+    {
+      "id": "rent",
+      "name": "Rent",
+      "description": "PARKSIDE APTS RENT WEB",
+      "merchant_name": "Parkside Apartments",
+      "pfc": "RENT_AND_UTILITIES_RENT",
+      "amount_cents": 122291,
+      "via": "ach",
+      "account": "acc-checking",
+      "kind": "bill",
+      "day": 1
+    },
+    {
+      "id": "electric",
+      "name": "Electric",
+      "description": "CITY POWER AND LIGHT",
+      "merchant_name": "City Power and Light",
+      "pfc": "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY",
+      "amount_cents": 9425,
+      "via": "ach",
+      "account": "acc-checking",
+      "kind": "bill",
+      "day": 16,
+      "varies_pct": 0.2
+    },
+    {
+      "id": "internet",
+      "name": "Internet",
+      "description": "FIBERLINE INTERNET",
+      "merchant_name": "Fiberline",
+      "pfc": "RENT_AND_UTILITIES_INTERNET_AND_CABLE",
+      "amount_cents": 7999,
+      "via": "card",
+      "account": "acc-card",
+      "kind": "bill",
+      "day": 11
+    },
+    {
+      "id": "phone",
+      "name": "Phone",
+      "description": "VISIBLE SERVICE",
+      "merchant_name": null,
+      "pfc": "RENT_AND_UTILITIES_TELEPHONE",
+      "amount_cents": 3000,
+      "via": "ach",
+      "account": "acc-checking",
+      "kind": "bill",
+      "day": 26,
+      "email": {
+        "name": "Phone company",
+        "address": "billing-phone@example.com",
+        "subject": "Your bill is ready",
+        "days_before": 5
+      }
+    },
+    {
+      "id": "icloud",
+      "name": "iCloud storage",
+      "description": "APPLE.COM/BILL",
+      "merchant_name": "Apple",
+      "pfc": "GENERAL_SERVICES_OTHER_GENERAL_SERVICES",
+      "amount_cents": 299,
+      "via": "card",
+      "account": "acc-checking",
+      "kind": "subscription",
+      "day": 12
+    }
+  ],
+  "savings_plan": {
+    "from": "acc-checking",
+    "to": "acc-savings",
+    "amount_cents": 4300,
+    "on": "monthly",
+    "day": 3,
+    "skip_if_below_cents": 60000
+  },
+  "bank": {
+    "overdraft_fee_cents": 3400,
+    "low_balance_alert_cents": 5000,
+    "switch_to_card_below_cents": 2000
+  },
+  "spending": [
+    {
+      "id": "groceries",
+      "label": "Groceries",
+      "pfc": "FOOD_AND_DRINK_GROCERIES",
+      "per_week": 0.0,
+      "amount_cents": [
+        2165,
+        7818
+      ],
+      "merchants": [
+        {
+          "description": "ALDI 72037",
+          "merchant_name": "Aldi",
+          "weight": 2
+        },
+        {
+          "description": "KROGER #0708",
+          "merchant_name": "Kroger",
+          "weight": 2
+        },
+        {
+          "description": "TRADER JOE'S #291",
+          "merchant_name": "Trader Joe's",
+          "weight": 1
+        }
+      ],
+      "routine": "groceries",
+      "extra_per_week": 0.4,
+      "card_share": 0.4
+    },
+    {
+      "id": "eating-out",
+      "label": "Fast food and takeout",
+      "pfc": "FOOD_AND_DRINK_FAST_FOOD",
+      "per_week": 2.47,
+      "amount_cents": [
+        662,
+        1713
+      ],
+      "merchants": [
+        {
+          "description": "CHIPOTLE 2539",
+          "merchant_name": "Chipotle",
+          "weight": 2
+        },
+        {
+          "description": "MCDONALD'S F29659",
+          "merchant_name": "McDonald's",
+          "weight": 2
+        },
+        {
+          "description": "TACO BELL 024558",
+          "merchant_name": "Taco Bell",
+          "weight": 1
+        },
+        {
+          "description": "SQ *NOODLE BAR",
+          "merchant_name": null,
+          "weight": 1
+        }
+      ],
+      "time": [
+        "17:00",
+        "22:00"
+      ],
+      "card_share": 0.3
+    },
+    {
+      "id": "coffee",
+      "label": "Coffee",
+      "pfc": "FOOD_AND_DRINK_COFFEE",
+      "per_week": 4.33,
+      "amount_cents": [
+        292,
+        564
+      ],
+      "merchants": [
+        {
+          "description": "STARBUCKS STORE 28394",
+          "merchant_name": "Starbucks",
+          "weight": 2
+        },
+        {
+          "description": "SQ *CORNER CAFE",
+          "merchant_name": "Corner Cafe",
+          "weight": 2
+        },
+        {
+          "description": "DUNKIN #303286",
+          "merchant_name": "Dunkin'",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "07:00",
+        "15:00"
+      ],
+      "card_share": 0.2
+    },
+    {
+      "id": "rideshare",
+      "label": "Rides",
+      "pfc": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+      "per_week": 0.4,
+      "amount_cents": [
+        1082,
+        2886
+      ],
+      "merchants": [
+        {
+          "description": "UBER *TRIP {A4}",
+          "merchant_name": "Uber",
+          "weight": 2
+        },
+        {
+          "description": "LYFT *RIDE {A6}",
+          "merchant_name": "Lyft",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "18:00",
+        "23:30"
+      ],
+      "card_share": 0.6
+    },
+    {
+      "id": "shopping",
+      "label": "Online orders",
+      "pfc": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
+      "per_week": 1.54,
+      "amount_cents": [
+        700,
+        4281
+      ],
+      "merchants": [
+        {
+          "description": "AMZN Mktp US*{A6}",
+          "merchant_name": "Amazon",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "09:00",
+        "23:30"
+      ],
+      "card_share": 0.6,
+      "refund_chance": 0.05,
+      "receipt_email": "orders-marketplace@example.com",
+      "month_scale": {
+        "11": 1.3,
+        "12": 1.6
+      }
+    },
+    {
+      "id": "target",
+      "label": "Target run",
+      "pfc": "GENERAL_MERCHANDISE_SUPERSTORES",
+      "per_week": 0.62,
+      "amount_cents": [
+        1168,
+        4671
+      ],
+      "merchants": [
+        {
+          "description": "TARGET 00000534",
+          "merchant_name": "Target",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "10:00",
+        "20:00"
+      ],
+      "card_share": 0.5
+    },
+    {
+      "id": "entertainment",
+      "label": "Movies and going out",
+      "pfc": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+      "per_week": 0.3,
+      "amount_cents": [
+        1443,
+        4209
+      ],
+      "merchants": [
+        {
+          "description": "AMC 7475 ONLINE",
+          "merchant_name": "AMC Theatres",
+          "weight": 1
+        },
+        {
+          "description": "EVENTBRITE *TICKETS",
+          "merchant_name": "Eventbrite",
+          "weight": 1
+        }
+      ],
+      "days": [
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "time": [
+        "15:00",
+        "22:00"
+      ],
+      "card_share": 0.5
+    },
+    {
+      "id": "venmo",
+      "label": "Splitting with friends",
+      "pfc": "TRANSFER_OUT_ACCOUNT_TRANSFER",
+      "per_week": 0.62,
+      "amount_cents": [
+        467,
+        2335
+      ],
+      "merchants": [
+        {
+          "description": "VENMO PAYMENT {n10}",
+          "merchant_name": "Venmo",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "11:00",
+        "23:30"
+      ]
+    },
+    {
+      "id": "gifts",
+      "label": "Gifts",
+      "pfc": "GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES",
+      "per_week": 0.1,
+      "amount_cents": [
+        1804,
+        5412
+      ],
+      "merchants": [
+        {
+          "description": "SQ *GIFT SHOP",
+          "merchant_name": null,
+          "weight": 1
+        }
+      ],
+      "time": [
+        "11:00",
+        "20:00"
+      ],
+      "card_share": 0.5,
+      "month_scale": {
+        "12": 3
+      }
+    },
+    {
+      "id": "pharmacy",
+      "label": "Pharmacy",
+      "pfc": "MEDICAL_PHARMACIES_AND_SUPPLEMENTS",
+      "per_week": 0.15,
+      "amount_cents": [
+        722,
+        3368
+      ],
+      "merchants": [
+        {
+          "description": "CVS/PHARMACY #06020",
+          "merchant_name": "CVS",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "10:00",
+        "20:00"
+      ],
+      "discretionary": false
+    },
+    {
+      "id": "personal-care",
+      "label": "Haircuts and care",
+      "pfc": "PERSONAL_CARE_HAIR_AND_BEAUTY",
+      "per_week": 0.1,
+      "amount_cents": [
+        1804,
+        5412
+      ],
+      "merchants": [
+        {
+          "description": "GREAT CLIPS #3193",
+          "merchant_name": "Great Clips",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "10:00",
+        "18:00"
+      ],
+      "card_share": 0.5
+    },
+    {
+      "id": "convenience",
+      "label": "Snacks and convenience store",
+      "pfc": "FOOD_AND_DRINK_OTHER_FOOD_AND_DRINK",
+      "per_week": 1.85,
+      "amount_cents": [
+        195,
+        934
+      ],
+      "merchants": [
+        {
+          "description": "7-ELEVEN 29206",
+          "merchant_name": "7-Eleven",
+          "weight": 2
+        },
+        {
+          "description": "CIRCLE K # 0441",
+          "merchant_name": null,
+          "weight": 2
+        }
+      ],
+      "time": [
+        "10:00",
+        "23:30"
+      ],
+      "card_share": 0.1
+    },
+    {
+      "id": "app-store",
+      "label": "Apps and in-app purchases",
+      "pfc": "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE",
+      "per_week": 0.62,
+      "amount_cents": [
+        150,
+        1167
+      ],
+      "merchants": [
+        {
+          "description": "APPLE.COM/BILL",
+          "merchant_name": "Apple",
+          "weight": 1
+        }
+      ],
+      "time": [
+        "12:00",
+        "23:59"
+      ],
+      "card_share": 0.5
+    }
+  ],
+  "work": {
+    "jobs": [
+      {
+        "id": "job-main",
+        "employer": "Summit Hardware",
+        "position": "Associate",
+        "place": "work",
+        "timeline_label": "Shift, Summit Hardware",
+        "source": "schedule",
+        "overtime_threshold_hours": 40,
+        "overtime_multiplier": 1.5,
+        "workweek_starts": "Sun",
+        "ready_minutes": 30,
+        "pattern": {
+          "type": "weekly",
+          "slots": [
+            {
+              "days": [
+                "Mon"
+              ],
+              "start": "14:00",
+              "end": "22:00",
+              "chance": 0.95,
+              "break_minutes": 30
+            },
+            {
+              "days": [
+                "Tue"
+              ],
+              "start": "14:00",
+              "end": "22:00",
+              "chance": 0.95,
+              "break_minutes": 30
+            },
+            {
+              "days": [
+                "Thu"
+              ],
+              "start": "11:00",
+              "end": "19:00",
+              "chance": 0.95,
+              "break_minutes": 30
+            },
+            {
+              "days": [
+                "Fri"
+              ],
+              "start": "09:00",
+              "end": "17:00",
+              "chance": 0.95,
+              "break_minutes": 30
+            }
+          ]
+        },
+        "closed_on": [],
+        "posting": {
+          "block_days": 7,
+          "anchor": "2026-08-02",
+          "posted_days_ahead": 14,
+          "time": "15:00",
+          "jitter_days": [
+            0,
+            0,
+            1
+          ]
+        },
+        "cancel_rate": 0.02,
+        "sick_rate": 0.01,
+        "sent_home_rate": 0.03,
+        "stay_late_rate": 0.1
+      },
+      {
+        "id": "job-catering",
+        "employer": "Harvest Table Catering",
+        "position": "Banquet server",
+        "place": "venue",
+        "timeline_label": "Banquet shift, Harvest Table Catering",
+        "source": "manual",
+        "overtime_threshold_hours": 40,
+        "overtime_multiplier": 1.5,
+        "workweek_starts": "Sun",
+        "ready_minutes": 30,
+        "pattern": {
+          "type": "weekly",
+          "slots": [
+            {
+              "days": [
+                "Sat"
+              ],
+              "start": "15:00",
+              "end": "22:30",
+              "chance": 0.85,
+              "break_minutes": 30
+            },
+            {
+              "days": [
+                "Sun"
+              ],
+              "start": "10:00",
+              "end": "15:00",
+              "chance": 0.6
+            }
+          ]
+        },
+        "closed_on": [],
+        "posting": {
+          "block_days": 7,
+          "anchor": "2026-08-02",
+          "posted_days_ahead": 6,
+          "time": "18:00",
+          "jitter_days": [
+            0,
+            0,
+            1
+          ]
+        },
+        "cancel_rate": 0.05,
+        "cancel_note": "Event cancelled",
+        "sick_rate": 0.01,
+        "sent_home_rate": 0.05,
+        "stay_late_rate": 0.2
+      }
+    ]
+  },
+  "health": {
+    "goals": {
+      "workouts_per_week": 2,
+      "sleep_hours": 7
+    },
+    "steps": {
+      "work": [
+        7000,
+        13000
+      ],
+      "class": [
+        6000,
+        9000
+      ],
+      "free": [
+        3000,
+        8000
+      ]
+    },
+    "resting_heart_rate": 69,
+    "nutrition": {
+      "enabled": false,
+      "log_rate": 0.5,
+      "base_kcal": 2000,
+      "sd_kcal": 220,
+      "goal_kcal": 2100
+    }
+  },
+  "routines": [
+    {
+      "id": "sleep",
+      "activity": "sleep",
+      "label": "Sleep",
+      "records_as": "health_sleep",
+      "variance_minutes": 34,
+      "late_night_rate": 0.09,
+      "early_before": "10:00",
+      "windows": [
+        {
+          "id": "before-early-day",
+          "day_type": "early_next_day",
+          "start": "23:00",
+          "end": "06:30",
+          "firmness": "usual"
+        },
+        {
+          "id": "before-free-day",
+          "day_type": "free_next_day",
+          "start": "00:00",
+          "end": "08:00",
+          "firmness": "loose"
+        }
+      ]
+    },
+    {
+      "id": "gym",
+      "activity": "workout",
+      "label": "Workout",
+      "where": "gym",
+      "records_as": "health_workout",
+      "keep_rate": 0.76,
+      "duration_minutes": [
+        45,
+        60
+      ],
+      "ready_minutes": 15,
+      "windows": [
+        {
+          "id": "usual",
+          "days": [
+            "Mon",
+            "Wed",
+            "Fri"
+          ],
+          "start": "06:15",
+          "end": "07:30",
+          "firmness": "usual"
+        }
+      ],
+      "workout_types": {
+        "Traditional Strength Training": 2,
+        "Running": 1,
+        "Elliptical": 1
+      },
+      "source_memory": "m-01"
+    },
+    {
+      "id": "groceries",
+      "activity": "groceries",
+      "label": "Weekly grocery run",
+      "where": "out",
+      "records_as": "bank",
+      "keep_rate": 0.74,
+      "duration_minutes": [
+        35,
+        70
+      ],
+      "timeline": "none",
+      "windows": [
+        {
+          "id": "usual",
+          "days": [
+            "Sat"
+          ],
+          "start": "10:30",
+          "end": "12:00",
+          "firmness": "usual"
+        }
+      ]
+    }
+  ],
+  "real_life": {
+    "events": [],
+    "nights_out": {
+      "per_month": 2,
+      "days": [
+        "Sat"
+      ],
+      "start": "19:00",
+      "end": "22:30",
+      "on_calendar": 0.5,
+      "place": "out",
+      "titles": [
+        "Dinner with friends",
+        "Movie night",
+        "Drinks with coworkers"
+      ],
+      "spend": {
+        "habit": "eating-out",
+        "amount_cents": [
+          2000,
+          5500
+        ]
+      }
+    },
+    "trips": []
+  },
+  "email": {
+    "address": "jamal.7001@example.com",
+    "per_day": {
+      "promotions": 3.3,
+      "newsletters": 0.5,
+      "social": 0.7,
+      "personal": 0.15,
+      "security": 0.05,
+      "work_other": 0.5
+    },
+    "weekend_scale": 0.8
+  },
+  "memories": [
+    {
+      "id": "m-01",
+      "content": "I work out Mon, Wed and Fri around 6:15 AM",
+      "category": "routine",
+      "via": "chat",
+      "told_at": "2026-07-31T20:07"
+    },
+    {
+      "id": "m-02",
+      "content": "I picked up weekend banquet shifts with Harvest Table Catering on top of Summit Hardware",
+      "category": "fact",
+      "via": "chat",
+      "told_at": "2026-08-09T20:31"
+    },
+    {
+      "id": "m-03",
+      "content": "Saturday mornings are for the grocery run, before any banquet shift",
+      "category": "routine",
+      "via": "chat",
+      "told_at": "2026-08-09T20:35"
+    }
+  ],
+  "generated": {
+    "by": "personas.py",
+    "seed": 7001,
+    "term": "Fall 2026"
+  }
+}
