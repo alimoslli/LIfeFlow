@@ -195,7 +195,7 @@ describe("Jarvis tool loop", () => {
     const { session, run } = await jarvisUser();
     const r = await turn(
       session,
-      "remember",
+      "remember that I prefer studying in the morning",
       callThenSummarize([
         { name: "save_memory", args: { content: "Prefers studying in the morning.", category: "preference" } },
         { name: "save_memory", args: { content: "Bank password: hunter2hunter2", category: "fact" } },
@@ -212,7 +212,7 @@ describe("Jarvis tool loop", () => {
     const { session, run } = await jarvisUser();
     await turn(
       session,
-      "remember",
+      "remember that I work at the campus library on Thursday evenings",
       callThenSummarize([{ name: "save_memory", args: { content: "Works at the campus library on Thursday evenings.", category: "routine" } }]),
     );
     await turn(session, "fyi", callThenSummarize([{ name: "save_memory", args: { content: "Is learning Spanish.", category: "goal" } }])); // only a suggestion

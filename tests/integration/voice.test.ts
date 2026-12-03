@@ -282,6 +282,6 @@ describe("live voice", () => {
       userText: "I say شغل for work",
     });
     expect(said).toMatchObject({ ok: true });
-    expect((await run((s) => listActiveMemories(s))).map((m) => [m.category, m.content])).toEqual([["instruction", "Says شغل for work, not job."]]);
+    expect((await run((s) => listActiveMemories(s))).map((m) => [m.category, m.content])).toEqual([["instruction", 'Their words: "I say شغل for work"']]);
   });
 });

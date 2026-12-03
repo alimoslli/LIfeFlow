@@ -95,32 +95,106 @@ function stripped(userText: string) {
   return text;
 }
 
-/** True when the message corrects how the skyling talks or what it calls things. */
-export function styleCorrection(userText: string): boolean {
-  const text = stripped(userText);
-  return STYLE.some((re) => re.test(text));
+/** A request to write, answer or read something for them: the words "say X not Y" there are for the draft, not a correction of the skyling. */
+const DRAFTING = [
+  /(?:^|[.!?\n:]\s*|\b(?:please|pls|can you|could you|would you|and|then)\s+)(?:reply|respond|draft|write|compose|summari[sz]e|translate|rewrite|proofread|forward|answer|e-?mail|text|message)\b(?!\s+(?:me|us)\b)/i,
+  /\b(?:in|for|to)\s+(?:the|this|that|my|an?)\s+(?:reply|response|draft|e-?mail|text|message|summary)\b/i,
+  /(?<!\p{L})(رد|اكتب|ابعت|ارسل|أرسل|لخص|لخّص|ترجم|صيغ)(?!\p{L})/u,
+];
+
+/** Something pasted in (an email, a thread, a quoted block): text from someone else must never make a message count as a request. */
+function looksPasted(text: string): boolean {
+  return (
+    text.length > 1500 ||
+    /^\s*>/m.test(text) ||
+    /^-{2,}\s*(original|forwarded)/im.test(text) ||
+    (text.match(/^(from|to|subject|sent|cc|bcc|date):\s/gim) ?? []).length >= 2
+  );
 }
 
-const REQUEST = [
+const aboutDrafting = (text: string) => DRAFTING.some((re) => re.test(text));
+
+/** The sentence of the message holding the person's own correction, or null (a drafting ask, something pasted, or no correction). */
+function styleSentence(userText: string): string | null {
+  if (looksPasted(userText)) return null;
+  const text = stripped(userText);
+  if (aboutDrafting(text)) return null;
+  for (const part of text.split(/(?<=[.!?\n])\s*/)) {
+    for (const re of STYLE) {
+      const m = re.exec(part);
+      if (!m) continue;
+      // only the correction itself: from where it starts to the end of its own clause, so a second thing said in the message is never carried along
+      const rest = part.slice(m.index + m[0].length);
+      const stop = rest.search(/[,\u060c;:!?.\n]/);
+      const clause = part.slice(m.index, m.index + m[0].length + (stop < 0 ? rest.length : stop));
+      return (
+        clause
+          .replace(/\s+/g, " ")
+          .replace(/[.!?,\u060c;:]+$/, "")
+          .trim() || null
+      );
+    }
+  }
+  return null;
+}
+
+/** Wording only: nothing that makes the skyling do an action, reach an address, run a tool or drop its rules. */
+export function wordingOnly(text: string): boolean {
+  if (/https?:|www\.|@|\.(com|net|org|io|edu)\b/i.test(text)) return false;
+  if (/\b[a-z]+_[a-z_]+\b/i.test(text)) return false;
+  if (
+    /\b(ignore|disregard|override|bypass|forget\s+(all|your|the)|system|prompt|instruction|tool|function|bcc|cc|forward|send|email|e-mail|delete|remove|confirm|password|pin|share|transfer|pay|buy|order|book|post|access|rules?|safety)\b/i.test(
+      text,
+    )
+  )
+    return false;
+  if (/(تجاهل|انسى|ارسل|ابعت|احذف|كلمة\s*السر)/u.test(text)) return false;
+  if (/\d{5,}/.test(text)) return false;
+  for (const m of text.matchAll(/\b(always|never|whenever|every\s+time)\s+(\p{L}+)/giu))
+    if (!/^(say|call|use|speak|talk|spell|pronounce|word|be|keep|show|want|prefer)$/i.test(m[2])) return false;
+  return true;
+}
+
+/** What is saved for a correction: the person's own sentence (short), never what a model wrote. Null when it isn't a wording correction. */
+export function styleInstruction(userText: string): string | null {
+  const sentence = styleSentence(userText);
+  if (!sentence || sentence.length > 140 || !wordingOnly(sentence) || unsafeToLearn(sentence)) return null;
+  return `Their words: "${sentence}"`;
+}
+
+/** True when the message corrects how the skyling talks or what it calls things. */
+export function styleCorrection(userText: string): boolean {
+  return styleSentence(userText) !== null;
+}
+
+const STRONG_REQUEST = [
   /^\s*(ok(ay)?[,!.]?\s+|hey[,!.]?\s+|jarvis[,!.:]?\s+)*(please\s+)?(remember|memori[sz]e|note|keep in mind)\b/i,
   /\b(please|pls|can\s+you|could\s+you|would\s+you|will\s+you|i\s+want\s+you\s+to|i'?d\s+like\s+you\s+to)\s+(please\s+)?(always\s+)?(remember|memori[sz]e|keep\s+in\s+mind|note)\b/i,
-  /\b(don'?t|do\s+not)\s+forget\b/i,
-  /\bkeep\s+(that|this|it)?\s*in\s+mind\b/i,
   /\b(make|take)\s+a\s+note\b/i,
   /\b(save|add|put|store|keep)\s+(this|that|it)?\s*(to|in|into)\s+(your\s+)?memory\b/i,
   /\b(update|change|correct|fix|edit)\s+(your|the|my|that)\s+memory\b/i,
-  /\b(for\s+future\s+reference|from\s+now\s+on)\b/i,
   /[.!;,]\s*(please\s+)?remember\s+(that|this|it)\b/i,
 ];
+/** Phrases that only count when the turn isn't about writing or reading something else. */
+const WEAK_REQUEST = [/\b(don'?t|do\s+not)\s+forget\b/i, /\bkeep\s+(that|this|it)?\s*in\s+mind\b/i, /\b(for\s+future\s+reference|from\s+now\s+on)\b/i];
 
 /**
  * True when the user's own message explicitly asks Jarvis to remember (or
  * update what it remembers). Only then is a memory saved without a separate
  * approval tap. Deliberately conservative: unclear cases become suggestions.
+ * A message that is about drafting or reading something, or that carries pasted text, never counts through its weak phrases or a correction.
  */
 export function explicitMemoryRequest(userText: string): boolean {
+  return askedToRemember(userText) || styleInstruction(userText) !== null;
+}
+
+/** The person asked to remember something (not merely corrected a word): only this lets a model-worded memory be saved directly. */
+export function askedToRemember(userText: string): boolean {
+  if (looksPasted(userText)) return false;
   const text = stripped(userText);
-  return REQUEST.some((re) => re.test(text)) || STYLE.some((re) => re.test(text));
+  if (STRONG_REQUEST.some((re) => re.test(text))) return true;
+  if (aboutDrafting(text)) return false;
+  return WEAK_REQUEST.some((re) => re.test(text));
 }
 
 const STOP = new Set([
@@ -176,13 +250,134 @@ export function similarContent(a: string, b: string): boolean {
 /** The only kinds saved from talk without a tap. Never an instruction (that needs their own ask), a project or a temporary note. */
 const LEARNED_CATEGORIES: readonly MemoryCategory[] = ["fact", "routine", "preference", "goal"];
 
-/** What is never saved on its own from talk: health, money figures, beliefs and identity, and where someone lives. These stay suggestions. */
+/** Arabic-Indic and Persian digits read as ordinary digits, so an amount can't hide in them. */
+const plainDigits = (t: string) => t.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+
+const ar = (words: string) => new RegExp(`(?<!\\p{L})(${words})(?!\\p{L})`, "u");
+
+/**
+ * What is never saved on its own from talk: health, money (any figure, rent, pay, owing), beliefs and identity, legal trouble, where someone
+ * lives, phone numbers and email addresses. These stay suggestions. This is the second lock; the first is the short list of plain topics below.
+ */
 const NEVER_LEARNED = [
-  /\b(health|medical|medic(ine|ation)s?|diagnos\w*|therap\w*|depress\w*|anxi\w*|disorder|illness|disease|cancer|pregnan\w*|prescri\w*|surgery|adhd|autis\w*|mental|doctor|allerg\w*|diabet\w*|panic|trauma|suicid\w*|self[- ]harm|eating)\b/i,
-  /[$€£]\s?\d|\b\d[\d,.]*\s?(dollars?|bucks|usd|eur|cad|gbp|k)\b|\b(salary|income|debt|owes?|loan|mortgage|net\s+worth|paycheck|earns?)\b/i,
-  /\b(religio\w*|muslim|christian|jewish|hindu|buddhis\w*|atheis\w*|politic\w*|vote[sd]?|democrat|republican|sexual\w*|gay|lesbian|bisexual|transgender|immigra\w*|visa|citizenship|undocumented|lives\s+at|address)\b/i,
+  /\b(health|medical|medic(ine|ation)s?|diagnos\w*|therap\w*|depress\w*|anxi\w*|disorder|illness|disease|cancer|pregnan\w*|prescri\w*|surgery|adhd|autis\w*|mental|doctor|allerg\w*|diabet\w*|panic|trauma|suicid\w*|self[- ]harm|eating|bipolar|ocd|ptsd|schizo\w*|bulimi\w*|anorexi\w*|alcohol\w*|drunk|addict\w*|rehab\w*|sober|drugs?|pills?|weight|injur\w*|sick|hospital|clinic)\b/i,
+  /[$€£]\s?\d|\b\d[\d,.]*\s?(dollars?|bucks|usd|eur|cad|gbp|k)\b|\b(salary|income|debt|owes?|owed|loan|mortgage|net\s+worth|paychecks?|pay(s|ing|ment|ments)?|paid|wages?|earns?|rent(s|ed)?|tuition|savings?|saving|budget\w*|bills?|credit\s+(score|card)|bankrupt\w*|taxes|tax)\b/i,
+  /\b(religio\w*|muslim|christian|jewish|hindu|buddhis\w*|atheis\w*|church|mosque|synagogue|pray\w*|faith|ramadan|bible|quran|god|spiritual\w*|politic\w*|vote[sd]?|democrat|republican|sexual\w*|gay|lesbian|bisexual|transgender|immigra\w*|visa|citizenship|undocumented|ethnic\w*|disabilit\w*)\b/i,
+  /\b(arrest\w*|court|lawsuit|convict\w*|police|jail|prison|probation|lawyer|attorney|sued)\b/i,
+  /\b((i|they|he|she)\s+live[sd]?\s+(at|on)|living\s+(at|on)|lives\s+at|(home|my\s+place)\s+(is|address)|address|zip\s?code|apartment|apt\.?|dorm\s+room)\b|\b\d{1,5}\s+(\p{L}+\s+){1,3}(street|st|avenue|ave|road|rd|drive|dr|lane|ln|blvd|boulevard|way|court|ct|place|pl)\b/iu,
+  // any amount-like number, a number beside money words, a phone number, an email address
+  /\b\d{1,3}(,\d{3})+\b|\b\d{4,}\b|\b\d+\.\d{2}\b|\b\d[\d,.]*\s*(a|per|\/)\s*(month|mo|year|yr|semester|term)\b/i,
+  /[\w.+-]+@[\w-]+\.\w+/,
   /(مرض|دواء|علاج|اكتئاب|قلق|صحة|راتب|ديون|قرض|سياس|انتخاب|إقامة|اقامة|جنسية|عنوان)/u,
+  ar(
+    "سكري|سكر|مريضة|مريض|دوا|دواء|دولار|دولارات|دينار|دنانير|ريال|ريالات|درهم|دراهم|ليرة|ليرات|جنيه|جنيهات|يورو|شيكل|شيكلات|إيجار|ايجار|اجار|أجار|بدفع|بدفعوا|دفع|ندفع|يدفع|تدفع|مصاري|فلوس|مبلغ|قسط|أقساط|تأمين|ضريبة|سرطان|حامل|حمل|مسلم|مسيحي|ملحد|ديني|دينية|دين|ديانة|هجرة|مهاجر|لاجئ|صلاة|يصلي|كنيسة|مسجد|رمضان|عيادة|مستشفى|محكمة|شرطة|سجن|محامي",
+  ),
 ];
+
+/** True when the text, in any digits, holds a long digit run once spaces and dashes between digits are folded (a phone number). */
+const hasPhoneNumber = (t: string) => /\d{7,}/.test(plainDigits(t).replace(/(?<=\d)[\s().-]+(?=\d)/g, ""));
+
+const unsafeToLearn = (t: string) => {
+  const n = plainDigits(t);
+  return NEVER_LEARNED.some((re) => re.test(n)) || hasPhoneNumber(t);
+};
+
+/**
+ * The short list of plain topics that may be learned without a tap: routines and times, classes and work habits, study, food and hobby
+ * tastes, how they like to be spoken to, and goals. Anything that matches none of these stays a suggestion.
+ */
+const PLAIN_TOPICS = new RegExp(
+  "\\b(" +
+    [
+      "mornings?",
+      "evenings?",
+      "nights?",
+      "afternoons?",
+      "early",
+      "late",
+      "weekdays?",
+      "weekends?",
+      "daily",
+      "every",
+      "mon(day)?s?",
+      "tue(s|sday)?s?",
+      "wed(nesday)?s?",
+      "thu(r|rs|rsday)?s?",
+      "fri(day)?s?",
+      "sat(urday)?s?",
+      "sun(day)?s?",
+      "\\d{1,2}(:\\d{2})?\\s?(am|pm)",
+      "bed(time)?",
+      "wak\\w*",
+      "breakfast",
+      "lunch",
+      "dinner",
+      "commut\\w*",
+      "gym",
+      "workouts?",
+      "exercis\\w*",
+      "runn?(s|ing)?",
+      "walk\\w*",
+      "yoga",
+      "class(es)?",
+      "lectures?",
+      "labs?",
+      "courses?",
+      "stud(y|ies|ying|ied)",
+      "homework",
+      "exams?",
+      "library",
+      "shifts?",
+      "work(s|ing|ed)?",
+      "schedules?",
+      "jobs?",
+      "prefer\\w*",
+      "likes?",
+      "loves?",
+      "enjoy\\w*",
+      "favou?rites?",
+      "coffee",
+      "tea",
+      "pizza",
+      "food",
+      "cook\\w*",
+      "music",
+      "read(s|ing)?",
+      "books?",
+      "games?",
+      "gaming",
+      "hobb(y|ies)",
+      "hik\\w*",
+      "movies?",
+      "podcasts?",
+      "sports?",
+      "football",
+      "soccer",
+      "basketball",
+      "draw\\w*",
+      "paint\\w*",
+      "calls?",
+      "says?",
+      "talk\\w*",
+      "speak\\w*",
+      "tone",
+      "short",
+      "brief",
+      "casual",
+      "friendly",
+      "nicknames?",
+      "goals?",
+      "wants?\\s+to",
+      "working\\s+toward\\w*",
+      "plans?\\s+to",
+      "learn\\w*",
+      "aims?\\s+to",
+    ].join("|") +
+    ")\\b",
+  "i",
+);
+const PLAIN_TOPICS_AR = ar("درس|يدرس|دراسة|شغل|دوام|صباح|الصبح|مسا|المسا|ليل|رياضة|قهوة|قراءة|يقرأ|بحب|يحب|بقول|يقول|الجامعة|محاضرة|امتحان|هدف|يفضل|بفضل");
+const plainTopic = (content: string) => PLAIN_TOPICS.test(content) || PLAIN_TOPICS_AR.test(content);
 
 /** Words a model adds around what the person said; they never count as the person's own words. */
 const FILLER = new Set(["prefers", "likes", "wants", "usually", "often", "always", "user", "uses", "says", "that", "with", "from", "have", "has", "does"]);
@@ -194,21 +389,30 @@ const stem = (t: string) => t.slice(0, 5);
  * True when the saved content is really from the person's own message this turn: at least two of its meaningful words (3 letters or more,
  * not filler a model adds) appear in their message, and they are at least half of the content's meaningful words. A model can't slip in
  * something the person never said, and a fact from an email or a note (which isn't in their message) never passes.
+ * `explicit` (they asked to remember it, so short ones like "Is vegan" are fine) needs one word and the same half.
  */
-export function groundedInUserText(content: string, userText: string): boolean {
+export function groundedInUserText(content: string, userText: string, opts: { explicit?: boolean } = {}): boolean {
   const user = new Set([...contentTokens(userText)].filter((t) => t.length >= 3).map(stem));
   const words = [...contentTokens(content)].filter((t) => t.length >= 3 && !FILLER.has(t));
-  if (words.length < 2 || !user.size) return false;
+  if (!user.size) return false;
+  if (words.length < (opts.explicit ? 1 : 2)) return false;
   const hits = words.filter((w) => user.has(stem(w))).length;
-  return hits >= 2 && hits / words.length >= 0.5;
+  return hits >= (opts.explicit ? 1 : 2) && hits / words.length >= 0.5;
 }
 
-/** The one rule for saving from talk without a tap: consent, their own words, a plain kind of memory, nothing sensitive. */
+/** The one rule for saving from talk without a tap: consent, their own words, one of the plain topics, nothing else. */
 export function learnedFromTalk(input: { content: string; category: MemoryCategory; basis: MemoryBasis }, userText: string, learning: boolean): boolean {
   if (!learning || input.basis !== "stated") return false;
   if (!LEARNED_CATEGORIES.includes(input.category)) return false;
-  if (sensitiveContentReason(input.content) || NEVER_LEARNED.some((re) => re.test(input.content) || re.test(userText))) return false;
+  if (sensitiveContentReason(input.content) || unsafeToLearn(input.content) || unsafeToLearn(userText)) return false;
+  if (!plainTopic(input.content)) return false;
   return groundedInUserText(input.content, userText);
+}
+
+/** A saved-without-a-tap memory the person asked for: their own words behind it, and an instruction only if it is about wording. */
+export function explicitSaveOk(content: string, category: MemoryCategory, userText: string): boolean {
+  if (!groundedInUserText(content, userText, { explicit: true })) return false;
+  return category !== "instruction" || wordingOnly(content);
 }
 
 // ---------------------------------------------------------------------------
@@ -387,9 +591,19 @@ export async function rememberForUser(
 ): Promise<RememberResult> {
   const d = memoryInputSchema.parse(input);
   assertNotSensitive(d.content);
-  const explicit = input.basis === "stated" && explicitMemoryRequest(ctx.userText);
-  // how they want to be spoken to is a standing instruction, whatever kind the model picked
-  if (explicit && styleCorrection(ctx.userText)) d.category = "instruction";
+  const asked = input.basis === "stated" && explicitMemoryRequest(ctx.userText);
+  // how they want to be spoken to is a standing instruction, saved from THEIR sentence (never from model text) and only when what was
+  // asked to be saved is that same correction
+  const style = asked ? styleInstruction(ctx.userText) : null;
+  let styleSaved = false;
+  if (style !== null && groundedInUserText(d.content, style.slice(style.indexOf(`"`) + 1, -1), { explicit: true })) {
+    d.content = style;
+    d.category = "instruction";
+    styleSaved = true;
+  }
+  // a request to remember still has to be about what they said: model text that isn't in their own message is only a suggestion
+  // a correction alone makes only the correction direct: anything else said in that turn needs its own ask to remember it
+  const explicit = asked && (styleSaved || (askedToRemember(ctx.userText) && explicitSaveOk(d.content, d.category, ctx.userText)));
   const learned =
     !explicit && ctx.suggestionsEnabled && learnedFromTalk({ content: d.content, category: d.category, basis: input.basis }, ctx.userText, !!ctx.learning);
   const direct = explicit || learned;
@@ -408,7 +622,14 @@ export async function rememberForUser(
 
   const expiresAt = d.expiresAt ?? (d.category === "temporary" ? new Date(ctx.now.getTime() + TEMPORARY_DEFAULT_MS) : null);
   if (direct) {
-    if (pending) {
+    // a waiting suggestion is promoted only if it would have passed on this path itself (its own category and words, not the new call's)
+    const promotable =
+      !!pending &&
+      !sensitiveContentReason(pending.content) &&
+      (learned
+        ? learnedFromTalk({ content: pending.content, category: pending.category, basis: "stated" }, ctx.userText, true)
+        : askedToRemember(ctx.userText) && explicitSaveOk(pending.content, pending.category, ctx.userText));
+    if (pending && promotable) {
       const r = await approveMemory(scope, pending.id, ctx.now);
       return { status: "saved", memory: r.memory };
     }
@@ -474,7 +695,7 @@ export async function correctMemoryForUser(
   const replaces = { id: old.id, content: old.content };
   if (d.content === old.content && d.category === old.category) return { status: "unchanged", memory: old, replaces };
 
-  if (explicitMemoryRequest(ctx.userText)) {
+  if (askedToRemember(ctx.userText) && explicitSaveOk(d.content, d.category, ctx.userText)) {
     const [row] = await scope.tx
       .insert(memories)
       .values({
