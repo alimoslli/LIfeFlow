@@ -21,6 +21,7 @@ import {
   EARLY_CANCEL_MS,
   IDLE_END_MS,
   interrupts,
+  isEchoOf,
   isFillerTranscript,
   LOUD_INTERRUPT_MS,
   SPEECH_LEVEL,
@@ -203,6 +204,8 @@ export function LiveVoice({
     ended: false,
     mutated: false,
     caption: "",
+    // the last of her own words, to tell an echo of her voice in their mic from them speaking
+    herWords: "",
     lastActive: 0,
     lastTalk: 0,
     talk: createTalkMeter(),
@@ -451,7 +454,8 @@ export function LiveVoice({
             break;
           }
           // sound over her voice that was only a clip, never a reply either
-          if (turn.during && !interrupts({ speechMs: turn.ms, transcript: said }) && turn.loud < LOUD_INTERRUPT_MS) {
+          // (her own words coming back through their mic are loud too, but they are never a person talking over her)
+          if (turn.during && !interrupts({ speechMs: turn.ms, transcript: said }) && (turn.loud < LOUD_INTERRUPT_MS || isEchoOf(said, l.herWords))) {
             back();
             break;
           }
@@ -501,6 +505,7 @@ export function LiveVoice({
           l.spoke = true;
           if (!l.responseAt) l.responseAt = performance.now();
           l.voiceAt = performance.now();
+          l.herWords = (l.herWords + String(ev.delta ?? "")).slice(-800);
           if (l.audio?.paused) void l.audio.play().catch(() => {});
           sampleSound();
           setPhase("speaking");

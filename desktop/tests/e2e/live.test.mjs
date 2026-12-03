@@ -837,8 +837,8 @@ describe("live voice", () => {
       callId: `call_${Date.now()}`,
       args: { tasks: [{ title: "Echo task" }] },
       duringAnswer: [
-        // an echo of her own words: a short clip the transcriber writes back
-        ...speech(300, 200, "Done. I added it to your list."),
+        // an echo of her own words: a short clip the transcriber writes back a moment after she said them (so only words already spoken)
+        ...speech(700, 200, "Done. I added"),
         // a noise burst that lasts but is turned into nothing, then into filler
         ...speech(1000, 800, ""),
         ...speech(2200, 700, "um"),
@@ -846,7 +846,7 @@ describe("live voice", () => {
     });
     await answered();
     await sky.waitForTimeout(1500);
-    assert.equal(await voice("cancelled"), 0, "she was never cut off");
+    assert.equal(await voice("cancelled"), 0, `she was never cut off: ${(await voice("log")).join(" ")}`);
     assert.equal(await voice("responses"), 2, "one for the tool, one answer: nothing started a reply");
     assert.equal(await voice("overlap"), 0);
     assert.equal(early(), "0");
@@ -862,7 +862,11 @@ describe("live voice", () => {
     });
     await answered();
     assert.deepEqual(rows("select title from tasks where title = 'Noise after task'"), ["Noise after task"]);
-    assert.equal(await voice("cancelled"), 0, (await voice("log")).join(" "));
+    // the burst starts while her answer is asked for but not yet a word of it spoken: that is "they are going on", so the answer is
+    // taken back once (never cut off mid-word: cancelled counts only unspoken answers here) and asked for again when the burst ends
+    await sky.waitForTimeout(1500);
+    assert.ok((await voice("cancelled")) <= 1, (await voice("log")).join(" "));
+    assert.equal((await voice("said")).length, 1, `one spoken answer, never two: ${(await voice("log")).join(" ")}`);
     assert.equal(await voice("overlap"), 0);
     assert.ok(!(await voice("log")).includes("input_audio_buffer.commit"), "Done was never pressed");
     await finish();
@@ -923,7 +927,139 @@ describe("live voice", () => {
       10_000,
       "the early cancel line",
     );
-    assert.match(line, /^Voice early cancel: after=\d+ms speech=\d+ms mic=[\d.]+ n=1$/);
+    // (the error log scrubs any number of 4 digits or more to [n], and the cut is measured when the words arrive, so after can be 1000 or more)
+    assert.match(line, /^Voice early cancel: after=(\d+|\[n\])ms speech=\d+ms mic=[\d.]+ n=1$/);
+    await finish();
+  });
+
+  // What the call sent to the server to be saved, and whether the server took it (the words are only ever compared here, never kept)
+  const watchSaved = () => {
+    const saved = [];
+    const onReq = (r) => {
+      if (!r.url().endsWith("/api/jarvis/voice/event") || r.method() !== "POST") return;
+      const b = JSON.parse(r.postData() ?? "{}");
+      if (b.kind === "transcript") saved.push({ role: b.role, text: b.text, status: null, request: r });
+    };
+    const onRes = (r) => {
+      const hit = saved.find((x) => x.request === r.request());
+      if (hit) hit.status = r.status();
+    };
+    sky.on("request", onReq);
+    sky.on("response", onRes);
+    return { saved, stop: () => (sky.off("request", onReq), sky.off("response", onRes)) };
+  };
+  const sentTypes = async () => (await voice("log")).filter((x) => !x.startsWith("<"));
+
+  it("an Arabic sentence after a normal turn is words: its answer is not taken back, and the line is saved", async () => {
+    await fresh();
+    const w = watchSaved();
+    await talk({
+      callId: `call_${Date.now()}`,
+      args: { tasks: [{ title: "Before the Arabic task" }] },
+      events: speech(7500, 900, "شو عندي بكرا"),
+    });
+    await until(async () => (await voice("said")).length >= 2, 35_000, "the answer to the Arabic sentence");
+    assert.equal(await voice("cancelled"), 0, `nothing was taken back: ${(await voice("log")).join(" ")}`);
+    assert.equal(await voice("responses"), 3, "tool, the first answer, the answer to the Arabic sentence");
+    assert.equal(await voice("overlap"), 0);
+    await until(() => w.saved.some((x) => x.role === "user" && x.text === "شو عندي بكرا" && x.status === 200), 10_000, "the Arabic line saved");
+    w.stop();
+    await finish();
+  });
+
+  it("speech that resumes before any of the requested answer is heard takes it back once, and one answer follows the second stop", async () => {
+    await fresh();
+    await talk({
+      heard: null,
+      noTool: true,
+      // the service takes 1.5 s to start speaking, so she has said nothing when they carry on
+      answerDelay: 1500,
+      events: [
+        { after: 500, ev: { type: "input_audio_buffer.speech_started", item_id: "a" } },
+        { after: 1000, ev: { type: "input_audio_buffer.speech_stopped", item_id: "a" } },
+        { after: 1400, ev: { type: "input_audio_buffer.speech_started", item_id: "b" } },
+        { after: 2600, ev: { type: "input_audio_buffer.speech_stopped", item_id: "b" } },
+        {
+          after: 2800,
+          ev: { type: "conversation.item.input_audio_transcription.completed", item_id: "a", transcript: "Remind me to call my mother tomorrow" },
+        },
+      ],
+    });
+    await answered();
+    await sky.waitForTimeout(800);
+    assert.equal((await sentTypes()).filter((t) => t === "response.cancel").length, 1, (await voice("log")).join(" "));
+    assert.equal(await voice("responses"), 2, `the answer taken back, and the one answer after they finished: ${(await voice("log")).join(" ")}`);
+    assert.equal((await voice("said")).length, 1, "she said it once");
+    assert.equal(await voice("overlap"), 0);
+    const log = await voice("log");
+    const resumed = log.indexOf("<speech_started", log.indexOf("<speech_stopped"));
+    const finished = log.indexOf("<speech_stopped", resumed);
+    assert.ok(resumed > 0 && finished > resumed, log.join(" "));
+    assert.ok(!log.slice(resumed, finished).includes("response.create"), `nothing was asked for while they were speaking: ${log.join(" ")}`);
+    assert.equal(log.slice(finished).filter((x) => x === "response.create").length, 1, "exactly one answer after the second stop");
+    await finish();
+  });
+
+  it("Done, then a transcript that is only filler, then a normal turn: the next turn is answered (the old flag stuck)", async () => {
+    await fresh();
+    await talk({
+      heard: "um",
+      noTool: true,
+      noStop: true,
+      events: speech(7000, 900, "Add milk to my shopping list"),
+    });
+    await sky.getByRole("button", { name: "Done talking" }).click();
+    await until(async () => (await voice("said")).length >= 1, 25_000, "the answer after Done");
+    await until(async () => (await voice("said")).length >= 2, 35_000, "the answer to the next, normal turn");
+    assert.equal(await voice("overlap"), 0);
+    assert.equal(await voice("cancelled"), 0, (await voice("log")).join(" "));
+    assert.equal(await voice("responses"), 2, "one for each turn, none lost");
+    await finish();
+  });
+
+  it("filler written down before the earlier real turn's words: the real words still get exactly one answer", async () => {
+    await fresh();
+    await talk({
+      heard: null,
+      noTool: true,
+      answerDelay: 1500,
+      events: [
+        { after: 500, ev: { type: "input_audio_buffer.speech_started", item_id: "real" } },
+        { after: 1000, ev: { type: "input_audio_buffer.speech_stopped", item_id: "real" } },
+        // a noise burst begins and ends while that answer has not yet spoken; its filler is written down first
+        { after: 1300, ev: { type: "input_audio_buffer.speech_started", item_id: "noise" } },
+        { after: 1700, ev: { type: "input_audio_buffer.speech_stopped", item_id: "noise" } },
+        { after: 1900, ev: { type: "conversation.item.input_audio_transcription.completed", item_id: "noise", transcript: "um" } },
+        { after: 2300, ev: { type: "conversation.item.input_audio_transcription.completed", item_id: "real", transcript: "What is due on Friday" } },
+      ],
+    });
+    await answered();
+    await sky.waitForTimeout(1500);
+    assert.equal((await voice("said")).length, 1, `one answer to the real words: ${(await voice("log")).join(" ")}`);
+    assert.equal(await voice("overlap"), 0);
+    const live = await voice("active");
+    assert.equal(live, 0, "nothing still running");
+    await finish();
+  });
+
+  it("a real interruption after the answer is done but while her voice is still playing clears the sound and gets one new answer", async () => {
+    await fresh();
+    await talk({
+      callId: `call_${Date.now()}`,
+      args: { tasks: [{ title: "Tail task" }] },
+      audioTail: 4000,
+      events: speech(5600, 900, "Actually, make it Friday instead"),
+    });
+    await until(async () => (await voice("said")).length >= 1, 25_000, "the first answer");
+    // her voice is still coming out of the speakers after the service said it was done
+    assert.ok(await sky.evaluate(() => window.__fakeVoice.gain.gain.value > 0), "the tail is playing");
+    await until(async () => (await sentTypes()).includes("output_audio_buffer.clear"), 15_000, "the sound cleared");
+    await until(async () => (await voice("said")).length >= 2, 35_000, "the one new answer");
+    const types = await sentTypes();
+    assert.equal(await voice("responses"), 3, "tool, first answer, the answer to the interruption");
+    assert.equal(await voice("overlap"), 0);
+    assert.equal(types.filter((t) => t === "output_audio_buffer.clear").length, 1, types.join(" "));
+    assert.ok(types.lastIndexOf("response.create") > types.indexOf("output_audio_buffer.clear"), "the new answer is asked for after the sound is cleared");
     await finish();
   });
 

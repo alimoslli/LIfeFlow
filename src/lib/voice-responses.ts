@@ -101,6 +101,26 @@ export function isFillerTranscript(text: string) {
   return words.length === 0 || words.every((w) => (w.length < 2 && !/\p{N}/u.test(w)) || FILLER.has(w));
 }
 
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+
+/**
+ * Her own words written back by the transcriber (her voice reached their mic): three words or more, every one of them a word she
+ * has just said. A short word of theirs ("stop") is never taken for it, so it still interrupts.
+ */
+export function isEchoOf(transcript: string, herWords: string) {
+  const words = wordsOf(transcript);
+  if (words.length < 3) return false;
+  const hers = new Set(wordsOf(herWords));
+  return words.every((w) => hers.has(w));
+}
+
 /** Whether a turn may cut the skyling off: it began while she talked, lasted long enough, and the transcriber heard real words. */
 export function interrupts(t: { speechMs: number; transcript: string }) {
   return t.speechMs >= MIN_INTERRUPT_MS && !isFillerTranscript(t.transcript);

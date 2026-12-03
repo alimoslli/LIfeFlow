@@ -52,15 +52,15 @@ const seen = async () => (await fetch(`http://127.0.0.1:${process.env.E2E_MODEL_
 const dayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 
 // a made-up screen: grey, with a blue block inside where the loop will go (nothing real)
-function fixtureShot() {
+function fixtureShot(block = [30, 90, 200]) {
   const png = new PNG({ width: 2880, height: 1800 });
   for (let y = 0; y < 1800; y++)
     for (let x = 0; x < 2880; x++) {
       const i = (y * 2880 + x) * 4;
       const blue = x > 600 && x < 1600 && y > 500 && y < 1200;
-      png.data[i] = blue ? 30 : 200;
-      png.data[i + 1] = blue ? 90 : 200;
-      png.data[i + 2] = blue ? 200 : 200;
+      png.data[i] = blue ? block[0] : 200;
+      png.data[i + 1] = blue ? block[1] : 200;
+      png.data[i + 2] = blue ? block[2] : 200;
       png.data[i + 3] = 255;
     }
   return PNG.sync.write(png);
@@ -458,6 +458,39 @@ describe("circling is always one step away", () => {
     await overlay.getByTestId("pin-card").waitFor({ timeout: 20_000 });
     await look(() => globalThis.__lifeflow.look.dispatch("escape"));
     await until(async () => !lookWin() && !glowWin(), 10_000, "ended");
+  });
+});
+
+describe("a circle during a call is cut from the screen as it is now", () => {
+  before(reset);
+  after(async () => {
+    // the first picture back for whoever runs next
+    await app.evaluate((_, b64) => (globalThis.__fakeShot = Buffer.from(b64, "base64")), fixtureShot().toString("base64"));
+  });
+  it("takes a new capture, and the crop comes from it, not from the picture taken when the call began", async () => {
+    const earlier = (await stats()).captures;
+    await look(() => globalThis.__lifeflow.look.pressKey());
+    await sky.getByTestId("call-circle").waitFor({ timeout: 15_000 });
+    const began = await stats();
+    assert.equal(began.captures, earlier + 1, "one picture when the look began");
+    // the screen changes (scrolled, another page): the block under the loop is red now
+    await app.evaluate((_, b64) => (globalThis.__fakeShot = Buffer.from(b64, "base64")), fixtureShot([200, 30, 30]).toString("base64"));
+    await sky.evaluate(() => (window.__fakeVoice.images = []));
+    await sky.getByTestId("call-circle").click();
+    const overlay = await waitLook();
+    await overlay.getByTestId("lasso").waitFor({ timeout: 15_000 });
+    await overlay.waitForTimeout(700);
+    const up = await drawLoop(overlay);
+    await up();
+    await overlay.getByTestId("pin-card").waitFor({ timeout: 20_000 });
+    const s = await stats();
+    assert.equal(s.captures, began.captures + 1, "the circle took its own picture");
+    assert.deepEqual(s.lastCrop.middle.slice(0, 3), [30, 30, 200], "the crop is the new picture's red (BGRA), not the first picture's blue");
+    assert.deepEqual(s.lastCrop.corner.slice(0, 3), [255, 255, 255]);
+    const circledIn = () => sky.evaluate(() => window.__fakeVoice.images.filter((i) => i.text.includes("just circled")));
+    await until(async () => (await circledIn()).length === 1, 10_000, "the new crop in the call");
+    await look(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => !lookWin(), 10_000, "ended");
   });
 });
 

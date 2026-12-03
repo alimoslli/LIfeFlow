@@ -5,6 +5,7 @@ import {
   createResponseQueue,
   earlyCancelLine,
   interrupts,
+  isEchoOf,
   isFillerTranscript,
   QUIET_END_MS,
   SPEECH_LEVEL,
@@ -160,5 +161,19 @@ describe("who is owed an answer", () => {
     expect(d.owed()).toBe(false);
     d.real(900);
     expect(d.owed()).toBe(true);
+  });
+});
+
+describe("her own words coming back through their mic", () => {
+  const hers = "Done. I added it to your list. Anything else for tonight?";
+  it("three words or more that are all hers are an echo", () => {
+    expect(isEchoOf("Done. I added it to your list.", hers)).toBe(true);
+    expect(isEchoOf("added it to your list", hers)).toBe(true);
+  });
+  it("a short word of theirs, or any word that is not hers, is never an echo", () => {
+    expect(isEchoOf("stop", hers)).toBe(false);
+    expect(isEchoOf("done", hers)).toBe(false);
+    expect(isEchoOf("I added it to your calendar instead", hers)).toBe(false);
+    expect(isEchoOf("شو عندي بكرا", hers)).toBe(false);
   });
 });
