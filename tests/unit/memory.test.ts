@@ -254,6 +254,30 @@ describe("learning from talk: every clause must be plain (QA break-it review)", 
     ];
     for (const [content, text] of cases) expect(ok(content, text), content).toBe(false);
   });
+  it("a clause opened by a preference or routine verb is plain whatever everyday thing follows, with short continuations", () => {
+    for (const [c, t] of [
+      ["Likes pizza and sushi.", "I like pizza and sushi"],
+      ["Likes tea, not coffee.", "I like tea, not coffee"],
+      ["Plays football and FIFA.", "I play football and FIFA"],
+      ["Watches Netflix on weekends.", "I watch Netflix on weekends"],
+      ["Enjoys hiking and sushi, usually eats ramen.", "I enjoy hiking and sushi, usually eat ramen"],
+      ["يحب البيتزا والسوشي", "بحب البيتزا والسوشي"],
+    ] as const)
+      expect(ok(c, t, "preference"), c).toBe(true);
+  });
+  it("the same shapes stay suggestions when a clause holds a medicine, a person, a place or a belief", () => {
+    for (const [c, t] of [
+      ["Likes pizza and Zoloft.", "I like pizza and Zoloft"],
+      ["Likes pizza, takes Zoloft.", "I like pizza, take Zoloft"],
+      ["Likes Tom.", "I like Tom"],
+      ["Likes mosque on Fridays.", "I like mosque on Fridays"],
+      ["Likes pizza with Tom.", "I like pizza with Tom"],
+      ["Plays football with Sam.", "I play football with Sam"],
+      ["Likes pizza and my boyfriend.", "I like pizza and my boyfriend"],
+      ["Likes pizza from Iran.", "I like pizza from Iran"],
+    ] as const)
+      expect(ok(c, t, "preference"), c).toBe(false);
+  });
   it("one plain statement, even in several clauses, still saves", () => {
     expect(ok("Studies mornings, likes coffee.", "I study mornings, I like coffee")).toBe(true);
     expect(ok("Goes to the gym on Mondays and Thursdays.", "I go to the gym every Monday and Thursday", "routine")).toBe(true);

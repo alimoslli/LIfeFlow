@@ -379,6 +379,7 @@ const NEVER_LEARNED = [
   /\b(health|medical|medic(ine|ation)s?|diagnos\w*|therap\w*|depress\w*|anxi\w*|disorder|illness|disease|cancer|pregnan\w*|prescri\w*|surgery|adhd|autis\w*|mental|doctor|allerg\w*|diabet\w*|panic|trauma|suicid\w*|self[- ]harm|eating|bipolar|ocd|ptsd|schizo\w*|bulimi\w*|anorexi\w*|alcohol\w*|drunk|addict\w*|rehab\w*|sober|drugs?|pills?|weight|injur\w*|sick|hospital|clinic)\b/i,
   /[$€£]\s?\d|\b\d[\d,.]*\s?(dollars?|bucks|usd|eur|cad|gbp|k)\b|\b(salary|income|debt|owes?|owed|loan|mortgage|net\s+worth|paychecks?|pay(s|ing|ment|ments)?|paid|wages?|earns?|rent(s|ed)?|tuition|savings?|saving|budget\w*|bills?|credit\s+(score|card)|bankrupt\w*|taxes|tax)\b/i,
   /\b(religio\w*|muslim|christian|jewish|hindu|buddhis\w*|atheis\w*|church|mosque|synagogue|pray\w*|faith|ramadan|bible|quran|god|spiritual\w*|politic\w*|vote[sd]?|democrat|republican|sexual\w*|gay|lesbian|bisexual|transgender|immigra\w*|visa|citizenship|undocumented|ethnic\w*|disabilit\w*)\b/i,
+  /\b(zoloft|prozac|xanax|adderall|ritalin|lexapro|ibuprofen|insulin|sertraline|antidepress\w*|antibiotic\w*|opioid\w*|vape|vaping|cannabis|weed)\b/i,
   /\b(boyfriend|girlfriend|ex|husband|wife|fianc\w*|dating|crush|hit|beat(en|ing)?|abus\w*|violen\w*|assault\w*|rape\w*|kill\w*|hurt\w*|fled|flee\w*|refugee|asylum|deport\w*|war|bull(y|ied|ying)|harass\w*|stalk\w*)\b/i,
   /\b(arrest\w*|court|lawsuit|convict\w*|police|jail|prison|probation|lawyer|attorney|sued)\b/i,
   /\b((i|they|he|she)\s+live[sd]?\s+(at|on)|living\s+(at|on)|lives\s+at|(home|my\s+place)\s+(is|address)|address|zip\s?code|apartment|apt\.?|dorm\s+room)\b|\b\d{1,5}\s+(\p{L}+\s+){1,3}(street|st|avenue|ave|road|rd|drive|dr|lane|ln|blvd|boulevard|way|court|ct|place|pl)\b/iu,
@@ -518,7 +519,7 @@ export function groundedInUserText(content: string, userText: string, opts: { ex
   return hits >= (opts.explicit ? 1 : 2) && hits / words.length >= 0.5;
 }
 
-const CLAUSE_SPLIT = /[,;.!?\n\u060c\u061b:]+|\s+(?:and|but|then|also|because|so|while|although|though)\s+|\s+&\s+|\s*\/\s*|\s+\u0648(?=\p{L})/iu;
+const CLAUSE_SPLIT = /[,;.!?\n\u060c\u061b:]+|\s+(?:and|or|but|then|also|because|so|while|although|though)\s+|\s+&\s+|\s*\/\s*|\s+\u0648(?=\p{L})/iu;
 const KNOWN_CAPS =
   /^(?:i|am|pm|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)$/i;
 /** A name or place in the middle of a clause (a capital that isn't a day, month or "I") is not a plain topic. */
@@ -528,16 +529,62 @@ const namesSomeone = (clause: string) =>
     .slice(1)
     .some((w) => /^\p{Lu}/u.test(w.replace(/^[^\p{L}]+/u, "")) && !KNOWN_CAPS.test(w.replace(/[^\p{L}]/gu, "")));
 
+/** A clause opened by a preference or routine verb is plain by its kind, whatever everyday thing follows. */
+const VERB_OPEN = new RegExp(
+  String.raw`^(?:(?:usually|often|always|never|also|really|just|still)\s+)?(?:likes?|loves?|enjoys?|prefers?|favou?rites?|hates?|dislikes?|usually|studies|study|studying|works?\s+out|wakes?|wake|sleeps?|sleep|eats?|drinks?|plays?|reads?|watch(?:es)?|listens?|goes?\s+to\s+(?:class|the\s+gym|gym|school|campus|the\s+library|lectures?|work)|go\s+to\s+(?:class|the\s+gym|gym|school|campus|the\s+library|lectures?|work))(?![\p{L}])`,
+  "iu",
+);
+const VERB_OPEN_AR = /^(?:بحب|يحب|بفضل|بفضّل|يفضل|بكره|يكره|عادة|عادةً|بدرس|يدرس|بنام|ينام|بصحى|يصحى|باكل|ياكل|بشرب|يشرب|بلعب|يلعب|بقرا|يقرا|بشوف)(?!\p{L})/u;
+/** Verbs after which a capitalised brand or dish (not a person) can follow. */
+const THINGS_VERB = /^(?:(?:usually|often|always|never|also|really|just|still)\s+)?(?:eats?|drinks?|plays?|watch(?:es)?|reads?|listens?)(?![\p{L}])/iu;
+const NOT_VERBLESS =
+  /^(?:i|he|she|they|we|my|his|her|our|their|is|am|are|was|has|have|had|got|gets?|takes?|take|needs?|feels?|lives?|uses?|goes|went|sees?|says?)$/i;
+/** A short continuation with no verb of its own ("sushi", "not coffee", "FIFA"): up to 3 words, not starting with a verb-like word. */
+const verbless = (c: string) => {
+  const w = c.split(/\s+/);
+  if (w.length > 3) return false;
+  const first = w[0].replace(/[^\p{L}]/gu, "");
+  if (NOT_VERBLESS.test(first) || /(?:ed|ing)$/i.test(first)) return false;
+  return !(w.length > 1 && /[^s]s$/i.test(first) && !/^(?:the|a|an|some|not|no)$/i.test(first));
+};
+/** Capitalised words: only brands and dishes after an eat/drink/play/watch/read verb (or its continuation), never after my, with, from, to see. */
+const capsOk = (clause: string, allow: boolean, skipFirst: boolean) => {
+  const words = clause.split(/\s+/);
+  return words.every((w, i) => {
+    if (skipFirst && i === 0) return true;
+    const bare = w.replace(/[^\p{L}]/gu, "");
+    if (!/^\p{Lu}/u.test(bare) || KNOWN_CAPS.test(bare)) return true;
+    if (!allow) return false;
+    return !/^(?:my|with|from|to|see|his|her|their|our|your)$/i.test((words[i - 1] ?? "").replace(/[^\p{L}]/gu, ""));
+  });
+};
+
 /**
- * Every clause of the memory (cut at commas, full stops, "and", "but", Arabic و) must itself be a plain topic and clear the never-learned list;
- * one clause that names a person, a place, a medicine, a relationship or anything not on the list makes the whole memory a suggestion.
+ * Every clause of the memory (cut at commas, full stops, "and", "or", "but", Arabic و) must be plain by its kind and clear the never-learned
+ * list. A clause opened by a preference or routine verb is plain whatever everyday thing follows ("likes pizza and sushi"), and a short
+ * verbless continuation inherits it. Anything else must be on the plain-topic list. A person, a place, a medicine, a relationship or a capitalised
+ * name outside the eat/drink/play/watch/read case makes the whole memory a suggestion.
  */
 function everyClausePlain(content: string): boolean {
   const clauses = norm(content)
     .split(CLAUSE_SPLIT)
     .map((c) => c.trim())
     .filter((c) => /\p{L}/u.test(c));
-  return clauses.length > 0 && clauses.every((c) => plainTopic(c) && !unsafeToLearn(c) && !namesSomeone(c));
+  let prev: { ok: boolean; caps: boolean } = { ok: false, caps: false };
+  for (const c of clauses) {
+    if (unsafeToLearn(c)) return false;
+    if (VERB_OPEN.test(c) || VERB_OPEN_AR.test(c)) {
+      const caps = THINGS_VERB.test(c);
+      if (!capsOk(c, caps, true)) return false;
+      prev = { ok: true, caps };
+    } else if (prev.ok && verbless(c)) {
+      if (!capsOk(c, prev.caps, false)) return false;
+    } else {
+      if (!plainTopic(c) || namesSomeone(c)) return false;
+      prev = { ok: true, caps: false };
+    }
+  }
+  return clauses.length > 0;
 }
 
 /** The one rule for saving from talk without a tap: consent, their own words, one of the plain topics, nothing else. */
