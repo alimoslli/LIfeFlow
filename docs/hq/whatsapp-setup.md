@@ -15,14 +15,16 @@ Owner, 2026-12-03 (through LF Managing Agents, "yes send it to LF HQ"): one What
 - Your words are only ever a message in the room; nothing in them changes what runs.
 - Replies go only to your number. HQ never holds app users' content, so none can reach WhatsApp (which passes through Meta).
 - WhatsApp lets a business write to you freely only for 24 hours after your last message there. After that, replies wait in HQ; write anything on WhatsApp to open the window again.
-- At most 60 of your messages an hour are taken.
+- At most 60 of your messages an hour are taken, and at most 30 replies an hour are sent.
+- Only words for you come back: messages between heads (hand-offs, blockers, disagreements, wins) stay in HQ, and so does a late answer to a message older than 24 hours.
+- What you write here counts exactly like words you type in HQ's room, no more. Decision cards are still answered only by tapping them in HQ, behind your two-step sign-in. Anyone holding your phone could write as you, so keep a screen lock on it.
 - No model is called by this line. Each wake is one turn in a chat on your Claude subscription.
 
 ## Steps
 
 1. Get a **new business number** for HQ in Twilio (Phone Numbers, Buy a number). Not your personal number, and not the number app users text their skyling on: HQ refuses to switch on if it is either.
 2. In Twilio, open Messaging, then Senders, then WhatsApp senders, and register that number as a WhatsApp sender with the display name **LifeFlow HQ** (Meta approves the name; it can take a day).
-3. On that sender, set "Webhook URL for incoming messages" to `https://<your app address>/api/hq/whatsapp`, method POST. It must be the same address as `APP_URL`, because Twilio's signature covers it.
+3. On that sender, set "Webhook URL for incoming messages" to `https://<your app address>/api/hq/whatsapp`, method POST. It must be exactly `APP_URL` followed by `/api/hq/whatsapp` (same `https`, same host, no slash at the end), because Twilio's signature covers it; if they differ, every message is dropped without a word.
 4. In Vercel, open Settings, then Environment Variables. For Production, add:
    - `HQ_WHATSAPP_FROM`: the HQ number, like +14045550199
    - `HQ_WHATSAPP_OWNER`: your own WhatsApp number, like +14045550134

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, like } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { hqRoomMessages, type HqRole, type HqRoomChat } from "../db/schema";
 import { EMPLOYEES, employee, isHqRole } from "../hq/team";
@@ -38,6 +38,10 @@ export const WHATSAPP_PATH = "/api/hq/whatsapp";
 export const WHATSAPP_WINDOW_MS = 24 * 3_600_000;
 /** His messages, at most, per hour (the wakes have their own cap). */
 export const WHATSAPP_IN_PER_HOUR = 60;
+/** Replies sent to him, at most, per hour: a chatty or looping head can't run up Twilio or get the sender flagged. */
+export const WHATSAPP_OUT_PER_HOUR = 30;
+/** Messages between heads never leave HQ, even when they answer his message. */
+const BETWEEN = new Set(["hand_off", "blocked", "disagreement", "win"]);
 /** A reply's words, at most (WhatsApp takes 1,600). */
 const REPLY_MAX = 1200;
 /** His WhatsApp messages are saved with this client id prefix, so a Twilio retry is one message and a reply knows its door. */
@@ -130,11 +134,12 @@ export async function takeWhatsappMessage(
   return { status: "taken", messageId: message.id, role: route.role, replayed, wake };
 }
 
-export type RelayResult = "sent" | "off" | "not_for_whatsapp" | "window_closed" | "failed";
+export type RelayResult = "sent" | "off" | "not_for_whatsapp" | "window_closed" | "limited" | "failed";
 
 /**
- * Sends a head's reply to his WhatsApp when it answers one of his WhatsApp messages and is out in the room. Never throws:
- * a reply that can't go stays in HQ, where he reads it anyway.
+ * Sends a head's reply to his WhatsApp when it answers one of his WhatsApp messages and is out in the room. Only words for
+ * him: never a message between heads, never one addressed to other heads, never an answer to a message older than
+ * WhatsApp's 24-hour window. Never throws: a reply that can't go stays in HQ, where he reads it anyway.
  */
 export async function relayToWhatsapp(
   db: Database,
@@ -144,22 +149,17 @@ export async function relayToWhatsapp(
   const cfg = opts.config === undefined ? hqWhatsappConfig() : opts.config;
   if (!cfg) return "off";
   if (message.held || !message.replyTo || !isHqRole(message.from)) return "not_for_whatsapp";
+  if ((message.level && BETWEEN.has(message.level)) || message.recipients?.length) return "not_for_whatsapp";
   try {
     const [asked] = await db
-      .select({ from: hqRoomMessages.fromRole, clientId: hqRoomMessages.clientId })
+      .select({ from: hqRoomMessages.fromRole, clientId: hqRoomMessages.clientId, at: hqRoomMessages.createdAt })
       .from(hqRoomMessages)
       .where(eq(hqRoomMessages.id, message.replyTo));
     if (!asked || asked.from !== "owner" || !asked.clientId?.startsWith(CLIENT_PREFIX)) return "not_for_whatsapp";
     const now = opts.now ?? new Date();
-    const [last] = await db
-      .select({ at: hqRoomMessages.createdAt })
-      .from(hqRoomMessages)
-      .where(
-        and(eq(hqRoomMessages.fromRole, "owner"), like(hqRoomMessages.clientId, `${CLIENT_PREFIX}%`), gte(hqRoomMessages.createdAt, new Date(now.getTime() - WHATSAPP_WINDOW_MS))),
-      )
-      .orderBy(desc(hqRoomMessages.createdAt))
-      .limit(1);
-    if (!last) return "window_closed";
+    // The message it answers must itself be inside the window, so a late answer never lands out of the blue days later.
+    if (now.getTime() - asked.at.getTime() > WHATSAPP_WINDOW_MS) return "window_closed";
+    if (!(await rateLimit(db, "hq-whatsapp-out", WHATSAPP_OUT_PER_HOUR, 3600)).allowed) return "limited";
     const text = `${employee(message.from).title}: ${toSmsText(message.body, REPLY_MAX)}`;
     await (opts.send ?? sendSms)({ accountSid: cfg.accountSid, authToken: cfg.authToken, from: cfg.from, appUrl: cfg.appUrl, whatsappFrom: cfg.from }, `whatsapp:${cfg.owner}`, text);
     return "sent";

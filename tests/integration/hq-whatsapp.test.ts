@@ -11,6 +11,7 @@ import {
   routeOf,
   takeWhatsappMessage,
   WHATSAPP_IN_PER_HOUR,
+  WHATSAPP_OUT_PER_HOUR,
   type HqWhatsappConfig,
 } from "@/server/services/hq-whatsapp";
 
@@ -181,6 +182,20 @@ describe("sending a head's reply back", () => {
     const r = await postAgentMessage(db(), { role: "finance", keyName: "f" }, { text: "We spent $40 on ads.", replyTo: asked });
     expect(await relayToWhatsapp(db(), r.message, { config: cfg, send })).toBe("window_closed");
     expect(sent).toEqual([]);
+  });
+
+  it("keeps messages between heads in HQ, even when they answer his message", async () => {
+    const asked = await fromWhatsapp();
+    const r = await postAgentMessage(db(), { role: "developer", keyName: "d" }, { text: "Passing this to Finance.", replyTo: asked, level: "hand_off", to: "finance" });
+    expect(await relayToWhatsapp(db(), r.message, { config: cfg, send })).toBe("not_for_whatsapp");
+    expect(sent).toEqual([]);
+  });
+
+  it("caps replies sent an hour", async () => {
+    const asked = await fromWhatsapp();
+    const r = await postAgentMessage(db(), { role: "assistant", keyName: "coo" }, { text: "On it.", replyTo: asked });
+    for (let i = 0; i < WHATSAPP_OUT_PER_HOUR; i++) expect(await relayToWhatsapp(db(), r.message, { config: cfg, send })).toBe("sent");
+    expect(await relayToWhatsapp(db(), r.message, { config: cfg, send })).toBe("limited");
   });
 
   it("never throws when Twilio refuses", async () => {

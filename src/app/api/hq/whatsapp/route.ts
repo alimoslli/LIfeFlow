@@ -1,4 +1,5 @@
 import { getDb } from "@/server/db/client";
+import { readLimitedBody } from "@/server/http";
 import { HqError } from "@/server/hq/validate";
 import { hqWhatsappConfig, takeWhatsappMessage } from "@/server/services/hq-whatsapp";
 
@@ -15,8 +16,9 @@ const EMPTY = () => new Response('<?xml version="1.0" encoding="UTF-8"?><Respons
 export async function POST(req: Request) {
   const cfg = hqWhatsappConfig();
   if (!cfg) return new Response("Not found", { status: 404 });
-  const raw = await req.text();
-  if (raw.length > 20_000) return EMPTY();
+  // Counted as it streams in, before any check: a stranger can't make it read more than this.
+  const raw = await readLimitedBody(req, 20_000).catch(() => null);
+  if (raw === null) return EMPTY();
   const params = Object.fromEntries(new URLSearchParams(raw)) as Record<string, string>;
   try {
     await takeWhatsappMessage(getDb(), cfg, params, req.headers.get("x-twilio-signature"));

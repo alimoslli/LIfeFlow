@@ -35,7 +35,8 @@ export async function sendSms(cfg: SmsConfig, to: string, body: string, fetchImp
   }).catch(() => null);
   const json = res ? ((await res.json().catch(() => ({}))) as { sid?: string; code?: number; message?: string }) : {};
   if (!res?.ok || !json.sid) {
-    console.error("[twilio] send failed", res?.status, json.code, json.message);
+    // Never Twilio's own message text: it can carry the phone number.
+    console.error("[twilio] send failed", res?.status, json.code);
     throw new SmsError("The text couldn't be sent.");
   }
   return json.sid;
