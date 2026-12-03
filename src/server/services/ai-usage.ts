@@ -174,7 +174,11 @@ export async function settleVoiceUsage(
           ),
         );
       const savedWords = lines.reduce((n, l) => n + wordCount(l.content ?? ""), 0);
-      const seconds = talkSecondsToCount({ heldSeconds: reserved, elapsedSeconds: elapsed, report: browser.report ?? null, savedWords });
+      // Defence in depth (no migration: the caller clamps what ai_settle is told to add): never above the hold.
+      const seconds = Math.min(
+        reserved,
+        talkSecondsToCount({ heldSeconds: reserved, elapsedSeconds: elapsed, report: browser.report ?? null, savedWords, savedLines: lines.length }),
+      );
       const reported = browser.inputTokens != null || browser.outputTokens != null;
       // The cost, from the usage the page relayed and the person's speech minutes (never more than the talk counted), at the configured
       // prices. Unknown (no prices, another model, no usage) stays null; the hold's estimate then stays counted.
