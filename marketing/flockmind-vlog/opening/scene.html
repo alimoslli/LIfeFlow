@@ -1,0 +1,152 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- The opening (film kit Act 1): getting Flockmind. A recreated Mac (1470 x 956 pt, rendered at 2x) over the cleaned
+     menu bar and Dock of Ali's screen (plates/codex_base.png). Every word is the kit's or macOS's own; the welcome is the
+     app's own page (kit), running in the iframe. No download count, stars, price, size or date anywhere. -->
+<style>
+@font-face { font-family: Inter; src: local("Inter"); }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1470px; height: 956px; overflow: hidden; background: #000; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+#bg { position: absolute; inset: 0; background: url(/plate) 0 0 / 1470px 956px; }
+#menu { position: absolute; left: 44px; top: 0; height: 32px; width: 470px; background: url(/plate) -390px 0 / 1470px 956px; display: flex; align-items: center; gap: 19px; padding-left: 12px; color: #fff; font-size: 13px; }
+#menu b { font-weight: 700; }
+.win { position: absolute; border-radius: 11px; overflow: hidden; box-shadow: 0 0 0 0.5px rgba(255,255,255,.18), 0 22px 60px rgba(0,0,0,.55); display: none; }
+.lights { position: absolute; left: 14px; top: 14px; display: flex; gap: 8px; } .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+/* Safari + GitHub (dark) */
+#safari { left: 465px; top: 34px; width: 540px; height: 844px; background: #0d1117; }
+#safari .tb { height: 52px; background: #2a2a2c; border-bottom: 1px solid #111; position: relative; }
+#safari .url { position: absolute; left: 84px; top: 11px; width: 400px; height: 30px; border-radius: 8px; background: #1c1c1e; color: #e8e8ea; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#safari .dl { position: absolute; right: 18px; top: 15px; width: 22px; height: 22px; opacity: 0; }
+#gh { position: absolute; top: 52px; left: 0; right: 0; bottom: 0; color: #e6edf3; font-size: 14px; }
+#gh .hd { height: 64px; background: #010409; display: flex; align-items: center; padding: 0 22px; gap: 14px; font-size: 14px; }
+#gh .hd .burger { width: 32px; height: 32px; border: 1px solid #3d444d; border-radius: 6px; display: grid; place-items: center; }
+#gh .tabs { height: 48px; background: #010409; border-bottom: 1px solid #3d444d; display: flex; gap: 6px; padding: 0 22px; align-items: flex-end; }
+#gh .tabs span { padding: 0 10px 12px; color: #e6edf3; } #gh .tabs span.on { border-bottom: 2px solid #f78166; font-weight: 600; }
+#gh .main { width: 500px; margin: 22px auto 0; }
+#gh .seg { display: inline-flex; border: 1px solid #3d444d; border-radius: 6px; overflow: hidden; font-weight: 600; font-size: 14px; }
+#gh .seg span { padding: 5px 14px; } #gh .seg span.on { background: #1f6feb; color: #fff; }
+#gh .card { margin-top: 22px; border: 1px solid #3d444d; border-radius: 6px; padding: 22px 24px; }
+#gh h2 { margin: 0; font-size: 26px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
+#gh .latest { font-size: 12px; font-weight: 500; color: #3fb950; border: 1px solid #238636; border-radius: 2em; padding: 1px 9px; }
+#gh .assets { margin-top: 26px; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+#gh .cnt { font-size: 12px; background: #2f353d; border-radius: 2em; padding: 1px 7px; font-weight: 500; }
+#gh .rows { margin-top: 12px; border: 1px solid #3d444d; border-radius: 6px; }
+#gh .row { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid #3d444d; }
+#gh .row:first-child { border-top: 0; } #gh .row a { color: #4493f8; font-weight: 600; text-decoration: none; } #gh .row.hot a { text-decoration: underline; }
+/* Finder (dark) */
+#finder { left: 455px; top: 170px; width: 560px; height: 440px; background: #1e1e1e; }
+#finder .side { position: absolute; left: 0; top: 0; bottom: 0; width: 160px; background: #2a2a2b; padding: 54px 10px 0; color: #e5e5e7; font-size: 13px; }
+#finder .side .h { color: #8d8d92; font-size: 11px; font-weight: 600; padding: 0 8px 4px; }
+#finder .side .it { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; }
+#finder .side .it.sel { background: rgba(255,255,255,.12); } #finder .side .it.drop { background: #0a64d8; color: #fff; }
+#finder .ttl { position: absolute; left: 180px; top: 16px; color: #e5e5e7; font-size: 13px; font-weight: 700; }
+#finder .grid { position: absolute; left: 182px; top: 80px; display: flex; gap: 24px; }
+.icon { width: 104px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #e5e5e7; font-size: 12px; }
+.icon .pic { width: 72px; height: 72px; display: grid; place-items: center; } .icon.sel span { background: #0a64d8; border-radius: 4px; padding: 0 5px; }
+.appicon { width: 64px; height: 64px; border-radius: 14px; background: #bfe0f5; display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0,0,0,.3); overflow: hidden; }
+.appicon svg { width: 48px; height: 60px; image-rendering: pixelated; }
+.zip { width: 54px; height: 66px; background: #f2f2f2; border-radius: 3px; position: relative; } .zip::after { content: ""; position: absolute; left: 24px; top: 0; width: 6px; height: 40px; background: repeating-linear-gradient(#777 0 3px, #f2f2f2 3px 6px); }
+#ghost { pointer-events: none; position: absolute; opacity: .75; display: none; }
+/* Alert (Sequoia) */
+#alert { left: 605px; top: 250px; width: 260px; background: #2b2b2d; padding: 20px 16px 16px; text-align: center; color: #fff; }
+#alert .t { font-weight: 700; font-size: 13px; margin: 12px 0 6px; } #alert .b { font-size: 11px; line-height: 1.38; color: #e2e2e4; }
+.btn { height: 28px; border-radius: 6px; display: grid; place-items: center; font-size: 13px; font-weight: 500; margin-top: 8px; background: #48484a; color: #fff; }
+.btn.def { background: #0a84ff; } .btn.down { filter: brightness(.82); }
+/* System Settings (dark) */
+#settings { left: 420px; top: 66px; width: 630px; height: 760px; background: #1e1e1e; color: #e8e8ea; font-size: 13px; }
+#settings .side { position: absolute; left: 0; top: 0; bottom: 0; width: 200px; background: #2a2a2b; padding: 52px 10px 0; }
+#settings .search { height: 28px; border-radius: 7px; background: #3a3a3c; color: #98989d; display: flex; align-items: center; padding-left: 28px; margin-bottom: 10px; }
+#settings .it { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; }
+#settings .it i { width: 20px; height: 20px; border-radius: 5px; display: block; }
+#settings .it.sel { background: #0a64d8; color: #fff; }
+#settings .pane { position: absolute; left: 200px; top: 0; right: 0; bottom: 0; }
+#settings .pt { height: 52px; display: flex; align-items: center; padding-left: 66px; font-weight: 700; font-size: 15px; border-bottom: 1px solid #111; }
+#settings .grp { margin: 24px 24px 0; } #settings .gh { font-weight: 700; font-size: 13px; margin: 0 0 8px 4px; }
+#settings .box { background: #2a2a2b; border-radius: 9px; border: 1px solid #343436; }
+#settings .r { min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-top: 1px solid #38383a; }
+#settings .r:first-child { border-top: 0; } #settings .pop { background: #48484a; border-radius: 6px; padding: 3px 10px; }
+#settings .ob { white-space: nowrap; background: #48484a; border-radius: 6px; padding: 4px 12px; font-weight: 500; } #settings .ob.down { filter: brightness(.82); }
+#touch { left: 585px; top: 330px; width: 300px; background: #2b2b2d; padding: 20px 18px 16px; color: #fff; text-align: center; }
+#touch .t { font-weight: 700; font-size: 13px; margin: 10px 0 4px; } #touch .b { font-size: 11px; color: #e2e2e4; }
+#touch .fp { width: 54px; height: 54px; margin: 14px auto 6px; border-radius: 50%; display: grid; place-items: center; }
+#touch .row2 { display: flex; gap: 8px; } #touch .row2 .btn { flex: 1; }
+/* Flockmind welcome window */
+#flock { left: 467px; top: 88px; width: 536px; height: 750px; background: #fff; }
+#flock .bar { height: 30px; background: #ece9e2; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #3d3929; }
+#flock iframe { position: absolute; left: 0; top: 30px; width: 536px; height: 720px; border: 0; }
+#ptr { pointer-events: none; position: absolute; left: 0; top: 0; width: 18px; height: 28px; z-index: 50; filter: drop-shadow(0 1.5px 2.5px rgba(0,0,0,.45)); }
+</style></head><body>
+<div id="bg"></div>
+<div id="menu"></div>
+
+<div class="win" id="safari">
+  <div class="tb"><div class="lights"><i></i><i></i><i></i></div>
+    <div class="url"><svg width="9" height="11" viewBox="0 0 9 11"><rect x="0.5" y="4.5" width="8" height="6" rx="1.2" fill="#b0b0b5"/><path d="M2.3 4.6V3a2.2 2.2 0 0 1 4.4 0v1.6" stroke="#b0b0b5" fill="none" stroke-width="1.2"/></svg>github.com/alimoslli/Flockmind/releases/latest</div>
+    <svg class="dl" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9.5" fill="none" stroke="#5a5a5e" stroke-width="2"/><circle id="dlring" cx="11" cy="11" r="9.5" fill="none" stroke="#0a84ff" stroke-width="2" stroke-dasharray="0 60" transform="rotate(-90 11 11)"/><path d="M11 6v9M7.5 11.5 11 15l3.5-3.5" stroke="#e8e8ea" stroke-width="1.6" fill="none"/></svg>
+  </div>
+  <div id="gh">
+    <div class="hd"><div class="burger"><svg width="16" height="16"><path d="M2 4h12M2 8h12M2 12h12" stroke="#9198a1" stroke-width="1.5"/></svg></div>
+      <span style="color:#e6edf3">alimoslli</span><span style="color:#9198a1">/</span><b>Flockmind</b></div>
+    <div class="tabs"><span class="on">Code</span><span>Issues</span><span>Pull requests</span></div>
+    <div class="main">
+      <div class="seg"><span class="on">Releases</span><span>Tags</span></div>
+      <div class="card">
+        <h2>Flockmind <span class="latest">Latest</span></h2>
+        <div class="assets"><svg width="12" height="12"><path d="M2 4l4 4 4-4" stroke="#e6edf3" stroke-width="1.6" fill="none"/></svg>Assets <span class="cnt">3</span></div>
+        <div class="rows">
+          <div class="row" id="zipRow"><svg width="16" height="16"><path d="M8 1.5 14 4.7v6.6L8 14.5 2 11.3V4.7z M2 4.7 8 8l6-3.3M8 8v6.5" stroke="#9198a1" fill="none" stroke-width="1.2"/></svg><a id="zipLink">Flockmind.zip</a></div>
+          <div class="row"><svg width="16" height="16"><path d="M3.5 1.5h6l3 3v10h-9z" stroke="#9198a1" fill="none" stroke-width="1.2"/></svg><a>Source code</a><span style="color:#9198a1">(zip)</span></div>
+          <div class="row"><svg width="16" height="16"><path d="M3.5 1.5h6l3 3v10h-9z" stroke="#9198a1" fill="none" stroke-width="1.2"/></svg><a>Source code</a><span style="color:#9198a1">(tar.gz)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="win" id="finder">
+  <div class="lights"><i></i><i></i><i></i></div>
+  <div class="side"><div class="h">Favourites</div>
+    <div class="it" id="fApps">⌂&nbsp; Applications</div><div class="it">▭&nbsp; Desktop</div><div class="it">▤&nbsp; Documents</div><div class="it sel" id="fDown">⊙&nbsp; Downloads</div></div>
+  <div class="ttl" id="fTitle">Downloads</div>
+  <div class="grid" id="fGrid"></div>
+</div>
+<div id="ghost"></div>
+
+<div class="win" id="alert">
+  <div style="display:flex;justify-content:center" class="ai"></div>
+  <div class="t">“Flockmind” Not Opened</div>
+  <div class="b">Apple could not verify “Flockmind” is free of malware that may harm your Mac or compromise your privacy.</div>
+  <div class="btn def" id="aDone" style="margin-top:14px">Done</div><div class="btn">Move to Trash</div>
+</div>
+
+<div class="win" id="settings">
+  <div class="lights"><i></i><i></i><i></i></div>
+  <div class="side"><div class="search">Search</div>
+    <div class="it"><i style="background:#0a84ff"></i>Wi‑Fi</div><div class="it"><i style="background:#0a84ff"></i>Bluetooth</div><div class="it"><i style="background:#0a84ff"></i>Network</div>
+    <div class="it"><i style="background:#34c759"></i>Battery</div><div class="it"><i style="background:#8e8e93"></i>General</div><div class="it"><i style="background:#0a84ff"></i>Accessibility</div>
+    <div class="it"><i style="background:#1c1c1e;border:1px solid #555"></i>Appearance</div><div class="it"><i style="background:#8e8e93"></i>Control Centre</div><div class="it"><i style="background:#1c1c1e;border:1px solid #555"></i>Desktop &amp; Dock</div>
+    <div class="it"><i style="background:#0a84ff"></i>Displays</div><div class="it sel"><i style="background:#3a7bf0"></i>Privacy &amp; Security</div><div class="it"><i style="background:#ff3b30"></i>Touch ID &amp; Password</div>
+    <div class="it"><i style="background:#ff3b30"></i>Notifications</div></div>
+  <div class="pane"><div class="pt">Privacy &amp; Security</div>
+    <div class="grp"><div class="gh">Security</div><div class="box">
+      <div class="r"><span>Allow applications from</span><span class="pop" style="font-size:12px">App Store &amp; Known Developers ⌃</span></div>
+      <div class="r" style="min-height:62px;gap:12px"><span style="max-width:250px;line-height:1.35">“Flockmind” was blocked to protect your Mac.</span><span class="ob" id="sOpen">Open Anyway</span></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="win" id="touch">
+  <div style="display:flex;justify-content:center"><div style="width:52px;height:52px;border-radius:12px;background:#3a7bf0"></div></div>
+  <div class="t">Privacy &amp; Security</div>
+  <div class="b">Touch ID or enter your password to allow this.</div>
+  <div class="fp" id="fp"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#ff5a7a" stroke-width="2" stroke-linecap="round"><path d="M12 14a10 10 0 0 1 16 0M9.5 20a10.5 10.5 0 0 1 21 0v4M14 30c1.5-2.5 2-5 2-8a4 4 0 0 1 8 0c0 4-1 8-3 11M20 22c0 5-1.5 9-4 12M26 26c-.5 3-1.5 6-3 8M13 24c0 2-.5 4-1.5 5.5"/></svg></div>
+  <div class="row2"><div class="btn">Use Password…</div><div class="btn">Cancel</div></div>
+</div>
+
+<div class="win" id="flock"><div class="lights" style="top:9px"><i></i><i></i><i></i></div><div class="bar">Flockmind</div><iframe id="welcome"></iframe></div>
+
+<svg id="ptr" viewBox="0 0 17 28"><path d="M0 0v23.5l5.6-5.3 3.8 9 3.8-1.6-3.7-8.8H17z" fill="#fff"/><path d="M1.6 3.6v16.2l4.3-4 4 9.2 1.4-.6-3.9-9.2h5.8z" fill="#000"/></svg>
+<script src="/src/app-core.js"></script>
+<script src="/opening/scene.js"></script>
+</body></html>
