@@ -13,7 +13,8 @@ const WORK = process.env.VLOG_WORK ?? "/tmp/claude-0/-home-user/77458121-78bd-54
 const [welcomePath, mode, ...ts] = process.argv.slice(2);
 const OUT = join(WORK, "syn", "opening"); mkdirSync(OUT + "/stills", { recursive: true });
 const FILES = { "/": [join(ROOT, "opening/scene.html"), "text/html"], "/opening/scene.js": [join(ROOT, "opening/scene.js"), "text/javascript"],
-  "/src/app-core.js": [join(ROOT, "src/app-core.js"), "text/javascript"], "/plate": [join(WORK, "plates/codex_base.png"), "image/png"] };
+  "/src/app-core.js": [join(ROOT, "src/app-core.js"), "text/javascript"], "/plate": [join(WORK, "plates/op_plate_a.png"), "image/png"],
+  "/plate2": [join(WORK, "plates/op_plate_b.png"), "image/png"] }; // neutral Dock: without, then with Flockmind once it is opened
 const browser = await chromium.launch({ args: ["--font-render-hinting=none", "--disable-lcd-text"] });
 const page = await browser.newPage({ viewport: { width: 1470, height: 956 }, deviceScaleFactor: 2 });
 page.on("pageerror", (e) => console.error("page error:", e.message));

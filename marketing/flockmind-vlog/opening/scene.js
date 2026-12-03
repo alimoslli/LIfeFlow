@@ -4,6 +4,9 @@
 const $ = (id) => document.getElementById(id);
 const SEG = { saf: [0, 2.4], fin: [2.4, 4.6], alr: [4.6, 5.9], set: [5.9, 8.0], flk: [8.0, 11.2] };
 const TOTAL = 11.2;
+// Start closes the welcome (kit A8). From CLOSED on, the frame is the desktop the vlog's "home" beat is drawn over
+// (src/settle.js); the pointer is hidden there because settle.js draws its own.
+const CLOSED = 10.95;
 window.ACTIONS = [[8.45, 'Honey'], [8.85, 'Next'], [9.45, 'Add the plug-in'], [9.95, 'Next'], [10.4, 'Allow'], [10.85, 'Start']];
 const MENUS = { saf: ['Safari', 'File', 'Edit', 'View', 'History', 'Bookmarks', 'Window', 'Help'], fin: ['Finder', 'File', 'Edit', 'View', 'Go', 'Window', 'Help'],
   set: ['System Settings', 'Edit', 'View', 'Window', 'Help'], flk: ['Flockmind'] };
@@ -56,8 +59,9 @@ const fk = (label, fallback) => () => { const p = inFrame(label); if (p) lastFlk
 function setT(t) {
   const seg = Object.keys(SEG).find((k) => t >= SEG[k][0] && t < SEG[k][1]) ?? 'flk';
   $('menu').innerHTML = (MENUS[seg === 'alr' ? 'fin' : seg]).map((m, i) => (i ? `<span>${m}</span>` : `<b>${m}</b>`)).join('');
+  $('bg2').style.opacity = seg === 'flk' ? 1 : 0; // the app is open from here: its icon is in the Dock, running
   show('safari', true); show('finder', seg === 'fin' || seg === 'alr'); show('alert', seg === 'alr');
-  show('settings', seg === 'set' || seg === 'flk'); show('touch', seg === 'set' && t >= 6.95); show('flock', seg === 'flk');
+  show('settings', seg === 'set' || seg === 'flk'); show('touch', seg === 'set' && t >= 6.95); show('flock', seg === 'flk' && t < CLOSED);
   let p = { x: 1000, y: 620 }, down = false;
   if (seg === 'saf') {
     const z = () => center($('zipLink'));
@@ -96,6 +100,6 @@ function setT(t) {
     p = path(t, [[8.0, P(760, 620)], [8.1, P(760, 620)], [8.4, fk('Honey')], [8.8, fk('Next')], [9.4, fk('Add the plug-in')], [9.9, fk('Next')], [10.35, fk('Allow')], [10.8, fk('Start')]]);
     down = window.ACTIONS.some(([a]) => t > a - 0.03 && t < a + 0.07);
   }
-  const ptr = $('ptr'); ptr.style.transform = `translate(${p.x}px, ${p.y}px) scale(${down ? 0.9 : 1})`; ptr.style.transformOrigin = '0 0';
+  const ptr = $('ptr'); ptr.style.visibility = t >= CLOSED ? 'hidden' : 'visible'; ptr.style.transform = `translate(${p.x}px, ${p.y}px) scale(${down ? 0.9 : 1})`; ptr.style.transformOrigin = '0 0';
 }
 window.setT = setT; window.TOTAL = TOTAL;

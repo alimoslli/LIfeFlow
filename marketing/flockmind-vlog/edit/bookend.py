@@ -1,6 +1,8 @@
 """Corner-pin the cleaned screen into the Blender bookends (chroma-green screen + per-frame corners), and title the end.
   python3 -I edit/bookend.py <work> <bookend dir>
-Writes out/bookend_open.mp4 and out/bookend_end.mp4 when the frames exist; otherwise leaves the slot empty and says so."""
+Writes out/bookend_open.mp4 (the screen shows the vlog's first frame), out/bookend_open_gh.mp4 (the screen shows the
+opening's first frame, the GitHub releases page, for the cut with the setup) and out/bookend_end.mp4 when the frames exist;
+otherwise leaves the slot empty and says so."""
 import glob
 import json
 import os
@@ -17,7 +19,7 @@ import clean  # noqa: E402
 WORK, BD = sys.argv[1], sys.argv[2]
 SW, SH, OW, OH = 2940, 1912, 1080, 1920
 OPEN_FRAMES = 75     # the last 2.5 s of the opening dive
-SRC = {"needs": WORK + "/syn/needs/needs.mp4", "rec2": WORK + "/../vlog_src/rec2.mov"}
+SRC = {"needs": WORK + "/syn/needs/needs.mp4", "opening": WORK + "/syn/opening/opening.mp4", "rec2": WORK + "/../vlog_src/rec2.mov"}
 
 
 def frames_of(path, t0, n, fps):
@@ -26,13 +28,31 @@ def frames_of(path, t0, n, fps):
     return a.reshape(-1, SH, SW, 3)
 
 
+RNG = np.random.default_rng(7)
+
+
 def pin(bg, screen, quad):
-    M = cv2.getPerspectiveTransform(np.float32([[0, 0], [SW, 0], [SW, SH], [0, SH]]), np.float32(quad))
-    warped = cv2.warpPerspective(screen, M, (OW, OH), flags=cv2.INTER_AREA if np.ptp(np.float32(quad)[:, 0]) < SW / 2 else cv2.INTER_CUBIC)
+    """The screen into the green: then the plate's own look on it, so it doesn't sit flat on the 3D. A touch of softness
+    that grows as the camera pulls back (sharp when the screen fills the frame, ~0.6 px when it is small), the render's
+    grain, and a faint glow of the screen onto the bezel around it."""
+    q = np.float32(quad); width = float(np.ptp(q[:, 0]))
+    M = cv2.getPerspectiveTransform(np.float32([[0, 0], [SW, 0], [SW, SH], [0, SH]]), q)
+    warped = cv2.warpPerspective(screen, M, (OW, OH), flags=cv2.INTER_AREA if width < SW / 2 else cv2.INTER_CUBIC).astype(np.float32)
     f = bg.astype(np.int16)
     a = np.clip((f[:, :, 1] - np.maximum(f[:, :, 0], f[:, :, 2]) - 40) / 120.0, 0, 1)[:, :, None]
-    out = bg * (1 - a) + warped * a
-    return out.astype(np.uint8)
+    soft = 0.6 * min(1.0, max(0.0, (2000.0 - width) / 1300.0))
+    if soft > 0.05:
+        warped = cv2.GaussianBlur(warped, (0, 0), soft)
+    # the render's grain, measured on the plate's flat areas around the screen (the bright green is far noisier than
+    # the dark room, so it isn't used), a little lower for the dark screen
+    gr = cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    flat = (a[:, :, 0] < 0.01) & (np.abs(cv2.Laplacian(cv2.GaussianBlur(gr, (0, 0), 3), cv2.CV_32F)) < 0.3)
+    sigma = 0.8 * float(np.clip((gr - cv2.GaussianBlur(gr, (0, 0), 2))[flat].std(), 0.5, 3.0)) if flat.sum() > 2000 else 1.5
+    warped += RNG.normal(0, sigma, (OH, OW, 1)).astype(np.float32)
+    out = bg.astype(np.float32) * (1 - a) + warped * a
+    glow = cv2.GaussianBlur(warped * a, (0, 0), max(4.0, width / 90.0))
+    out += glow * (1 - a) * 0.18
+    return np.clip(out, 0, 255).astype(np.uint8)
 
 
 from bookend_title import title_layer  # noqa: E402
@@ -61,11 +81,11 @@ def run(shot, total):
     out = []
     if shot == "open":
         idx = list(range(total - OPEN_FRAMES, total))
-        scr = frames_of(SRC["needs"], 0.0, 26, 30)
-        for k, i in enumerate(idx):
-            s = scr[min(len(scr) - 1, int(k / (len(idx) - 1) * (len(scr) - 1)))]
-            out.append(pin(np.asarray(Image.open(g[i]).convert("RGB")), s, quad(i)))
-        encode(out, WORK + "/out/bookend_open.mp4")
+        # the screen holds on the next segment's first frame, so the dive hands over to it without repeating time:
+        # the vlog's (needs t 0) for the vlog-only cut, the opening's (the GitHub page) for the cut with the setup
+        for src, name in (("needs", "bookend_open"), ("opening", "bookend_open_gh")):
+            s = frames_of(SRC[src], 0.0, 1, 30)[0]
+            encode([pin(np.asarray(Image.open(g[i]).convert("RGB")), s, quad(i)) for i in idx], WORK + f"/out/{name}.mp4")
     else:
         cl = clean.PartyCleaner(WORK)
         s = cl(frames_of(SRC["rec2"], 62.2, 1, 30)[0])

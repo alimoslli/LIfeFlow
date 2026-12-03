@@ -20,7 +20,7 @@ function nCursor(T) {
 makeScreen({ TOTAL: 8.6, load: LOAD, draw(T) {
   claudeApp({ title: 'Reminders', sel: 'Reminders', chats: ['Fix sync after sleep', 'Streak API', 'Reminders', 'Home screen widget', 'Design tokens', 'App Store copy'].map((n) => ({ name: n, dot: n !== 'Reminders' })), convo: remindersConvo(-6, 1.25), T: T + 30 });
   const P = perchState(T, NCFG), cur = nCursor(T);
-  drawFlock(T, P, { needs: T >= 1.0, sign: { roll: ROLL(T, 1.15), ...NEEDS_SIGN }, helpers: { wid: 1 }, eggs: 5, done: 17 });
+  drawFlock(T, P, { needs: T >= 1.0, sign: { roll: ROLL(T, 1.15), ...NEEDS_SIGN }, helpers: { syn: 1 }, eggs: 5, done: 17 });
   youBird(T, 'rem', 'Writing code');
   // the bird whose card is open is drawn last: its card stays on top of the other birds (its panel is ordered front)
   const fl = flyers(T, CLICK1).sort((a, b) => (a.id === 'onb' && T >= CLICK1) - (b.id === 'onb' && T >= CLICK1));

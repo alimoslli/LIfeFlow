@@ -5,7 +5,7 @@ const ECFG = { len: () => 340, starts: { api: -30, onb: -29, tst: -28, wid: -27,
 makeScreen({ TOTAL: 7.0, load: LOAD, draw(T) {
   claudeApp({ title: 'Reminders', sel: 'Reminders', chats: ['Fix sync after sleep', 'Streak API', 'Reminders', 'Home screen widget', 'Design tokens', 'App Store copy'].map((n) => ({ name: n, dot: n !== 'Reminders' })), convo: remindersConvo(-14, 1.25), T: T + 50 });
   const P = perchState(T, ECFG), landed = eggsLanded(T, TRIPS);
-  drawFlock(T, P, { scroll: true, eggs: 5, done: 17 + landed, helpers: { wid: T < 0.9 ? 1 : 0 } });
+  drawFlock(T, P, { scroll: true, eggs: 5, done: 17 + landed, helpers: { syn: T < 1.4 ? 1 : 0 } });
   youBird(T, 'rem', 'Writing code');
   const LANE = tripLanes(TRIPS);
   for (const [id, t0] of Object.entries(TRIPS)) {

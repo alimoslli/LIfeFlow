@@ -20,7 +20,20 @@ function perchState(T, cfg) {
     const trip = cfg.trips?.[id]; const hidden = (trip != null && T >= trip && T < trip + 2.9) || !!cfg.hide?.[id]?.(T);
     return { id, mood, hop, x: spotXs(len, k, shown.length), hidden, dt: off };
   });
-  return { len, birds, chip, working };
+  return { len, birds, chip, working, shown: cfg.stub ? shownLen(T, cfg) : len };
+}
+// The perch as drawn: with no bird on it the app pulls it in to a 34-pt stub, and it eases 35% of the way to its wanted
+// length every frame (the kit's Sim.step: wanted = perched.length ? perchLength : 34). Only used when cfg.stub is set.
+const STUB = 34, SHOWN = new Map();
+function shownLen(T, cfg) {
+  const f = Math.max(0, Math.round(T * 30)); let c = SHOWN.get(cfg);
+  if (!c) { c = [STUB]; SHOWN.set(cfg, c); }
+  while (c.length <= f) {
+    const t = c.length / 30, any = Object.keys(cfg.starts).some((id) => t >= cfg.starts[id]) || (cfg.nappers ?? []).length > 0;
+    const want = any ? cfg.len(t) : STUB, prev = c[c.length - 1], next = prev + (want - prev) * 0.35;
+    c.push(Math.abs(want - next) < 1 ? want : next);
+  }
+  return c[f];
 }
 // An egg trip (the kit's stepTrips): out 1.1 s on an eased arc rising 40, to its own spot over the nest (lane 0 over it,
 // each next one 30 toward the perch and 6 higher); hover 0.7 s (bob sin(T*12)*2, the egg drops at 0.35 s); back 1.1 s.

@@ -137,15 +137,31 @@ class MurmurationCleaner:
 
 
 class PartyCleaner:
-    """rec2 desktop shots (the Flockmind window over the Claude app): the Claude sidebar on the left, the desktop's file
-    names on the right and the Dock's badges are blurred to nothing. The camera stays inside the Flockmind window anyway."""
+    """rec2 desktop shots (the Flockmind window over the Claude app): the Claude sidebar on the left and the desktop's file
+    names on the right are blurred to nothing, and the real menu-bar extras and Dock become the neutral ones
+    (plates/party_neutral.png). Whatever moves over those bands (the dance floor, light beams, confetti) is kept: the frame's
+    difference from the still desktop (plates/r2_tail_median.png) is added onto the neutral plate, and where something
+    opaque covers the band (a big difference) the frame itself shows."""
+    BANDS = [(0, 64, 1720, 2940), (1759, 1904, 0, 2940)]   # (y0, y1, x0, x1): menu-bar extras, Dock
 
     def __init__(self, work):
-        pass
+        self.ref = load(work + "/plates/r2_tail_median.png").astype(np.int16)
+        self.neu = load(work + "/plates/party_neutral.png").astype(np.int16)
 
     def __call__(self, fr):
         out = fr.copy()
-        for (x0, y0, x1, y1) in [(0, 60, 495, 1912), (2650, 60, 2940, 560), (180, 1760, 420, 1912)]:
+        for (y0, y1, x0, x1) in self.BANDS:
+            f = fr[y0:y1, x0:x1].astype(np.int16)
+            diff = f - self.ref[y0:y1, x0:x1]
+            if (np.abs(diff).max(2) > 30).mean() > 0.02:
+                # the party's dimmed, lit screen: no clean swap is possible, so the band is pixelated to nothing
+                # (the shots' cameras stay out of both bands while the party is on; see shots.py s17/s18)
+                r = cv2.resize(fr[y0:y1, x0:x1], (max(1, (x1 - x0) // 24), max(1, (y1 - y0) // 24)), interpolation=cv2.INTER_AREA)
+                out[y0:y1, x0:x1] = cv2.resize(r, (x1 - x0, y1 - y0), interpolation=cv2.INTER_LINEAR)
+                continue
+            w = np.clip((np.abs(diff).max(2) - 45) / 40.0, 0, 1)[:, :, None]
+            out[y0:y1, x0:x1] = np.clip(w * f + (1 - w) * (self.neu[y0:y1, x0:x1] + diff), 0, 255).astype(np.uint8)
+        for (x0, y0, x1, y1) in [(0, 60, 495, 1912), (2650, 60, 2940, 560)]:
             r = out[y0:y1, x0:x1]
             r = cv2.blur(cv2.resize(r, (max(1, (x1 - x0) // 16), max(1, (y1 - y0) // 16)), interpolation=cv2.INTER_AREA), (3, 3))
             out[y0:y1, x0:x1] = (cv2.resize(r, (x1 - x0, y1 - y0), interpolation=cv2.INTER_LINEAR) * 0.8).astype(np.uint8)

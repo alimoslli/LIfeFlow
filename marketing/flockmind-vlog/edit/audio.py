@@ -103,7 +103,7 @@ PROG = [[57, 60, 64, 67, 71], [53, 57, 60, 64], [48, 55, 59, 62, 64], [55, 59, 6
 ROOT = [45, 41, 48, 43]
 PARTY = [[53, 57, 60, 64], [55, 59, 62, 67], [57, 60, 64, 67], [48, 52, 55, 60]]
 PROOT = [41, 43, 45, 48]
-S = TL["sections"]  # name -> [t0, t1]; "opening" is [0, 0] when the cut has no opening
+S = TL["sections"]  # name -> [t0, t1]; "intro" is the 3D dive, "opening" the setup (empty when the cut has none)
 
 
 def inside(t, name):
@@ -120,16 +120,17 @@ for b in range(-PRE, nbars):
     t0 = ORG + b * bar
     party = S["party"][0] <= t0 < S["party"][1]
     ch, rt = (PARTY[b % 4], PROOT[b % 4]) if party else (PROG[b % 4], ROOT[b % 4])
-    calm = inside(max(t0, 0.0), "opening") or inside(t0, "intro") or inside(t0, "hook") or inside(t0, "turn") or t0 >= S["outro"][0]
+    t0c = max(t0, 0.0)  # a bar that starts before 0 belongs to whatever plays at 0
+    calm = inside(t0c, "opening") or inside(t0c, "intro") or inside(t0, "hook") or inside(t0, "turn") or t0 >= S["outro"][0]
     add(music, pad(ch, bar + 0.4), t0, 0.55 if calm else 0.4)
-    if not inside(t0, "intro") and t0 < S["outro"][0]:
+    if not inside(t0c, "intro") and t0 < S["outro"][0]:
         for k in range(8):  # eighth-note bass
             if calm and k % 4:
                 continue
             add(music, bass(rt + (12 if k % 4 == 3 and party else 0), BEAT / 2 * 0.95), t0 + k * BEAT / 2, 0.55 if party else 0.42)
     # pluck arpeggio (16ths in the build, 8ths otherwise)
     arp = ch + [ch[1] + 12, ch[2] + 12]
-    if not inside(t0, "intro") and t0 < S["outro"][0] + bar:
+    if not inside(t0c, "intro") and t0 < S["outro"][0] + bar:
         step = BEAT / 4 if (party or inside(t0, "build") or inside(t0, "needs")) else BEAT / 2
         for k in range(int(bar / step)):
             m = arp[(k * 3) % len(arp)] + 12

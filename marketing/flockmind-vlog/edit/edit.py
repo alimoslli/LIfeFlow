@@ -20,7 +20,7 @@ ONLY = set(sys.argv[2:])
 FPS, OW, OH, SW, SH = 30, 1080, 1920, 2940, 1912
 SRC = {
     "rec1": (WORK + "/../vlog_src/rec.mov", 60), "rec2": (WORK + "/../vlog_src/rec2.mov", 60), "rec3": (WORK + "/../vlog_src/rec3.mov", 60),
-    **{k: (f"{WORK}/syn/{k}/{k}.mp4", 30) for k in ["morning", "needs", "codexclip", "eggs", "opening"]},
+    **{k: (f"{WORK}/syn/{k}/{k}.mp4", 30) for k in ["morning", "needs", "codexclip", "eggs", "opening", "settle"]},
 }
 OUT = WORK + "/out/shots"
 os.makedirs(OUT, exist_ok=True)
@@ -85,9 +85,13 @@ def camera(fr, cx, cy, h, ow=OW, oh=OH):
 FONT = ImageFont.truetype(CAPTION_FONT, 56)
 
 
+GOLD = (255, 207, 63, 255)  # the app's golden egg (#ffcf3f): one key word per caption, marked *like this* in shots.py
+SAFE_RIGHT = OW - int(OW * 0.12)  # keep clear of the Reels/TikTok buttons on the right
+
+
 def wrap(text, max_w=OW - 60):
     """One line when it fits; else two, broken after the punctuation (or the space) nearest the middle."""
-    if FONT.getlength(text) <= max_w:
+    if FONT.getlength(text.replace("*", "")) <= max_w:
         return text
     cuts = [i for i, c in enumerate(text) if c == " "]
     punct = [i for i in cuts if text[i - 1] in ",.:"]
@@ -95,18 +99,30 @@ def wrap(text, max_w=OW - 60):
     return text[:i] + "\n" + text[i + 1:]
 
 
+def runs(line):
+    """'it tells you *exactly*' -> [('it tells you ', white), ('exactly', gold)]"""
+    out = []
+    for k, part in enumerate(line.split("*")):
+        if part:
+            out.append((part, GOLD if k % 2 else (255, 255, 255, 255)))
+    return out
+
+
 def caption_layer(text):
-    """White vlog caption with a soft shadow, as an RGBA image (cached); a long line wraps onto two."""
-    pad, text = 40, wrap(text)
-    bbox = ImageDraw.Draw(Image.new("RGBA", (1, 1))).multiline_textbbox((0, 0), text, font=FONT, align="center", spacing=10)
-    bbox = [int(round(v)) for v in bbox]
-    w, h = bbox[2] - bbox[0] + pad * 2, bbox[3] - bbox[1] + pad * 2
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.multiline_text((pad - bbox[0], pad - bbox[1]), text, font=FONT, fill=(0, 0, 0, 255), stroke_width=6, stroke_fill=(0, 0, 0, 255), align="center", spacing=10)
-    sh = im.filter(ImageFilter.GaussianBlur(14))
-    sh = Image.alpha_composite(sh, sh)
+    """White vlog caption with a soft shadow (one word may be gold), as an RGBA image (cached); a long line wraps onto two."""
+    pad, lines = 40, wrap(text).split("\n")
+    asc, desc = FONT.getmetrics(); lh = asc + desc + 10
+    widths = [FONT.getlength(l.replace("*", "")) for l in lines]
+    w, h = int(max(widths)) + pad * 2, lh * len(lines) - 10 + pad * 2
+    mask = Image.new("RGBA", (w, h), (0, 0, 0, 0)); md = ImageDraw.Draw(mask)
     im2 = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d2 = ImageDraw.Draw(im2)
-    d2.multiline_text((pad - bbox[0], pad - bbox[1]), text, font=FONT, fill=(255, 255, 255, 255), align="center", spacing=10)
+    for k, l in enumerate(lines):
+        x, y = pad + (w - pad * 2 - widths[k]) / 2, pad + k * lh
+        md.text((x, y), l.replace("*", ""), font=FONT, fill=(0, 0, 0, 255), stroke_width=6, stroke_fill=(0, 0, 0, 255))
+        for part, col in runs(l):
+            d2.text((x, y), part, font=FONT, fill=col); x += FONT.getlength(part)
+    sh = mask.filter(ImageFilter.GaussianBlur(14))
+    sh = Image.alpha_composite(sh, sh)
     return Image.alpha_composite(Image.alpha_composite(Image.new("RGBA", (w, h), (0, 0, 0, 0)), sh), im2)
 
 
@@ -127,7 +143,8 @@ def draw_captions(frame, caps, t, cy=1430):
         if img is None:
             img = Image.fromarray(frame).convert("RGBA")
         l2 = lay.copy(); l2.putalpha(l2.getchannel("A").point(lambda v: int(v * a)))
-        img.alpha_composite(l2, (OW // 2 - lay.width // 2, cy - lay.height // 2 + dy))
+        cx = min(OW // 2, SAFE_RIGHT - (lay.width - 80) // 2)  # the words end left of the right-hand UI zone
+        img.alpha_composite(l2, (cx - lay.width // 2, cy - lay.height // 2 + dy))
     return frame if img is None else np.asarray(img.convert("RGB"))
 
 

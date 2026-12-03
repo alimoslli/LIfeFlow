@@ -1,4 +1,4 @@
-// The Codex app (ChatGPT for Mac, Codex tab) for the made-up project, over Ali's cleaned window (plates/codex_base.png).
+// The Codex app (ChatGPT for Mac, Codex tab) for the made-up project, over the cleaned window with a neutral menu bar and Dock (plates/codex_neutral.png).
 'use strict';
 const CX = { text: '#ececec', dim: '#8f8f8f', sel: '#292929', user: '#1f3b6e', card: '#212121', line: '#363636', mono: '#151515' };
 const CODEX_CHATS = ['Onboarding screens', 'Paywall copy', 'Settings screen', 'Dark mode colours', 'Habit icons', 'Push notification setup', 'Widget sizes', 'App Store screenshots', 'Streak freeze idea', 'Empty states', 'Calendar heatmap', 'Weekly summary email', 'Import from CSV', 'Haptics pass', 'Accessibility labels', 'Launch checklist'];
@@ -57,7 +57,7 @@ function codexApp(st) {
 }
 // Flockmind's menu-bar item: the open chat's bird, 18 pt tall, then " 1 needs you" / " N" (white, 13 pt).
 function menuItem(text, kind, T) {
-  g.save(); g.font = SF(26, 500); g.textBaseline = 'middle'; const tw = g.measureText(text).width, right = 1712, y = 32;
+  g.save(); g.font = SF(26, 500); g.textBaseline = 'middle'; const tw = g.measureText(text).width, right = 2512, y = 32; // left of the battery (plates.py: extras start at x 2540)
   g.fillStyle = '#ffffff'; g.fillText(text, right - tw, y + 1);
   const U = X(18) / 26; const im = birdImage(kind, 'still', 0, 0, 0, U, [-1, -1, 30, 31]);
   if (im) { g.imageSmoothingEnabled = false; g.drawImage(im, Math.round(right - tw - 10 - 22 * U), Math.round(y - 15 * U)); }

@@ -228,7 +228,7 @@ function perchScene(o) {
     g.save(); g.beginPath(); g.rect(sxp - 30, syp - 30, sw + 60, shH * roll + 30); g.clip();
     g.translate(sxp, syp); g.scale(K, K); HOMES[o.home].sign(g, 0, 0, unitsW, unitsH, s.name, text, s.c); g.restore();
   }
-  if (o.perchLen > 60 && (roll > 0.01 || o.scroll)) {
+  if (Math.min(330, o.perchLen - 24) >= 100 && (roll > 0.01 || o.scroll)) { // the kit's drawSignboard: no sign under a short perch
     const rw = roll > 0.01 ? sw + 8 * u : 54 * Zh, rx = roll > 0.01 ? sxp - 4 * u : Math.round((x0 + x1) / 2 - rw / 2), ry = roll > 0.01 ? rollY - 2 * u : perchY + 18 * u;
     if (roll <= 0.01 && rope) { g.fillStyle = rope; g.fillRect(rx + 8 * u, perchY + 6 * u, 2 * u, ry - perchY - 6 * u); g.fillRect(rx + rw - 10 * u, perchY + 6 * u, 2 * u, ry - perchY - 6 * u); }
     g.fillStyle = '#2a2433'; g.fillRect(rx - 3 * u, ry - 1 * u, rw + 6 * u, 10 * u); g.fillStyle = look.edge === '#2a2433' ? look.trim : look.edge; g.fillRect(rx, ry + 1 * u, rw, 6 * u); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(rx, ry + 1 * u, rw, 2 * u);

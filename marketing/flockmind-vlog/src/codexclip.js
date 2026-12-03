@@ -32,7 +32,7 @@ makeScreen({ TOTAL: 6.5, load: LOAD, draw(T) {
   if (k < 1) { g.save(); g.translate(-k * W, 0); claudeApp({ title: 'Reminders', sel: 'Reminders', chats: ['Fix sync after sleep', 'Streak API', 'Reminders', 'Home screen widget', 'Design tokens', 'App Store copy'].map((n) => ({ name: n, dot: n !== 'Reminders' })), convo: remindersConvo(-6, 1.25), T: T + 38.6 }); g.restore(); }
   if (k > 0) { g.save(); g.translate((1 - k) * W, 0); codexApp(st); g.restore(); } else codexApp({ ...st, menu: null });
   const P = perchState(T, DCFG);
-  drawFlock(T, P, { needs: true, sign: { roll: 1, ...(T < 0.3 ? { name: 'Onboarding', text: SIGN_LINES.ok + ' It was working on: Adding the onboarding screens.', c: bubbleLook('cardinal').ink } : API_SIGN) }, helpers: { wid: 1 }, eggs: 5, done: 17 });
+  drawFlock(T, P, { needs: true, sign: { roll: 1, ...(T < 0.3 ? { name: 'Onboarding', text: SIGN_LINES.ok + ' It was working on: Adding the onboarding screens.', c: bubbleLook('cardinal').ink } : API_SIGN) }, helpers: { syn: 1 }, eggs: 5, done: 17 });
   // Flockmind's birds stay on screen through the Space change (they are its own panels)
   const r = remHome(T);
   if (T < r.land) birdAt('flamingo', 'onit', T, r.p.x, r.p.y, 48, r.p.x > REM_FROM.x);
