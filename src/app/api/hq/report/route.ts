@@ -22,7 +22,8 @@ import {
 import { addDuetNote, clearGoal, finishDuetNote, setGoal } from "@/server/services/hq-home";
 import { createContent, recordMetrics, updateContent } from "@/server/services/hq-marketing";
 import { holdRoomMessage, postAgentMessage, releaseRoomMessage, RoomForbidden, roomSender } from "@/server/services/hq-room";
-import { relayToWhatsapp } from "@/server/services/hq-whatsapp";
+import { hqWhatsappConfig, relayToWhatsapp, type HqWhatsappConfig } from "@/server/services/hq-whatsapp";
+import type { RoomMessage } from "@/server/services/hq-room";
 import { ACKS, ROOM, RULES } from "@/server/hq/wording";
 import { HqOverBudget, pauseForKey, pausedMessage, recordBreach, releaseSpend, reserveSpend, settleSpend } from "@/server/services/hq-rules";
 
@@ -93,6 +94,11 @@ function allowedWhilePaused(b: Record<string, unknown> & { type: string }) {
 const SENDER_FIELDS = ["from", "fromRole", "role", "author", "authorKind"];
 
 /** Receives reports from the owner's chats (check-ins, missions, approvals, notes). Authenticated by an HQ key, so it is a public route in proxy.ts. */
+/** A head's answer to one of his WhatsApp messages goes back to WhatsApp after the response; nothing is scheduled while the line is off. */
+function relayLater(message: RoomMessage, config: HqWhatsappConfig | null = hqWhatsappConfig()) {
+  if (config) after(() => relayToWhatsapp(getDb(), message, { config }));
+}
+
 export async function POST(req: Request) {
   try {
     if (!hasHqKeyShape(req)) throw new HttpError(401, "Invalid or revoked key.");
@@ -213,12 +219,12 @@ export async function POST(req: Request) {
           // The COO saying a held message simpler (`rewrite`: the held message's id).
           if (typeof rewrite === "string" && rewrite) {
             const m = await releaseRoomMessage(db, { kind: "agent", ...who }, rewrite, { text: typeof say.text === "string" ? say.text : "" });
-            after(() => relayToWhatsapp(db, m));
+            relayLater(m);
             return NextResponse.json({ ok: true, id: m.id, held: false, note: ROOM.rewritten });
           }
           const r = await postAgentMessage(db, who, say);
           // A head answering one of his WhatsApp messages: the answer goes back there too (never throws).
-          if (!r.replayed && !r.held) after(() => relayToWhatsapp(db, r.message));
+          if (!r.replayed && !r.held) relayLater(r.message);
           const note = r.replayed ? ROOM.replayed : r.held ? ROOM.heldForCoo : ROOM.shown;
           return NextResponse.json({ ok: true, id: r.message.id, held: r.held, replayed: r.replayed, reasons: r.reasons, note });
         }
@@ -230,7 +236,7 @@ export async function POST(req: Request) {
             b.action === "hold"
               ? await holdRoomMessage(db, by, b.id as string, (b.reason as string | undefined) ?? "")
               : await releaseRoomMessage(db, by, b.id as string);
-          if (!m.held) after(() => relayToWhatsapp(db, m));
+          if (!m.held) relayLater(m);
           return NextResponse.json({ ok: true, id: m.id, held: m.held, note: m.held ? ROOM.heldByHand : ROOM.released });
         }
         case "goal":
