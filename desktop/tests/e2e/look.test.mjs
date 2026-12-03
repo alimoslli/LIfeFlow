@@ -232,6 +232,28 @@ describe("the lasso, then Put them on your sky", () => {
     assert.ok(geo.card.x >= 0 && geo.card.y >= 0 && geo.card.x + geo.card.w <= geo.W && geo.card.y + geo.card.h <= geo.H, "inside the screen");
     await overlay.screenshot({ path: path.join(SHOTS, "04-card.png") });
   });
+  it("a point after a circle is in the circled part's own frame: its middle is the middle of the loop's box, a spot near its far corner maps likewise; the card stays when the ring is clear of it", async () => {
+    const overlay = lookWin();
+    const ringAt = async (x, y) => {
+      const r = await sky.evaluate((p) => window.lifeflowDesktop.pointAt({ ...p, reduced: true }), { x, y });
+      assert.equal(r.ok, true);
+      await until(async () => (await overlay.getByTestId("point-ring").count()) === 1, 5000, "a ring");
+      await overlay.waitForTimeout(250);
+      const b = await overlay.getByTestId("point-ring").boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    // the loop's box in the overlay's own pixels: an ellipse of 600 x 380 centred at (550, 425)
+    const mid = await ringAt(0.5, 0.5);
+    assert.ok(Math.abs(mid.x - 550) <= 4 && Math.abs(mid.y - 425) <= 4, `the middle of the circled part: ${JSON.stringify(mid)}`);
+    const far = await ringAt(0.95, 0.95);
+    assert.ok(Math.abs(far.x - 820) <= 4 && Math.abs(far.y - 596) <= 4, `near the far corner of the circled part: ${JSON.stringify(far)}`);
+    assert.equal(await overlay.getByTestId("point-ring").count(), 1, "one ring at a time");
+    // the card was clear of both rings, so it stays; and the point never changes the picture's frame
+    assert.equal(await overlay.getByTestId("look-card").count(), 1);
+    await overlay.screenshot({ path: path.join(SHOTS, "06-point-in-crop.png"), omitBackground: true });
+    await look(() => globalThis.__lifeflow.look.pointer.end({ instant: true }));
+    await until(async () => (await overlay.getByTestId("point-ring").count()) === 0, 5000, "the ring goes");
+  });
   it("the card says what was read; Put them on my sky saves with Undo, lands on the day box and plays the star; Undo takes back exactly those", async () => {
     const overlay = lookWin();
     assert.match(await overlay.getByTestId("pin-headline").innerText(), /^5 things this week\. Put them on your sky\?$/);

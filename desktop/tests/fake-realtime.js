@@ -9,7 +9,21 @@
  */
 (() => {
   const cfg = () => window.__fakeVoiceScript ?? {};
-  window.__fakeVoice = { said: [], sent: [], started: 0, updates: [], bytes: 0, images: [], responses: 0, cancelled: 0, active: 0, overlap: 0, log: [] };
+  window.__fakeVoice = {
+    said: [],
+    sent: [],
+    started: 0,
+    updates: [],
+    bytes: 0,
+    images: [],
+    items: [],
+    outputs: [],
+    responses: 0,
+    cancelled: 0,
+    active: 0,
+    overlap: 0,
+    log: [],
+  };
 
   class FakeChannel {
     readyState = "connecting";
@@ -38,6 +52,12 @@
       window.__fakeVoice.sent.push(msg.type);
       // a look at the screen goes into the call as one input image (sizes only are kept here, never the picture)
       const pic = msg.type === "conversation.item.create" ? msg.item?.content?.find((c) => c.type === "input_image") : null;
+      // what went into the conversation, in order (kinds only, never words or pictures), and what the tools answered
+      if (msg.type === "conversation.item.create") {
+        const it = msg.item ?? {};
+        window.__fakeVoice.items.push(pic ? "image" : it.type === "function_call_output" ? "output" : String(it.type));
+        if (it.type === "function_call_output") window.__fakeVoice.outputs.push(String(it.output));
+      }
       if (pic && window.__fakeVoice.active > 0) window.__fakeVoice.imageDuringAnswer = (window.__fakeVoice.imageDuringAnswer ?? 0) + 1;
       if (pic) {
         // sizes and words only, never the picture: its pixel size is read from the PNG or JPEG header

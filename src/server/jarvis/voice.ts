@@ -17,13 +17,14 @@ import { describeToolCall, describeToolResult, memoryProposalOf } from "./labels
 import { memoriesForTurn } from "./memory-retrieval";
 import { recordRun } from "./metrics";
 import { recordAiQuiet, settleVoiceUsage } from "../services/ai-usage";
-import { reserveAi, subjectFor } from "../services/ai-gate";
+import { AiRefusedError, reserveAi, subjectFor } from "../services/ai-gate";
 import { readBudgets } from "../services/ai-budget";
 import { personLimits } from "../services/ai-limits";
 import { callSecondsAllowed, type TalkReport } from "../services/voice-talk";
 import { todayIn } from "@/lib/dates";
 import { takeLook } from "../services/screen";
 import { SCREEN_COACH } from "@/lib/integrity";
+import { LOOK_TOOL, POINT_TOOL, POINT_LABEL_MAX_CHARS } from "@/lib/screen-point";
 import { SOURCE_ORDER, VOICE_MONEY_ANSWERS } from "@/lib/source-order";
 import { buildContext, instructionSection, PROMPT_VERSION } from "./prompt";
 import { toolSpecs } from "./registry";
@@ -91,6 +92,13 @@ const VOICE_DESCRIPTIONS: Record<string, string> = {
 /** Budgets we hold ourselves to: the call must leave most of the realtime model's context for the conversation itself. */
 export const VOICE_BUDGET = { instructionChars: 14_000, toolChars: 20_000, tools: 21 } as const;
 
+/**
+ * Mac calls only (owner's yes, 2026-12-03). A plain call, from the web, a phone or the Mac without a picture, stays under 8,000 tokens before anyone
+ * speaks (the budget test); a Mac call carries the look tool and its rule (about 200 tokens more: `noPicture`), and one that has a picture carries coach mode and the pointing rules too, about 700 tokens more, so it may reach this.
+ * The realtime model's own context is far larger; this keeps the room for the conversation itself.
+ */
+export const VOICE_DESKTOP_LOOK_BUDGET = { inputTokens: 9_000, noPicture: 8_500 } as const;
+
 const VOICE_HEAD = `You are the user's skyling inside LifeFlow (a little character from the sky who lives on their Today), here in a live voice call. The user may give you a name; use it if they did. Your name, if any, and your personality are in "Who you are" below; they shape your tone, never these rules. Never call yourself an assistant, an AI assistant or a personal assistant: you are their skyling (or the name they gave you).
 
 # How you work
@@ -113,8 +121,42 @@ This is a live voice conversation, and you are the same skyling as in the chat: 
 # Talk first, then do it
 Never go silent while you work. When the user asks you to change something (add to-dos, move events), first say one short sentence out loud about what you're doing ("Sure, adding that now"), then call the tools in that same response, all together. When the results come back, confirm in one sentence what actually changed, or say what didn't work.`;
 
+/**
+ * LifeFlow for Mac's calls only (owner's yes, 2026-12-03): the skyling may look at their screen when they ask, and show where something is. These are
+ * client-side tools (the page runs them; the shell takes the picture and draws the ring). They are added to a call from the Mac app and to no other,
+ * so a call from the web or a phone carries not one more word. Coach mode and the pointing rules come with the first picture (set here, by the server).
+ */
+export const DESKTOP_LOOK_RULES = `# Looking at their screen (LifeFlow for Mac)
+You have look_at_screen. Call it only when they ask you to look at their screen, this page or what they are doing (in any language), never on your own and never just to be helpful. It takes one fresh picture, which then arrives as an image; answer about it. A new request to look is a new look. If it says a limit is reached, say so plainly.`;
+
+export const DESKTOP_POINT_RULES = `# Showing where
+You have point_at_screen. Use it only when your answer is about one place in the newest picture and showing it helps them find it (a button, a word, a line). x and y run from 0 (left, top) to 1 (right, bottom) of that newest picture; label is one to four words, optional. Never for decoration, and never when you are not sure where it is: say it in words instead. Say what you are pointing at as you point.`;
+
+/** The tool the call model is given to look (no arguments), and the one to point; both run in the page. */
+export const DESKTOP_LOOK_TOOL = {
+  type: "function" as const,
+  name: LOOK_TOOL,
+  description: "Take one fresh picture of their screen. Only when they ask you to look.",
+  parameters: { type: "object", properties: {}, additionalProperties: false },
+};
+export const DESKTOP_POINT_TOOL = {
+  type: "function" as const,
+  name: POINT_TOOL,
+  description: "Show where something is in the newest picture of their screen: a ring appears there.",
+  parameters: {
+    type: "object",
+    properties: {
+      x: { type: "number", minimum: 0, maximum: 1, description: "0 is the left edge of the newest picture, 1 the right" },
+      y: { type: "number", minimum: 0, maximum: 1, description: "0 is the top edge, 1 the bottom" },
+      label: { type: "string", maxLength: POINT_LABEL_MAX_CHARS, description: "One to four words" },
+    },
+    required: ["x", "y"],
+    additionalProperties: false,
+  },
+};
+
 /** The safety, health, honesty and integrity sections are the chat's own words, cut from its instructions so they can never drift. */
-export function voiceInstructions(context: string, look = false): string {
+export function voiceInstructions(context: string, look = false, desktop = false): string {
   return [
     VOICE_HEAD,
     SOURCE_ORDER,
@@ -126,7 +168,9 @@ export function voiceInstructions(context: string, look = false): string {
     instructionSection("Language"),
     VOICE_RULES,
     // a call that carries a look at their screen is coach mode for the whole call, whatever is said (set here by the server, never by the browser)
+    ...(desktop ? [DESKTOP_LOOK_RULES] : []),
     ...(look ? [SCREEN_COACH] : []),
+    ...(desktop && look ? [DESKTOP_POINT_RULES] : []),
     context,
   ].join("\n\n");
 }
@@ -162,7 +206,14 @@ async function recentLines(user: SessionUser, conversationId: string, limit = 12
     .map((r) => `${r.role === "user" ? "User" : "You"}: ${r.content.replace(/\s+/g, " ").slice(0, 400)}`);
 }
 
-export async function buildVoiceSession(user: SessionUser, module: JarvisModule | null, now = new Date(), history: string[] = [], look = false) {
+export async function buildVoiceSession(
+  user: SessionUser,
+  module: JarvisModule | null,
+  now = new Date(),
+  history: string[] = [],
+  look = false,
+  desktop = false,
+) {
   // The same person-context as a typed turn: their approved memories and, on a fresh chat with learning on, the get-to-know questions.
   const { approved, curious } = await withUser(user.id, async (s) => {
     const approved = await listActiveMemories(s, now);
@@ -187,7 +238,7 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
     voice: true,
   });
   const instructions =
-    voiceInstructions(context, look) +
+    voiceInstructions(context, look, desktop) +
     (history.length ? `\n\n# This conversation so far (they switched from typing to talking; continue naturally, don't recap)\n${history.join("\n")}` : "");
   const all = toolSpecs();
   const tools = VOICE_TOOLS.map((name) => {
@@ -195,6 +246,8 @@ export async function buildVoiceSession(user: SessionUser, module: JarvisModule 
     if (!t) throw new Error(`Voice tool ${name} is not registered`);
     return { type: "function" as const, name: t.name, description: VOICE_DESCRIPTIONS[t.name] ?? t.description, parameters: t.parameters };
   });
+  // a call from the Mac app may look when asked; once it has a picture it may point (a call that starts with a look has both from the start)
+  if (desktop) tools.push(DESKTOP_LOOK_TOOL as unknown as (typeof tools)[number], ...(look ? [DESKTOP_POINT_TOOL as unknown as (typeof tools)[number]] : []));
   return { instructions, tools, voice: profile.voice, name: profile.name, memoryIds: memories.map((m) => m.id) };
 }
 
@@ -208,7 +261,7 @@ export async function startVoiceSession(
   module: JarvisModule | null,
   client?: OpenAI,
   conversationId?: string | null,
-  opts: { look?: boolean } = {},
+  opts: { look?: boolean; desktop?: boolean } = {},
 ) {
   const e = env();
   if (!e.OPENAI_API_KEY) throw new Error("Voice isn't available right now.");
@@ -240,7 +293,7 @@ export async function startVoiceSession(
   try {
     // A call that carries a look at their screen counts as one look (20 a day while testing); refused, the call's minutes go back too.
     if (opts.look) await takeLook(user, { provider: "openai-realtime", model: e.OPENAI_REALTIME_MODEL });
-    session = await buildVoiceSession(user, module, new Date(), conversationId ? await recentLines(user, conversationId) : [], !!opts.look);
+    session = await buildVoiceSession(user, module, new Date(), conversationId ? await recentLines(user, conversationId) : [], !!opts.look, !!opts.desktop);
     config = {
       type: "realtime" as const,
       // Spoken answers, stated on purpose (the default is audio, but a call must never depend on a default): audio plus its transcript.
@@ -285,7 +338,13 @@ export async function startVoiceSession(
     await purgeExpiredVoiceSessions(s);
     const [vs] = await s.tx
       .insert(voiceSessions)
-      .values({ id: voiceSessionId, userId: s.userId, conversationId: c.id, expiresAt: new Date(Date.now() + (maxSeconds + VOICE_GRACE_SECONDS) * 1000) })
+      .values({
+        id: voiceSessionId,
+        userId: s.userId,
+        conversationId: c.id,
+        desktop: !!opts.desktop,
+        expiresAt: new Date(Date.now() + (maxSeconds + VOICE_GRACE_SECONDS) * 1000),
+      })
       .returning({ id: voiceSessions.id });
     return { id: c.id, voiceSessionId: vs.id };
   });
@@ -315,6 +374,8 @@ export async function startVoiceSession(
     maxSeconds,
     // Only a model server on this same machine (the end-to-end tests' stand-in) is ever called at another address; the real call always goes to OpenAI.
     callUrl: localCallUrl(e.OPENAI_BASE_URL),
+    // a Mac call that began without a look: what the call adds, set by the server, when its first picture goes in (coach mode from then on, and the tool to point)
+    ...(opts.desktop && !opts.look && { lookKit: { addendum: `${SCREEN_COACH}\n\n${DESKTOP_POINT_RULES}`, tools: [...session.tools, DESKTOP_POINT_TOOL] } }),
   };
 }
 
@@ -354,12 +415,14 @@ export async function relayVoiceTool(
   requirePro(user, "voice");
   if (!aiAllowed(user.preferences)) throw new HttpError(403, AI_CONSENT_NEEDED);
   await ownedConversation(user, input.conversationId);
-  // A call only ever runs the tools it was given: anything else is refused before it can run.
-  if (!VOICE_TOOLS.includes(input.name)) throw new HttpError(400, "That isn't something I can do in a call. Try it in the chat.");
+  // A call only ever runs the tools it was given: anything else is refused before it can run. (The look is the one tool of a Mac call that the
+  // server runs: it counts it. Pointing never reaches the server: the page and the shell do it.)
+  const isLook = input.name === LOOK_TOOL;
+  if (!isLook && !VOICE_TOOLS.includes(input.name)) throw new HttpError(400, "That isn't something I can do in a call. Try it in the chat.");
   // A server-issued, unexpired call of this user and this conversation, and one claim per call id: a repeat gets the first result.
   const claim = await withUser(user.id, async (s) => {
     const [live] = await s.tx
-      .select({ id: voiceSessions.id })
+      .select({ id: voiceSessions.id, desktop: voiceSessions.desktop })
       .from(voiceSessions)
       .where(
         and(
@@ -370,6 +433,8 @@ export async function relayVoiceTool(
         ),
       );
     if (!live) return "no-session" as const;
+    // only a call from the Mac app was ever given the look
+    if (isLook && !live.desktop) return "not-offered" as const;
     const [mine] = await s.tx
       .insert(voiceToolCalls)
       .values({ sessionId: live.id, callId: input.callId, userId: s.userId })
@@ -383,11 +448,12 @@ export async function relayVoiceTool(
     return first?.result ? (first.result as unknown as VoiceToolResult) : ("running" as const);
   });
   if (claim === "no-session") throw new HttpError(403, "This call isn't active any more. Start a new one.");
+  if (claim === "not-offered") throw new HttpError(400, "That isn't something I can do in a call. Try it in the chat.");
   if (claim === "running") throw new HttpError(409, "That step is already running.");
   if (claim !== "mine") return claim;
   let result: VoiceToolResult;
   try {
-    result = await runVoiceTool(user, input, opts);
+    result = isLook ? await runLook(user, input.conversationId) : await runVoiceTool(user, input, opts);
   } catch (e) {
     // The tool itself failed: let the model's retry run.
     await withUser(user.id, (s) =>
@@ -415,6 +481,20 @@ export async function relayVoiceTool(
 /** Removes this user's ended voice calls and their saved tool results (the daily cron runs it for each user; the rows are behind RLS). */
 export async function purgeExpiredVoiceSessions(s: UserScope) {
   await s.tx.delete(voiceSessions).where(lt(voiceSessions.expiresAt, new Date(Date.now() - 3_600_000)));
+}
+
+/**
+ * One look in a call: counted against the person's day (20 while testing; refused, it says the plain wording and nothing is looked at). The picture
+ * itself is never here: the page asks the shell for it after this answers yes, sends it into the call and drops it. No message row, no stored result of it.
+ */
+async function runLook(user: SessionUser, conversationId: string): Promise<VoiceToolResult> {
+  try {
+    await takeLook(user, { provider: "openai-realtime", model: env().OPENAI_REALTIME_MODEL, conversationId });
+  } catch (e) {
+    if (e instanceof AiRefusedError) throw new HttpError(e.refusal.scope === "company" ? 503 : 429, e.message);
+    throw e;
+  }
+  return { output: JSON.stringify({ ok: true, counted: true }), ok: true, label: "Looking at your screen", summary: "" };
 }
 
 async function runVoiceTool(
