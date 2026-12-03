@@ -1,0 +1,77 @@
+/**
+ * One response per turn in a live call. The service refuses (or worse, answers twice) when a response is asked for while one is
+ * running, so every request for an answer and every message that must not land mid-answer goes through here:
+ *  - `request()` sends `response.create` now when nothing is running, otherwise remembers one wish (any number of asks while busy are one);
+ *  - `item()` sends a conversation item (a circled picture, a tool result) now, or after the running response is done;
+ *  - `done()` ends the response: queued items go first, then the one asked-for response.
+ * Pure (the sender goes in), so it is tested without a call.
+ */
+export function createResponseQueue(send: (event: unknown) => void) {
+  let active = false;
+  let wanted = false;
+  let items: unknown[] = [];
+  const start = () => {
+    active = true;
+    wanted = false;
+    send({ type: "response.create" });
+  };
+  return {
+    /** A response is running (the service said so, or one was just asked for). */
+    started() {
+      active = true;
+    },
+    isActive: () => active,
+    /** Asks for an answer: sent now if idle, else once when the running one is done. */
+    request() {
+      if (active) wanted = true;
+      else start();
+    },
+    /** A message for the conversation: never lands in the middle of an answer. */
+    item(event: unknown) {
+      if (active) items.push(event);
+      else send(event);
+    },
+    /** The running response is over (finished or cancelled). */
+    done() {
+      active = false;
+      const queued = items;
+      items = [];
+      for (const e of queued) send(e);
+      if (wanted) start();
+    },
+    /** The service said a response was already running: ours waits for it. */
+    refused() {
+      active = true;
+      wanted = true;
+    },
+    pending: () => ({ wanted, items: items.length }),
+  };
+}
+
+/** A response cancelled by speech this soon after it started is worth a diagnostic line (echo of its own voice is the usual cause). */
+export const EARLY_CANCEL_MS = 1500;
+
+/** The call's diagnostic line for an early cancel: counts and codes only, never words. */
+export function earlyCancelLine(d: { afterMs: number; speechMs: number; micLevel: number; count: number }) {
+  return `Voice early cancel: after=${Math.round(d.afterMs)}ms speech=${Math.round(d.speechMs)}ms mic=${d.micLevel.toFixed(3)} n=${d.count}`.slice(0, 200);
+}
+
+/** Speech over the skyling's voice must last this long to count as someone talking, not a clip or a noise burst. */
+export const MIN_INTERRUPT_MS = 500;
+
+const FILLER = new Set(["um", "uh", "umm", "uhh", "hmm", "hm", "mm", "mmm", "mhm", "ah", "er", "erm", "huh", "oh", "eh", "hmmm"]);
+
+/** What the transcriber made of a noise burst: nothing, one letter, or only filler sounds. Such a turn never gets an answer. */
+export function isFillerTranscript(text: string) {
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.length === 0 || words.every((w) => w.length < 2 || FILLER.has(w));
+}
+
+/** Whether a turn may cut the skyling off: it began while she talked, lasted long enough, and the transcriber heard real words. */
+export function interrupts(t: { speechMs: number; transcript: string }) {
+  return t.speechMs >= MIN_INTERRUPT_MS && !isFillerTranscript(t.transcript);
+}

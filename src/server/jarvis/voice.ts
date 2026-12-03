@@ -229,9 +229,11 @@ export async function startVoiceSession(
           },
           // Semantic turn detection: it listens to what's said, so a mid-sentence pause ("so I need to... um") waits,
           // and a finished thought gets an answer. The client also has a Done button for noisy places.
-          turn_detection: { type: "semantic_vad" as const, eagerness: "auto" as const, create_response: true, interrupt_response: true },
-          // Far-field suits laptop mics and phones on speaker, and keeps room noise from sounding like speech.
-          noise_reduction: { type: "far_field" as const },
+          // The page decides when to answer and when a person really interrupted (a blip of its own voice in the mic must not
+          // cancel an answer and start another), so the service neither answers nor cancels by itself. "high" ends a finished turn quickly (turns must end without Done); the interruption side is strict on the page.
+          turn_detection: { type: "semantic_vad" as const, eagerness: "high" as const, create_response: false, interrupt_response: false },
+          // Near-field: a laptop or a phone held close; it cuts the room (a video playing, a fan) instead of passing it as speech.
+          noise_reduction: { type: "near_field" as const },
         },
         output: { voice: session.voice },
       },

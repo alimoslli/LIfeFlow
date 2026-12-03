@@ -647,7 +647,7 @@ describe("live voice", () => {
 
   const talk = async (script, via = "mic") => {
     // testing allows 2 voice calls a day: this suite makes more, so each starts from this person's counters at zero (their own keys only)
-    execFileSync("psql", [DB, "-c", `delete from ai_budgets where key like 'u:${user.userId}:%vcalls%'`]);
+    execFileSync("psql", [DB, "-c", `delete from ai_budgets where key like 'u:${user.userId}:%vcalls%' or key like 'u:${user.userId}:%vsecs%'`]);
     // and the app's own 4-calls-a-minute counter for this person only (the real limit is untouched)
     execFileSync("psql", [DB, "-c", `delete from rate_limit_buckets where key like 'voice:%:${user.userId}'`]);
     await sky.evaluate((s) => (window.__fakeVoiceScript = s), script);
@@ -765,6 +765,137 @@ describe("live voice", () => {
     assert.deepEqual(rows("select title from tasks where title = 'Menu call task'"), ["Menu call task"]);
     await sky.getByRole("button", { name: "End", exact: true }).click();
     await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
+  });
+
+  // One response per turn, and only a person speaking interrupts (owner, 2026-12-03: it stopped mid-sentence and restarted in other words).
+  const speech = (after, ms, transcript) => [
+    { after, ev: { type: "input_audio_buffer.speech_started" } },
+    { after: after + ms, ev: { type: "input_audio_buffer.speech_stopped" } },
+    { after: after + ms + 150, ev: { type: "conversation.item.input_audio_transcription.completed", transcript } },
+  ];
+  const finish = async () => {
+    await sky.waitForTimeout(500);
+    await sky.getByRole("button", { name: "End", exact: true }).click();
+    await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
+  };
+  const voice = (key) => sky.evaluate((k) => window.__fakeVoice[k], key);
+  const fresh = () =>
+    sky.evaluate(() =>
+      Object.assign(window.__fakeVoice, { said: [], sent: [], images: [], log: [], responses: 0, cancelled: 0, active: 0, overlap: 0, imageDuringAnswer: 0 }),
+    );
+  const answered = () => until(async () => (await voice("said")).length >= 1, 25_000, "the spoken answer");
+  const early = () => execFileSync("psql", [DB, "-At", "-c", "select count(*) from error_reports where message like 'Voice early cancel%'"]).toString().trim();
+
+  it("a tool call that arrives mid-answer never starts a second response while one is running", async () => {
+    await fresh();
+    const call = `call_${Date.now()}`;
+    await talk({
+      callId: call,
+      args: { tasks: [{ title: "Mid answer task" }] },
+      duringAnswer: [
+        {
+          after: 600,
+          ev: {
+            type: "response.function_call_arguments.done",
+            call_id: `${call}_b`,
+            name: "create_tasks",
+            arguments: JSON.stringify({ tasks: [{ title: "Second task" }] }),
+          },
+        },
+      ],
+    });
+    await answered();
+    await until(async () => (await voice("said")).length >= 2, 25_000, "the answer that follows the second tool");
+    assert.equal(await voice("overlap"), 0, `no response was asked for while one was running: ${(await voice("log")).join(" ")}`);
+    assert.equal(await voice("cancelled"), 0);
+    await finish();
+  });
+
+  it("a circled picture sent mid-answer waits until the answer is done", async () => {
+    await fresh();
+    await talk({ callId: `call_${Date.now()}`, args: { tasks: [{ title: "Circle task" }] } });
+    await until(async () => (await voice("active")) > 0, 25_000, "an answer running");
+    await sky.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("lf-look-circled", {
+          detail: {
+            image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+          },
+        }),
+      ),
+    );
+    await until(async () => (await voice("images")).length === 1, 25_000, "the picture, after the answer");
+    assert.equal((await voice("imageDuringAnswer")) ?? 0, 0, "never inside a running answer");
+    assert.equal(await voice("overlap"), 0);
+    await finish();
+  });
+
+  it("her own voice coming back through the mic, a noise burst and filler never cut her off or start a reply", async () => {
+    await fresh();
+    execFileSync("psql", [DB, "-c", "delete from error_reports where message like 'Voice early cancel%'"]);
+    await talk({
+      callId: `call_${Date.now()}`,
+      args: { tasks: [{ title: "Echo task" }] },
+      duringAnswer: [
+        // an echo of her own words: a short clip the transcriber writes back
+        ...speech(300, 200, "Done. I added it to your list."),
+        // a noise burst that lasts but is turned into nothing, then into filler
+        ...speech(1000, 800, ""),
+        ...speech(2200, 700, "um"),
+      ],
+    });
+    await answered();
+    await sky.waitForTimeout(1500);
+    assert.equal(await voice("cancelled"), 0, "she was never cut off");
+    assert.equal(await voice("responses"), 2, "one for the tool, one answer: nothing started a reply");
+    assert.equal(await voice("overlap"), 0);
+    assert.equal(early(), "0");
+    await finish();
+  });
+
+  it("a finished sentence followed by background noise still ends the turn and gets its reply, without pressing Done", async () => {
+    await fresh();
+    await talk({
+      callId: `call_${Date.now()}`,
+      args: { tasks: [{ title: "Noise after task" }] },
+      events: speech(1700, 700, ""),
+    });
+    await answered();
+    assert.deepEqual(rows("select title from tasks where title = 'Noise after task'"), ["Noise after task"]);
+    assert.equal(await voice("cancelled"), 0, (await voice("log")).join(" "));
+    assert.equal(await voice("overlap"), 0);
+    assert.ok(!(await voice("log")).includes("input_audio_buffer.commit"), "Done was never pressed");
+    await finish();
+  });
+
+  it("a noise burst alone starts no reply: an answer begun at the end of it is taken back before a word is said", async () => {
+    await fresh();
+    await talk({ heard: null, noTool: true, events: speech(500, 800, "") });
+    await until(async () => (await voice("cancelled")) === 1, 15_000, "the answer taken back");
+    await sky.waitForTimeout(2500);
+    assert.equal((await voice("said")).length, 0, "she said nothing");
+    await finish();
+  });
+
+  it("a person who really speaks over her stops her and gets one answer, and an early cut is reported in numbers only", async () => {
+    await fresh();
+    execFileSync("psql", [DB, "-c", "delete from error_reports where message like 'Voice early cancel%'"]);
+    await talk({
+      callId: `call_${Date.now()}`,
+      args: { tasks: [{ title: "Interrupt task" }] },
+      duringAnswer: speech(300, 800, "Actually, make it Friday instead"),
+    });
+    await until(async () => (await voice("cancelled")) === 1, 25_000, "the interruption");
+    await until(async () => (await voice("said")).length >= 1, 25_000, "the answer to the person");
+    assert.equal(await voice("responses"), 3, "tool, the cut answer, the answer to the person");
+    assert.equal(await voice("overlap"), 0);
+    const line = await until(
+      () => execFileSync("psql", [DB, "-At", "-c", "select message from error_reports where message like 'Voice early cancel%' limit 1"]).toString().trim(),
+      10_000,
+      "the early cancel line",
+    );
+    assert.match(line, /^Voice early cancel: after=\d+ms speech=\d+ms mic=[\d.]+ n=1$/);
+    await finish();
   });
 
   it("with reduced motion the mouth uses two still frames only, and the call still works", async () => {
