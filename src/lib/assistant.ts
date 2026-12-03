@@ -1,4 +1,3 @@
-import { isAssistantLanguage, type AssistantLanguage } from "@/lib/assistant-language";
 import type { UserPreferences } from "@/server/db/schema";
 import { companionOf } from "./companions";
 import { resolveSkyling } from "./skyling-now";
@@ -66,7 +65,6 @@ export type AssistantProfile = {
   style: AssistantStyle;
   notes: string | null;
   voice: AssistantVoice;
-  language: AssistantLanguage;
 };
 
 /** The skyling's own name for a saved choice: Ray by default, whoever is up for "Changes with the sky". */
@@ -81,7 +79,6 @@ export function assistantProfile(p: UserPreferences | undefined | null, tz = "UT
     style: styleOf(p?.assistantStyle),
     notes: p?.assistantNotes?.trim() || null,
     voice: p?.assistantVoice && p.assistantVoice in ASSISTANT_VOICES ? p.assistantVoice : "marin",
-    language: isAssistantLanguage(p?.assistantLanguage) ? p.assistantLanguage : "match",
   };
 }
 

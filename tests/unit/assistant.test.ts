@@ -7,7 +7,7 @@ const base = { userName: "Ali", tz: "America/Chicago", now: new Date("2026-10-28
 
 describe("assistant profile", () => {
   it("without a name of their own it goes by its skyling's (Ray by default), friend, marin, and maps older styles", () => {
-    expect(assistantProfile(undefined)).toEqual({ name: "Ray", named: false, style: "friend", notes: null, voice: "marin", language: "match" });
+    expect(assistantProfile(undefined)).toEqual({ name: "Ray", named: false, style: "friend", notes: null, voice: "marin" });
     expect(assistantProfile({ companion: "star" })).toMatchObject({ name: "Twinkle", named: false });
     // a skyling's former name saved when it was picked goes by today's name (2026-11-11)
     expect(assistantProfile({ companion: "moon", assistantName: "Moon" })).toMatchObject({ name: "Dreamy", named: false });

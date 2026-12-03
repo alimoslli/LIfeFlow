@@ -164,7 +164,6 @@ export async function updateAssistantAction(_p: ActionState, fd: FormData): Prom
         style: (f.style ?? "friend") as "friend",
         notes: f.notes,
         voice: (f.voice ?? "marin") as "marin",
-        language: (f.language ?? "match") as "match",
       },
       {
         frequency: (f.frequency ?? "normal") as "normal",

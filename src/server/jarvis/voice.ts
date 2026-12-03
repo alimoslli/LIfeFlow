@@ -111,6 +111,7 @@ export function voiceInstructions(context: string, look = false): string {
     instructionSection("Health questions"),
     instructionSection("What you are"),
     instructionSection("Safety"),
+    instructionSection("Language"),
     VOICE_RULES,
     // a call that carries a look at their screen is coach mode for the whole call, whatever is said (set here by the server, never by the browser)
     ...(look ? [SCREEN_COACH] : []),

@@ -150,7 +150,6 @@ export const assistantSchema = z.object({
   style: z.enum(["coach", "friend", "direct"]),
   notes: z.string().trim().max(300, "Keep personality notes to 300 characters").optional(),
   voice: z.enum(["alloy", "ash", "ballad", "cedar", "coral", "echo", "marin", "sage", "shimmer", "verse"]),
-  language: z.enum(["match", "en", "fr", "ar", "ar-sy-aleppo"]).default("match"),
 });
 
 /** Saves the skyling's name, personality and voice. */
@@ -211,7 +210,6 @@ export async function updateAssistant(
         assistantStyle: d.style,
         assistantNotes: d.notes || undefined,
         assistantVoice: d.voice,
-        assistantLanguage: d.language,
         ...(answerLength && ["concise", "balanced", "detailed"].includes(answerLength) && { jarvisTone: answerLength }),
         ...(j && { jarvis: { ...current.preferences.jarvis, ...j } }),
       },
