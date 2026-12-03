@@ -1,8 +1,9 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
-<!-- The opening (film kit Act 1): getting Flockmind. A recreated Mac (1470 x 956 pt, rendered at 2x) over the cleaned
+<!-- The opening (film kit Act 1): getting Flockmind, from its website. A recreated Mac (1470 x 956 pt, rendered at 2x) over the cleaned
      menu bar and a neutral developer Dock (plates/op_plate_a.png; op_plate_b.png once Flockmind is open). Every word is the kit's or macOS's own; the welcome is the
-     app's own page (kit), running in the iframe. No download count, stars, price, size or date anywhere. -->
+     app's own page (kit), running in the iframe. The website is the site itself
+     (opening/site.mjs). No download count, stars, price, size or date anywhere. -->
 <style>
 @font-face { font-family: Inter; src: local("Inter"); }
 * { box-sizing: border-box; }
@@ -13,27 +14,16 @@ html, body { margin: 0; width: 1470px; height: 956px; overflow: hidden; backgrou
 .win { position: absolute; border-radius: 11px; overflow: hidden; box-shadow: 0 0 0 0.5px rgba(255,255,255,.18), 0 22px 60px rgba(0,0,0,.55); display: none; }
 .lights { position: absolute; left: 14px; top: 14px; display: flex; gap: 8px; } .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
 .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
-/* Safari + GitHub (dark) */
-#safari { left: 465px; top: 34px; width: 540px; height: 844px; background: #0d1117; }
+/* Safari (dark) on the Flockmind website. The page is the site itself, rendered on its own by opening/site.mjs at this
+   window's page size (1000 x 792 pt, 2x) and shown frame by frame in #site, so it is pixel-true. The site's address
+   isn't settled, so the address field is softly blurred and unreadable: no domain is ever shown. */
+#safari { left: 462px; top: 34px; width: 1000px; height: 844px; background: #16173f; }
 #safari .tb { height: 52px; background: #2a2a2c; border-bottom: 1px solid #111; position: relative; }
-#safari .url { position: absolute; left: 84px; top: 11px; width: 400px; height: 30px; border-radius: 8px; background: #1c1c1e; color: #e8e8ea; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; }
-#safari .dl { position: absolute; right: 18px; top: 15px; width: 22px; height: 22px; opacity: 0; }
-#gh { position: absolute; top: 52px; left: 0; right: 0; bottom: 0; color: #e6edf3; font-size: 14px; }
-#gh .hd { height: 64px; background: #010409; display: flex; align-items: center; padding: 0 22px; gap: 14px; font-size: 14px; }
-#gh .hd .burger { width: 32px; height: 32px; border: 1px solid #3d444d; border-radius: 6px; display: grid; place-items: center; }
-#gh .tabs { height: 48px; background: #010409; border-bottom: 1px solid #3d444d; display: flex; gap: 6px; padding: 0 22px; align-items: flex-end; }
-#gh .tabs span { padding: 0 10px 12px; color: #e6edf3; } #gh .tabs span.on { border-bottom: 2px solid #f78166; font-weight: 600; }
-#gh .main { width: 500px; margin: 22px auto 0; }
-#gh .seg { display: inline-flex; border: 1px solid #3d444d; border-radius: 6px; overflow: hidden; font-weight: 600; font-size: 14px; }
-#gh .seg span { padding: 5px 14px; } #gh .seg span.on { background: #1f6feb; color: #fff; }
-#gh .card { margin-top: 22px; border: 1px solid #3d444d; border-radius: 6px; padding: 22px 24px; }
-#gh h2 { margin: 0; font-size: 26px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
-#gh .latest { font-size: 12px; font-weight: 500; color: #3fb950; border: 1px solid #238636; border-radius: 2em; padding: 1px 9px; }
-#gh .assets { margin-top: 26px; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-#gh .cnt { font-size: 12px; background: #2f353d; border-radius: 2em; padding: 1px 7px; font-weight: 500; }
-#gh .rows { margin-top: 12px; border: 1px solid #3d444d; border-radius: 6px; }
-#gh .row { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid #3d444d; }
-#gh .row:first-child { border-top: 0; } #gh .row a { color: #4493f8; font-weight: 600; text-decoration: none; } #gh .row.hot a { text-decoration: underline; }
+#safari .tb svg.ic { position: absolute; top: 15px; width: 22px; height: 22px; }
+#safari .url { position: absolute; left: 270px; top: 11px; width: 460px; height: 30px; border-radius: 8px; background: #1c1c1e; display: flex; align-items: center; justify-content: center; gap: 7px; }
+#safari .url .blur { display: flex; gap: 5px; filter: blur(2.6px); opacity: .8; } #safari .url .blur i { display: block; height: 9px; border-radius: 4px; background: #c9c9ce; }
+#safari .dl { position: absolute; left: 846px; top: 15px; width: 22px; height: 22px; opacity: 0; }
+#site { position: absolute; top: 52px; left: 0; width: 1000px; height: 792px; display: block; }
 /* Finder (dark) */
 #finder { left: 455px; top: 170px; width: 560px; height: 440px; background: #1e1e1e; }
 #finder .side { position: absolute; left: 0; top: 0; bottom: 0; width: 160px; background: #2a2a2b; padding: 54px 10px 0; color: #e5e5e7; font-size: 13px; }
@@ -82,26 +72,16 @@ html, body { margin: 0; width: 1470px; height: 956px; overflow: hidden; backgrou
 
 <div class="win" id="safari">
   <div class="tb"><div class="lights"><i></i><i></i><i></i></div>
-    <div class="url"><svg width="9" height="11" viewBox="0 0 9 11"><rect x="0.5" y="4.5" width="8" height="6" rx="1.2" fill="#b0b0b5"/><path d="M2.3 4.6V3a2.2 2.2 0 0 1 4.4 0v1.6" stroke="#b0b0b5" fill="none" stroke-width="1.2"/></svg>github.com/alimoslli/Flockmind/releases/latest</div>
+    <svg class="ic" style="left:86px" viewBox="0 0 22 22"><rect x="2.5" y="4.5" width="17" height="13" rx="2.5" fill="none" stroke="#a6a6ab" stroke-width="1.4"/><path d="M8.5 4.5v13" stroke="#a6a6ab" stroke-width="1.4"/></svg>
+    <svg class="ic" style="left:130px" viewBox="0 0 22 22"><path d="M13.5 5 7.5 11l6 6" fill="none" stroke="#a6a6ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg class="ic" style="left:162px" viewBox="0 0 22 22"><path d="M8.5 5l6 6-6 6" fill="none" stroke="#5e5e63" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="url"><svg width="9" height="11" viewBox="0 0 9 11"><rect x="0.5" y="4.5" width="8" height="6" rx="1.2" fill="#b0b0b5"/><path d="M2.3 4.6V3a2.2 2.2 0 0 1 4.4 0v1.6" stroke="#b0b0b5" fill="none" stroke-width="1.2"/></svg><span class="blur"><i style="width:74px"></i><i style="width:34px"></i></span></div>
     <svg class="dl" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9.5" fill="none" stroke="#5a5a5e" stroke-width="2"/><circle id="dlring" cx="11" cy="11" r="9.5" fill="none" stroke="#0a84ff" stroke-width="2" stroke-dasharray="0 60" transform="rotate(-90 11 11)"/><path d="M11 6v9M7.5 11.5 11 15l3.5-3.5" stroke="#e8e8ea" stroke-width="1.6" fill="none"/></svg>
+    <svg class="ic" style="left:886px" viewBox="0 0 22 22"><path d="M11 3v11M7.5 6.5 11 3l3.5 3.5M7 9.5H5.5v9h11v-9H15" fill="none" stroke="#a6a6ab" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    <svg class="ic" style="left:922px" viewBox="0 0 22 22"><path d="M11 5v12M5 11h12" stroke="#a6a6ab" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <svg class="ic" style="left:958px" viewBox="0 0 22 22"><rect x="3.5" y="6.5" width="12" height="11" rx="2" fill="none" stroke="#a6a6ab" stroke-width="1.4"/><path d="M7 4.5h9.5a2 2 0 0 1 2 2V14" fill="none" stroke="#a6a6ab" stroke-width="1.4"/></svg>
   </div>
-  <div id="gh">
-    <div class="hd"><div class="burger"><svg width="16" height="16"><path d="M2 4h12M2 8h12M2 12h12" stroke="#9198a1" stroke-width="1.5"/></svg></div>
-      <span style="color:#e6edf3">alimoslli</span><span style="color:#9198a1">/</span><b>Flockmind</b></div>
-    <div class="tabs"><span class="on">Code</span><span>Issues</span><span>Pull requests</span></div>
-    <div class="main">
-      <div class="seg"><span class="on">Releases</span><span>Tags</span></div>
-      <div class="card">
-        <h2>Flockmind <span class="latest">Latest</span></h2>
-        <div class="assets"><svg width="12" height="12"><path d="M2 4l4 4 4-4" stroke="#e6edf3" stroke-width="1.6" fill="none"/></svg>Assets <span class="cnt">3</span></div>
-        <div class="rows">
-          <div class="row" id="zipRow"><svg width="16" height="16"><path d="M8 1.5 14 4.7v6.6L8 14.5 2 11.3V4.7z M2 4.7 8 8l6-3.3M8 8v6.5" stroke="#9198a1" fill="none" stroke-width="1.2"/></svg><a id="zipLink">Flockmind.zip</a></div>
-          <div class="row"><svg width="16" height="16"><path d="M3.5 1.5h6l3 3v10h-9z" stroke="#9198a1" fill="none" stroke-width="1.2"/></svg><a>Source code</a><span style="color:#9198a1">(zip)</span></div>
-          <div class="row"><svg width="16" height="16"><path d="M3.5 1.5h6l3 3v10h-9z" stroke="#9198a1" fill="none" stroke-width="1.2"/></svg><a>Source code</a><span style="color:#9198a1">(tar.gz)</span></div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <img id="site" alt="">
 </div>
 
 <div class="win" id="finder">

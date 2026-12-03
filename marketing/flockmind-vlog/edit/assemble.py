@@ -1,7 +1,7 @@
 """Join the bookends and the shots, build the sound to the cut, loudness-normalise to -14 LUFS and mux.
   python3 -I edit/assemble.py <work> <output.mp4>
   Without the opening: 3D dive (screen = the vlog's first frame) -> the vlog -> 3D ending.
-  FLOCKMIND_OPENING=1: 3D dive (screen = the GitHub page, out/bookend_open_gh.mp4) -> the setup on that screen
+  FLOCKMIND_OPENING=1: 3D dive (screen = the Flockmind website, out/bookend_open_gh.mp4) -> the setup on that screen
   (shots.OPENING) -> the vlog -> 3D ending. The opening is its own segment: nothing in the vlog depends on it."""
 import json
 import os
@@ -57,8 +57,8 @@ cues = [[st("s01_hook") + 0.15, "chirp"], [st("s07_needs") + 0.3, "chirp"], [st(
         # the count: a chirp as each new chat's bird appears (0.15 s into each beat; the 5th and 6th as the perch grows)
         *[[st(k) + 0.15, "chirp"] for k in ("s03a_start", "s03b_start", "s03c_start", "s03d_start")], [st("s04_more") + 1.14, "chirp"], [st("s04_more") + 1.38, "chirp"],
         [st("s05_helpers") + 0.25, "plop"],
-        # the opening's clicks (source times in opening/scene.js): download, open the zip, Done, Open Anyway, the welcome's buttons
-        *src_cues(OP, "click", (1.6, 2.62, 2.72, 5.45, 6.75, 8.45, 8.85, 9.45, 9.95, 10.4, 10.82))]
+        # the opening's clicks (source times in opening/scene.js): Download for Mac, open the zip, Done, Open Anyway, the welcome's buttons
+        *src_cues(OP, "click", (1.15, 2.62, 2.72, 5.45, 6.75, 8.45, 8.85, 9.45, 9.95, 10.4, 10.82))]
 tl = {"total": TOTAL, "sections": sec, "cues": cues, "starts": starts}
 json.dump(tl, open(O + "/timeline.json", "w"), indent=1)
 with open(O + "/concat.txt", "w") as f:

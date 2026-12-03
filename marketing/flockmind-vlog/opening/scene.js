@@ -1,4 +1,4 @@
-// The opening's timeline: window.setT(t) puts the recreated Mac in its state at t seconds (30 fps renderer, see render.mjs).
+// The opening's timeline (Safari on the Flockmind website, Finder, the Mac's warning, Privacy & Security, the welcome): window.setT(t) puts the recreated Mac in its state at t seconds (30 fps renderer, see render.mjs).
 // The welcome's buttons are pressed by the renderer at ACTIONS times (real clicks into the app's own page).
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -54,20 +54,27 @@ function path(t, keys) { // keys: [t, () => point]; eased with a slight curve, l
 }
 const P = (x, y) => () => ({ x, y });
 let lastFlk = { x: 735, y: 520 };
+// The website beat (scene t, shared with opening/site.mjs, which renders the page's frames with the same hover and press).
+// The button's centre is where site.mjs measured it, in the page (16 + 254/2, 366 + 53/2), placed in the Safari window.
+const SITE = { from: 0.25, hover: 0.95, down: 1.15, up: 1.25, fill: [1.35, 2.3], button: { x: 462 + 143, y: 34 + 52 + 392 } };
+window.SITE = SITE;
+// #site shows the page's frame for scene t (site.mjs wrote one per frame of the Safari beat; it holds on the last).
+window.showSite = async (t) => { const img = $('site'), f = Math.min(72, Math.round(t * 30)), src = `/site/${f}`; if (img.dataset.f === src) return; img.dataset.f = src; img.src = src; await img.decode(); };
 const fk = (label, fallback) => () => { const p = inFrame(label); if (p) lastFlk = p; return p ?? fallback ?? lastFlk; };
 
 function setT(t) {
   const seg = Object.keys(SEG).find((k) => t >= SEG[k][0] && t < SEG[k][1]) ?? 'flk';
   $('menu').innerHTML = (MENUS[seg === 'alr' ? 'fin' : seg]).map((m, i) => (i ? `<span>${m}</span>` : `<b>${m}</b>`)).join('');
   $('bg2').style.opacity = seg === 'flk' ? 1 : 0; // the app is open from here: its icon is in the Dock, running
-  show('safari', true); show('finder', seg === 'fin' || seg === 'alr'); show('alert', seg === 'alr');
+  show('safari', seg === 'saf'); show('finder', seg === 'fin' || seg === 'alr'); show('alert', seg === 'alr');
   show('settings', seg === 'set' || seg === 'flk'); show('touch', seg === 'set' && t >= 6.95); show('flock', seg === 'flk' && t < CLOSED);
   let p = { x: 1000, y: 620 }, down = false;
   if (seg === 'saf') {
-    const z = () => center($('zipLink'));
-    p = path(t, [[0, P(900, 640)], [0.3, P(900, 640)], [1.4, z]]); down = t > 1.6 && t < 1.7;
-    $('zipRow').classList.toggle('hot', t > 1.25);
-    const k = Math.min(1, Math.max(0, (t - 1.7) / 0.6)); $('safari').querySelector('.dl').style.opacity = t > 1.65 ? 1 : 0; $('dlring').setAttribute('stroke-dasharray', `${60 * k} 60`);
+    // The Flockmind website: the pointer comes to "Download for Mac" and presses it (the page's own hover and press, see
+    // site.mjs SITE), then Safari's download ring fills as Flockmind.zip comes in (the link is the latest release's zip).
+    p = path(t, [[0, P(930, 640)], [SITE.from, P(930, 640)], [SITE.hover + 0.05, () => SITE.button]]); down = t >= SITE.down && t < SITE.up;
+    const k = Math.min(1, Math.max(0, (t - SITE.fill[0]) / (SITE.fill[1] - SITE.fill[0])));
+    $('safari').querySelector('.dl').style.opacity = t >= SITE.up ? 1 : 0; $('dlring').setAttribute('stroke-dasharray', `${60 * k} 60`);
   }
   if (seg === 'fin' || seg === 'alr') {
     const inApps = seg === 'alr', unz = t >= 2.95 && !inApps, dropped = t >= 4.25;

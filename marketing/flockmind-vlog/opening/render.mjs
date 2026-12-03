@@ -1,4 +1,5 @@
 // Render the opening (scene.html) at 2940x1912, 30 fps -> <W>/syn/opening/opening.mp4, plus stills on request.
+// The website's frames come from opening/site.mjs (<W>/syn/site), which must run first.
 //   node opening/render.mjs <welcome.html> [stills t...]
 // <W> = env VLOG_WORK (the vlog work dir). The welcome page is the film kit's own, decoded to a file and loaded as data.
 import { createRequire } from "node:module";
@@ -18,7 +19,9 @@ const FILES = { "/": [join(ROOT, "opening/scene.html"), "text/html"], "/opening/
 const browser = await chromium.launch({ args: ["--font-render-hinting=none", "--disable-lcd-text"] });
 const page = await browser.newPage({ viewport: { width: 1470, height: 956 }, deviceScaleFactor: 2 });
 page.on("pageerror", (e) => console.error("page error:", e.message));
-await page.route("**/*", (r) => { const u = new URL(r.request().url()); const f = u.host === "scene.local" && FILES[u.pathname]; return f ? r.fulfill({ contentType: f[1], body: readFileSync(f[0]) }) : r.abort(); });
+// /site/<n>: the website's frame n (opening/site.mjs, run first)
+const siteFrame = (p) => { const m = /^\/site\/(\d+)$/.exec(p); return m && [join(WORK, "syn/site", `f${m[1].padStart(4, "0")}.png`), "image/png"]; };
+await page.route("**/*", (r) => { const u = new URL(r.request().url()); const f = u.host === "scene.local" && (FILES[u.pathname] ?? siteFrame(u.pathname)); return f ? r.fulfill({ contentType: f[1], body: readFileSync(f[0]) }) : r.abort(); });
 await page.goto("http://scene.local/");
 await page.evaluate((doc) => window.loadWelcome(doc), readFileSync(welcomePath, "utf8"));
 await page.waitForFunction(() => window.__welcomeReady === true, null, { timeout: 20000 });
@@ -31,6 +34,7 @@ async function at(t) {
     await page.waitForTimeout(60);
   }
   await page.evaluate((t) => window.setT(t), t);
+  await page.evaluate((t) => window.showSite(t), t);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 if (mode === "stills") {

@@ -13,6 +13,7 @@ END_LINE_OPTIONS = (DOWNLOAD_LINE,)  # the only end line: Flockmind is a free do
 # A half-beat (0.25 s) is 7.5 frames, so 1.25 s shots alternate 38 and 37 frames (F37) to keep every later cut on the grid.
 F37 = 37 / 30
 F53 = 53 / 30  # likewise 1.75 s (52.5 frames)
+F52 = 52 / 30
 
 
 def lin(dur, s0, s1):
@@ -82,24 +83,31 @@ SHOTS = [
 ]
 
 # ---- The opening (a separate, swappable segment that runs BEFORE the vlog; assemble.py adds it with FLOCKMIND_OPENING=1).
-# Act 1 of the film kit on the recreated Mac (opening/scene.html, src "opening"): the releases page, the drag to
-# Applications, the Mac's "Not Opened" warning, Privacy & Security > Open Anyway, then the app's three welcome steps.
-# Captions are the kit's own words, in its order. Every shot is a whole number of half-beats (0.25 s), so with the dive in
-# front (2.5 s) each cut lands on the music's grid; a few are played a touch faster or slower than the scene to fit.
+# Act 1 of the film kit on the recreated Mac (opening/scene.html, src "opening"): the Flockmind website (the site itself,
+# opening/site.mjs) and its "Download for Mac", the drag to Applications, the Mac's "Not Opened" warning, Privacy &
+# Security > Open Anyway, then the app's three welcome steps. Captions follow the site's own setup steps, in chunks of at
+# least 1.2 s. Every cut lands on a half-beat (0.25 s) after the dive (2.5 s), so on the music's grid; 1.25 s shots
+# alternate 38 and 37 frames, and a few are played a touch faster or slower than the scene to fit.
 OPENING = [
-    dict(id="op1_github", src="opening", dur=2.5, map=lin(2.5, 0.0, 2.4),
-         cam=[(0, 1470, 956, 1912), (0.3, 1470, 956, 1912), (1.45, 1330, 600, 1250), (2.5, 1320, 600, 1220)], caps=[(0.1, 2.5, "Get Flockmind on GitHub.")], cap_y=1740),
+    # the website, as the dive lands on it: a slow push-in on "Download for Mac" with the "Not on Windows yet." line in
+    # view, the pointer presses it (scene t 1.15)
+    dict(id="op1a_site", src="opening", dur=1.5, map=lin(1.5, 0.0, 1.5),
+         cam=[(0, 1470, 956, 1912), (0.2, 1470, 956, 1912), (1.5, 1325, 1000, 1350)], caps=[(0.1, 1.5, "Download Flockmind for Mac.")], cap_y=1740),
+    # Safari's download ring fills in the toolbar (Flockmind.zip), then the camera pulls back over the site's Observatory
+    dict(id="op1b_ring", src="opening", dur=1.0, map=lin(1.0, 1.5, 2.36),  # ends inside the Safari beat (Finder from 2.4)
+         cam=[(0, 2687, 514, 900), (0.35, 2687, 514, 900), (1.0, 2460, 918, 1707)]),
     dict(id="op2_drag", src="opening", dur=2.25, map=lin(2.25, 2.4, 4.6),
          cam=[(0, 1470, 956, 1912), (2.25, 1460, 900, 1800)], caps=[(0.05, 2.25, "Drag it into Applications.")], cap_y=1740),
     dict(id="op3_warning", src="opening", dur=F37, map=lin(F37, 4.6, 5.9),  # 37 frames: with op2's 68, 3.5 s on the grid
-         cam=[(0, 1470, 956, 1912), (F37, 1470, 900, 1780)], caps=[(0.0, F37, "The first time, your Mac checks with you.")], cap_y=1700),
-    dict(id="op4_open", src="opening", dur=2.0, map=lin(2.0, 5.9, 8.0),
-         cam=[(0, 1610, 956, 1912), (2.0, 1610, 956, 1912)], caps=[(0.0, 2.0, "Privacy & Security, Open Anyway. Just once.")], cap_y=1700),
-    dict(id="op5a_home", src="opening", dur=1.0, map=lin(1.0, 8.0, 9.0), cam=[(0, 1470, 956, 1912), (1.0, 1470, 956, 1912)], caps=[(0.0, 1.0, "Pick a home for your birds.")], cap_y=1745),
-    dict(id="op5b_connect", src="opening", dur=1.0, map=lin(1.0, 9.0, 9.95), cam=[(0, 1470, 956, 1912), (1.0, 1470, 956, 1912)], caps=[(0.0, 1.0, "Connect your AI in one line.")], cap_y=1745),
-    dict(id="op5c_allow", src="opening", dur=1.0, map=lin(1.0, 9.95, 10.85), cam=[(0, 1470, 956, 1912), (1.0, 1470, 956, 1912)], caps=[(0.0, 1.0, "Let its bird sit with you.")], cap_y=1745),
+         cam=[(0, 1470, 956, 1912), (F37, 1470, 900, 1780)], caps=[(0.0, F37, "Click Done.")], cap_y=1700),
+    dict(id="op4_open", src="opening", dur=2.5, map=lin(2.5, 5.9, 8.0),
+         cam=[(0, 1610, 956, 1912), (2.5, 1610, 956, 1912)], caps=[(0.0, 1.25, "Privacy & Security, Open Anyway."), (1.25, 2.5, "Your Mac only asks once.")], cap_y=1700),
+    dict(id="op5a_home", src="opening", dur=1.25, map=lin(1.25, 8.0, 9.0), cam=[(0, 1470, 956, 1912), (1.25, 1470, 956, 1912)], caps=[(0.0, 1.25, "Pick a home for your birds.")], cap_y=1745),
+    dict(id="op5b_connect", src="opening", dur=F37, map=lin(F37, 9.0, 9.95), cam=[(0, 1470, 956, 1912), (F37, 1470, 956, 1912)], caps=[(0.0, F37, "Connect your AI in one line.")], cap_y=1745),
+    dict(id="op5c_allow", src="opening", dur=1.25, map=lin(1.25, 9.95, 10.85), cam=[(0, 1470, 956, 1912), (1.25, 1470, 956, 1912)], caps=[(0.0, 1.25, "Let its bird sit with you.")], cap_y=1745),
     # Kit A8: Start closes the welcome and the home is on the edge of the screen (Honey, as picked; no chats yet, so the
-    # perch is pulled in to its stub). A calm 2 s to land on it before the vlog's first bird (src/settle.js).
-    dict(id="op6_home", src="settle", dur=2.0, map=lin(2.0, 0.0, 2.0),
-         cam=[(0, 1470, 956, 1912), (0.3, 1470, 956, 1912), (1.3, 2650, 630, 1150), (2.0, 2650, 640, 1040)]),
+    # perch is pulled in to its stub). A calm beat to land on it before the vlog's first bird (src/settle.js); 52 frames
+    # bring the vlog back onto the grid.
+    dict(id="op6_home", src="settle", dur=F52, map=lin(F52, 0.0, F52),
+         cam=[(0, 1470, 956, 1912), (0.3, 1470, 956, 1912), (1.15, 2650, 630, 1150), (F52, 2650, 640, 1040)]),
 ]

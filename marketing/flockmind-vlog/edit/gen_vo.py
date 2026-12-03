@@ -22,13 +22,13 @@ SPOKEN = {  # how Ali says each caption (natural speech; the caption stays as wr
     "while i wait": "while I wait.", "ok so what is this?": "Okay, so what is this?", "it's called *Flockmind*": "It's called Flockmind.",
     "every chat gets a bird.": "Every chat gets a bird.", "you pick their home": "You pick their home.", "i *built* it": "I built it.", "and yes,": "And yes,",
     "it throws a *party*": "it throws a party.", "and it's *free* on GitHub": "And it's free on GitHub.",
-    "Privacy & Security, Open Anyway. Just once.": "Privacy and Security, Open Anyway. Just once.",
+    "Privacy & Security, Open Anyway.": "Privacy and Security, Open Anyway.",
 }
 lines = ["# Flockmind vlog: voiceover for Ali", "",
          "One story with the captions: each line starts exactly when its thing appears on screen. Casual, first person, a little dry.",
          "Read it over the cut (the times are in the final video). Leave the party almost silent; only \"It throws a party\" at its start and \"And it's free on GitHub\" near its end.",
          "The captions say the same words and work on their own until the VO is recorded.",
-         "The opening (the GitHub download, first ~11 s of the \"with opening\" cut) uses the film kit's own caption words; say them as written.",
+         "The opening (the download from the Flockmind website, the first ~16 s of the \"with opening\" cut) uses the site's own setup words; say them as written.",
          "If the 2.5 s Blender opening is ever added, add 2.5 s to every vlog time below.", "",
          "| Time, with opening (s) | Time, vlog only (s) | On screen at that moment | Say |" if TL2 else "| Time (s) | On screen at that moment | Say |",
          "|---|---|---|---|" if TL2 else "|---|---|---|"]

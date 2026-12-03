@@ -1,7 +1,7 @@
 """Corner-pin the cleaned screen into the Blender bookends (chroma-green screen + per-frame corners), and title the end.
   python3 -I edit/bookend.py <work> <bookend dir>
 Writes out/bookend_open.mp4 (the screen shows the vlog's first frame), out/bookend_open_gh.mp4 (the screen shows the
-opening's first frame, the GitHub releases page, for the cut with the setup) and out/bookend_end.mp4 when the frames exist;
+opening's first frame, the Flockmind website, for the cut with the setup) and out/bookend_end.mp4 when the frames exist;
 otherwise leaves the slot empty and says so."""
 import glob
 import json
@@ -85,7 +85,7 @@ def run(shot, total):
     if shot == "open":
         idx = list(range(total - OPEN_FRAMES, total))
         # the screen holds on the next segment's first frame, so the dive hands over to it without repeating time:
-        # the vlog's (needs t 0) for the vlog-only cut, the opening's (the GitHub page) for the cut with the setup
+        # the vlog's (needs t 0) for the vlog-only cut, the opening's (the website) for the cut with the setup
         for src, name in (("needs", "bookend_open"), ("opening", "bookend_open_gh")):
             s = frames_of(SRC[src], 0.0, 1, 30)[0]
             encode([pin(np.asarray(Image.open(g[i]).convert("RGB")), s, quad(i)) for i in idx], WORK + f"/out/{name}.mp4")
