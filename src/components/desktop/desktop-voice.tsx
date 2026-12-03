@@ -8,6 +8,7 @@ import { UNDOABLE_TOOLS } from "@/components/jarvis/suggestions";
 import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
 import { appHref, isAppPath, viewAtName } from "@/lib/app-routes";
 import { desktop } from "./bridge";
+import { CallCaption, useCallCaption } from "./call-caption";
 import { mouthFrame, poseForPhase, VOICE_SILENCE_MS } from "./voice-poses";
 
 type Saved = { callId: string; name: string; summary: string; viewAt?: string; undone?: boolean };
@@ -37,8 +38,7 @@ export function DesktopVoice({
   /** While a look is on: the call bar's own "Circle part of the screen" button. */
   onCircle?: () => void;
 }) {
-  const [caption, setCaption] = useState("");
-  const [heard, setHeard] = useState("");
+  const captions = useCallCaption();
   const [saved, setSaved] = useState<Saved[]>([]);
   const [asks, setAsks] = useState<Ask[]>([]);
   const conversation = useRef<string | null>(null);
@@ -104,14 +104,15 @@ export function DesktopVoice({
         look={look}
         onPhase={onPhase}
         onLevel={onLevel}
-        onCaption={(text) => setCaption(text)}
+        onCaption={(text, final) => captions.feed({ who: "her", text, final })}
         onSaved={(t) => {
           setSaved((l) => [...l, t]);
           // what a call just saved shows on the sky, and in the day box, at once
           refresh();
         }}
         onConversation={(id) => (conversation.current = id)}
-        onLine={(role, text) => (role === "user" ? setHeard(text) : setCaption(text))}
+        // a heard line reaches here only once the call has kept it (never a noise burst or filler); her finished line is the last caption event
+        onLine={(role, text) => role === "user" && captions.feed({ who: "you", text, final: true })}
         onTool={() => undefined}
         onConfirmation={(actionId, summary) => setAsks((l) => [...l, { actionId, summary, status: "pending" }])}
         onEnd={(error) => onEnd(error, myLook.current)}
@@ -122,16 +123,7 @@ export function DesktopVoice({
           Circle part of the screen
         </button>
       )}
-      {heard && (
-        <p className="px-1 text-xs text-muted" data-testid="desktop-heard">
-          You: {heard}
-        </p>
-      )}
-      {caption && (
-        <p className="max-h-24 overflow-y-auto px-1 text-[0.9375rem] leading-snug" aria-live="polite" data-testid="desktop-caption">
-          {caption}
-        </p>
-      )}
+      <CallCaption line={captions.line} shown={captions.shown} />
       {saved.map((t) => (
         <div key={t.callId} className="lf-rows flex flex-wrap items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm" data-testid="desktop-saved">
           <span className="min-w-0 flex-1 break-words">{t.undone ? "Took that back." : t.summary || "Saved."}</span>
