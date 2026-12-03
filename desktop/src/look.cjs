@@ -61,9 +61,10 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   };
 
   /** One picture of the display under the pointer, at its full native pixel size (held in memory while the look lasts, then dropped). */
-  async function capture() {
+  async function capture(same) {
     stats.captures++;
-    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    // a new picture during a look is of the display the look is on (its lasso and card are drawn there), never wherever the pointer went
+    const display = same ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     if (TEST && globalThis.__fakeShot) return { image: nativeImage.createFromBuffer(globalThis.__fakeShot), display };
     if (TEST && globalThis.__screenPermission && globalThis.__screenPermission !== "granted") throw new Error("permission");
     // the display's own pixels (bounds x scale factor): never a smaller picture that is drawn larger later
@@ -79,11 +80,17 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     return { image: src.thumbnail, display };
   }
 
-  /** Draws a picture at a size and encodes it twice (PNG, and JPEG at quality 92): `pickEncoding` takes the smaller that fits. */
-  const encoder = (img) => (w, h) => {
-    const size = img.getSize();
-    const v = w === size.width && h === size.height ? img : img.resize({ width: w, height: h, quality: "best" });
-    return { png: v.toPNG(), jpeg: v.toJPEG(crop.JPEG_QUALITY) };
+  /** Draws a picture at a size and encodes it (PNG, and JPEG at the asked quality, 92 first): `pickEncoding` takes the smaller that fits. */
+  const encoder = (img) => {
+    let last = null; // the picture at the last size asked for, and its PNG (the same for every quality)
+    return (w, h, quality = crop.JPEG_QUALITY) => {
+      if (!last || last.w !== w || last.h !== h) {
+        const size = img.getSize();
+        const v = w === size.width && h === size.height ? img : img.resize({ width: w, height: h, quality: "best" });
+        last = { w, h, v, png: v.toPNG() };
+      }
+      return { png: last.png, jpeg: last.v.toJPEG(quality) };
+    };
   };
   const note = (kind, e, native) => {
     if (TEST) stats[kind] = { width: e.width, height: e.height, mime: e.mime, bytes: e.buffer.length, native, shrunk: e.shrunk };
@@ -166,7 +173,7 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   async function run(effect) {
     if (effect === "overlay:reset") closeOverlay();
     else if (effect === "capture") {
-      shot = await capture();
+      shot = await capture(overlay && !overlay.isDestroyed() && shot ? shot.display : undefined);
       stats.order.push(`capture:${stats.captures}`);
     } else if (effect === "overlay:open") openOverlay();
     else if (effect.startsWith("overlay:stage:")) {

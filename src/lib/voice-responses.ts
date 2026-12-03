@@ -59,16 +59,46 @@ export function earlyCancelLine(d: { afterMs: number; speechMs: number; micLevel
 /** Speech over the skyling's voice must last this long to count as someone talking, not a clip or a noise burst. */
 export const MIN_INTERRUPT_MS = 500;
 
-const FILLER = new Set(["um", "uh", "umm", "uhh", "hmm", "hm", "mm", "mmm", "mhm", "ah", "er", "erm", "huh", "oh", "eh", "hmmm"]);
+const FILLER = new Set([
+  "um",
+  "uh",
+  "umm",
+  "uhh",
+  "hmm",
+  "hm",
+  "mm",
+  "mmm",
+  "ah",
+  "er",
+  "erm",
+  "huh",
+  "oh",
+  "eh",
+  "hmmm",
+  "euh",
+  "heu",
+  // the same hesitation sounds as Arabic is written (never "آه" or "اه": that is a yes)
+  "امم",
+  "اممم",
+  "مم",
+  "ممم",
+  "همم",
+]);
 
-/** What the transcriber made of a noise burst: nothing, one letter, or only filler sounds. Such a turn never gets an answer. */
+/**
+ * What the transcriber made of a noise burst: nothing, one letter, or only filler sounds. Such a turn never gets an answer.
+ * Letters of every script count as words (people talk to their skyling in Arabic and French too: a rule that kept only a to z
+ * read a whole Arabic sentence as nothing, so its answer was taken back and the person had to say it again).
+ */
 export function isFillerTranscript(text: string) {
   const words = text
     .toLowerCase()
-    .replace(/[^a-z\s]/g, " ")
+    .normalize("NFKC")
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter(Boolean);
-  return words.length === 0 || words.every((w) => w.length < 2 || FILLER.has(w));
+  return words.length === 0 || words.every((w) => (w.length < 2 && !/\p{N}/u.test(w)) || FILLER.has(w));
 }
 
 /** Whether a turn may cut the skyling off: it began while she talked, lasted long enough, and the transcriber heard real words. */
@@ -78,7 +108,7 @@ export function interrupts(t: { speechMs: number; transcript: string }) {
 
 /** The mic level (0 to 1) that counts as a person speaking, and how long it must stay below it, after speech, before the page ends the turn itself. */
 export const SPEECH_LEVEL = 0.03;
-export const QUIET_END_MS = 1200;
+export const QUIET_END_MS = 2000;
 
 /**
  * The backstop for a turn that never ends because background sound keeps the service's own detector open: after real speech in
@@ -117,6 +147,39 @@ export function createQuietEnd() {
       open = false;
       return true;
     },
+  };
+}
+
+/** Their voice over hers must be this loud for this long before her voice steps back (it only gets quieter; the words decide the rest). */
+export const DUCK_AFTER_MS = 250;
+/** How quiet her voice goes while someone seems to be talking over her. */
+export const DUCK_VOLUME = 0.2;
+/** Their voice, measured at their own mic for this long while she talks, makes a short word ("stop", "wait") count as a real interruption. */
+export const LOUD_INTERRUPT_MS = 200;
+
+/**
+ * Who owes whom an answer, by the clock alone. A real line (words the person said) is owed an answer until a response that was
+ * created after that line began has finished properly. Noise never takes back an answer that is owed, and a real line with no
+ * answer running gets one. Pure, so it is tested without a call.
+ */
+export function createAnswerDebt() {
+  let lastReal = 0;
+  let created = 0;
+  let answered = 0;
+  return {
+    /** A turn with real words in it began at `at`. */
+    real(at: number) {
+      if (at > lastReal) lastReal = at;
+    },
+    /** A response was created now. */
+    created(now: number) {
+      created = now;
+    },
+    /** The running response finished; `completed` is false when it was cancelled or failed. */
+    done(completed: boolean) {
+      if (completed && created) answered = created;
+    },
+    owed: () => lastReal > answered,
   };
 }
 

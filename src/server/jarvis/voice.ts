@@ -255,13 +255,15 @@ export async function startVoiceSession(
           transcription: {
             model: "gpt-4o-mini-transcribe",
             prompt:
-              "Someone talking to their skyling about school, work, to-dos and money. Transcribe only words that are clearly spoken; for silence or noise, return nothing.",
+              "Someone talking to their skyling about school, work, to-dos and money, in English, Arabic (Syrian or Egyptian) or French, sometimes mixed. Write each language in its own script. Transcribe only words that are clearly spoken; for silence or noise, return nothing.",
           },
           // Semantic turn detection: it listens to what's said, so a mid-sentence pause ("so I need to... um") waits,
           // and a finished thought gets an answer. The client also has a Done button for noisy places.
           // The page decides when to answer and when a person really interrupted (a blip of its own voice in the mic must not
-          // cancel an answer and start another), so the service neither answers nor cancels by itself. "high" ends a finished turn quickly (turns must end without Done); the interruption side is strict on the page.
-          turn_detection: { type: "semantic_vad" as const, eagerness: "high" as const, create_response: false, interrupt_response: false },
+          // cancel an answer and start another), so the service neither answers nor cancels by itself. "medium" answers a finished thought
+          // at once and waits through a pause in the middle of one ("high" cut in at every breath: the owner had to repeat himself,
+          // 2026-12-03); the page's own quiet end (2 s) is the cap on that wait.
+          turn_detection: { type: "semantic_vad" as const, eagerness: "medium" as const, create_response: false, interrupt_response: false },
           // Near-field: a laptop or a phone held close; it cuts the room (a video playing, a fan) instead of passing it as speech.
           noise_reduction: { type: "near_field" as const },
         },

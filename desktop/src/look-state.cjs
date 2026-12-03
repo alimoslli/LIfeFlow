@@ -36,7 +36,9 @@ function step(state, event) {
       };
     case "circle":
       if (s.stage === "none") return { state: { voice: false, stage: "circling" }, effects: ["capture", "overlay:open", "overlay:stage:circling"] };
-      if (s.stage === "note" || s.stage === "card") return { state: { ...s, stage: "circling" }, effects: ["overlay:stage:circling"] };
+      // a circle is always cut from the screen as it is NOW (a fresh picture each time): the page may have been scrolled or changed since the
+      // call began, and a crop from the old picture answered about words that were no longer there (owner, 2026-12-03)
+      if (s.stage === "note" || s.stage === "card") return { state: { ...s, stage: "circling" }, effects: ["capture", "overlay:stage:circling"] };
       return { state: s, effects: [] };
     case "voiceOn":
       // a circle with no call open starts one with the circled part as its picture: the look now has a call

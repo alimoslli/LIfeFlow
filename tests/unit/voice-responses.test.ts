@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createQuietEnd, createResponseQueue, earlyCancelLine, interrupts, isFillerTranscript, QUIET_END_MS, SPEECH_LEVEL } from "@/lib/voice-responses";
+import {
+  createAnswerDebt,
+  createQuietEnd,
+  createResponseQueue,
+  earlyCancelLine,
+  interrupts,
+  isFillerTranscript,
+  QUIET_END_MS,
+  SPEECH_LEVEL,
+} from "@/lib/voice-responses";
 
 describe("quiet end of a turn the service never closes", () => {
   const loud = SPEECH_LEVEL + 0.05;
@@ -113,5 +122,43 @@ describe("what interrupts", () => {
   });
   it("the diagnostic line holds numbers only", () => {
     expect(earlyCancelLine({ afterMs: 812.4, speechMs: 640, micLevel: 0.0213, count: 1 })).toBe("Voice early cancel: after=812ms speech=640ms mic=0.021 n=1");
+  });
+});
+
+describe("words in any language are words (owner, 2026-12-03: he speaks Arabic and French to his skyling)", () => {
+  it("an Arabic or French sentence is never read as noise", () => {
+    for (const said of ["شو عندي بكرا", "آه", "اه ضيفها", "إيه ده", "لا", "oui", "ça va", "à demain", "non", "5", "yes", "ok", "no"])
+      expect(isFillerTranscript(said), said).toBe(false);
+  });
+  it("silence, one letter and hesitation sounds still are", () => {
+    for (const said of ["", "  ", ".", "um", "Hmm.", "uh, um", "a", "euh", "ممم", "امم"]) expect(isFillerTranscript(said), said).toBe(true);
+  });
+  it("real Arabic words over her voice interrupt her", () => {
+    expect(interrupts({ speechMs: 900, transcript: "استني شوي" })).toBe(true);
+    expect(interrupts({ speechMs: 900, transcript: "ممم" })).toBe(false);
+  });
+});
+
+describe("who is owed an answer", () => {
+  it("real words are owed one until a response created after them finishes properly", () => {
+    const d = createAnswerDebt();
+    expect(d.owed()).toBe(false);
+    d.real(100);
+    expect(d.owed()).toBe(true);
+    d.created(200);
+    d.done(false); // cancelled
+    expect(d.owed()).toBe(true);
+    d.created(300);
+    d.done(true);
+    expect(d.owed()).toBe(false);
+  });
+  it("a transcript that arrives after its answer finished owes nothing; newer words do", () => {
+    const d = createAnswerDebt();
+    d.created(500);
+    d.done(true);
+    d.real(400);
+    expect(d.owed()).toBe(false);
+    d.real(900);
+    expect(d.owed()).toBe(true);
   });
 });

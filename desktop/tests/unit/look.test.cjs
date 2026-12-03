@@ -275,7 +275,7 @@ test("a crop or a screen longer than 2048 is drawn to 2048 on its long side, wit
   assert.equal(crop.SEND_LONG_SIDE, 2048);
 });
 
-test("the smaller of PNG and JPEG wins, and JPEG is never below quality 92", () => {
+test("the smaller of PNG and JPEG wins, and JPEG starts at quality 92", () => {
   assert.equal(
     crop.pickEncoding(
       800,
@@ -293,9 +293,28 @@ test("the smaller of PNG and JPEG wins, and JPEG is never below quality 92", () 
     "image/jpeg",
   );
   assert.ok(crop.JPEG_QUALITY >= 92);
-  const src = fs.readFileSync(path.join(__dirname, "../../src/look.cjs"), "utf8");
-  assert.match(src, /toJPEG\(crop\.JPEG_QUALITY\)/);
-  assert.doesNotMatch(src, /toJPEG\(80\)/);
+  assert.equal(crop.JPEG_QUALITIES[0], crop.JPEG_QUALITY);
+  assert.ok(Math.min(...crop.JPEG_QUALITIES) >= 76, "never a mushy picture");
+});
+
+test("over the budget, quality steps down before any pixel is given up (small text needs the pixels)", () => {
+  // a JPEG that weighs with its quality: at 92 a 1400 x 900 crop is over the call's budget, at 76 it fits whole
+  const byQuality = (w, h, q) => ({ png: Buffer.alloc(w * h), jpeg: Buffer.alloc(Math.round(w * h * (q === 92 ? 0.25 : q === 84 ? 0.17 : 0.12))) });
+  const e = crop.pickEncoding(1400, 900, byQuality, crop.CALL_BUDGET_BYTES);
+  assert.deepEqual([e.width, e.height, e.shrunk, e.quality], [1400, 900, false, 76]);
+  // one that fits at 92 stays at 92
+  assert.equal(crop.pickEncoding(600, 400, byQuality, crop.CALL_BUDGET_BYTES).quality, 92);
+  // and when no quality fits, it is drawn smaller, at the lowest step
+  const big = crop.pickEncoding(2880, 1800, byQuality, crop.CALL_BUDGET_BYTES);
+  assert.ok(big.shrunk && big.buffer.length <= crop.CALL_BUDGET_BYTES);
+  assert.ok(Math.max(big.width, big.height) > 1300, `kept ${big.width} wide: more than quality 92 alone could`);
+});
+
+test("a circle during a call is cut from a fresh picture of the screen, never the one the call began with", () => {
+  for (const before of [["call"], ["call", "circle", "lassoDone", "readDone"]]) {
+    const { state } = run(before);
+    assert.deepEqual(step(state, "circle").effects, ["capture", "overlay:stage:circling"]);
+  }
 });
 
 test("capture asks for the display's own pixels (bounds x scale factor), never a smaller thumbnail", () => {
