@@ -4,6 +4,7 @@ import { toolSpecs } from "@/server/jarvis/registry";
 
 // Lookups never get a "✓ Saved" line or redraw Today; anything that saves does.
 const LOOKUPS = new Set([
+  "plan_my_week",
   "budget_check",
   "budget_status",
   "cash_forecast",

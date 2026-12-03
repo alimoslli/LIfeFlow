@@ -5,6 +5,6 @@
  * A new tool that saves follows the same verb prefixes; tests/unit/tool-saves.test.ts checks every registered tool.
  */
 const SAVES =
-  /^(add|create|update|delete|edit|save|set|make|log|record|remove|cancel|resolve|contribute|apply|import|recategorize|categorize|forget|send|sync)_/;
+  /^(add|create|update|delete|edit|save|set|make|log|record|remove|cancel|resolve|contribute|apply|import|recategorize|categorize|forget|send|sync|book)_/;
 
 export const savesSomething = (name: string) => SAVES.test(name) || name === "check_habit";
