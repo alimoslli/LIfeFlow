@@ -202,3 +202,40 @@ describe("memory: safety and isolation", () => {
     expect(await b.run((s) => listAllMemories(s))).toHaveLength(0);
   });
 });
+
+describe("memory: learning from talk and style corrections", () => {
+  const LEARN = { jarvis: { learning: true } } as SessionUser["preferences"];
+
+  it("with learning on, saves what they said about how they live, and shows it as active", async () => {
+    const { session, run } = await setup(LEARN);
+    const r = await turn(session, "I like studying in the morning, evenings are useless", [save("Prefers studying in the morning.")]);
+    expect(r.outputs).toContain('"status":"saved"');
+    const [m] = await run((s) => listActiveMemories(s, NOW));
+    expect(m).toMatchObject({ content: "Prefers studying in the morning.", status: "active", basis: "stated", source: "jarvis" });
+    expect(await run((s) => listProposedMemories(s))).toHaveLength(0);
+  });
+
+  it("without learning on, the same message is only a suggestion", async () => {
+    const { session, run } = await setup();
+    const r = await turn(session, "I like studying in the morning, evenings are useless", [save("Prefers studying in the morning.")]);
+    expect(r.outputs).toContain('"status":"proposed"');
+    expect(await run((s) => listActiveMemories(s, NOW))).toHaveLength(0);
+  });
+
+  it("with learning on, still only a suggestion when the words aren't theirs, are sensitive, or are inferred", async () => {
+    const { session, run } = await setup(LEARN);
+    await turn(session, "what's on tomorrow?", [save("Prefers studying in the morning.")]);
+    await turn(session, "I take my medication for anxiety every morning", [save("Takes medication for anxiety every morning.", "stated", "routine")]);
+    await turn(session, "I like studying at night with friends", [save("Prefers studying at night with friends.", "inferred")]);
+    expect(await run((s) => listActiveMemories(s, NOW))).toHaveLength(0);
+    expect(await run((s) => listProposedMemories(s))).toHaveLength(3);
+  });
+
+  it("a word correction sticks as an instruction without learning on and without saying remember", async () => {
+    const { session, run } = await setup();
+    const r = await turn(session, "I say شغل for work", [save("Says شغل for work, not job.", "stated", "fact")]);
+    expect(r.outputs).toContain('"status":"saved"');
+    const [m] = await run((s) => listActiveMemories(s, NOW));
+    expect(m).toMatchObject({ category: "instruction", status: "active" });
+  });
+});

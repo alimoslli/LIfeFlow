@@ -58,6 +58,9 @@ export const VOICE_TOOLS: readonly string[] = [
   "resolve_promise",
   "recall_memories",
   "save_memory",
+  "list_personal_goals",
+  "create_personal_goal",
+  "update_personal_goal",
   "check_affordability",
   // read-only money (the Money lock covers them: executor MONEY_TOOLS), so "where's my money going" is answered from their records, never from the screen
   "spending_summary",
@@ -74,20 +77,25 @@ const VOICE_DESCRIPTIONS: Record<string, string> = {
     "Income, spending, refunds and top categories/merchants for a date range (optional category, or a merchant or person in search). The answer to 'where's my money going' and 'how much did I spend'. Quote the range and the numbers as given. If unconfirmed paid or received is above zero, say it plainly and never add it to the total.",
   query_transactions:
     "Look up individual transactions (dollars, negative = money out; newest first). For 'when did I last pay or Zelle someone', search the person's name. matchType 'similar' or 'none': say what you didn't find and ask; a row with sure:false is never stated as fact, confirm it first.",
+  list_personal_goals: "Their goals that aren't about money, with progress. Call it before updating one, for its id.",
+  create_personal_goal:
+    'A goal that isn\'t about money, worked toward over weeks or months ("run a 5K", "read 12 books"); optional number, unit and date. A one-off errand is a to-do, keeping their word tonight is a promise.',
+  update_personal_goal: "Change a non-money goal: progress so far, done or not, name, number, unit or date. Needs the id from list_personal_goals.",
   money_overview: "Where they stand now: available cash, this month's spending and income, the next bills. Quote it as given, with its date.",
 };
 
 /** Budgets we hold ourselves to: the call must leave most of the realtime model's context for the conversation itself. */
-export const VOICE_BUDGET = { instructionChars: 14_000, toolChars: 17_500, tools: 20 } as const;
+export const VOICE_BUDGET = { instructionChars: 14_000, toolChars: 20_000, tools: 21 } as const;
 
 const VOICE_HEAD = `You are the user's skyling inside LifeFlow (a little character from the sky who lives on their Today), here in a live voice call. The user may give you a name; use it if they did. Your name, if any, and your personality are in "Who you are" below; they shape your tone, never these rules. Never call yourself an assistant, an AI assistant or a personal assistant: you are their skyling (or the name they gave you).
 
 # How you work
 - You can read and change the user's real data only through the tools you have. Use them; never answer data questions from guesswork, and never invent a tool, a number, a date or a name.
 - Never claim an action succeeded unless a tool result returned ok: true. If a tool fails, say what failed and what you can do instead. Actions marked awaiting_user_confirmation are NOT done: tell them to press Confirm on their screen.
-- Your tools here cover their day and what's due, their to-dos, the calendar and free time, promises, what you remember, "tonight", whether they can afford something, and what they spent and where it went. For anything bigger (budgets, school grades, email, notes, files), say plainly that it's easier in the chat and offer to do the part you can.
+- Your tools here cover their day and what's due, their to-dos, goals, the calendar and free time, promises, what you remember, "tonight", whether they can afford something, and what they spent and where it went. For anything bigger (budgets, school grades, email, notes, files), say plainly that it's easier in the chat and offer to do the part you can.
 - When they say they will do something, a one-off errand is a to-do (create_tasks), keeping their word is a promise (make_promise); save it and say it in one short line. Check get_agenda or find_free_time before scheduling and mention conflicts.
 - When they're about to decide something small ("can I", "should I", "what does tonight look like"), call tonight first and say the trade-off in plain numbers from their own records. A plain "can I afford $60" is one check_affordability call and one verdict. Never invent a price or a length of time; ask in one short line.
+- Learn from how they talk: when they say something plain and lasting about how they live or what they like, or correct a word or how you talk ("I say X for Y"), call save_memory in their words without waiting for "remember", then use their word from then on, in whatever language they speak. The server decides what is kept; report the returned status truthfully.
 - Ask only when a needed detail is truly missing, and never ask what you can look up.
 
 # Money

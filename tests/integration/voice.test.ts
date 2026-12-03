@@ -8,6 +8,8 @@ import { listMessages } from "@/server/jarvis/conversations";
 import { REPLY_SHAPE, instructionSection } from "@/server/jarvis/prompt";
 import { VOICE_BUDGET, VOICE_TOOLS, buildVoiceSession, recordVoiceRun, relayVoiceTool, saveVoiceTranscript, startVoiceSession } from "@/server/jarvis/voice";
 import { listTasks } from "@/server/services/tasks";
+import { listPersonalGoals } from "@/server/services/personal-goals";
+import { listActiveMemories } from "@/server/services/memory";
 import type { SessionUser } from "@/server/auth/sessions";
 import { makeUser, TZ } from "../helpers";
 
@@ -229,5 +231,31 @@ describe("live voice", () => {
     const next = await startVoiceSession(a.session, "home", client);
     await relayVoiceTool(a.session, { ...input, voiceSessionId: next.voiceSessionId, conversationId: next.conversationId });
     expect(await a.run((s) => listTasks(s, { status: "open" }))).toHaveLength(2);
+  });
+  it("on a call, a goal can be added and a spoken word correction sticks, through the same tools and tables as the chat", async () => {
+    const { session, run } = await voiceUser();
+    const { client } = fakeOpenAI();
+    const { conversationId, voiceSessionId } = await startVoiceSession(session, "home", client);
+    expect(VOICE_TOOLS).toEqual(expect.arrayContaining(["list_personal_goals", "create_personal_goal", "update_personal_goal"]));
+    const goal = await relayVoiceTool(session, {
+      voiceSessionId,
+      conversationId,
+      callId: "g1",
+      name: "create_personal_goal",
+      arguments: JSON.stringify({ title: "Read 12 books", target: 12, unit: "books" }),
+    });
+    expect(goal).toMatchObject({ ok: true });
+    expect((await run((s) => listPersonalGoals(s))).map((g) => g.title)).toEqual(["Read 12 books"]);
+
+    const said = await relayVoiceTool(session, {
+      voiceSessionId,
+      conversationId,
+      callId: "m1",
+      name: "save_memory",
+      arguments: JSON.stringify({ content: "Says شغل for work, not job.", category: "fact" }),
+      userText: "I say شغل for work",
+    });
+    expect(said).toMatchObject({ ok: true });
+    expect((await run((s) => listActiveMemories(s))).map((m) => [m.category, m.content])).toEqual([["instruction", "Says شغل for work, not job."]]);
   });
 });

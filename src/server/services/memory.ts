@@ -65,7 +65,41 @@ const NOT_A_REQUEST = [
   /\b(do|did|does)\s+(you|he|she|they)\s+(still\s+|even\s+)?remember\b[^.!?\n]*\??/gi,
   /\b(i|we)\s+(don'?t\s+|do\s+not\s+|can'?t\s+|cannot\s+|couldn'?t\s+|never\s+|always\s+|just\s+)?(remember|forget)\b/gi,
   /\b(don'?t|do\s+not|didn'?t|did\s+not|can'?t|cannot)\s+remember\b/gi,
+  // a question about how to say something, or someone else's words, is not the person correcting the skyling
+  /\b(do|did|does|should|can|could|would|will|how\s+do)\s+(you|i|we|they|he|she)\s+(say|call)\b[^.!?\n]*\??/gi,
+  /\b(he|she|they|people|everyone|my\s+\p{L}+|your\s+\p{L}+)\s+(says?|said|calls?|called|saying|calling)\b[^.!?\n]*/giu,
+  /(?<!\p{L})(هو|هي|هم|صاحبي|صديقي|أمي|امي|بابا)\s+(بيقول|بتقول|بقولوا|قال|قالت)(?!\p{L})[^.!?\n]*/gu,
 ];
+
+/**
+ * The person correcting how the skyling talks or what to call things ("I say X for Y", "say X not Y", "don't call me X", "talk to me like ...",
+ * the same in Arabic). It is their own standing wish for how to be spoken to, so it counts as explicit and is saved as an instruction.
+ */
+const STYLE = [
+  /(?<![\p{L}'])i\s+(say|call\s+(it|that|this|them))\s+["“'«]?[^\s"”'»]+["”'»]?\s+(for|not|instead\s+of|rather\s+than)\b/iu,
+  /(?<![\p{L}'])(say|call\s+(it|that|this|them))\s+["“'«]?[^\s"”'»,]+(\s+[^\s"”'»,]+)?["”'»]?\s*,?\s+(not|instead\s+of|rather\s+than)\s+\S+/iu,
+  /(?<![\p{L}'])(don'?t|do\s+not|never|stop)\s+(say|saying|call\s+me|calling\s+me)\s+["“'«]/iu,
+  /(?<![\p{L}'])(don'?t|do\s+not)\s+call\s+me\s+(?!back|later|tonight|tomorrow|before|after|at|on|during|when|if|again|now|today|until|unless)\p{L}+/iu,
+  /(?<![\p{L}'])stop\s+(saying|calling\s+(me|it|that))\s+\S+/iu,
+  /(?<![\p{L}'])(talk|speak)\s+to\s+me\s+(like|in|more|less|with)\b/iu,
+  /(?<![\p{L}'])call\s+me\s+["“'«][^"”'»]{1,40}["”'»]/iu,
+  // Arabic: "بقول X بدل/مش/لل Y" (I say X, not/for Y), "قول X مش Y", "ما تقول X"
+  /(?<!\p{L})بقول\s+(?!لك|لي|له|لها|ليك|إلك|الك)\S+\s+(بدل|مش|مو|وليس|عن|لل|ل)(?!\p{L})/u,
+  /(?<!\p{L})(قول|قلي|قللي|احكي)\s+\S+(\s+\S+)?\s+(مش|مو|بدل|وليس)(?!\p{L})/u,
+  /(?<!\p{L})(لا|ما|مش)\s+(تقول|تحكي|تناديني)(?!\p{L})/u,
+];
+
+function stripped(userText: string) {
+  let text = userText;
+  for (const re of NOT_A_REQUEST) text = text.replace(re, " ");
+  return text;
+}
+
+/** True when the message corrects how the skyling talks or what it calls things. */
+export function styleCorrection(userText: string): boolean {
+  const text = stripped(userText);
+  return STYLE.some((re) => re.test(text));
+}
 
 const REQUEST = [
   /^\s*(ok(ay)?[,!.]?\s+|hey[,!.]?\s+|jarvis[,!.:]?\s+)*(please\s+)?(remember|memori[sz]e|note|keep in mind)\b/i,
@@ -85,9 +119,8 @@ const REQUEST = [
  * approval tap. Deliberately conservative: unclear cases become suggestions.
  */
 export function explicitMemoryRequest(userText: string): boolean {
-  let text = userText;
-  for (const re of NOT_A_REQUEST) text = text.replace(re, " ");
-  return REQUEST.some((re) => re.test(text));
+  const text = stripped(userText);
+  return REQUEST.some((re) => re.test(text)) || STYLE.some((re) => re.test(text));
 }
 
 const STOP = new Set([
@@ -135,6 +168,47 @@ export function similarContent(a: string, b: string): boolean {
   for (const t of ta) if (tb.has(t)) inter++;
   const jaccard = inter / (ta.size + tb.size - inter);
   return Math.min(ta.size, tb.size) < 3 ? jaccard === 1 : jaccard >= 0.8;
+}
+
+// ---------------------------------------------------------------------------
+// Learning from talk (only with the person's learning consent)
+
+/** The only kinds saved from talk without a tap. Never an instruction (that needs their own ask), a project or a temporary note. */
+const LEARNED_CATEGORIES: readonly MemoryCategory[] = ["fact", "routine", "preference", "goal"];
+
+/** What is never saved on its own from talk: health, money figures, beliefs and identity, and where someone lives. These stay suggestions. */
+const NEVER_LEARNED = [
+  /\b(health|medical|medic(ine|ation)s?|diagnos\w*|therap\w*|depress\w*|anxi\w*|disorder|illness|disease|cancer|pregnan\w*|prescri\w*|surgery|adhd|autis\w*|mental|doctor|allerg\w*|diabet\w*|panic|trauma|suicid\w*|self[- ]harm|eating)\b/i,
+  /[$€£]\s?\d|\b\d[\d,.]*\s?(dollars?|bucks|usd|eur|cad|gbp|k)\b|\b(salary|income|debt|owes?|loan|mortgage|net\s+worth|paycheck|earns?)\b/i,
+  /\b(religio\w*|muslim|christian|jewish|hindu|buddhis\w*|atheis\w*|politic\w*|vote[sd]?|democrat|republican|sexual\w*|gay|lesbian|bisexual|transgender|immigra\w*|visa|citizenship|undocumented|lives\s+at|address)\b/i,
+  /(مرض|دواء|علاج|اكتئاب|قلق|صحة|راتب|ديون|قرض|سياس|انتخاب|إقامة|اقامة|جنسية|عنوان)/u,
+];
+
+/** Words a model adds around what the person said; they never count as the person's own words. */
+const FILLER = new Set(["prefers", "likes", "wants", "usually", "often", "always", "user", "uses", "says", "that", "with", "from", "have", "has", "does"]);
+
+/** First five letters, so "studying" in a memory matches "study" in the message. */
+const stem = (t: string) => t.slice(0, 5);
+
+/**
+ * True when the saved content is really from the person's own message this turn: at least two of its meaningful words (3 letters or more,
+ * not filler a model adds) appear in their message, and they are at least half of the content's meaningful words. A model can't slip in
+ * something the person never said, and a fact from an email or a note (which isn't in their message) never passes.
+ */
+export function groundedInUserText(content: string, userText: string): boolean {
+  const user = new Set([...contentTokens(userText)].filter((t) => t.length >= 3).map(stem));
+  const words = [...contentTokens(content)].filter((t) => t.length >= 3 && !FILLER.has(t));
+  if (words.length < 2 || !user.size) return false;
+  const hits = words.filter((w) => user.has(stem(w))).length;
+  return hits >= 2 && hits / words.length >= 0.5;
+}
+
+/** The one rule for saving from talk without a tap: consent, their own words, a plain kind of memory, nothing sensitive. */
+export function learnedFromTalk(input: { content: string; category: MemoryCategory; basis: MemoryBasis }, userText: string, learning: boolean): boolean {
+  if (!learning || input.basis !== "stated") return false;
+  if (!LEARNED_CATEGORIES.includes(input.category)) return false;
+  if (sensitiveContentReason(input.content) || NEVER_LEARNED.some((re) => re.test(input.content) || re.test(userText))) return false;
+  return groundedInUserText(input.content, userText);
 }
 
 // ---------------------------------------------------------------------------
@@ -292,6 +366,8 @@ export type JarvisMemoryContext = {
   conversationId: string | null;
   /** The user's "let Jarvis suggest memories" setting. */
   suggestionsEnabled: boolean;
+  /** The person's learning consent (preferences.jarvis.learning): what they say about how they live is saved without a tap. */
+  learning?: boolean;
   now: Date;
 };
 
@@ -312,6 +388,11 @@ export async function rememberForUser(
   const d = memoryInputSchema.parse(input);
   assertNotSensitive(d.content);
   const explicit = input.basis === "stated" && explicitMemoryRequest(ctx.userText);
+  // how they want to be spoken to is a standing instruction, whatever kind the model picked
+  if (explicit && styleCorrection(ctx.userText)) d.category = "instruction";
+  const learned =
+    !explicit && ctx.suggestionsEnabled && learnedFromTalk({ content: d.content, category: d.category, basis: input.basis }, ctx.userText, !!ctx.learning);
+  const direct = explicit || learned;
 
   const others = await scope.tx
     .select()
@@ -321,12 +402,12 @@ export async function rememberForUser(
   const active = same.find((m) => m.status === "active");
   if (active) return { status: "already_known", memory: active };
   const pending = same.find((m) => m.status === "proposed");
-  if (pending && !explicit) return { status: "already_suggested", memory: pending };
+  if (pending && !direct) return { status: "already_suggested", memory: pending };
   const dismissed = same.find((m) => m.status === "rejected" && ctx.now.getTime() - m.updatedAt.getTime() < DISMISSAL_MEMORY_MS);
   if (dismissed && !explicit) return { status: "previously_dismissed", memory: null };
 
   const expiresAt = d.expiresAt ?? (d.category === "temporary" ? new Date(ctx.now.getTime() + TEMPORARY_DEFAULT_MS) : null);
-  if (explicit) {
+  if (direct) {
     if (pending) {
       const r = await approveMemory(scope, pending.id, ctx.now);
       return { status: "saved", memory: r.memory };
