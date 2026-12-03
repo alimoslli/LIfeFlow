@@ -4,7 +4,7 @@ import { getDb } from "../db/client";
 import { aiUsage, messages, voiceSessions, type AiFeature, type AiState, type AiUsageFrom } from "../db/schema";
 import { withUser, type UserScope } from "../db/with-user";
 import { settleBudget } from "./ai-budget";
-import { TRANSCRIBE_MODEL, voiceCostMicros, type VoiceTokenDetail } from "./voice-price";
+import { TRANSCRIBE_MODEL, boundedVoiceCost, voiceCostMicros, type VoiceTokenDetail } from "./voice-price";
 import { talkSecondsToCount, wordCount, type TalkReport } from "./voice-talk";
 import type { TokenUsage } from "../jarvis/providers/types";
 
@@ -175,17 +175,17 @@ export async function settleVoiceUsage(
         );
       const savedWords = lines.reduce((n, l) => n + wordCount(l.content ?? ""), 0);
       // Defence in depth (no migration: the caller clamps what ai_settle is told to add): never above the hold.
-      const seconds = Math.min(
-        reserved,
-        talkSecondsToCount({ heldSeconds: reserved, elapsedSeconds: elapsed, report: browser.report ?? null, savedWords, savedLines: lines.length }),
-      );
+      const seconds = Math.min(reserved, talkSecondsToCount({ heldSeconds: reserved, elapsedSeconds: elapsed, report: browser.report ?? null, savedWords }));
       const reported = browser.inputTokens != null || browser.outputTokens != null;
       // The cost, from the usage the page relayed and the person's speech minutes (never more than the talk counted), at the configured
       // prices. Unknown (no prices, another model, no usage) stays null; the hold's estimate then stays counted.
       const speechSeconds = Math.min(seconds, Math.ceil((whole0(browser.report?.userMs) ?? 0) / 1000));
-      const cost = browser.error
-        ? null
-        : voiceCostMicros({ realtimeModel: held.model, transcribeModel: TRANSCRIBE_MODEL, detail: browser.detail, speechSeconds });
+      // Only usage the page really relayed counts, and only inside what the call could physically have produced (voice-price.ts).
+      const priced =
+        browser.error || !reported
+          ? null
+          : voiceCostMicros({ realtimeModel: held.model, transcribeModel: TRANSCRIBE_MODEL, detail: browser.detail, speechSeconds });
+      const cost = boundedVoiceCost({ cost: priced, detail: browser.detail, callSeconds: elapsed, heldSeconds: reserved, estimateMicros: held.countedMicros });
       await s.tx
         .update(aiUsage)
         .set({

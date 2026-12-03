@@ -66,6 +66,8 @@ export function voiceCostMicros(input: {
   const d = input.detail;
   if (!p || !d) return null;
   if (count(d.imageIn) > 0) return null;
+  // nothing relayed (empty or all zeros) is not a call with no cost: it is unknown
+  if (!(count(d.audioIn) + count(d.textIn) + count(d.audioOut) + count(d.textOut) > 0)) return null;
   const cachedAudio = Math.min(count(d.audioInCached), count(d.audioIn));
   const cachedText = Math.min(count(d.textInCached), count(d.textIn));
   // tokens × (dollars per 1M tokens) = micro-dollars
@@ -97,4 +99,49 @@ export function voiceEstimateMicros(realtimeModel: string | null | undefined, se
   const minutes = Math.max(0, seconds) / 60;
   const perMinute = (AUDIO_IN_TOKENS_PER_MIN * p.audioIn + AUDIO_OUT_TOKENS_PER_MIN * p.audioOut) * VOICE_ESTIMATE_FACTOR + p.transcribePerMin * 1_000_000;
   return Math.ceil(minutes * perMinute);
+}
+
+/**
+ * What a call could physically have produced in `seconds` of our own clock. The counts come from the browser, so each is held inside
+ * generous but finite limits: at most one response every 2 seconds (plus 5), each reading at most the service's 32,000-token context
+ * and writing at most the call's 1,800-token cap, and audio out no faster than 100 tokens a second (5x real time) plus one reply's worth.
+ */
+export const MAX_CONTEXT_TOKENS_PER_RESPONSE = 32_000;
+export const MAX_OUTPUT_TOKENS_PER_RESPONSE = 1800;
+export const MAX_AUDIO_OUT_TOKENS_PER_SECOND = 100;
+
+export function detailWithinBounds(d: VoiceTokenDetail, seconds: number): boolean {
+  const responses = 5 + Math.ceil(Math.max(0, seconds) / 2);
+  const input = count(d.audioIn) + count(d.textIn) + count(d.imageIn);
+  const out = count(d.audioOut) + count(d.textOut);
+  if (input > responses * MAX_CONTEXT_TOKENS_PER_RESPONSE) return false;
+  if (out > responses * MAX_OUTPUT_TOKENS_PER_RESPONSE) return false;
+  if (count(d.audioOut) > MAX_AUDIO_OUT_TOKENS_PER_SECOND * Math.max(0, seconds) + MAX_OUTPUT_TOKENS_PER_RESPONSE) return false;
+  if (count(d.audioInCached) > count(d.audioIn) || count(d.textInCached) > count(d.textIn)) return false;
+  return true;
+}
+
+/** A cost above this many times the estimate for the call's time is not believed. */
+export const COST_CEILING_TIMES_ESTIMATE = 3;
+/** A cost below this share of the estimate for the call's time is not believed (a real call's audio alone costs more). */
+export const COST_FLOOR_SHARE_OF_ESTIMATE = 0.1;
+
+/**
+ * The cost to count, or null when it is out of bounds (the estimate then stays counted, never a guess). `callSeconds` is the call's
+ * time on our clock (at most the hold); `estimateMicros` is what was set aside for `heldSeconds`.
+ */
+export function boundedVoiceCost(input: {
+  cost: number | null;
+  detail: VoiceTokenDetail | null | undefined;
+  callSeconds: number;
+  heldSeconds: number;
+  estimateMicros: number | null | undefined;
+}): number | null {
+  const { cost, detail, estimateMicros } = input;
+  if (cost == null || !detail || estimateMicros == null || estimateMicros <= 0 || input.heldSeconds <= 0) return null;
+  const callSeconds = Math.min(Math.max(0, input.callSeconds), input.heldSeconds);
+  if (!detailWithinBounds(detail, callSeconds)) return null;
+  const forTime = (estimateMicros * callSeconds) / input.heldSeconds;
+  if (cost > COST_CEILING_TIMES_ESTIMATE * forTime || cost < COST_FLOOR_SHARE_OF_ESTIMATE * forTime) return null;
+  return cost;
 }

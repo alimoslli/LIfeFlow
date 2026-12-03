@@ -8,8 +8,8 @@
  *
  *  - at most the call's wall-clock time on OUR clock (since the hold was set aside), and never more than what was held;
  *  - a floor of 25% of the clock, which the browser can't set;
- *  - a report that disagrees with what the server can see (talk below the saved lines' words at 4 a second, or below the service's
- *    audio tokens at 50 ms; no saved line at all; over 30 s with no talk) counts the full elapsed time;
+ *  - the service's audio tokens (50 ms each) and the saved lines' words (4 a second) are floors on the report, never a reason to
+ *    charge the whole call; over 30 s with no talk at all counts the full elapsed time;
  *  - a call that ran past its hold, or no report at all (or one that isn't numbers), counts the whole hold.
  *
  * An honest call counts its talk (at least a quarter of the clock); the usual forgeries (zero talk, no transcripts) count the whole
@@ -43,20 +43,14 @@ export const SILENT_CALL_GRACE_SECONDS = 30;
 
 /**
  * How many seconds of talk to count for a call. `heldSeconds` is what was set aside; `elapsedSeconds` is our own clock (the call's
- * row created to the end report received); `savedLines` and `savedWords` are the chat lines the SERVER saved during the call.
+ * row created to the end report received); `savedWords` counts the words of the chat lines saved during the call.
  * The count never passes the hold. Rules, in order:
  *  - no usable report, or the call ran past its hold: the whole hold;
- *  - an implausible report counts the full elapsed time: over 30 s with zero talk, no line saved by the server for the call at all,
- *    or talk below what the saved words (4 a second) or the service's audio tokens imply;
- *  - otherwise the reported talk, but never below 25% of the elapsed time.
+ *  - over 30 s elapsed with zero reported talk: the full elapsed time;
+ *  - otherwise the reported talk, but never below the service's audio tokens (50 ms each), the saved words (4 a second) or 25% of
+ *    the elapsed time.
  */
-export function talkSecondsToCount(input: {
-  heldSeconds: number;
-  elapsedSeconds: number;
-  report?: TalkReport | null;
-  savedWords?: number;
-  savedLines?: number;
-}): number {
+export function talkSecondsToCount(input: { heldSeconds: number; elapsedSeconds: number; report?: TalkReport | null; savedWords?: number }): number {
   const held = Math.max(0, Math.round(input.heldSeconds));
   const elapsed = Math.max(0, Math.round(input.elapsedSeconds));
   const ceiling = Math.min(held, elapsed);
@@ -70,10 +64,10 @@ export function talkSecondsToCount(input: {
   const reported = Math.ceil((user + skyling) / 1000);
   const spoken = Math.ceil((whole(r?.outputAudioTokens) ?? 0) * AUDIO_SECONDS_PER_OUTPUT_TOKEN);
   const saved = Math.ceil((whole(input.savedWords) ?? 0) / FASTEST_WORDS_PER_SECOND);
-  const noLines = (whole(input.savedLines) ?? 0) === 0;
-  const silentButLong = reported === 0 && elapsed > SILENT_CALL_GRACE_SECONDS;
-  if (silentButLong || noLines || reported < saved || reported < spoken) return ceiling;
-  return Math.min(ceiling, Math.max(reported, Math.ceil(elapsed * MIN_SHARE_OF_CLOCK)));
+  if (reported === 0 && elapsed > SILENT_CALL_GRACE_SECONDS) return ceiling;
+  // the audio tokens and saved words are floors on what was reported, never a reason to charge the whole call (a barge-in cancels
+  // a response whose tokens were made faster than they were played, and a lost transcript post is not the person's doing)
+  return Math.min(ceiling, Math.max(reported, spoken, saved, Math.ceil(elapsed * MIN_SHARE_OF_CLOCK)));
 }
 
 /** The longest a new call may run: the call limit, or what is left of today's and this month's minutes, whichever is smaller. */
