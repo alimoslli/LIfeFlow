@@ -2,11 +2,12 @@
 // Perch reporter: what this agent is doing, in one short line, sent to your Perch.
 //
 // What is sent: the agent's id, its state (working, needs you, done), a short step line, how many tasks it has
-// finished, how many helpers are out, and times. The step line is a file's NAME, a command's own one-line
+// finished and the names of the last few (from its own to-do list, or a helper's job), how many helpers are out,
+// and times. The step line is a file's NAME, a command's own one-line
 // description, or a fixed phrase. Never a message, a command, a file's contents, or a path.
 //
 // It needs no packages. It never throws and never prints: a failure just means one report is missed.
-import { createReadStream, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -14,15 +15,31 @@ import { basename, dirname, join } from "node:path";
 const STEP_EVERY_MS = 15_000;
 /** How often the chat's name is looked up again (a chat can be renamed). */
 const TITLE_EVERY_MS = 10 * 60_000;
-/** Your Perch. PERCH_URL can point somewhere else. */
-export const PERCH_HOME = "https://perch-ali-b745.vercel.app";
-/** Where Perch for Mac keeps the key you pasted into Live reports. */
-const MAC_KEY = join(homedir(), "Library", "Application Support", "Perch", "key");
+/** Perch for Mac's own folder. A chat on the same Mac reports straight into it: no key, no server, nothing online. */
+export const MAC_HOME = join(homedir(), "Library", "Application Support", "Perch");
+/** Where Perch for Mac keeps the key for cloud chats. */
+const MAC_KEY = join(MAC_HOME, "key");
 
-/** Where to report, or null to stay quiet. */
+/** The owner's own relay: LifeFlow's chats report there even where PERCH_URL isn't set (the plug-in has no default). */
+export const PERCH_HOME = "https://perch-ali-b745.vercel.app";
+
+/** Where to report a cloud chat (your relay, PERCH_URL), or null. */
 export function perchUrl(env) {
   const base = String(env.PERCH_URL || PERCH_HOME).replace(/\/+$/, "");
   return /^https:\/\//.test(base) ? base : null;
+}
+
+/** On a Mac with Perch installed, the folder to report into; else null. */
+export function macFolder(platform = process.platform, exists = existsSync) {
+  return platform === "darwin" && exists(MAC_HOME) ? join(MAC_HOME, "agents") : null;
+}
+
+/** Writes the report into Perch for Mac's folder in one step, so Perch never reads half a file. */
+export function writeLocal(folder, body) {
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const file = join(folder, body.id.replace(/[^A-Za-z0-9_.-]/g, "_") + ".json");
+  writeFileSync(file + ".tmp", JSON.stringify(body), { mode: 0o600 });
+  renameSync(file + ".tmp", file);
 }
 
 /** The key to send. In a cloud chat the key is added on the way out, so none is kept here. On a Mac it is the one
@@ -112,7 +129,8 @@ export function notePlan(n, tool, input = {}) {
     const now = input.todos.find((t) => t?.status === "in_progress");
     n.task = now ? short(now.activeForm || now.content) : "";
   }
-  if ((tool === "Agent" || tool === "Task") && input.description) n.jobs = [...(n.jobs ?? []), short(input.description)].slice(-5);
+  // A helper being sent: its job waits here until Claude Code says which helper took it (SubagentStart).
+  if (tool === "Agent" || tool === "Task") n.queue = [...(n.queue ?? []), short(input.description || input.subagent_type || "a side job")].slice(-10);
   // Only the last 30 task names are kept, on this computer, to name the one being worked on.
   n.tasks = Object.fromEntries(Object.entries(tasks).slice(-30));
 }
@@ -181,6 +199,64 @@ export function cloudId(env) {
   return m ? `session_${m[1]}` : null;
 }
 
+/** The Mac app this chat runs in (its terminal or editor), so Perch can bring it forward. */
+export function hostApp(env) {
+  const names = { Apple_Terminal: "Terminal", "iTerm.app": "iTerm2", WarpTerminal: "Warp", ghostty: "Ghostty", WezTerm: "WezTerm", vscode: "Code", zed: "Zed" };
+  if (env.CURSOR_TRACE_ID || /cursor/i.test(env.VSCODE_GIT_ASKPASS_MAIN ?? "")) return "Cursor";
+  return names[env.TERM_PROGRAM] ?? (env.CLAUDE_CODE_ENTRYPOINT === "claude-desktop" ? "Claude" : "");
+}
+
+/** The one line each chat is asked to end a finished turn with, for you ("In short: ..."). Perch reads only this line.
+ *  It is written for you to read, so it is kept as is (cleaned of links, emails, keys and long numbers). */
+// The ask itself is .claude/hooks/perch-in-short.txt, printed when a chat starts (settings.json, SessionStart).
+
+export function inShort(text) {
+  if (typeof text !== "string" || !text) return "";
+  const lines = text
+    .split("\n")
+    .map((l) =>
+      l
+        .replace(/^[\s>*_#-]+/, "")
+        .replace(/[*_]+/g, "")
+        .trim(),
+    )
+    .filter(Boolean);
+  for (let i = lines.length - 1; i >= Math.max(0, lines.length - 6); i--) {
+    const m = /^in short\s*[:\-–]\s*(.+)$/i.exec(lines[i]);
+    if (m) return clean(m[1]).slice(0, 160);
+  }
+  return "";
+}
+
+/** The last thing the chat said, from the end of its record, when the hook didn't carry it. Only the end is read. */
+export function lastSaid(path) {
+  if (typeof path !== "string" || !path) return "";
+  try {
+    const all = readFileSync(path, "utf8");
+    const tail = all.slice(-400_000).split("\n").reverse();
+    for (const line of tail) {
+      if (!line.includes('"assistant"')) continue;
+      let j;
+      try {
+        j = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const content = j?.message?.content;
+      const text = Array.isArray(content)
+        ? content
+            .filter((c) => c?.type === "text")
+            .map((c) => c.text)
+            .join("\n")
+        : typeof content === "string"
+          ? content
+          : "";
+      if (text) return text;
+    }
+  } catch {}
+  return "";
+}
+
 /** The local day, so eggs start over each morning. */
 export const dayOf = (ms) => new Date(ms).toDateString();
 
@@ -194,7 +270,39 @@ export function fingerprint(text) {
   return (h >>> 0).toString(36);
 }
 
+/** Helpers are known by their own id (SubagentStart and SubagentStop name it), so each one counts exactly once,
+ *  however many times Claude Code reports it stopping. One not heard from for three hours is let go. */
+const HELPER_MAX_MS = 3 * 3600_000;
+export function helpersNow(n, now) {
+  const live = Object.fromEntries(Object.entries(n.live ?? {}).filter(([, h]) => now - (h.at ?? 0) < HELPER_MAX_MS));
+  n.live = live;
+  const queued = n.startSeen ? [] : (n.queue ?? []);
+  n.jobs = [...Object.values(live).map((h) => h.job), ...queued].slice(0, 5);
+  n.helpers = Object.keys(live).length + queued.length;
+}
+
+/** A finished task, newest first, for the nest. Helper jobs are marked "helper:". */
+function finished(n, text, now) {
+  if (!text) return;
+  n.finished = [{ text, at: now }, ...(n.finished ?? [])].slice(0, 8);
+}
+
 /** Takes what the agent just did and the notes kept so far, and gives the new notes and whether to report now. */
+// Claude Code's own words when a usage limit stops a turn ("You've hit your session limit · resets 5pm",
+// "Claude AI usage limit reached|1767225600").
+export function hitLimit(text) {
+  return /hit your (session|weekly|usage|5-hour|daily)? ?limit|usage limit reached|limit will reset/i.test(String(text ?? ""));
+}
+
+// When the limit lifts, as Claude Code said it: a moment ("2026-12-02T17:00:00.000Z") or its own words ("5pm").
+export function resetsFrom(text) {
+  const t = String(text ?? "");
+  const unix = t.match(/\|(\d{10})\b/);
+  if (unix) return new Date(Number(unix[1]) * 1000).toISOString();
+  const said = t.match(/resets?\s+(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm)?(?:\s*\([^)]{1,40}\))?)/i);
+  return said ? said[1].trim().slice(0, 24) : "";
+}
+
 export function next(notes, event, now) {
   const n = { state: "done", line: "", eggs: 0, total: 0, helpers: 0, since: now, sentAt: 0, done: [], day: dayOf(now), ...notes };
   let send = false;
@@ -202,9 +310,10 @@ export function next(notes, event, now) {
     case "UserPromptSubmit":
       n.task = "";
       n.turnOver = false;
+      n.summary = "";
       // Eggs are kept for the day, across messages, so a long day of work shows.
-      if (n.day !== dayOf(now)) Object.assign(n, { eggs: 0, total: 0, done: [], day: dayOf(now) });
-      Object.assign(n, { state: "working", line: "On it", since: now });
+      if (n.day !== dayOf(now)) Object.assign(n, { eggs: 0, total: 0, done: [], finished: [], day: dayOf(now) });
+      Object.assign(n, { state: "working", line: "On it", since: now, resets: "" });
       send = true;
       break;
     case "PreToolUse": {
@@ -214,10 +323,7 @@ export function next(notes, event, now) {
       const before = n.task;
       notePlan(n, event.tool_name, event.tool_input ?? {});
       if (n.task !== before) send = true;
-      if (event.tool_name === "Agent" || event.tool_name === "Task") {
-        n.helpers += 1;
-        send = true;
-      }
+      if (event.tool_name === "Agent" || event.tool_name === "Task") send = true;
       // A question for you, or a plan waiting for your OK: the chat is waiting on you, so its bird comes to you.
       if (event.tool_name === "AskUserQuestion") {
         n.state = "needs";
@@ -239,6 +345,7 @@ export function next(notes, event, now) {
         n.eggs += 1;
         n.line = "Finished a task";
         send = true;
+        finished(n, n.tasks?.[String(input.taskId)] ?? "", now);
       }
       if (event.tool_name === "TodoWrite" && Array.isArray(input.todos)) {
         // A finished to-do is one egg, once, known by a short fingerprint of its words (the words are never sent).
@@ -250,6 +357,7 @@ export function next(notes, event, now) {
             n.eggs += 1;
             n.line = "Finished a task";
             send = true;
+            finished(n, short(t.content ?? t.activeForm ?? ""), now);
           }
         }
         if (input.todos.length !== n.total) {
@@ -259,22 +367,52 @@ export function next(notes, event, now) {
       }
       break;
     }
-    case "SubagentStop":
-      // A helper coming back with its work done is a finished task too.
-      if (n.helpers > 0) n.helpers -= 1;
-      n.jobs = (n.jobs ?? []).slice(1);
-      n.eggs += 1;
-      n.line = "A helper finished";
+    case "SubagentStart": {
+      // Claude Code says which helper took the job: from now on it is counted by its own id.
+      n.startSeen = true;
+      const queue = n.queue ?? [];
+      const job = queue.shift() ?? short(event.agent_type ?? "a side job");
+      n.queue = queue;
+      if (typeof event.agent_id === "string") n.live = { ...(n.live ?? {}), [event.agent_id]: { job, at: now } };
+      n.line = `Sent a helper: ${job}`;
       send = true;
+      break;
+    }
+    case "SubagentStop": {
+      // A helper coming back with its work done is a finished task: one egg, once, even if this fires again.
+      const id = typeof event.agent_id === "string" ? event.agent_id : "";
+      const helper = n.live?.[id];
+      if (helper) {
+        delete n.live[id];
+        n.eggs += 1;
+        n.line = "A helper finished";
+        send = true;
+        finished(n, "helper:" + helper.job, now);
+      } else if (!n.startSeen && (n.queue ?? []).length) {
+        // An older Claude Code that doesn't name its helpers: count down the jobs sent.
+        const job = n.queue.shift();
+        n.eggs += 1;
+        n.line = "A helper finished";
+        send = true;
+        finished(n, "helper:" + job, now);
+      }
+      helpersNow(n, now);
       // The chat's own turn ended while helpers worked on: it is done when the last one comes back.
       if (n.turnOver && n.helpers === 0) Object.assign(n, { state: "done", line: "", task: "", jobs: [], turnOver: false });
       break;
+    }
     case "PermissionRequest":
       n.state = "needs";
       n.line = "Needs your OK";
       send = true;
       break;
     case "Notification":
+      // Claude Code picked the task back up after a usage limit paused it: back to work.
+      if (event.notification_type === "quota_auto_resume_fired") {
+        Object.assign(n, { state: "working", line: "Back at it", resets: "", since: now });
+        send = true;
+        break;
+      }
       // Only "it needs your OK" counts. A plain "waiting for you" is what done already says.
       if (/permission|approv/i.test(String(event.message ?? ""))) {
         n.state = "needs";
@@ -282,28 +420,56 @@ export function next(notes, event, now) {
         send = true;
       }
       break;
+    case "StopFailure": {
+      // The turn ended on an error instead of a normal stop. A usage limit gets its own state (and when it resets).
+      helpersNow(n, now);
+      const said = `${event.error_details ?? ""} ${event.last_assistant_message ?? ""}`;
+      if (event.error === "rate_limit" || hitLimit(said))
+        Object.assign(n, { state: "limit", line: "Hit the usage limit", resets: resetsFrom(said), task: "", jobs: [], turnOver: false });
+      else Object.assign(n, { state: "done", line: "", task: "", turnOver: false });
+      send = true;
+      break;
+    }
     case "Stop":
+      helpersNow(n, now);
+      if (hitLimit(event.last_assistant_message ?? "")) {
+        Object.assign(n, {
+          state: "limit",
+          line: "Hit the usage limit",
+          resets: resetsFrom(event.last_assistant_message),
+          task: "",
+          jobs: [],
+          turnOver: false,
+        });
+        send = true;
+        break;
+      }
+      // Ready to judge: the chat's own one-line "In short" for you.
+      n.summary = inShort(event.last_assistant_message ?? "") || n.summary || "";
       // Helpers sent to work in the background keep going after the chat's own turn ends: it stays working for them.
       if (n.helpers > 0)
         Object.assign(n, { state: "working", line: n.helpers === 1 ? "A helper is still working" : `${n.helpers} helpers still working`, turnOver: true });
-      else Object.assign(n, { state: "done", line: "", helpers: 0, task: "", jobs: [], turnOver: false });
+      else Object.assign(n, { state: "done", line: "", task: "", turnOver: false });
       send = true;
       break;
   }
+  helpersNow(n, now);
   if (send) n.sentAt = now;
   return { notes: n, send };
 }
 
 async function main() {
+  const local = cloudId(process.env) ? null : macFolder();
   const base = perchUrl(process.env);
   const key = perchKey(process.env);
-  if (!base || !key) return;
+  if (!local && (!base || !key)) return;
   let event;
   try {
     event = JSON.parse(readFileSync(0, "utf8"));
   } catch {
     return;
   }
+  if (event.hook_event_name === "Stop" && !event.last_assistant_message) event.last_assistant_message = lastSaid(event.transcript_path);
   const cloud = cloudId(process.env);
   const id = cloud ?? (typeof event.session_id === "string" ? event.session_id : null);
   if (!id || !/^[A-Za-z0-9_-]{8,80}$/.test(id)) return;
@@ -342,14 +508,29 @@ async function main() {
     helpers: n.helpers,
     since: n.since,
     at: now,
+    finished: (n.finished ?? []).slice(0, 5).map((f) => f.text),
+    summary: n.summary ?? "",
+    resets: n.state === "limit" ? (n.resets ?? "") : "",
   };
-  await fetch(`${base}/api/report`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify(body),
-    redirect: "error",
-    signal: AbortSignal.timeout(8000),
-  }).catch(() => {});
+  // On this Mac: straight into Perch's folder. Elsewhere (a cloud chat): to your relay.
+  if (local) {
+    try {
+      writeLocal(local, { ...body, host: hostApp(process.env) });
+    } catch {}
+    return;
+  }
+  // One more try after a moment when the relay is briefly busy or unreachable, so a "working" or "needs you" isn't lost.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(`${base}/api/report`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    if (res && res.status < 500) return;
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
+  }
 }
 
 if (process.argv[1] && import.meta.url.endsWith(basename(process.argv[1]))) main().catch(() => {});
