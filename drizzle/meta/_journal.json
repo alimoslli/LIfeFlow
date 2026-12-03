@@ -554,6 +554,13 @@
       "when": 1800700000000,
       "tag": "0088_hq_connector",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1800800000000,
+      "tag": "0089_paycheck_dismissed",
+      "breakpoints": true
     }
   ]
 }

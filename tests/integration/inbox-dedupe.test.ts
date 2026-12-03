@@ -128,10 +128,10 @@ describe("Gmail items show up once", () => {
     const first = await run((s) => answerQuestion(s, TZ, today, asked.id, true));
     expect(first.filed[0].kind).toBe("recurring");
     expect(first.filed[0].label).toContain("same as your bank's");
-    // The second email is the same bill again.
-    const second = await file(billEx("Federal Student Aid", 214.37, due), { messageId: "fsa2@ed.gov" });
-    expect(second.status).toBe("needs_review");
-    expect(second.reason).toContain("Same bill?");
+    // The second email is the same bill again, and the person already said so: it is not asked about a second time.
+    const second = await file(billEx("Federal Student Aid", 214.37, addDaysStr(due, 30)), { messageId: "fsa2@ed.gov" });
+    expect(second.status).toBe("filed");
+    expect(second.filed.map((f) => f.kind)).toContain("recurring_update");
     const bills = await rows((s) => s.tx.select().from(recurringItems));
     expect(bills).toHaveLength(1);
     expect(bills[0].amountCents).toBe(-21_437);
@@ -139,6 +139,37 @@ describe("Gmail items show up once", () => {
     const bank = await run((s) => bankSeries(s, today));
     expect(bank.untracked.filter((c) => c.name.toLowerCase().includes("mohela"))).toHaveLength(0);
     expect(bank.tracked.length).toBeGreaterThan(0);
+  });
+
+  it("an email for a bill the bank shows is that bill even when it carries an account number nobody has matched yet", async () => {
+    const { run, file, rows } = await setup();
+    await run(async (s) => {
+      const a = await createManualAccount(s, { name: "Checking", type: "depository", currentBalanceCents: 500_000 });
+      for (const back of [1, 2, 3, 4, 5])
+        await createTransaction(s, {
+          accountId: a.id,
+          date: fifteenth(back),
+          description: "VERIZON WIRELESS PAYMENT",
+          merchantName: "Verizon",
+          amountCents: -4500,
+        });
+    });
+    const due = fifteenth(-1) > today ? fifteenth(-1) : fifteenth(-2);
+    // tracked by hand (no account number on record), and the bank pays it every month
+    await run((s) => createRecurring(s, { name: "Verizon", amountCents: -4500, frequency: "monthly", nextDueDate: due, kind: "bill" }));
+    const mail = await file(billEx("Verizon", 45, addDaysStr(due, 30), "monthly", "acct 4412"), { messageId: "vz-bank@vz.com" });
+    expect(mail.status).toBe("filed");
+    expect(mail.filed.map((f) => f.kind)).toContain("recurring_update");
+    expect(await rows((s) => s.tx.select().from(recurringItems))).toHaveLength(1);
+  });
+
+  it("the same, but a bill tracked by hand with no bank series behind it is still asked about (two lines would look alike)", async () => {
+    const { run, file } = await setup();
+    const due = addDaysStr(today, 10);
+    await run((s) => createRecurring(s, { name: "Verizon", amountCents: -4500, frequency: "monthly", nextDueDate: due, kind: "bill" }));
+    const mail = await file(billEx("Verizon", 45, due, "monthly", "acct 4412"), { messageId: "vz-hand@vz.com" });
+    expect(mail.status).toBe("needs_review");
+    expect(mail.reason).toContain("Same bill?");
   });
 
   it("D9: a receipt rides on the bank's charge; unmatched ones wait and never count; Undo removes the note", async () => {

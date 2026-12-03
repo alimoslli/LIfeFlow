@@ -454,12 +454,21 @@ export async function addPaycheck(scope: UserScope, input: z.input<typeof payche
   return row;
 }
 
+/** Removes a paycheck. One the bank filled in is kept as a removed note, so the next sync doesn't put it back. */
 export async function deletePaycheck(scope: UserScope, id: string) {
-  await scope.tx.delete(paychecks).where(and(eq(paychecks.id, id), eq(paychecks.userId, scope.userId)));
+  const mine = and(eq(paychecks.id, id), eq(paychecks.userId, scope.userId));
+  const [row] = await scope.tx.select({ source: paychecks.source }).from(paychecks).where(mine);
+  if (row?.source === "plaid") await scope.tx.update(paychecks).set({ dismissedAt: new Date() }).where(mine);
+  else await scope.tx.delete(paychecks).where(mine);
 }
 
 export async function listPaychecks(scope: UserScope, limit = 20) {
-  return scope.tx.select().from(paychecks).where(eq(paychecks.userId, scope.userId)).orderBy(desc(paychecks.payDate)).limit(limit);
+  return scope.tx
+    .select()
+    .from(paychecks)
+    .where(and(eq(paychecks.userId, scope.userId), isNull(paychecks.dismissedAt)))
+    .orderBy(desc(paychecks.payDate))
+    .limit(limit);
 }
 
 // ---------------------------------------------------------------- regular hours

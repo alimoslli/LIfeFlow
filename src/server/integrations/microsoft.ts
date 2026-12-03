@@ -7,6 +7,7 @@ import { calendarEvents, connectionRegistry, integrations } from "../db/schema";
 import { getDb } from "../db/client";
 import { withUser, type UserScope } from "../db/with-user";
 import { recordError } from "../services/error-reports";
+import { calendarJobs, claimCalendarShift, dropStaleCalendarShifts } from "../services/calendar-shifts";
 import { upsertProviderEvent } from "./calendar-upsert";
 import { fetchWithTimeout, ProviderTimeout, readJson } from "./timeout";
 
@@ -277,12 +278,19 @@ export async function syncMicrosoftCalendar(scope: UserScope, tz: string, now = 
   const to = startOfLocalDay(addDaysStr(today, 60), tz);
   const events = await listMicrosoftEvents(scope, from, to, f);
   const ids: string[] = [];
+  const shiftIds: string[] = [];
+  const jobs = await calendarJobs(scope);
   let added = 0;
   let updated = 0;
   for (const e of events) {
     const t = msEventTimes(e, tz);
     if (Number.isNaN(t.startsAt.getTime()) || Number.isNaN(t.endsAt.getTime())) continue;
     ids.push(e.id);
+    // a work shift in the calendar counts as a shift (owner, 2026-12-03), kept once as a shift and not as a second event
+    if (await claimCalendarShift(scope, "outlook", e.id, { title: e.subject ?? "", ...t }, jobs)) {
+      shiftIds.push(e.id);
+      continue;
+    }
     const teams = isTeams(e);
     const join = e.onlineMeeting?.joinUrl && /^https:\/\//.test(e.onlineMeeting.joinUrl) ? e.onlineMeeting.joinUrl : null;
     const notes = [join ? `Join the Teams meeting: ${join}` : null, e.bodyPreview?.trim() || null].filter(Boolean).join("\n\n");
@@ -296,6 +304,7 @@ export async function syncMicrosoftCalendar(scope: UserScope, tz: string, now = 
     if (r.added) added++;
     else updated++;
   }
+  await dropStaleCalendarShifts(scope, "outlook", from, to, shiftIds);
   const stale = await scope.tx
     .delete(calendarEvents)
     .where(
