@@ -1290,6 +1290,8 @@ export const paychecks = pgTable(
     hours: numeric("hours", { precision: 7, scale: 2 }),
     transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "set null" }),
     source: text("source").$type<DataSource>().notNull().default("manual"),
+    /** A paycheck the bank filled in (`settleBankPay`) that the person removed: kept so the next sync doesn't put it back. Never listed. */
+    dismissedAt: tstz("dismissed_at"),
     createdAt: createdAt(),
   },
   (t) => [index("paychecks_user_idx").on(t.userId, t.payDate), ownerPolicy()],

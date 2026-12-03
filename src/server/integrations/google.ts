@@ -6,6 +6,7 @@ import { truncate } from "@/lib/utils";
 import { decryptSecret, encryptSecret } from "../crypto";
 import { calendarEvents, connectionRegistry, gmailMessages, integrations } from "../db/schema";
 import { withUser, type UserScope } from "../db/with-user";
+import { calendarJobs, claimCalendarShift, dropStaleCalendarShifts } from "../services/calendar-shifts";
 import { upsertProviderEvent } from "./calendar-upsert";
 import { fetchWithTimeout, ProviderTimeout, readJson } from "./timeout";
 
@@ -492,12 +493,19 @@ export async function syncGoogleCalendar(scope: UserScope, tz: string, now = new
   const to = startOfLocalDay(addDaysStr(today, 60), tz);
   const events = (await listGoogleEvents(scope, from, to, f)).filter((e) => e.start && (e.start.date || e.start.dateTime));
   const ids: string[] = [];
+  const shiftIds: string[] = [];
+  const jobs = await calendarJobs(scope);
   let added = 0;
   let updated = 0;
   for (const e of events) {
     const t = eventTimes(e, tz);
     if (Number.isNaN(t.startsAt.getTime()) || Number.isNaN(t.endsAt.getTime())) continue;
     ids.push(e.id);
+    // a work shift in the calendar counts as a shift (owner, 2026-12-03), kept once as a shift and not as a second event
+    if (await claimCalendarShift(scope, "google", e.id, { title: e.summary ?? "", ...t }, jobs)) {
+      shiftIds.push(e.id);
+      continue;
+    }
     const values = {
       title: truncate(e.summary || "(No title)", 300),
       description: e.description ? truncate(e.description, 5000) : null,
@@ -508,6 +516,7 @@ export async function syncGoogleCalendar(scope: UserScope, tz: string, now = new
     if (r.added) added++;
     else updated++;
   }
+  await dropStaleCalendarShifts(scope, "google", from, to, shiftIds);
   const followed = await syncFollowedDaysOff(scope, tz, from, to, f);
   if (followed) {
     ids.push(...followed.ids);
