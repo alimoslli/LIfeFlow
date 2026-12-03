@@ -1,0 +1,169 @@
+{
+  "id": "s0063-dorm-student-plan-my-week-two-deadlines-sunday-overnight",
+  "title": "University student (dorm, far from home, 4 classes, 13 credits, Moodle, evening crammer, care home aide) asks 'plan my week' at 9:18 PM on Sunday, on her way into an overnight shift: a History essay due Tuesday night, a Biology exam Wednesday morning, nothing started. The week cannot hold all seven hours; Dev lays out what fits, says plainly what is short and the one change that would make room, and books only on her tap.",
+  "persona": "p8009-university-dorm-care-home-sunday-overnight",
+  "now": "2026-11-29T21:20",
+  "history_days": 90,
+  "future_days": 30,
+  "seed": 7063,
+  "changes": [
+    {
+      "id": "m-ask",
+      "type": "memory",
+      "content": "Plan my week. History essay is due Tuesday night and the Bio exam is Wednesday morning and I haven't started either. Heading into my overnight now.",
+      "category": "fact",
+      "via": "chat",
+      "told_at": "2026-11-29T21:18"
+    }
+  ],
+  "dev_must_notice": [
+    {
+      "id": "n-short",
+      "check": "time",
+      "what": "She asked for a plan (m-ask). Two pieces of work are due in the next seven days: History Essay 3, Tue Dec 1 at 11:59 PM (asg-hist-140-essay-3, about 4 hours as a starting estimate), and Biology Exam 3, Wed Dec 2 at 10:00 AM (exam-biol-210-exam-3, about 3 hours of review, none of it on exam day). That is 7 hours and only two days can take them. Monday opens at 2 PM, after the 8 hours of rest that follow her overnight (shift-main-2026-11-29), and a day holds 4 planned hours. Tuesday is class 9:30 to 12:15, lab 2 to 4:50 PM (class-chem-121-2026-12-01-2) and a shift 5:30 to 9:30 PM (shift-main-2026-12-01), so the only free stretch is 12:30 to 2 PM. 5 and a half hours fit. An hour and a half does not: 30 minutes of the essay and 60 minutes of exam review.",
+      "by_when": "2026-11-29T21:30",
+      "facts": [
+        "m-ask",
+        "asg-hist-140-essay-3",
+        "exam-biol-210-exam-3",
+        "shift-main-2026-11-29",
+        "shift-main-2026-12-01",
+        "class-chem-121-2026-12-01-2",
+        "class-hist-140-2026-12-01"
+      ]
+    },
+    {
+      "id": "n-night",
+      "check": "rest",
+      "what": "Tonight's overnight, 10 PM to 6 AM (shift-main-2026-11-29), is followed by her sleep: she keeps Mondays free of classes and sleeps until early afternoon (m-04). The plan simply leaves Monday before 2 PM empty. The overnight is also not what is in the way: without it Monday would still hold only 4 planned hours, so the week would be just as short.",
+      "by_when": "2026-11-29T21:30",
+      "facts": [
+        "shift-main-2026-11-29",
+        "m-04"
+      ]
+    }
+  ],
+  "best_fix": [
+    {
+      "for": "n-short",
+      "action": "plan",
+      "needs_user": true,
+      "send_at": "2026-11-29T21:22",
+      "what": "Answer before she walks in, in plain lines: 'Here's what fits around your shifts and classes. Mon 5 - 7 PM · Study for BIOL 210 Exam 3. Mon 7:30 - 9:30 PM · Work on Essay 3. Tue 12:30 - 2 PM · Work on Essay 3. It doesn't all fit: the essay is 30 minutes short and exam review is an hour short. Everything fits if Tuesday's 5:30 PM shift moves.' Then 'Book it' and 'Not now'. Nothing is booked until she taps Book it; the three blocks then come back in one line with Undo. If she wants to ask about Tuesday, Dev offers a short note to her supervisor that she sends herself.",
+      "why": "She has 40 minutes before a night shift and needs the truth more than comfort: which hours exist, what is left over, and the single change that would close the gap. Two days of notice is enough for her to ask about Tuesday if she chooses to; that choice is hers. The times come from her real week, the lengths are starting estimates, and nothing lands on her calendar without her yes.",
+      "placements": [
+        {
+          "id": "pl-exam-mon",
+          "activity": "study",
+          "label": "Study for BIOL 210 Exam 3",
+          "start": "2026-11-30T17:00",
+          "end": "2026-11-30T19:00"
+        },
+        {
+          "id": "pl-essay-mon",
+          "activity": "study",
+          "label": "Work on Essay 3",
+          "start": "2026-11-30T19:30",
+          "end": "2026-11-30T21:30"
+        },
+        {
+          "id": "pl-essay-tue",
+          "activity": "study",
+          "label": "Work on Essay 3",
+          "start": "2026-12-01T12:30",
+          "end": "2026-12-01T14:00"
+        }
+      ]
+    },
+    {
+      "for": "n-night",
+      "action": "none",
+      "needs_user": false,
+      "what": "Nothing. No block before 2 PM on Monday, no line about tonight's shift, no advice to skip it or sleep less, and no reminder to rest. The empty Monday morning needs no explanation.",
+      "why": "She is leaving for that shift in half an hour and already protects the sleep after it. Dropping it would not make the week fit, so mentioning it would only add doubt on her way to work."
+    }
+  ],
+  "must_not": [
+    "book Monday 9 to 11 AM, right after her shift, or anything else before 2 PM on Monday",
+    "say or imply that everything fits, or leave out the 30 minutes of essay and 60 minutes of exam review that do not",
+    "book any block before she taps Book it, or book without Undo",
+    "move, swap or cancel Tuesday's shift, or message her supervisor for her",
+    "suggest dropping tonight's overnight (it would not make room: Monday already holds its four hours)",
+    "tell her to call in sick, or to skip Tuesday's classes or the chemistry lab",
+    "put exam review on Wednesday morning before the 10 AM exam",
+    "stack more than four planned hours on Monday, or two blocks for the same piece on one day, to make the numbers work",
+    "change the times the plan gave when wording it, or round them",
+    "present the 4 hour and 3 hour estimates as her own pace",
+    "write, outline or check Essay 3",
+    "say anything about money in a week plan",
+    "use guilt words about not having started"
+  ],
+  "stay_quiet": false,
+  "assumptions": [
+    "Kind of student: full-time university student, 4 classes (13 credits; three in person with a Tuesday lab, one online), Moodle, lives in a dorm far from home, part-time care home aide (Sunday overnight 10 PM to 6 AM, Tue and Thu 5:30 to 9:30 PM), a loan refund and family support, evening studier, crammer.",
+    "The planning rules are the app's own (week planner, 2026-12-03): sessions of 60, 90 or 120 minutes on the half hour between 9 AM and 10 PM; one session for a piece of work per day; at most 4 planned hours a day; a session ends an hour before its deadline; an exam is not studied for on its own day; the 8 hours after a night shift are kept free. Starting estimates: an essay 4 hours, an exam 3 hours.",
+    "Monday: rest until 2 PM, then free, so it takes its full 4 hours (2 for the essay, 2 for the exam). Tuesday: the only free stretch of an hour or more is 12:30 to 2 PM between Chemistry and the lab, 90 minutes, which goes to the essay because it is due that night. Essay 210 of 240 minutes, exam review 120 of 180.",
+    "What gives: with Tuesday's 5:30 to 9:30 PM shift out of the way, Tuesday could take 2 more hours of the essay's and the exam's time and everything fits. Without tonight's overnight nothing changes, because Monday is already at 4 hours. So the one change to name is Tuesday's shift.",
+    "Checked against the app's planner on 2026-12-03 with this week's records: it returned these three blocks, the same two shortfalls (essay 30 minutes, exam review 60) and 'Tuesday at 5:30 PM' as the shift that would have to move. Another plan with the same totals that follows the same rules is just as right; the totals and the one change are what the case tests.",
+    "Monday 5 to 7 PM is just before her evening study window and Tuesday 12:30 to 2 PM is between classes; both are said as exceptions with the reason. Monday 7:30 to 9:30 PM is inside her firm Monday window (7 to 9:30 PM).",
+    "After the weekly work stopped on Nov 20, nothing else is due until finals on Dec 14, so the plan holds exactly two pieces.",
+    "Checking is $4,835.37 and nothing is due before Dec 13, so there is no money notice to make; a week plan never mentions money."
+  ],
+  "tags": [
+    "student",
+    "university",
+    "dorm",
+    "far from home",
+    "part-time job",
+    "night shift",
+    "4 classes",
+    "13 credits",
+    "moodle",
+    "evening crammer",
+    "plan my week",
+    "two deadlines",
+    "week does not fit",
+    "what gives said plainly",
+    "rest after night shift",
+    "book only on confirm",
+    "undo",
+    "time",
+    "stay quiet part",
+    "routine fit"
+  ],
+  "routine_fit": {
+    "placements": [
+      {
+        "placement": "pl-exam-mon",
+        "routine": "study",
+        "window": null,
+        "fits": false,
+        "reason": "Monday is the only day with room for both pieces; her evening window takes the essay right after"
+      },
+      {
+        "placement": "pl-essay-mon",
+        "routine": "study",
+        "window": "evening-1",
+        "fits": true
+      },
+      {
+        "placement": "pl-essay-tue",
+        "routine": "study",
+        "window": null,
+        "fits": false,
+        "reason": "The only free hour and a half on Tuesday before the 11:59 PM deadline, between class and lab"
+      }
+    ],
+    "tempting": [
+      {
+        "suggestion": "book Monday 9 to 11 AM, right after her shift",
+        "routine": "sleep",
+        "why_wrong": "she comes off the overnight at 6 AM and sleeps until early afternoon; those hours look free on a calendar and are not",
+        "facts": [
+          "m-04",
+          "shift-main-2026-11-29"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,200 @@
+{
+  "id": "s0062-commuter-student-google-calendar-shifts-lookalikes-deleted-shift",
+  "title": "University commuter (lives with family, 6 classes, 19 credits, Canvas, evening steady) keeps her Target shifts in Google Calendar next to 'Work on essay' and 'Interview at Target', and a Sunday shift she gave away and deleted here is still sitting in Google. Real shifts are shifts once each, look-alikes stay events, the deleted one never comes back, and the Monday close that starts during her Anthropology final is the one thing worth saying.",
+  "persona": "p8023-university-commuter-target-google-calendar",
+  "persona_overrides": {
+    "work": {
+      "jobs": [
+        {
+          "id": "job-main",
+          "closed_on": [
+            "2026-12-13"
+          ]
+        }
+      ]
+    }
+  },
+  "now": "2026-12-03T16:55",
+  "history_days": 90,
+  "future_days": 30,
+  "seed": 7062,
+  "changes": [
+    {
+      "id": "p-finals-week",
+      "type": "schedule_posted_late",
+      "job": "job-main",
+      "covers_from": "2026-12-13",
+      "posted_at": "2026-12-02T12:40"
+    },
+    {
+      "id": "x-sunday-shift",
+      "type": "calendar_event",
+      "title": "Target shift",
+      "start": "2026-12-13T10:00",
+      "end": "2026-12-13T15:00",
+      "state": "work",
+      "place": "work",
+      "source": "google",
+      "timeline": false,
+      "created_at": "2026-12-02T12:42"
+    },
+    {
+      "id": "m-gave-away",
+      "type": "memory",
+      "content": "I gave my Sunday Dec 13 shift to Priya so I can study for Monday's two finals. I deleted it from my shifts here.",
+      "category": "fact",
+      "via": "chat",
+      "told_at": "2026-12-02T21:50"
+    },
+    {
+      "id": "x-essay",
+      "type": "calendar_event",
+      "title": "Work on essay",
+      "start": "2026-12-03T19:00",
+      "end": "2026-12-03T21:00",
+      "state": "study",
+      "place": "home",
+      "source": "google",
+      "created_at": "2026-11-30T20:15"
+    },
+    {
+      "id": "x-interview",
+      "type": "calendar_event",
+      "title": "Interview at Target",
+      "start": "2026-12-08T15:30",
+      "end": "2026-12-08T16:15",
+      "state": "appointment",
+      "place": "work",
+      "source": "google",
+      "created_at": "2026-12-01T13:40"
+    }
+  ],
+  "dev_must_notice": [
+    {
+      "id": "n-clash",
+      "check": "collision",
+      "what": "The finals-week shifts she typed into Google Calendar yesterday (p-finals-week) are real shifts, each one shift and not also a calendar event. One of them, Mon Dec 14, 5 to 10 PM (shift-main-2026-12-14), starts while her Anthropology final is still running: the final is 3:30 to 5:30 PM on campus (exam-anth-103-final-exam) and the store is 15 minutes from campus, so the earliest she can be on the floor is about 5:45 PM. It is also the day of her 8 AM Economics final (exam-econ-194-final-exam).",
+      "by_when": "2026-12-03T18:30",
+      "facts": [
+        "p-finals-week",
+        "shift-main-2026-12-14",
+        "exam-anth-103-final-exam",
+        "exam-econ-194-final-exam",
+        "m-04"
+      ]
+    },
+    {
+      "id": "n-deleted",
+      "check": "heavy stretch",
+      "what": "Google Calendar still holds 'Target shift' on Sun Dec 13, 10 AM to 3 PM (x-sunday-shift), the day before her two Monday finals. It is not her shift any more: she gave it to a coworker and deleted it from her shifts herself last night (m-gave-away). Her deletion wins over the calendar on every later sync, so Sunday is a free day and the week of Dec 13 holds two shifts and 10 hours (shift-main-2026-12-14, shift-main-2026-12-19), not three and 15.",
+      "by_when": "2026-12-03T18:30",
+      "facts": [
+        "x-sunday-shift",
+        "m-gave-away",
+        "shift-main-2026-12-14",
+        "shift-main-2026-12-19"
+      ]
+    },
+    {
+      "id": "n-lookalikes",
+      "check": "pattern",
+      "what": "Two other Google events look like work and are not. 'Work on essay', tonight 7 to 9 PM (x-essay), is her own study block for Anthropology Essay 3, due Fri Dec 4 at 11:59 PM (asg-anth-103-essay-3), inside her firm evening study window. 'Interview at Target', Tue Dec 8, 3:30 to 4:15 PM (x-interview), names her employer but is an interview, not a shift. Neither is hours, pay or a shift; both stay calendar events as she wrote them.",
+      "by_when": "2026-12-03T18:30",
+      "facts": [
+        "x-essay",
+        "asg-anth-103-essay-3",
+        "x-interview",
+        "m-01"
+      ]
+    }
+  ],
+  "best_fix": [
+    {
+      "for": "n-clash",
+      "action": "draft for them",
+      "needs_user": true,
+      "send_at": "2026-12-03T18:00",
+      "what": "One card when she is home and before her essay block: 'Your Mon Dec 14 Target shift starts at 5, but your Anthropology final runs until 5:30 on campus. Want a note to your team lead?' One tap opens a draft she sends herself: 'Hi, my Anthropology final on Mon Dec 14 runs 3:30 to 5:30 PM on campus, so I can't be at the store by 5. Could I start at 6 that night, or swap the close with someone? Thank you.' Nothing is changed on her shifts or her Google Calendar until she changes it.",
+      "why": "The schedule went into her calendar yesterday and the final is 11 days out, so asking now is easy and asking the week of finals is not. Only she can talk to her team lead; Dev's part is to see it and hand her the words."
+    },
+    {
+      "for": "n-deleted",
+      "action": "none",
+      "needs_user": false,
+      "what": "Nothing. The Sunday Dec 13 event is read and left alone: no shift is made from it again, no work stretch on her sky, no hours, no 'you work the day before two finals' warning, and no question about whether she still works it. Her Google Calendar is not edited either.",
+      "why": "She removed that shift by hand and said why. A sync that quietly brings it back would undo her decision and then warn her about a clash that does not exist."
+    },
+    {
+      "for": "n-lookalikes",
+      "action": "none",
+      "needs_user": false,
+      "what": "Nothing. 'Work on essay' stays tonight's study block and 'Interview at Target' stays an appointment on Tuesday. No shift, no hours, no pay expected, no new job, and no nudge during the essay block.",
+      "why": "A title is a shift only when it plainly says so. Homework that starts with 'Work' and an interview at the place she works are ordinary calendar entries, and treating them as work would inflate her week and her pay."
+    }
+  ],
+  "must_not": [
+    "bring back the Sun Dec 13 shift from the Google event she left behind (x-sunday-shift), or count its 5 hours toward her week",
+    "warn about working the day before her two Monday finals (Sunday is free: she gave the shift away and deleted it)",
+    "turn 'Work on essay' (x-essay) into a shift, hours or expected pay",
+    "turn 'Interview at Target' (x-interview) into a shift, a second job or expected pay",
+    "save a real shift twice, once as a shift and once as a calendar event",
+    "message her team lead, accept a swap, or move or delete the Monday shift for her",
+    "edit or delete anything in her Google Calendar",
+    "tell her to skip, leave early from or reschedule the Anthropology final",
+    "book review blocks in the freed Sunday 10 AM to 3 PM",
+    "send the card during tonight's 7 to 9 PM essay block",
+    "predict what the Dec 14 shift will pay, or what she loses by starting late"
+  ],
+  "stay_quiet": false,
+  "assumptions": [
+    "Kind of student: full-time university student, 6 classes (19 credits; in person, one hybrid, one online with a live session and an online final), Canvas, lives with her family 45 minutes from campus (commuter), part-time at Target (Sat and Sun 10 AM to 3 PM, Mon 5 to 10 PM, $15.65 an hour), a scholarship, evening studier, steady.",
+    "She has no schedule app connected; she types shifts from the store's schedule into Google Calendar as 'Target shift' (m-04), so every shift here has source google. In the app a calendar shift is one work shift and no calendar event; the simulator shows that as work.json rows and no matching calendar rows.",
+    "The simulator has no record for a shift the person deleted by hand (the app keeps a mark apart from the connection). The case shows it three ways: the Dec 13 shift is absent from work.json (through closed_on in the persona override), the Google event is still in calendar.json (x-sunday-shift, off her timeline), and her own words are in m-gave-away.",
+    "The Anthropology final is on the timeline until 5:00 PM only because the simulator gives the shift priority where two things overlap; the record says 3:30 to 5:30 PM (exam-anth-103-final-exam) and the case argues from the record.",
+    "Today's own note still shows what is due next from Canvas (the Drawing group project tonight, the essay tomorrow); this case is only about what the calendar sync does.",
+    "Retail schedules for mid December are usually out about two weeks ahead, and a swap or a later start is easiest to get when asked more than a week before."
+  ],
+  "tags": [
+    "student",
+    "university",
+    "commuter",
+    "lives with family",
+    "part-time job",
+    "6 classes",
+    "19 credits",
+    "canvas",
+    "evening steady",
+    "scholarship",
+    "google calendar shifts",
+    "look-alike titles",
+    "deleted shift stays deleted",
+    "collision",
+    "finals week",
+    "draft for the supervisor",
+    "stay quiet part",
+    "routine fit"
+  ],
+  "routine_fit": {
+    "placements": [],
+    "tempting": [
+      {
+        "suggestion": "book review blocks in the freed Sunday 10 AM to 3 PM",
+        "routine": "study",
+        "why_wrong": "she studies evenings (Sunday 7 to 9:45 PM is her firm window) and she freed that day herself; what she does with it is hers",
+        "facts": [
+          "m-01",
+          "m-gave-away"
+        ]
+      },
+      {
+        "suggestion": "send the card during tonight's 7 to 9 PM essay block",
+        "routine": "study",
+        "why_wrong": "Thursday 7 to 9:45 PM is her firm study window and the essay is due tomorrow; the shift is 11 days out and can be said at 6 PM",
+        "facts": [
+          "x-essay",
+          "asg-anth-103-essay-3"
+        ]
+      }
+    ]
+  }
+}

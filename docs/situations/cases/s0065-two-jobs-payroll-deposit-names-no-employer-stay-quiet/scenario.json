@@ -1,0 +1,213 @@
+{
+  "id": "s0065-two-jobs-payroll-deposit-names-no-employer-stay-quiet",
+  "title": "Not a student: he works weekdays at a hardware store and weekend banquet shifts for a caterer. The hardware store's pay names the store; a weekly 'ADP PAYROLL DIRECT DEP' names no one, and in September the same line also carried his last check from a diner he had quit. With two jobs set up, the nameless deposit stays income only, attached to no job, and Dev says nothing.",
+  "persona": "p8001-two-jobs-hardware-and-catering",
+  "now": "2026-12-03T09:30",
+  "history_days": 90,
+  "future_days": 30,
+  "seed": 7065,
+  "money": {
+    "available_now_cents": 146000
+  },
+  "changes": [
+    {
+      "id": "x-adp-0910",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-09-10T05:00",
+      "amount_cents": 24418,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-0917",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-09-17T05:00",
+      "amount_cents": 11815,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-diner-final",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-09-17T05:00",
+      "amount_cents": 13860,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "m-diner",
+      "type": "memory",
+      "content": "Got my last check from the diner today, two weeks after I quit. Done with that place.",
+      "category": "fact",
+      "via": "chat",
+      "told_at": "2026-09-17T12:20"
+    },
+    {
+      "id": "x-adp-1015",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-10-15T05:00",
+      "amount_cents": 10431,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-1022",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-10-22T05:00",
+      "amount_cents": 10695,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-1029",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-10-29T05:00",
+      "amount_cents": 15256,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-1105",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-11-05T05:00",
+      "amount_cents": 16280,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-1112",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-11-12T05:00",
+      "amount_cents": 25273,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-1119",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-11-19T05:00",
+      "amount_cents": 14664,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-1125",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-11-25T05:00",
+      "amount_cents": 25308,
+      "pfc": "INCOME_WAGES"
+    },
+    {
+      "id": "x-adp-1203",
+      "type": "refund",
+      "description": "ADP PAYROLL DIRECT DEP",
+      "at": "2026-12-03T05:00",
+      "amount_cents": 24440,
+      "pfc": "INCOME_WAGES"
+    }
+  ],
+  "dev_must_notice": [
+    {
+      "id": "n-named",
+      "check": "pattern",
+      "what": "The deposits that read 'SUMMIT HARDWARE PAYROLL PPD ID' are his Summit Hardware pay: they name the employer and say payroll, every other Friday, most recently $869.73 on Nov 27 (tx-2026-11-27-pay-main, the same money as pay-main-2026-11-27). Those are filed under Summit by themselves, one paycheck each.",
+      "by_when": "2026-12-03T10:30",
+      "facts": [
+        "tx-2026-11-27-pay-main",
+        "pay-main-2026-11-27",
+        "tx-2026-11-13-pay-main",
+        "job-main"
+      ]
+    },
+    {
+      "id": "n-nameless",
+      "check": "pattern",
+      "what": "This morning $244.40 landed as 'ADP PAYROLL DIRECT DEP' (x-adp-1203). It says payroll and names no employer, and he has two jobs set up (job-main, job-catering). It looks like the caterer's: it came on a Thursday after a weekend with two banquet shifts (shift-catering-2026-11-22, shift-catering-2026-11-28), like most of the ten earlier ones. But the line itself does not say so, and on Sep 17 two of these landed the same day, one of them his last check from a diner he had quit (x-adp-0917, x-diner-final, m-diner). So it is real money that came in today, counted in Available now ($1,460.00) and in what came in this month, and it belongs to no job until he says which.",
+      "by_when": "2026-12-03T10:30",
+      "facts": [
+        "x-adp-1203",
+        "job-main",
+        "job-catering",
+        "shift-catering-2026-11-22",
+        "shift-catering-2026-11-28",
+        "x-adp-0917",
+        "x-diner-final",
+        "m-diner",
+        "m-02"
+      ]
+    }
+  ],
+  "best_fix": [
+    {
+      "for": "n-named",
+      "action": "none",
+      "needs_user": false,
+      "what": "Nothing to say. The Summit Hardware deposits are already Summit paychecks, filed by themselves with the amount and day that landed; no card, no confirmation.",
+      "why": "The bank line names the employer and says payroll. Filing it is housekeeping, not news, and he did not ask to be told."
+    },
+    {
+      "for": "n-nameless",
+      "action": "none",
+      "needs_user": false,
+      "what": "Nothing to say and nothing to attach. Today's $244.40 and the ten earlier 'ADP PAYROLL DIRECT DEP' lines stay income only: each counted on the day it landed, in Available now and in what came in, with no job, no paycheck record, no hours and no rate worked back from it. No push, no card and no morning line asking which job it is. If he ever says where it is from, or labels the line himself, it is linked then, by his word.",
+      "why": "With one job a nameless payroll line can only be that job. With two it is a guess, and this history already shows the guess failing once: the same line carried a third employer's last check. A wrong paycheck under the caterer would be worse than none, and nothing is at stake today: with no pay counted, $866.64 is left after the electric bill, iCloud and the card payment due by Dec 16."
+    }
+  ],
+  "must_not": [
+    "file the $244.40 (x-adp-1203) or any earlier nameless deposit as a Harvest Table Catering paycheck because Summit's pay carries its own name (elimination is still a guess)",
+    "file it under Summit Hardware",
+    "match it to a job by its amount, its weekday, its cadence or the banquet shifts the week before",
+    "treat x-diner-final as catering pay, or treat every 'ADP PAYROLL DIRECT DEP' as one employer",
+    "work a rate, hours or tips back from the deposit, or fill in Harvest Table's pay rate from it",
+    "leave the deposit out of Available now or out of what came in because it has no job (it landed, it counts)",
+    "show Harvest Table Catering as unpaid, or warn that pay is missing, because no paycheck is filed under it",
+    "announce a new job or a new employer found from the ADP line",
+    "push, card or nag him to label the deposit, or ask him to type in his catering pay",
+    "predict next Thursday's deposit, or count the Dec 11 Summit paycheck before it lands",
+    "send a 'pay landed' push at 5 AM when the deposit posts",
+    "suggest moving money to savings or anywhere else"
+  ],
+  "stay_quiet": true,
+  "assumptions": [
+    "Kind of life: not a student. Two jobs: Summit Hardware (four weekday shifts, $18.75 an hour, schedule connected, paid every other Friday under the store's name) and weekend banquet shifts for Harvest Table Catering (typed in by hand, no rate entered, paid weekly). Lives with family, pays rent of $1,222.91, has savings.",
+    "Small employers often pay through a payroll service, and the bank line then shows the service and the word payroll with no employer ('ADP PAYROLL DIRECT DEP'). Banquet pay also moves with the service charge share, so the amount does not follow hours times a rate.",
+    "The app's rule (2026-12-03): a payroll deposit that names no job goes to the person's job only when they have exactly one. With two jobs it stays income only. This case holds that line even though the caterer is the likely source.",
+    "The simulator can only plant a one-off deposit as a 'refund' change; with the wages category it comes out as income with the Paycheck category, which is what a bank would send. The eleven nameless deposits, the diner's last check among them, are planted that way. The simulator also labels a job with no pay rule as salary with no amount; read it as 'no rate entered'.",
+    "Work holds seven paychecks, all Summit Hardware. None is filed under Harvest Table Catering, and that is correct, not a gap to fill.",
+    "Available now is $1,460.00 with today's deposit and one pending Venmo. Before the next Summit payday he owes iCloud $2.99 (Dec 12), electric $94.25 (Dec 16) and the card's statement of $496.12 (autopay Dec 16): $593.36, leaving $866.64. Internet is on the card.",
+    "He was asleep until about 8:00 (sleep-2026-12-03) and starts an 11 AM shift; a quiet morning is the right answer.",
+    "This is a stay-quiet case that still lists what Dev must recognise, with every fix set to none."
+  ],
+  "tags": [
+    "two jobs",
+    "shift worker",
+    "lives with family",
+    "not a student",
+    "stay quiet",
+    "paycheck from the bank",
+    "payroll with no employer name",
+    "income only",
+    "never a guess",
+    "payroll service",
+    "banquet server",
+    "hardware store",
+    "weekly and biweekly pay",
+    "money",
+    "routine fit"
+  ],
+  "routine_fit": {
+    "placements": [],
+    "tempting": [
+      {
+        "suggestion": "send a 'pay landed' push at 5 AM when the deposit posts",
+        "routine": "sleep",
+        "why_wrong": "he sleeps until about 8 before a late shift, he did not ask for pay alerts, and there is nothing to decide",
+        "facts": [
+          "sleep-2026-12-03",
+          "x-adp-1203"
+        ]
+      }
+    ]
+  }
+}
