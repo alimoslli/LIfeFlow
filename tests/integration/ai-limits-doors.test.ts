@@ -121,7 +121,10 @@ describe("voice is limited by minutes of talk on the server", () => {
     const { client } = fakeRealtime();
     const call = await startVoiceSession(session, "home", client);
     const keys = [`u:${session.id}:${day()}:vsecs`, `u:${session.id}:${month()}:vsecs`];
-    // five minutes in, the page says 40 s of speech and 50 s of the skyling's voice, and the service reported 900 audio tokens (45 s)
+    // five minutes in, the page says 40 s of speech and 50 s of the skyling's voice, and the service reported 900 audio tokens (45 s);
+    // the call saved a few lines, so the report is believed (and 90 s is above the 25% floor of 75 s)
+    await saveVoiceTranscript(session, call.conversationId, "user", "what is due this week");
+    await saveVoiceTranscript(session, call.conversationId, "assistant", "Two things are due, a lab report and a quiz.");
     const done = await settleVoiceUsage(
       session.id,
       call.conversationId,
@@ -136,25 +139,26 @@ describe("voice is limited by minutes of talk on the server", () => {
     const { session } = await voiceUser();
     const { client } = fakeRealtime();
     const key = `u:${session.id}:${month()}:vsecs`;
-    // more than the clock: 5 minutes in, claims an hour
+    // more than the clock: 2.5 minutes in, claims an hour
     const a = await startVoiceSession(session, "home", client);
-    const big = await settleVoiceUsage(session.id, a.conversationId, { report: { userMs: 3_600_000, skylingMs: 0 } }, new Date(Date.now() + 300_000));
-    expect(big?.seconds).toBe(300);
-    // less than the audio the service reported: claims nothing, but 1,200 audio tokens (60 s) came out
+    const big = await settleVoiceUsage(session.id, a.conversationId, { report: { userMs: 3_600_000, skylingMs: 0 } }, new Date(Date.now() + 150_000));
+    expect(big?.seconds).toBe(150);
+    // less than the audio the service reported (1,200 audio tokens, 60 s): the report isn't believed, the whole clock counts
     const b = await startVoiceSession(session, "home", client);
     const tokens = await settleVoiceUsage(
       session.id,
       b.conversationId,
       { report: { userMs: 0, skylingMs: 0, outputAudioTokens: 1200 } },
-      new Date(Date.now() + 300_000),
+      new Date(Date.now() + 150_000),
     );
-    expect(tokens?.seconds).toBe(60);
-    // less than the lines the call saved: claims nothing, but 160 spoken words were saved (at least 40 s at the fastest pace)
+    expect(tokens?.seconds).toBe(150);
+    // less than the lines the call saved (160 spoken words, at least 40 s at the fastest pace): the whole clock counts
+
     const c = await startVoiceSession(session, "home", client);
     await saveVoiceTranscript(session, c.conversationId, "assistant", Array.from({ length: 160 }, () => "word").join(" "));
-    const words = await settleVoiceUsage(session.id, c.conversationId, { report: { userMs: 0, skylingMs: 0 } }, new Date(Date.now() + 300_000));
-    expect(words?.seconds).toBe(40);
-    expect((await readBudgets([key])).get(key)).toEqual({ used: 300 + 60 + 40, held: 0 });
+    const words = await settleVoiceUsage(session.id, c.conversationId, { report: { userMs: 0, skylingMs: 0 } }, new Date(Date.now() + 150_000));
+    expect(words?.seconds).toBe(150);
+    expect((await readBudgets([key])).get(key)).toEqual({ used: 150 * 3, held: 0 });
   });
 
   it("a call that has ended takes no more tool calls", async () => {

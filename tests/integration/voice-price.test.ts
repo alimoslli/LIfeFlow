@@ -9,6 +9,7 @@ import { withUser } from "@/server/db/with-user";
 import { recordVoiceRun, startVoiceSession } from "@/server/jarvis/voice";
 import { readBudgets } from "@/server/services/ai-budget";
 import { AiRefusedError } from "@/server/services/ai-gate";
+import { companyKey, companyMonth } from "@/server/services/ai-limits";
 import { makeUser, TZ } from "../helpers";
 
 // Made-up prices (not a provider's) set through a mocked environment. Only an injected fake voice service is used: nothing real is called.
@@ -70,12 +71,20 @@ describe("a priced voice call", () => {
     expect(r.countedMicros).toBeNull();
   });
 
-  it("with prices the cost is worked out when the call ends, and the person's dollars count it", async () => {
+  it("with prices the cost is worked out when the call ends, and only the company's dollars count it, never the person's", async () => {
     prices.values = PRICED;
     const { session } = await voiceUser();
     const call = await startVoiceSession(session, "home", fakeOpenAI());
     const [held] = await ledger(session.id);
     expect(held.countedMicros).toBeGreaterThan(0); // the hold's estimate
+    const key = `u:${session.id}:${todayIn(TZ).slice(0, 7)}:micros`;
+    const dayKey = `u:${session.id}:${todayIn(TZ)}:micros`;
+    // the estimate is set aside on the company's counters only, so a long call can't block the person's chat
+    expect((await readBudgets([key, dayKey])).get(key)).toEqual({ used: 0, held: 0 });
+    expect((await readBudgets([key, dayKey])).get(dayKey)).toEqual({ used: 0, held: 0 });
+    const company = companyKey(companyMonth(new Date()), "micros");
+    const before = (await readBudgets([company])).get(company)!;
+    expect(before.held).toBeGreaterThanOrEqual(held.countedMicros!);
     await recordVoiceRun(session, call.conversationId, stats);
     const [r] = await ledger(session.id);
     // the speech counted is what the server accepted of the page's report (bounded by the call's clock)
@@ -83,10 +92,11 @@ describe("a priced voice call", () => {
     expect(r.costMicros).toBe(Math.round(10_000 + 2000 + 10_000 + 1600 + speechMinutes * 3000));
     expect(r.priceKey).toBe("rt-test");
     expect(r.countedMicros).toBe(r.costMicros);
-    const key = `u:${session.id}:${todayIn(TZ).slice(0, 7)}:micros`;
-    // testing-phase per-person monthly dollar line, and holds nothing once settled
-    const seen = (await readBudgets([key])).get(key)!;
-    expect(seen).toEqual({ used: r.costMicros, held: 0 });
+    // the person's dollar allowance stays untouched; the company's counter took the real cost in place of the estimate
+    expect((await readBudgets([key])).get(key)).toEqual({ used: 0, held: 0 });
+    const after = (await readBudgets([company])).get(company)!;
+    expect(after.used - before.used).toBe(r.costMicros);
+    expect(before.held - after.held).toBeGreaterThanOrEqual(held.countedMicros!);
   });
 
   it("a call whose model isn't the one priced has no cost", async () => {

@@ -145,7 +145,9 @@ export function budgetLines(
       mine(day, "looks", 1, limits.looksPerDay);
       break;
   }
-  if (money != null) {
+  // Voice dollars never count on the person's own dollar allowance (COO, 2026-12-03): a long call's estimate would block their chat, and
+  // their voice is already capped by minutes. They count only on the company's counters below.
+  if (money != null && work.feature !== "voice") {
     mine(month, "micros", money, limits.microsPerMonth, "micros");
     mine(day, "micros", money, limits.microsPerDay, "micros");
   }
