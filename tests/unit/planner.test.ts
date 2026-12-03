@@ -198,4 +198,13 @@ describe("plan my week: beats today's first-free-slot rule", () => {
     expect(solverMin).toBeGreaterThanOrEqual(greedyMin);
     expect(solverLate).toBeLessThan(greedyLate);
   }, 60_000);
+
+  it("cut off by the time limit (a busy server), it still never places less than the first-free-slot rule", async () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const input = studentWeek(seed);
+      const s = await solvePlan(input, 0.001);
+      kept(input, s);
+      expect(minutes(s, input)).toBeGreaterThanOrEqual(minutes(greedyPlan(input), input));
+    }
+  }, 60_000);
 });
