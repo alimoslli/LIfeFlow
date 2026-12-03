@@ -193,11 +193,15 @@ export async function findTrackedBill(scope: UserScope, bill: BillFacts, today: 
   const surelyOne = (list: (typeof recurringItems.$inferSelect)[], one: typeof recurringItems.$inferSelect) =>
     sureRef(one.id) && list.every((i) => i.id === one.id || apart.has(pairKey(i.id, one.id)));
 
+  const aliases = await loadBillAliases(
+    scope,
+    items.map((i) => i.id),
+  );
   const related: { item: (typeof items)[number]; rel: "same" | "contained" }[] = [];
   for (const item of items) {
     // The names the person already confirmed for this bill count too: an email under another name that they said is this
     // bill ("Federal Student Aid" for the bank's "MOHELA STUDENT LN") is never asked about again.
-    const rel = nameRelation(trackedKeys(item), mine) ?? nameRelation(await billAliases(scope, item.id), mine);
+    const rel = nameRelation(trackedKeys(item), mine) ?? nameRelation(aliases.get(item.id) ?? [], mine);
     if (rel && (await refState(item.id)) !== "other") related.push({ item, rel });
   }
   if (related.length) {
@@ -263,17 +267,25 @@ async function backedByBank(scope: UserScope, item: typeof recurringItems.$infer
   );
 }
 
-/** The keys of the names bills were filed or confirmed under for this tracked bill (the payee on each email that filed or updated it). */
-async function billAliases(scope: UserScope, itemId: string): Promise<string[]> {
+/**
+ * The keys of the names bills were filed or confirmed under, by tracked bill (the payee on each email that filed or updated it).
+ * One read for all of them.
+ */
+async function loadBillAliases(scope: UserScope, itemIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!itemIds.length) return out;
+  const wanted = new Set(itemIds);
   const filedBy = await scope.tx
-    .select({ extracted: inboxItems.extracted })
+    .select({ extracted: inboxItems.extracted, filed: inboxItems.filed })
     .from(inboxItems)
-    .where(and(eq(inboxItems.userId, scope.userId), eq(inboxItems.status, "filed"), sql`${inboxItems.filed} @> ${JSON.stringify([{ id: itemId }])}::jsonb`));
-  const keys = filedBy.flatMap((r) => {
+    .where(and(eq(inboxItems.userId, scope.userId), eq(inboxItems.status, "filed"), sql`${inboxItems.extracted} #>> '{bill,payee}' is not null`));
+  for (const r of filedBy) {
     const payee = (r.extracted as Partial<Extraction> | null)?.bill?.payee;
-    return payee ? [merchantKey({ merchantName: payee, description: payee })] : [];
-  });
-  return [...new Set(keys.filter(Boolean))];
+    const key = payee ? merchantKey({ merchantName: payee, description: payee }) : "";
+    if (!key) continue;
+    for (const f of r.filed) if (wanted.has(f.id)) out.set(f.id, [...new Set([...(out.get(f.id) ?? []), key])]);
+  }
+  return out;
 }
 
 /** The account or line numbers on record for a tracked bill: those printed on the emails that filed or updated it. */

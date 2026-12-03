@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, gt, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gt, isNull, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { getDb } from "../db/client";
@@ -253,6 +253,8 @@ async function* exportBody(userId: string, profile: ExportProfile, batch: number
   try {
     for (const [key, table] of Object.entries(EXPORT_TABLES) as [keyof typeof EXPORT_TABLES, UserTable][]) {
       const omit = OMIT_COLUMNS[key] ?? [];
+      // a paycheck the person removed is gone from their data too (it stays only as a hidden note so the bank doesn't remake it)
+      const kept = key === "paychecks" ? isNull(schema.paychecks.dismissedAt) : undefined;
       yield `,${JSON.stringify(key)}:[`;
       let after: string | null = null;
       let first = true;
@@ -261,7 +263,7 @@ async function* exportBody(userId: string, profile: ExportProfile, batch: number
           s.tx
             .select()
             .from(table)
-            .where(and(eq(table.userId, s.userId), after === null ? undefined : gt(table.id, after)))
+            .where(and(eq(table.userId, s.userId), kept, after === null ? undefined : gt(table.id, after)))
             .orderBy(asc(table.id))
             .limit(batch),
         )) as Record<string, unknown>[];
