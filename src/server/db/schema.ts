@@ -1274,6 +1274,23 @@ export const workShifts = pgTable(
   (t) => [index("shifts_user_start_idx").on(t.userId, t.startsAt), ownerPolicy()],
 );
 
+/**
+ * What the person did to a shift a calendar (Google, Outlook) made: deleted it or edited it by hand. One row per calendar event
+ * and kind, so a sync never makes a deleted shift again or overwrites an edited one, even after the calendar is reconnected.
+ */
+export const calendarShiftMarks = pgTable(
+  "calendar_shift_marks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userRef(),
+    source: text("source").$type<"google" | "outlook">().notNull(),
+    providerId: text("provider_id").notNull(),
+    kind: text("kind").$type<"dismissedShifts" | "editedShifts">().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("calendar_shift_marks_uq").on(t.userId, t.source, t.providerId, t.kind), ownerPolicy()],
+);
+
 export const paychecks = pgTable(
   "paychecks",
   {
@@ -1290,6 +1307,8 @@ export const paychecks = pgTable(
     hours: numeric("hours", { precision: 7, scale: 2 }),
     transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "set null" }),
     source: text("source").$type<DataSource>().notNull().default("manual"),
+    /** A paycheck the bank filled in (`settleBankPay`) that the person removed: kept so the next sync doesn't put it back. Never listed. */
+    dismissedAt: tstz("dismissed_at"),
     createdAt: createdAt(),
   },
   (t) => [index("paychecks_user_idx").on(t.userId, t.payDate), ownerPolicy()],

@@ -13,6 +13,9 @@ const {
   skylingWindow,
   orientFor,
   placeSkyling,
+  carrySkyling,
+  insideSomeArea,
+  defaultSkylingPlace,
 } = require("./geometry.cjs");
 const { windowSetup } = require("./calm.cjs");
 const desktopLevel = require("./desktop-level.cjs").make();
@@ -28,6 +31,9 @@ const KINDS = {
   skyling: { path: "/desktop/skyling", size: { width: 380, height: 560 }, corner: "bottom-right", clickThrough: true },
   box: { path: "/desktop/box", size: WIDGET_SIZES.large, corner: "top-left", clickThrough: false },
 };
+
+/** No move for this long while carrying the skyling: the drag is over (its pointer-up never came). */
+const DRAG_IDLE_MS = 400;
 
 const open = new Map(); // kind -> BrowserWindow
 let onSignedOut = () => {};
@@ -72,6 +78,64 @@ function rememberSkyling(win, placed) {
     lastDisplay: String(display.id),
   });
 }
+/** Saved places only for displays that are connected now (a display that is gone takes its place with it). */
+function pruneGonePlaces() {
+  const p = prefs.read();
+  const ids = new Set(screen.getAllDisplays().map((d) => String(d.id)));
+  const places = Object.fromEntries(Object.entries(p.places ?? {}).filter(([id]) => ids.has(id)));
+  const lastDisplay = ids.has(p.lastDisplay) ? p.lastDisplay : undefined;
+  if (Object.keys(places).length !== Object.keys(p.places ?? {}).length || lastDisplay !== p.lastDisplay) prefs.write({ places, lastDisplay });
+}
+
+/** The drag ends: the drop (grid, clear of the box, which way the bubble opens) and the remembered place. Safe to call twice. */
+function endSkylingDrag(w) {
+  if (!w || w.isDestroyed()) return;
+  clearTimeout(w.__dragTimer);
+  w.__dragTimer = undefined;
+  w.__dragging = false;
+  const placed = dropSkyling(w, w.getBounds());
+  w.setBounds(placed.bounds);
+  setOrient(w, placed.orient);
+  rememberSkyling(w, placed);
+}
+
+/** The skyling goes to the default corner of the main display, is shown and remembered (the way back from anywhere). */
+function placeSkylingAtDefault(w) {
+  clearTimeout(w.__dragTimer);
+  w.__dragging = false;
+  const placed = defaultSkylingPlace(primaryArea(), sizeOf("skyling"), othersOf("skyling"));
+  w.setBounds(placed.bounds);
+  setOrient(w, placed.orient);
+  if (!w.isVisible()) w.showInactive();
+  rememberSkyling(w, placed);
+  return placed;
+}
+
+/**
+ * Reads the window's REAL bounds back (the system may have moved it) and, when the character is not wholly inside a connected display's work area,
+ * puts the skyling at the default corner. Returns true when it had to be brought back.
+ */
+function rescueSkyling() {
+  const w = open.get("skyling");
+  if (!w || w.isDestroyed()) return false;
+  pruneGonePlaces();
+  const fp = skylingFootprint(w.getBounds(), w.__orient ?? ORIENT_DEFAULT);
+  if (insideSomeArea(fp, workAreas())) return false;
+  placeSkylingAtDefault(w);
+  // the system may move a window again after it is set: read it back once more
+  const again = skylingFootprint(w.getBounds(), w.__orient ?? ORIENT_DEFAULT);
+  if (!insideSomeArea(again, workAreas())) placeSkylingAtDefault(w);
+  return true;
+}
+
+/** "Bring <name> back": forgets every saved place, then the skyling is shown at the default corner. */
+function bringSkylingBack() {
+  forgetPlaces();
+  const w = show("skyling");
+  placeSkylingAtDefault(w);
+  return w;
+}
+
 /** Applies an orientation to the window's page (it fades the change in after the drop) and remembers it for the others' footprints. */
 function setOrient(win, orient) {
   const changed = !win.__orient || win.__orient.side !== orient.side || win.__orient.vertical !== orient.vertical;
@@ -90,6 +154,7 @@ function tidy(kind, b) {
 function startBounds(kind) {
   if (kind === "skyling") {
     // the place this display last had (or the one it was last on), else a corner of the main display
+    pruneGonePlaces();
     const p = prefs.read();
     const displays = screen.getAllDisplays();
     const want = displays.find((d) => String(d.id) === p.lastDisplay) ?? screen.getPrimaryDisplay();
@@ -201,7 +266,12 @@ function create(kind) {
   win.__clickThrough = k.clickThrough;
   if (k.clickThrough) win.setIgnoreMouseEvents(true, { forward: true });
   lockNavigation(win);
-  win.once("ready-to-show", () => win.showInactive());
+  win.once("ready-to-show", () => {
+    win.showInactive();
+    if (kind === "skyling") rescueSkyling();
+  });
+  // a drag is over when the window loses the pointer's attention
+  if (kind === "skyling") win.on("blur", () => win.__dragging && endSkylingDrag(win));
   // the shadow follows the painted shape: draw it again when the page has painted or the window changed size
   const reshadow = () => !win.isDestroyed() && win.invalidateShadow?.();
   win.webContents.on("did-finish-load", () => setTimeout(reshadow, 300));
@@ -222,13 +292,7 @@ function create(kind) {
         }
         // never while it is being carried: the flip happens after the drop, never mid-drag
         if (kind === "skyling" && win.__dragging) return;
-        if (kind === "skyling") {
-          const placed = dropSkyling(win, win.getBounds());
-          win.setBounds(placed.bounds);
-          setOrient(win, placed.orient);
-          rememberSkyling(win, placed);
-          return;
-        }
+        if (kind === "skyling") return endSkylingDrag(win);
         const fixed = tidy(kind, win.getBounds());
         win.setBounds(fixed);
         prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: fixed.x, y: fixed.y, width: fixed.width, height: fixed.height } } });
@@ -350,13 +414,15 @@ function createGlowWindow(bounds) {
 function forgetPlaces() {
   const bounds = { ...prefs.read().bounds };
   delete bounds.box;
-  prefs.write({ bounds });
+  delete bounds.skyling;
+  prefs.write({ bounds, places: {}, lastDisplay: undefined });
 }
 
 function show(kind) {
   prefs.write({ [kind]: true });
   const w = create(kind);
   if (!w.isVisible()) w.showInactive();
+  if (kind === "skyling") rescueSkyling();
   return w;
 }
 function hide(kind) {
@@ -423,14 +489,25 @@ function registerIpc() {
     const w = kindOf(e);
     if (!w || w.isDestroyed()) return;
     if (on) w.setIgnoreMouseEvents(false);
-    else if (w.__clickThrough) w.setIgnoreMouseEvents(true, { forward: true });
+    else {
+      // the pointer left: a drag that never got its end is over
+      if (w.__dragging) endSkylingDrag(w);
+      if (w.__clickThrough) w.setIgnoreMouseEvents(true, { forward: true });
+    }
   });
   ipcMain.on("lf:move-by", (e, dx, dy) => {
     const w = kindOf(e);
     if (!w || w.isDestroyed() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const b = w.getBounds();
     // carried: the orientation stays as it is until the drop
-    if (w.__orient) w.__dragging = true;
+    if (w.__orient) {
+      w.__dragging = true;
+      // the page may lose its pointer-up: no move for a moment ends the drag by itself
+      clearTimeout(w.__dragTimer);
+      w.__dragTimer = setTimeout(() => endSkylingDrag(w), DRAG_IDLE_MS);
+      w.setBounds(carrySkyling(b, w.__orient, dx, dy, workAreas()));
+      return;
+    }
     w.setBounds({ ...b, x: Math.round(b.x + dx), y: Math.round(b.y + dy) });
   });
   ipcMain.on("lf:drag-end", (e) => {
@@ -438,14 +515,7 @@ function registerIpc() {
     if (!w || w.isDestroyed()) return;
     const kind = [...open.entries()].find(([, v]) => v === w)?.[0];
     if (!kind) return;
-    if (kind === "skyling") {
-      w.__dragging = false;
-      const placed = dropSkyling(w, w.getBounds());
-      w.setBounds(placed.bounds);
-      setOrient(w, placed.orient);
-      rememberSkyling(w, placed);
-      return;
-    }
+    if (kind === "skyling") return endSkylingDrag(w);
     const b = tidy(kind, w.getBounds());
     w.setBounds(b);
     prefs.write({ bounds: { ...prefs.read().bounds, [kind]: b } });
@@ -547,6 +617,10 @@ module.exports = {
   dropSkyling,
   show,
   forgetPlaces,
+  bringSkylingBack,
+  rescueSkyling,
+  endSkylingDrag,
+  DRAG_IDLE_MS,
   setKeepOnTop,
   applySetup,
   setHiddenHandler,

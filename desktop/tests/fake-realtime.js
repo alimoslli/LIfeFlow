@@ -80,6 +80,12 @@
           150,
         );
       if (msg.type === "response.create") this.respond();
+      if (msg.type === "output_audio_buffer.clear" && this.tail) {
+        // what is still coming out of the speakers (the tail of an answer made faster than it is spoken) stops at once
+        clearTimeout(this.tail);
+        this.tail = null;
+        if (window.__fakeVoice.gain) window.__fakeVoice.gain.gain.value = 0;
+      }
       if (msg.type === "response.cancel" || msg.type === "output_audio_buffer.clear") this.cancel();
       window.__fakeVoice.log.push(msg.type);
     }
@@ -91,6 +97,8 @@
       if (v.active) v.overlap++;
       if (c.silent || c.refuseSettings) return;
       v.responses++;
+      // the service says a response has begun (the page's own bookkeeping starts from it)
+      setTimeout(() => this.emit({ type: "response.created", response: {} }), 10);
       if (!this.toolDone && !c.noTool) {
         this.toolDone = true;
         v.active++;
@@ -130,24 +138,35 @@
         for (const e of cfg().duringAnswer ?? []) setTimeout(() => this.emit(e.ev), e.after);
       }
       const levels = [0.9, 0.12, 0.5, 0.0, 0.9, 0.25];
-      const timer = (this.timer = setInterval(() => {
-        if (gain) gain.gain.value = levels[i % levels.length];
-        if (i < words.length) {
-          said += (i ? " " : "") + words[i];
-          this.saidSoFar = said;
-          this.emit({ type: "response.output_audio_transcript.delta", delta: (i ? " " : "") + words[i] });
-        }
-        i++;
-        if (i > words.length + 2) {
-          clearInterval(timer);
-          this.timer = null;
-          window.__fakeVoice.active--;
-          if (gain) gain.gain.value = 0;
-          this.emit({ type: "response.output_audio_transcript.done", transcript: said });
-          window.__fakeVoice.said.push(said);
-          this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
-        }
-      }, 280));
+      const begin = () => {
+        const timer = (this.timer = setInterval(() => {
+          if (gain) gain.gain.value = levels[i % levels.length];
+          if (i < words.length) {
+            said += (i ? " " : "") + words[i];
+            this.saidSoFar = said;
+            this.emit({ type: "response.output_audio_transcript.delta", delta: (i ? " " : "") + words[i] });
+          }
+          i++;
+          if (i > words.length + 2) {
+            clearInterval(timer);
+            this.timer = null;
+            window.__fakeVoice.active--;
+            // script.audioTail: her voice is still coming out of the speakers this long after the service says the answer is done
+            if (gain) gain.gain.value = cfg().audioTail ? 0.6 : 0;
+            if (gain && cfg().audioTail)
+              this.tail = setTimeout(() => {
+                this.tail = null;
+                gain.gain.value = 0;
+              }, cfg().audioTail);
+            this.emit({ type: "response.output_audio_transcript.done", transcript: said });
+            window.__fakeVoice.said.push(said);
+            this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
+          }
+        }, 280));
+      };
+      // script.answerDelay: the service takes this long before the first word of an answer (so a person can speak again before any of it is heard)
+      if (cfg().answerDelay) this.timer = setTimeout(begin, cfg().answerDelay);
+      else begin();
     }
     script() {
       const c = cfg();

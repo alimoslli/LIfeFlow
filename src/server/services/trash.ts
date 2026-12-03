@@ -1,4 +1,5 @@
 import { and, desc, eq, getTableColumns, getTableName, inArray, lt } from "drizzle-orm";
+import { forgetShift, rememberShift } from "./calendar-shift-memory";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
   assignments,
@@ -88,6 +89,8 @@ export async function moveToTrash(scope: UserScope, kind: TrashKind, id: string)
     if (rows.length) payload[getTableName(c.table)] = [...(payload[getTableName(c.table)] ?? []), ...rows];
   }
   const label = spec.label(row).slice(0, 200);
+  // a shift a calendar made that the person deletes stays deleted: the next sync doesn't make it again (restoring it takes that back)
+  if (kind === "shift") await rememberShift(scope, row.source as string, "dismissedShifts", row.providerShiftId as string | null);
   const [entry] = await scope.tx.insert(trash).values({ userId: scope.userId, kind, label, payload }).returning();
   await scope.tx.delete(spec.table).where(and(inArray(col(spec.table, "id"), [id, ...twinIds]), eq(col(spec.table, "userId"), scope.userId)));
   return { trashId: entry.id, kind, label };
@@ -126,6 +129,7 @@ export async function restoreFromTrash(scope: UserScope, trashId: string) {
         mergedInto = String(r.source);
         continue;
       }
+      if (table === (workShifts as unknown)) await forgetShift(scope, r.source as string, "dismissedShifts", r.providerShiftId as string | null);
       await scope.tx
         .insert(table)
         .values(revive(table, r) as never)

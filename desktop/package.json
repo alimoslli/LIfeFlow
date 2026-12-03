@@ -1,13 +1,13 @@
 {
   "name": "lifeflow-desktop",
-  "version": "0.2.1",
+  "version": "0.2.4",
   "private": true,
   "description": "LifeFlow for Mac: your skyling, wheel and timeline on your screen (ADR 0036).",
   "main": "src/main.cjs",
   "author": "LifeFlow",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/unit/shell.test.cjs tests/unit/voice.test.cjs tests/unit/layout.test.cjs tests/unit/calm.test.cjs tests/unit/updater.test.cjs tests/unit/look.test.cjs tests/unit/flip.test.cjs tests/unit/desktop-level.test.cjs",
+    "test": "node --test tests/unit/shell.test.cjs tests/unit/voice.test.cjs tests/unit/layout.test.cjs tests/unit/calm.test.cjs tests/unit/updater.test.cjs tests/unit/look.test.cjs tests/unit/flip.test.cjs tests/unit/desktop-level.test.cjs tests/unit/fix-permission.test.cjs tests/unit/on-screen.test.cjs",
     "release": "node scripts/release.mjs",
     "pack": "npx --yes electron-builder@26 --mac zip --publish never"
   },

@@ -5,6 +5,7 @@ import { DATE_RE, TIME_RE, addDaysStr, dayOfWeek, localDateOf, localTimeOf, loca
 import { employers, paychecks, workShifts, type BreakRule, type DataSource, type WorkSchedule } from "../db/schema";
 import type { UserScope } from "../db/with-user";
 import { assertOwned, notFound, ServiceError } from "./errors";
+import { rememberShift } from "./calendar-shift-memory";
 import { parsePatch } from "./patch";
 
 /** One shift by id (the timeline's Edit). */
@@ -338,6 +339,8 @@ export async function updateShift(scope: UserScope, tz: string, id: string, inpu
     })
     .where(eq(workShifts.id, id))
     .returning();
+  // what the person changed by hand on a shift a calendar made stays theirs: the next sync doesn't move it back
+  await rememberShift(scope, shift.source, "editedShifts", shift.providerShiftId);
   return { shift: row, overlaps: (await overlapping(scope, startsAt, endsAt, id)).length };
 }
 
@@ -395,9 +398,11 @@ export async function deleteShift(scope: UserScope, id: string) {
   const [row] = await scope.tx
     .delete(workShifts)
     .where(and(eq(workShifts.id, id), eq(workShifts.userId, scope.userId)))
-    .returning({ id: workShifts.id });
+    .returning({ id: workShifts.id, source: workShifts.source, providerShiftId: workShifts.providerShiftId });
   if (!row) throw notFound("Shift");
-  return row;
+  // a shift a calendar made that the person deletes stays deleted: the next sync doesn't make it again
+  await rememberShift(scope, row.source, "dismissedShifts", row.providerShiftId);
+  return { id: row.id };
 }
 
 export async function listShifts(scope: UserScope, tz: string, from: string, to: string, opts: { includeCancelled?: boolean } = {}) {
@@ -454,12 +459,21 @@ export async function addPaycheck(scope: UserScope, input: z.input<typeof payche
   return row;
 }
 
+/** Removes a paycheck. One linked to a bank deposit (made by the bank, or typed and then matched to it) is kept as a removed note, so the next sync doesn't put it back. */
 export async function deletePaycheck(scope: UserScope, id: string) {
-  await scope.tx.delete(paychecks).where(and(eq(paychecks.id, id), eq(paychecks.userId, scope.userId)));
+  const mine = and(eq(paychecks.id, id), eq(paychecks.userId, scope.userId));
+  const [row] = await scope.tx.select({ source: paychecks.source, transactionId: paychecks.transactionId }).from(paychecks).where(mine);
+  if (row?.source === "plaid" || row?.transactionId) await scope.tx.update(paychecks).set({ dismissedAt: new Date() }).where(mine);
+  else await scope.tx.delete(paychecks).where(mine);
 }
 
 export async function listPaychecks(scope: UserScope, limit = 20) {
-  return scope.tx.select().from(paychecks).where(eq(paychecks.userId, scope.userId)).orderBy(desc(paychecks.payDate)).limit(limit);
+  return scope.tx
+    .select()
+    .from(paychecks)
+    .where(and(eq(paychecks.userId, scope.userId), isNull(paychecks.dismissedAt)))
+    .orderBy(desc(paychecks.payDate))
+    .limit(limit);
 }
 
 // ---------------------------------------------------------------- regular hours

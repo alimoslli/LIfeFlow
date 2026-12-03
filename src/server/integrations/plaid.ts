@@ -20,6 +20,7 @@ import { cleanVendorName } from "@/lib/vendor";
 import { fetchWithTimeout } from "./timeout";
 import { tidyForUser } from "../services/finance/tidy";
 import { settleOwnMoves } from "../services/finance/own-moves";
+import { dropBankPay, settleBankPay } from "../services/finance/bank-pay";
 import { personPaymentApp } from "@/lib/vendor";
 import { categoryIdByName, keywordCategory, ruleFor } from "../services/finance/categorize";
 import { recordNetWorth } from "../services/finance/investing";
@@ -207,6 +208,8 @@ export async function setPlaidAccountIncluded(scope: UserScope, accountId: strin
 /** Deletes the synced transactions and holdings of these accounts (bank data only; nothing the user typed in). */
 async function removeSyncedData(scope: UserScope, accountIds: string[]) {
   if (!accountIds.length) return;
+  // the paychecks the bank made from these deposits go with them (a removed note stays, so the same deposit isn't made again later)
+  await dropBankPay(scope, and(eq(transactions.source, "plaid"), inArray(transactions.accountId, accountIds)));
   await scope.tx
     .delete(transactions)
     .where(and(eq(transactions.userId, scope.userId), eq(transactions.source, "plaid"), inArray(transactions.accountId, accountIds)));
@@ -424,6 +427,8 @@ export async function syncItem(scope: UserScope, integrationId: string, tz: stri
   await tidyForUser(scope, "plaid_sync").catch((e) => console.error("[tidy]", e instanceof Error ? e.name : e));
   // The person's own money moved between their accounts is a transfer, never spending and income (owner, 2026-11-18).
   await settleOwnMoves(scope, todayIn(tz));
+  // A deposit that is the person's pay lands as that job's paycheck (owner, 2026-12-03). Never lets a problem here fail the sync.
+  await settleBankPay(scope, todayIn(tz)).catch((e) => console.error("[bank-pay]", e instanceof Error ? e.name : e));
   return result.stats;
 }
 
@@ -646,6 +651,7 @@ async function runSync(scope: UserScope, integrationId: string, creds: Creds, f?
     if (!r.has_more) break;
   }
   if (removedIds.size) {
+    await dropBankPay(scope, inArray(transactions.providerTransactionId, [...removedIds]));
     const del = await scope.tx
       .delete(transactions)
       .where(and(eq(transactions.userId, scope.userId), inArray(transactions.providerTransactionId, [...removedIds])))
