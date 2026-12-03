@@ -98,9 +98,7 @@ export function routeOf(raw: string): { chat: HqRoomChat; role: HqRole; text: st
 
 const same = (a: string, b: string) => a.length === b.length && a === b;
 
-export type TakeResult =
-  | { status: "dropped" }
-  | { status: "taken"; messageId: string; role: HqRole; replayed: boolean; wake: WakeResult | "replayed" };
+export type TakeResult = { status: "dropped" } | { status: "taken"; messageId: string; role: HqRole; replayed: boolean; wake: WakeResult | "replayed" };
 
 /**
  * One request from Twilio. Returns "dropped" for anything that isn't a signed message from the owner to the business
@@ -161,7 +159,11 @@ export async function relayToWhatsapp(
     if (now.getTime() - asked.at.getTime() > WHATSAPP_WINDOW_MS) return "window_closed";
     if (!(await rateLimit(db, "hq-whatsapp-out", WHATSAPP_OUT_PER_HOUR, 3600)).allowed) return "limited";
     const text = `${employee(message.from).title}: ${toSmsText(message.body, REPLY_MAX)}`;
-    await (opts.send ?? sendSms)({ accountSid: cfg.accountSid, authToken: cfg.authToken, from: cfg.from, appUrl: cfg.appUrl, whatsappFrom: cfg.from }, `whatsapp:${cfg.owner}`, text);
+    await (opts.send ?? sendSms)(
+      { accountSid: cfg.accountSid, authToken: cfg.authToken, from: cfg.from, appUrl: cfg.appUrl, whatsappFrom: cfg.from },
+      `whatsapp:${cfg.owner}`,
+      text,
+    );
     return "sent";
   } catch (e) {
     console.error("[hq-whatsapp] reply not sent", e instanceof Error ? e.name : typeof e);

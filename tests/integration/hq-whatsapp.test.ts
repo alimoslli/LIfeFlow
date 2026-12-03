@@ -20,7 +20,13 @@ import {
 afterAll(closeDb);
 const db = () => getDb();
 
-const cfg: HqWhatsappConfig = { accountSid: "AC" + "1".repeat(32), authToken: "secret-token", from: "+15550001111", owner: "+15552223333", appUrl: "https://lifeflow.test" };
+const cfg: HqWhatsappConfig = {
+  accountSid: "AC" + "1".repeat(32),
+  authToken: "secret-token",
+  from: "+15550001111",
+  owner: "+15552223333",
+  appUrl: "https://lifeflow.test",
+};
 const URL_IN = "https://lifeflow.test/api/hq/whatsapp";
 let n = 0;
 const sid = () => `SM${String(++n).padStart(32, "0")}`;
@@ -186,7 +192,11 @@ describe("sending a head's reply back", () => {
 
   it("keeps messages between heads in HQ, even when they answer his message", async () => {
     const asked = await fromWhatsapp();
-    const r = await postAgentMessage(db(), { role: "developer", keyName: "d" }, { text: "Passing this to Finance.", replyTo: asked, level: "hand_off", to: "finance" });
+    const r = await postAgentMessage(
+      db(),
+      { role: "developer", keyName: "d" },
+      { text: "Passing this to Finance.", replyTo: asked, level: "hand_off", to: "finance" },
+    );
     expect(await relayToWhatsapp(db(), r.message, { config: cfg, send })).toBe("not_for_whatsapp");
     expect(sent).toEqual([]);
   });
