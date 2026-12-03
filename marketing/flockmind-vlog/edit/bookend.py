@@ -15,10 +15,13 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
+from shots import SHOTS  # noqa: E402
 
 WORK, BD = sys.argv[1], sys.argv[2]
 SW, SH, OW, OH = 2940, 1912, 1080, 1920
 OPEN_FRAMES = 75     # the last 2.5 s of the opening dive
+END_CROP = next(k for k in SHOTS if k["id"] == "s17_party")["cam"][-1][1:]  # (cx, cy, h) of the party's last frame
+EASE_FRAMES = 27     # 0.9 s: the ending's screen eases from that crop to the whole screen
 SRC = {"needs": WORK + "/syn/needs/needs.mp4", "opening": WORK + "/syn/opening/opening.mp4", "rec2": WORK + "/../vlog_src/rec2.mov"}
 
 
@@ -88,10 +91,25 @@ def run(shot, total):
             encode([pin(np.asarray(Image.open(g[i]).convert("RGB")), s, quad(i)) for i in idx], WORK + f"/out/{name}.mp4")
     else:
         cl = clean.PartyCleaner(WORK)
-        s = cl(frames_of(SRC["rec2"], 62.2, 1, 30)[0])
+        s = cl(frames_of(SRC["rec2"], 62.0, 1, 30)[0])   # the party's last frame (calm: the neutral bands are in)
         tl = title_layer()
+        # No size jump at the cut: the party shot ends on a crop (shots.py s17's last key, between the menu bar and the
+        # Dock), so the pinned screen starts zoomed to exactly that crop and eases out to the whole screen while the
+        # camera pulls back. M0 maps a point of the pinned screen to the point of the real screen the party's last frame
+        # shows there (through the bookend's first quad and the shot's camera).
+        cx, cy, h = END_CROP
+        k = h / OH
+        C = np.array([[k, 0, cx - OW / 2 * k], [0, k, cy - OH / 2 * k], [0, 0, 1]])
+        H0 = cv2.getPerspectiveTransform(np.float32([[0, 0], [SW, 0], [SW, SH], [0, SH]]), np.float32(quad(0)))
+        M0 = C @ H0; M0 /= M0[2, 2]
+        def eased(i):
+            if i >= EASE_FRAMES:
+                return s
+            e = i / EASE_FRAMES; e = e * e * (3 - 2 * e)
+            M = (1 - e) * M0 + e * np.eye(3)
+            return cv2.warpPerspective(s, M, (SW, SH), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
         for i in range(total):
-            fr = Image.fromarray(pin(np.asarray(Image.open(g[i]).convert("RGB")), s, quad(i))).convert("RGBA")
+            fr = Image.fromarray(pin(np.asarray(Image.open(g[i]).convert("RGB")), eased(i), quad(i))).convert("RGBA")
             a = min(1, max(0, (i - 30) / 24)); lay = tl.copy(); lay.putalpha(lay.getchannel("A").point(lambda v: int(v * a)))
             fr.alpha_composite(lay); out.append(np.asarray(fr.convert("RGB")))
         encode(out, WORK + "/out/bookend_end.mp4")

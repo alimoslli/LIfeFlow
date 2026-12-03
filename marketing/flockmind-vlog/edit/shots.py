@@ -7,7 +7,7 @@ CAPTION_FONT = "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"
 import os  # noqa: E402
 END_LINE = os.environ.get("FLOCKMIND_END_LINE", "")
 DOWNLOAD_LINE = "Get Flockmind on GitHub."  # the film kit's download line (Act 1, shot A1)
-END_LINE_OPTIONS = (DOWNLOAD_LINE, "Coming soon", "Available now")
+END_LINE_OPTIONS = (DOWNLOAD_LINE,)  # the only end line: Flockmind is a free download on GitHub
 
 
 # A half-beat (0.25 s) is 7.5 frames, so 1.25 s shots alternate 38 and 37 frames (F37) to keep every later cut on the grid.
@@ -74,8 +74,8 @@ SHOTS = [
     dict(id="s17_party", src="rec2", dur=8.0, map=lin(8.0, 52.0, 62.0), clean="party2",  # the party, 1.25x
          # every key stays between the menu bar (y < 64) and the Dock (y > 1757): the party dims and lights the whole
          # screen, so those two bands can't be swapped for the neutral ones until it ends (clean.PartyCleaner)
-         cam=[(0, 1470, 790, 1450), (1.2, 1470, 905, 1680), (2.8, 1470, 910, 1690), (4.4, 1470, 1182, 1150), (6.0, 1470, 1007, 1500), (8.0, 1470, 910, 1690)],
-         caps=[(0.0, 1.3, "it throws a *party*"), (6.1, 8.0, "Flockmind is *launching*")], cap_y=560),
+         cam=[(0, 1470, 790, 1450), (1.2, 1470, 905, 1680), (2.8, 1470, 910, 1690), (4.4, 1470, 1182, 1150), (6.0, 1470, 1007, 1500), (7.6, 1470, 910, 1690), (8.0, 1470, 910, 1690)],  # held: bookend.py eases the ending out from exactly this
+         caps=[(0.0, 1.3, "it throws a *party*"), (6.1, 8.0, "and it's *free* on GitHub")], cap_y=560),
     # the end card, used only while the Blender ending isn't there (assemble.py drops it when out/bookend_end.mp4 exists)
     dict(id="s18_end", src="rec2", dur=3.5, map=lin(3.5, 61.6, 65.1), clean="party2", fallback_end=True, title=True,
          cam=[(0, 1470, 910, 1690), (3.5, 1470, 910, 1690)]),

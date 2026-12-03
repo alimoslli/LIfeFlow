@@ -16,7 +16,6 @@ def fill(a, box, c):
 
 # ---- Claude app (fullscreen), from rec3
 m = np.asarray(Image.open(P + "r3_median.png").convert("RGB")).copy()
-Image.fromarray(m[1600:1690, 2810:2900]).save(P + "g_sticker.png")  # the Grammarly button (generic)
 fill(m, (660, 78, 915, 142), 23)          # chat title
 fill(m, (12, 612, 636, 1262), 29)         # project + chat list
 fill(m, (18, 1832, 560, 1906), 29)        # account name and avatar

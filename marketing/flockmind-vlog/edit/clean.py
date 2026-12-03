@@ -130,6 +130,7 @@ class MurmurationCleaner:
     def __call__(self, fr):
         d = np.abs(fr.astype(np.int16) - self.median).sum(2) > 60
         d[:150] = False; d[:, :660] = False
+        d[1590:1700, 2800:2912] = False  # the recording's floating writing-assistant button: never kept (it comes and goes, so the median can miss it)
         d = cv2.morphologyEx(d.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         d = drop_specks(d, 260)
         d = cv2.dilate(d.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0

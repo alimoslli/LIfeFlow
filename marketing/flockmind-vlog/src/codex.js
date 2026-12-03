@@ -1,7 +1,7 @@
 // The Codex app (ChatGPT for Mac, Codex tab) for the made-up project, over the cleaned window with a neutral menu bar and Dock (plates/codex_neutral.png).
 'use strict';
 const CX = { text: '#ececec', dim: '#8f8f8f', sel: '#292929', user: '#1f3b6e', card: '#212121', line: '#363636', mono: '#151515' };
-const CODEX_CHATS = ['Onboarding screens', 'Paywall copy', 'Settings screen', 'Dark mode colours', 'Habit icons', 'Push notification setup', 'Widget sizes', 'App Store screenshots', 'Streak freeze idea', 'Empty states', 'Calendar heatmap', 'Weekly summary email', 'Import from CSV', 'Haptics pass', 'Accessibility labels', 'Launch checklist'];
+const CODEX_CHATS = ['Onboarding screens', 'Paywall copy', 'Settings screen', 'Dark mode colours', 'Habit icons', 'Push notification setup', 'Widget sizes', 'App Store screenshots', 'Streak freeze idea', 'Empty states', 'Calendar heatmap', 'Weekly summary email', 'Import from CSV', 'Haptics pass', 'Accessibility labels', 'Release checklist'];
 
 // st: { T, approveAt, pressAt, menu: text|null }
 function codexApp(st) {

@@ -33,7 +33,7 @@ function claudeApp(st) {
   g.save(); g.beginPath(); g.rect(645, 156, 2295, 1586); g.clip();
   convo(st.convo, st.T, st.scroll ?? 0);
   g.restore();
-  if (IMG.gst) g.drawImage(IMG.gst, 2810, 1600);
+  // (the recording's floating writing-assistant button is not drawn: it's someone's own add-on, not part of the app)
 }
 
 // ---- the conversation: blocks laid out top-down from y0, revealed by time; it scrolls to keep the newest in view.

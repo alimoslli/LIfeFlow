@@ -1,4 +1,4 @@
-makeScreen({ TOTAL: 1, async load() { await Promise.all([loadImg('claude', '/w/plates/claude_base.png'), loadImg('gst', '/w/plates/g_sticker.png')]); },
+makeScreen({ TOTAL: 1, async load() { await Promise.all([loadImg('claude', '/w/plates/claude_base.png')]); },
   draw(T) {
     claudeApp({ title: 'Reminders', sel: 'Reminders', chats: CLAUDE_CHATS.map((n, k) => ({ name: n, dot: k === 1 })), convo: remindersConvo(0), T: T + 14 });
     const len = 240, ids = ['api', 'onb', 'n1', 'n2'];

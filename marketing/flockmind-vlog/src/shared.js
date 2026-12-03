@@ -1,7 +1,7 @@
 // Plates and the day's settings shared by the synthetic clips.
 'use strict';
 const NAPPERS = ['n1', 'n2', 'n3', 'n4'];
-const LOAD = () => Promise.all([loadImg('claude', '/w/plates/claude_base.png'), loadImg('gst', '/w/plates/g_sticker.png'), loadImg('codex', '/w/plates/codex_neutral.png')]);
+const LOAD = () => Promise.all([loadImg('claude', '/w/plates/claude_base.png'), loadImg('codex', '/w/plates/codex_neutral.png')]);
 const HOVER_WORDS = { api: 'Writing code', onb: 'Adding onboarding', tst: 'Run the test suite', wid: 'Writing code', syn: 'Writing code', pay: 'Writing code' };
 function hoveredBird(P, cur) { // the bird under the pointer
   for (const b of P.birds) if (!b.hidden && Math.abs(b.x - cur.x) < 16 && cur.y > PERCH_Y - 42 && cur.y < PERCH_Y + 2) return b;
