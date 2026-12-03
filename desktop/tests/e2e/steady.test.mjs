@@ -65,3 +65,68 @@ describe("the wheel's size and the horizon stay put while it turns", () => {
     }
   });
 });
+
+// Turning the wheel into the night (the moon is drawn bigger) must not shrink it: one radius and one horizon from noon to midnight and back.
+const sameAs = (m, first, what) => {
+  assert.ok(Math.abs(m.r - first.r) <= 1, `${what}: radius ${m.r} vs ${first.r}`);
+  assert.ok(Math.abs(m.hor - first.hor) <= 1, `${what}: horizon ${m.hor} vs ${first.hor}`);
+};
+describe("the wheel keeps one size through day, dusk and night", () => {
+  for (const companion of ["sky", "moon"])
+    for (const [pace, gap] of [
+      ["fast", 0],
+      ["slow", 250],
+    ])
+      it(`${companion}, ${pace}: a full turn forward and back (24 hours each way) keeps the radius and the horizon within 1 px`, async () => {
+        process.env.DESKTOP_ITEMS = "3";
+        process.env.DESKTOP_COMPANION = companion;
+        const user = seed(`steady-night-${companion}-${pace}`);
+        const { app, browser } = await startConnected(user);
+        try {
+          const w = await showBox(app);
+          const first = await measure(w);
+          await w.locator(".lf-desk-list-tag").click();
+          let night = false;
+          for (const key of ["ArrowRight", "ArrowLeft"])
+            for (let i = 0; i < 24; i++) {
+              await w.keyboard.press(key);
+              if (gap) {
+                await w.waitForTimeout(gap);
+                sameAs(await measure(w), first, `${companion} ${pace} step ${i}`);
+                night ||= await w.evaluate(() => document.querySelector(".dc").dataset.sky === "night");
+              } else if (i % 4 === 3) {
+                await w.waitForTimeout(30); // bursts of events in quick succession
+                sameAs(await measure(w), first, `${companion} ${pace} burst ${i}`);
+              }
+            }
+          await w.waitForTimeout(900);
+          sameAs(await measure(w), first, `${companion} ${pace} at rest`);
+          if (gap) assert.ok(night, "the turn went through the night");
+        } finally {
+          await app.close();
+          await browser.close();
+        }
+      });
+  it("fast wheel events (a trackpad flick) through the night keep the radius and the horizon", async () => {
+    process.env.DESKTOP_ITEMS = "3";
+    process.env.DESKTOP_COMPANION = "sky";
+    const user = seed("steady-flick");
+    const { app, browser } = await startConnected(user);
+    try {
+      const w = await showBox(app);
+      const first = await measure(w);
+      await w.locator(".lf-desk-list-tag").click();
+      for (const dir of [1, -1, 1, -1]) {
+        for (let i = 0; i < 60; i++) {
+          await w.mouse.wheel(40 * dir, 0);
+          if (i % 6 === 0) sameAs(await measure(w), first, `flick ${dir} ${i}`);
+        }
+        await w.waitForTimeout(150);
+        sameAs(await measure(w), first, `flick ${dir} end`);
+      }
+    } finally {
+      await app.close();
+      await browser.close();
+    }
+  });
+});
