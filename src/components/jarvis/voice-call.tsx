@@ -338,7 +338,7 @@ export function LiveVoice({
     async function onEvent(ev: { type: string; [k: string]: unknown }) {
       if (ev.type !== "error") l.lastActive = performance.now();
       // someone is talking or something is running: the call isn't idle
-      if (/^(input_audio_buffer\.speech_|response\.(created|output_audio_transcript\.delta|function_call_arguments))/.test(ev.type))
+      if (/^(input_audio_buffer\.speech_|response\.(created|done|output_audio_transcript\.delta|function_call_arguments))/.test(ev.type))
         l.lastTalk = performance.now();
       switch (ev.type) {
         case "input_audio_buffer.speech_started": {
@@ -482,6 +482,7 @@ export function LiveVoice({
             // while the tools run the turn is still ours: nothing else starts a response, and what they said waits for the results
             queue.started();
             const results = await Promise.all(l.pending.splice(0));
+            l.lastTalk = performance.now();
             for (const r of results)
               queue.item({ type: "conversation.item.create", item: { type: "function_call_output", call_id: r.callId, output: r.output } });
             // the tool's answer continues the same flow, as the one response (a turn already waiting for one is the same ask)
@@ -630,7 +631,8 @@ export function LiveVoice({
             sampleSound();
             if (secs >= s.maxSeconds) hangUp();
             // nobody speaking and nothing running for a minute: the call ends by itself, quietly, with no reply to pay for
-            if (queue.isActive() || l.pending.length || talking()) l.lastTalk = performance.now();
+            // (a response the service never answers must not keep a dead call open, so only real events and a voice really playing count)
+            if (l.pending.length || performance.now() - l.voiceAt < 500) l.lastTalk = performance.now();
             else if (callIsIdle(performance.now(), l.lastTalk, cb.current.silenceEndMs ?? IDLE_END_MS)) hangUp(undefined, true);
           }, 1000);
         };
