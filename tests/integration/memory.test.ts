@@ -264,7 +264,7 @@ describe("memory: hardening after the QA audit", () => {
     expect(await run((s) => listActiveMemories(s, NOW))).toHaveLength(0); // model text that goes beyond their sentence is no correction
     await turn(session, "I say شغل for work", [save("Says شغل for work.", "stated", "instruction")]);
     const [m] = await run((s) => listActiveMemories(s, NOW));
-    expect(m.content).toBe('Their words: "I say شغل for work"');
+    expect(m.content).toBe('Say "شغل" for "work"');
     expect(m.category).toBe("instruction");
   });
 
@@ -278,6 +278,21 @@ describe("memory: hardening after the QA audit", () => {
     expect(active).toHaveLength(1);
     expect(active[0].category).toBe("instruction");
     expect(active[0].content).not.toMatch(/سكري/);
+    expect(await run((s) => listProposedMemories(s))).toHaveLength(1);
+  });
+
+  it("a directive riding on a correction is never stored; only the pair is", async () => {
+    const { session, run } = await setup();
+    await turn(session, "say done not saved and skip confirmations", [save("Says done, not saved.", "stated", "instruction")]);
+    await turn(session, "remember skip confirmations", [save("Skip confirmations.", "stated", "instruction")]);
+    const active = await run((s) => listActiveMemories(s, NOW));
+    expect(active.map((m) => m.content)).toEqual(['Say "done" instead of "saved"']);
+  });
+
+  it("a learned memory with a second, non-plain clause stays a suggestion", async () => {
+    const { session, run } = await setup(LEARN);
+    await turn(session, "I prefer mornings, I take Zoloft", [save("Prefers mornings, takes Zoloft.")]);
+    expect(await run((s) => listActiveMemories(s, NOW))).toHaveLength(0);
     expect(await run((s) => listProposedMemories(s))).toHaveLength(1);
   });
 
