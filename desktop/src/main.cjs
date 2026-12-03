@@ -7,6 +7,7 @@ const windows = require("./windows.cjs");
 const prefs = require("./prefs.cjs");
 const calm = require("./calm.cjs");
 const { createLook } = require("./look.cjs");
+const { FIX_LABEL } = require("./fix-permission.cjs");
 const { createUpdater, CHECK_EVERY_MS } = require("./updater.cjs");
 
 /**
@@ -172,6 +173,7 @@ function buildMenu() {
       click: (m) => setLook(m.checked),
     },
     { label: "Look at my screen", enabled: signedIn && prefs.read().look !== false, click: () => void look.dispatch("call") },
+    { label: FIX_LABEL, enabled: process.platform === "darwin", click: () => void look.fixScreenPermission() },
     { label: `Talk to ${prefs.read().skylingName || "your skyling"}`, enabled: signedIn, click: () => void windows.talk() },
     { type: "separator" },
     { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },

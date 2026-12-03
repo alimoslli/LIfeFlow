@@ -5,6 +5,8 @@ const { step, REST } = require("./look-state.cjs");
 const crop = require("./look-crop.cjs");
 const { skylingFootprint } = require("./geometry.cjs");
 const prefs = require("./prefs.cjs");
+const { createFixPermission, FIX_LABEL } = require("./fix-permission.cjs");
+const { execFile } = require("node:child_process");
 
 /**
  * The skyling sees your screen (owner's yes, 2026-12-02). ⌥ Z (a global shortcut: no Input Monitoring) or pressing and holding the
@@ -17,8 +19,7 @@ const SHORTCUT = "Alt+Z";
 /** ⌥ ⇧ Z starts the circle directly (a second chord rather than a double tap: no timing to learn, no clash with ⌥ Z ending a look). */
 const CIRCLE_SHORTCUT = "Alt+Shift+Z";
 const SCREEN_WORDS =
-  "To look, LifeFlow needs your Mac's OK to record the screen. Nothing is recorded or kept. Open System Settings, tick LifeFlow, then reopen LifeFlow: a Mac asks for that once.";
-const PRIVACY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
+  "To look, LifeFlow needs your Mac's OK to record the screen. Nothing is recorded or kept. Open System Settings, tick LifeFlow, then reopen LifeFlow: a Mac asks for that once. If it still says no after an update, choose Fix screen permission.";
 
 function createLook({ windows, isSignedIn, showConnect, onChange }) {
   let state = REST;
@@ -43,6 +44,20 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
   const say = (note) => {
     if (TEST) stats.dialogs.push(note);
     else void dialog.showMessageBox({ type: "info", message: "LifeFlow can't look yet", detail: note, buttons: ["OK"] });
+  };
+  const fixScreenPermission = createFixPermission({ execFile, desktopCapturer, shell, say });
+  /** The same fix, offered in the message when a look fails for want of the permission. */
+  const sayWithFix = async (note) => {
+    if (TEST) return stats.dialogs.push(note);
+    const r = await dialog.showMessageBox({
+      type: "info",
+      message: "LifeFlow can't look yet",
+      detail: note,
+      buttons: [FIX_LABEL, "OK"],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (r.response === 0) await fixScreenPermission();
   };
 
   /** One picture of the display under the pointer, at its full native pixel size (held in memory while the look lasts, then dropped). */
@@ -197,11 +212,8 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
         shot = null;
         closeOverlay();
         sky()?.webContents.send("lf:look-stop");
-        say(e instanceof Error && e.message === "permission" ? SCREEN_WORDS : "LifeFlow couldn't look at your screen just now. Try again in a moment.");
-        if (e instanceof Error && e.message === "permission" && !TEST) {
-          // offered once, in the same words: the pane where the tick is
-          void shell.openExternal(PRIVACY_PANE);
-        }
+        if (e instanceof Error && e.message === "permission") void sayWithFix(SCREEN_WORDS);
+        else say("LifeFlow couldn't look at your screen just now. Try again in a moment.");
       }
     });
     return queue;
@@ -374,6 +386,7 @@ function createLook({ windows, isSignedIn, showConnect, onChange }) {
     SHORTCUT,
     CIRCLE_SHORTCUT,
     SCREEN_WORDS,
+    fixScreenPermission,
     pressCircleKey: onCircleKey,
     circleKeyOn: () => circleKeyOn,
     glow: () => glow,
