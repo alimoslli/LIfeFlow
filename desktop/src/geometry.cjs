@@ -137,7 +137,53 @@ function placeSkyling(b, o, area, others, size) {
   return { bounds: win, orient: next, footprint: skylingFootprint(win, next) };
 }
 
+const rectInside = (r, a) => r.x >= a.x && r.y >= a.y && r.x + r.width <= a.x + a.width && r.y + r.height <= a.y + a.height;
+
+/** True when the whole rectangle lies inside one connected display's work area. */
+const insideSomeArea = (r, areas) => areas.some((a) => rectInside(r, a));
+
+/** The work area `rect` mostly sits on; when it sits on none, the nearest one. */
+function nearestArea(rect, areas) {
+  let best = areas[0];
+  let bestScore = -Infinity;
+  for (const a of areas) {
+    const ox = Math.min(rect.x + rect.width, a.x + a.width) - Math.max(rect.x, a.x);
+    const oy = Math.min(rect.y + rect.height, a.y + a.height) - Math.max(rect.y, a.y);
+    // overlapping: the bigger overlap wins; apart: the closer one (a negative score)
+    const score = ox > 0 && oy > 0 ? ox * oy : -(Math.max(0, -ox) ** 2 + Math.max(0, -oy) ** 2) - 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = a;
+    }
+  }
+  return best;
+}
+
+/**
+ * A step of the drag: the window `b` is moved by (dx, dy), but the character's box is kept wholly inside the work area it is on (it reaches every
+ * corner; the bubble's room may hang off the screen). Pure; the window moves by exactly what the character may move.
+ */
+function carrySkyling(b, o, dx, dy, areas) {
+  const want = { ...b, x: Math.round(b.x + dx), y: Math.round(b.y + dy) };
+  if (!areas.length) return want;
+  const fp = skylingFootprint(want, o);
+  const area = nearestArea(fp, areas);
+  const x = Math.min(Math.max(fp.x, area.x), area.x + area.width - fp.width);
+  const y = Math.min(Math.max(fp.y, area.y), area.y + area.height - fp.height);
+  return { ...want, x: want.x + (x - fp.x), y: want.y + (y - fp.y) };
+}
+
+/** The skyling's first place: the bottom right corner of the work area, character inside it, in the default orientation. */
+function defaultSkylingPlace(area, size, others = []) {
+  return placeSkyling(cornerOf(area, size, "bottom-right"), ORIENT_DEFAULT, area, others, size);
+}
+
 module.exports = {
+  rectInside,
+  insideSomeArea,
+  nearestArea,
+  carrySkyling,
+  defaultSkylingPlace,
   ORIENT_DEFAULT,
   SKYLING_CHAR,
   SKYLING_MARGIN,

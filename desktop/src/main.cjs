@@ -1,6 +1,6 @@
 "use strict";
 const path = require("node:path");
-const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, shell, globalShortcut, dialog } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, shell, globalShortcut, dialog, screen } = require("electron");
 const { APP_URL, ORIGIN, TEST, appUrl } = require("./config.cjs");
 const auth = require("./auth.cjs");
 const windows = require("./windows.cjs");
@@ -174,6 +174,7 @@ function buildMenu() {
     },
     { label: "Look at my screen", enabled: signedIn && prefs.read().look !== false, click: () => void look.dispatch("call") },
     { label: FIX_LABEL, enabled: process.platform === "darwin", click: () => void look.fixScreenPermission() },
+    { label: `Bring ${prefs.read().skylingName || "your skyling"} back`, enabled: signedIn, click: () => windows.bringSkylingBack() },
     { label: `Talk to ${prefs.read().skylingName || "your skyling"}`, enabled: signedIn, click: () => void windows.talk() },
     { type: "separator" },
     { label: "Open LifeFlow", click: () => void shell.openExternal(appUrl("/")) },
@@ -251,6 +252,8 @@ function reopen() {
   // opening LifeFlow again always brings back what is set to show, and the skyling in any case, so nothing can be lost
   if (prefs.read().box && !windows.isShown("box")) windows.show("box");
   if (!windows.isShown("skyling")) windows.show("skyling");
+  // a character that is partly off the screen comes back to the corner
+  windows.rescueSkyling();
   buildMenu();
   popMenu();
 }
@@ -326,6 +329,8 @@ app.whenReady().then(async () => {
   }
   // opened by a lifeflow:// link on the very first start (Windows and Linux put it in argv)
   appReady = true;
+  // a display plugged in or out, or rearranged: the skyling is looked for again
+  for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => windows.rescueSkyling());
   // Alt+Cmd+L pops the menu from anywhere, so nothing depends on finding the menu bar's sun; if another app has the keys, it is skipped quietly
   try {
     globalShortcut.register(SHORTCUT, onShortcut);
