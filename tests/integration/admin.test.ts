@@ -236,9 +236,9 @@ describe("AI use, limits and invites", () => {
     };
     await use(day, "msgs", 3);
     await use(day.slice(0, 7), "msgs", 3);
-    await use(day, "vcalls", 1);
+    await use(day, "vsecs", 90);
     const { usage, usageFor, resetLimits } = await import("@/server/services/admin");
-    expect(await usageFor(db(), user.id)).toMatchObject({ messagesToday: 3, messagesMonth: 3, voiceToday: 1, voiceMonth: 0 });
+    expect(await usageFor(db(), user.id)).toMatchObject({ messagesToday: 3, messagesMonth: 3, voiceSecondsToday: 90, voiceSecondsMonth: 0 });
     const all = await usage(db());
     expect(all.pricing.unpriced).toContain("Voice"); // voice is never priced
     expect(typeof all.pricing.dollarsCounting).toBe("boolean");
@@ -269,7 +269,7 @@ describe("AI use, limits and invites", () => {
         .from(aiBudgets)
         .where(like(aiBudgets.key, `u:${user.id}:%`)),
     ).toHaveLength(0);
-    expect(await usageFor(db(), user.id)).toMatchObject({ messagesToday: 0, messagesMonth: 0, voiceToday: 0 });
+    expect(await usageFor(db(), user.id)).toMatchObject({ messagesToday: 0, messagesMonth: 0, voiceSecondsToday: 0 });
     const [logged] = await db().select().from(adminActions).where(eq(adminActions.targetUserId, user.id));
     expect(logged.action).toBe("reset_limits");
   });

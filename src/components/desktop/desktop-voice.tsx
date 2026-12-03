@@ -22,12 +22,15 @@ type Ask = { actionId: string; summary: string; status: "pending" | "working" | 
 export function DesktopVoice({
   name,
   onEnd,
+  onIdle,
   refresh,
   look,
   onCircle,
 }: {
   name: string;
   onEnd: (error: string | null, look?: number) => void;
+  /** The call ended on its own because nobody was talking: say "Call ended. Tap to call again." (nothing paid is spoken). */
+  onIdle?: () => void;
   refresh: () => void;
   /** One picture of their screen for this call (⌥ Z): sent into the call once when it opens, then dropped. */
   look?: { image: string; id?: number };
@@ -112,6 +115,7 @@ export function DesktopVoice({
         onTool={() => undefined}
         onConfirmation={(actionId, summary) => setAsks((l) => [...l, { actionId, summary, status: "pending" }])}
         onEnd={(error) => onEnd(error, myLook.current)}
+        onIdle={onIdle}
       />
       {look && onCircle && (
         <button type="button" onClick={onCircle} className="lf-sb lf-sb-sun lf-sb-sm self-start" data-testid="call-circle">

@@ -18,6 +18,10 @@ import { memoriesForTurn } from "./memory-retrieval";
 import { recordRun } from "./metrics";
 import { recordAiQuiet, settleVoiceUsage } from "../services/ai-usage";
 import { reserveAi, subjectFor } from "../services/ai-gate";
+import { readBudgets } from "../services/ai-budget";
+import { personLimits } from "../services/ai-limits";
+import { callSecondsAllowed, type TalkReport } from "../services/voice-talk";
+import { todayIn } from "@/lib/dates";
 import { takeLook } from "../services/screen";
 import { SCREEN_COACH } from "@/lib/integrity";
 import { SOURCE_ORDER, VOICE_MONEY_ANSWERS } from "@/lib/source-order";
@@ -131,6 +135,14 @@ export function voiceInstructions(context: string, look = false): string {
 export const VOICE_UNAVAILABLE = "Voice isn't available yet.";
 
 export const VOICE_SESSION_SECONDS = 15 * 60;
+
+/**
+ * The most one spoken answer may run to (the service's own cap on a response, set once for the call): about 75 seconds of speech
+ * (audio is 20 tokens a second, plus the words' own tokens). A quick answer is under 80 words and a full one a few hundred, so
+ * nothing real is cut; it only stops a runaway answer from talking, and being billed, without end. A fixed number, the same for
+ * every call, so it never changes the instructions the service caches.
+ */
+export const VOICE_REPLY_TOKEN_CAP = 1800;
 /** Tool calls still land for a moment after the time is up (the last answer is being spoken). */
 const VOICE_GRACE_SECONDS = 60;
 
@@ -202,9 +214,7 @@ export async function startVoiceSession(
   if (!e.OPENAI_API_KEY) throw new Error("Voice isn't available right now.");
   const openai = client ?? new OpenAI({ apiKey: e.OPENAI_API_KEY, baseURL: e.OPENAI_BASE_URL, maxRetries: 1, timeout: 20_000 });
   if (conversationId) await ownedConversation(user, conversationId);
-  const maxSeconds = inTestingPhase() ? TESTING_LIMITS.voiceCallMinutes * 60 : VOICE_SESSION_SECONDS;
-  // The longest the call can run is set aside before anything is created (calls a day and a month, minutes a month, the company's ceiling);
-  // a refused call never reaches the voice service. The call's own id is the hold's id, so the end of the call settles exactly this hold.
+  const callMax = inTestingPhase() ? TESTING_LIMITS.voiceCallMinutes * 60 : VOICE_SESSION_SECONDS;
   const voiceSessionId = randomUUID();
   const subject = await subjectFor(user.id, {
     id: user.id,
@@ -213,6 +223,16 @@ export async function startVoiceSession(
     accountKind: user.accountKind,
     preferences: user.preferences,
   });
+  // A call may run up to its own limit or what is left of today's and this month's minutes. The longest it can run is set aside before
+  // anything is created (minutes a day and a month, the company's ceiling) and settled at the talk that really happened when it ends;
+  // a refused call never reaches the voice service. The call's own id is the hold's id, so the end of the call settles exactly this hold.
+  const limits = personLimits(subject);
+  const day = todayIn(subject.tz);
+  const dayKey = `u:${user.id}:${day}:vsecs`;
+  const monthKey = `u:${user.id}:${day.slice(0, 7)}:vsecs`;
+  const seen = await readBudgets([dayKey, monthKey]);
+  const left = (key: string, limit: number | undefined) => (limit == null ? undefined : limit - seen.get(key)!.used - seen.get(key)!.held);
+  const maxSeconds = callSecondsAllowed(callMax, { day: left(dayKey, limits.voiceSecondsPerDay), month: left(monthKey, limits.voiceSecondsPerMonth) });
   const hold = await reserveAi(subject, { feature: "voice", seconds: maxSeconds }, { holdId: voiceSessionId });
   let secret;
   let session;
@@ -225,6 +245,7 @@ export async function startVoiceSession(
       type: "realtime" as const,
       // Spoken answers, stated on purpose (the default is audio, but a call must never depend on a default): audio plus its transcript.
       output_modalities: ["audio" as const],
+      max_output_tokens: VOICE_REPLY_TOKEN_CAP,
       instructions: session.instructions,
       tools: session.tools,
       tool_choice: "auto" as const,
@@ -443,6 +464,8 @@ export async function saveVoiceTranscript(user: SessionUser, conversationId: str
 
 export type VoiceEndStats = {
   durationMs: number;
+  /** What the page measured of the talk (ms of the person's speech, ms of the skyling's voice played, audio tokens the service reported). */
+  talk?: TalkReport;
   responses: number;
   toolCalls: number;
   toolErrors: number;
@@ -456,7 +479,7 @@ export type VoiceEndStats = {
 /** One metrics row per call (same table as typed turns; content-free). */
 export async function recordVoiceRun(user: SessionUser, conversationId: string, stats: VoiceEndStats) {
   await ownedConversation(user, conversationId);
-  await settleVoiceUsage(user.id, conversationId, { ...stats, error: !!stats.error }).catch((e) =>
+  await settleVoiceUsage(user.id, conversationId, { ...stats, error: !!stats.error, report: stats.talk }).catch((e) =>
     console.error("[ai-usage] could not settle the call", e instanceof Error ? e.name : typeof e),
   );
   const usage =

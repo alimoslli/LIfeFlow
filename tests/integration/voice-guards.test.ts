@@ -17,15 +17,16 @@ vi.mock("@/server/auth/current-user", async (orig) => ({
 afterAll(closeDb);
 
 const fake = { realtime: { clientSecrets: { create: async () => ({ value: "ek", expires_at: 1_900_000_000, session: {} }) } } } as unknown as OpenAI;
+// `several`: the demo kind has no per-person minutes, so a test can hold several calls open at once
 
-async function person() {
+async function person(several = false) {
   const u = await makeUser("Guard");
   const session: SessionUser = {
     id: u.user.id,
     email: u.user.email,
     name: u.user.name,
     timezone: TZ,
-    accountKind: "standard",
+    accountKind: several ? "demo" : "standard",
     preferences: { aiConsentAt: "2026-01-01T00:00:00.000Z" },
   };
   return { ...u, session };
@@ -101,7 +102,7 @@ describe("voice tool guards", () => {
   });
 
   it("the daily purge removes ended calls and their saved results, keeps live ones", async () => {
-    const a = await person();
+    const a = await person(true);
     const old = await startVoiceSession(a.session, "home", fake);
     const live = await startVoiceSession(a.session, "home", fake);
     await a.run((s) => s.tx.insert(voiceToolCalls).values({ sessionId: old.voiceSessionId, callId: "x", userId: s.userId, result: { ok: true } }));

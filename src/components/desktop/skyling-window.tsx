@@ -14,6 +14,7 @@ import { appHref, isAppPath, viewAtName } from "@/lib/app-routes";
 import { desktop, type SkylingOrient } from "./bridge";
 import { useMoments } from "./use-moments";
 import { DesktopVoice } from "./desktop-voice";
+import { IDLE_END_NOTE } from "@/lib/voice-responses";
 
 /** Said once, at the first look, in the bubble: where the circle is. */
 const CIRCLE_TIP = "To show me just one part of your screen, tap Circle part of the screen (here, or on the note at the top), or press ⌥ ⇧ Z.";
@@ -303,6 +304,7 @@ export function SkylingWindow({
                 name={name}
                 refresh={refresh}
                 look={look ?? undefined}
+                onIdle={() => setVoiceNote(IDLE_END_NOTE)}
                 onCircle={() => desktop()?.lookCircle()}
                 onEnd={(error, endedLook) => {
                   // the end of an OLD look's call (it was hung up by the shell a moment ago) never touches the look that has started since

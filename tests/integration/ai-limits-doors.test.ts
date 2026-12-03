@@ -6,8 +6,9 @@ import { todayIn } from "@/lib/dates";
 import { closeDb } from "@/server/db/client";
 import { transactions } from "@/server/db/schema";
 import { searchWeb, WebSearchError } from "@/server/integrations/web-search";
-import { startVoiceSession } from "@/server/jarvis/voice";
-import { reserveBudget, settleBudget } from "@/server/services/ai-budget";
+import { saveVoiceTranscript, startVoiceSession, VOICE_REPLY_TOKEN_CAP } from "@/server/jarvis/voice";
+import { settleVoiceUsage } from "@/server/services/ai-usage";
+import { readBudgets, reserveBudget, settleBudget } from "@/server/services/ai-budget";
 import { AiRefusedError } from "@/server/services/ai-gate";
 import { createManualAccount } from "@/server/services/finance/accounts";
 import { openAiTidy, tidyTransactions } from "@/server/services/finance/tidy";
@@ -61,34 +62,52 @@ const fakeRealtime = () => {
   return { client, calls };
 };
 
-describe("voice is limited on the server", () => {
-  it("2 calls a day: the third is refused before anything is created", async () => {
+describe("voice is limited by minutes of talk on the server", () => {
+  it("10 minutes a day: a call asks for what is left, and a call that would find nothing left is refused before anything is created", async () => {
     const { session } = await voiceUser();
     const { client, calls } = fakeRealtime();
-    await startVoiceSession(session, "home", client);
-    await startVoiceSession(session, "home", client);
+    const first = await startVoiceSession(session, "home", client);
+    expect(first.maxSeconds).toBe(600); // one call may run up to 10 minutes
+    // the first call's 10 minutes are set aside, so a second one at the same time has none left today
     await expect(startVoiceSession(session, "home", client)).rejects.toBeInstanceOf(AiRefusedError);
-    expect(calls.n).toBe(2);
-    await expect(startVoiceSession(session, "home", client)).rejects.toThrow(/You've used today's 2 voice calls/);
+    expect(calls.n).toBe(1);
+    await expect(startVoiceSession(session, "home", client)).rejects.toThrow(/You've used today's 10 minutes of talking.*everyone gets 10 a day/);
   });
 
-  it("10 calls a month, and 30 minutes a month", async () => {
+  it("30 minutes a month says the date it opens; a call near the end gets only what is left", async () => {
     const a = await voiceUser();
-    await fillUp(a.session.id, month(), "vcalls", 10);
+    await fillUp(a.session.id, month(), "vsecs", 1800, "seconds");
     const { client, calls } = fakeRealtime();
-    await expect(startVoiceSession(a.session, "home", client)).rejects.toThrow(/10 voice calls.*More open up on [A-Z][a-z]+ 1\./);
+    await expect(startVoiceSession(a.session, "home", client)).rejects.toThrow(/30 minutes of talking.*More open up on [A-Z][a-z]+ 1\./);
     const b = await voiceUser();
-    await fillUp(b.session.id, month(), "vsecs", 1700, "seconds"); // 100 seconds left, a call can take up to 180
-    await expect(startVoiceSession(b.session, "home", client)).rejects.toThrow(/This month's skyling limit|reached this month's skyling limit/i);
-    expect(calls.n).toBe(0);
+    await fillUp(b.session.id, month(), "vsecs", 1700, "seconds"); // 100 seconds left this month
+    const call = await startVoiceSession(b.session, "home", client);
+    expect(call.maxSeconds).toBe(100);
+    expect(calls.n).toBe(1);
   });
 
-  it("an early end can't free minutes: the call counts as long as it could have run, so the minutes limit can't be sidestepped", async () => {
+  it("no limit counts calls: five short calls in a row are all allowed", async () => {
+    const { session } = await voiceUser();
+    const { client } = fakeRealtime();
+    const { recordVoiceRun } = await import("@/server/jarvis/voice");
+    for (let i = 0; i < 5; i++) {
+      const call = await startVoiceSession(session, "home", client);
+      await recordVoiceRun(session, call.conversationId, {
+        durationMs: 1000,
+        responses: 0,
+        toolCalls: 0,
+        toolErrors: 0,
+        confirmations: 0,
+        talk: { userMs: 0, skylingMs: 0 },
+      });
+    }
+  });
+
+  it("with no talk report, the call counts as long as it could have run (nothing is guessed in the person's favour)", async () => {
     const { session } = await voiceUser();
     const { client } = fakeRealtime();
     const call = await startVoiceSession(session, "home", client);
     const { recordVoiceRun } = await import("@/server/jarvis/voice");
-    const { readBudgets } = await import("@/server/services/ai-budget");
     const key = `u:${session.id}:${month()}:vsecs`;
     expect((await readBudgets([key])).get(key)).toEqual({ used: 0, held: call.maxSeconds });
     await recordVoiceRun(session, call.conversationId, { durationMs: 99_999_999, responses: 1, toolCalls: 0, toolErrors: 0, confirmations: 0 });
@@ -97,23 +116,79 @@ describe("voice is limited on the server", () => {
     expect(after.used).toBe(call.maxSeconds);
   });
 
-  it("ten calls each ended at once still use up the 30 minutes", async () => {
+  it("settles at the talk measured, in the day's and the month's minutes, and gives the rest back", async () => {
     const { session } = await voiceUser();
-    const { client, calls } = fakeRealtime();
-    const { recordVoiceRun } = await import("@/server/jarvis/voice");
-    await fillUp(session.id, month(), "vsecs", 1620, "seconds"); // 9 calls' worth
+    const { client } = fakeRealtime();
     const call = await startVoiceSession(session, "home", client);
-    await recordVoiceRun(session, call.conversationId, { durationMs: 1, responses: 0, toolCalls: 0, toolErrors: 0, confirmations: 0 });
-    // the browser says it hung up after a moment, but the minutes are spent: the next call is refused on minutes
-    await expect(startVoiceSession(session, "home", client)).rejects.toThrow(/skyling limit/);
-    expect(calls.n).toBe(1);
+    const keys = [`u:${session.id}:${day()}:vsecs`, `u:${session.id}:${month()}:vsecs`];
+    // five minutes in, the page says 40 s of speech and 50 s of the skyling's voice, and the service reported 900 audio tokens (45 s)
+    const done = await settleVoiceUsage(
+      session.id,
+      call.conversationId,
+      { error: false, report: { userMs: 40_000, skylingMs: 50_000, outputAudioTokens: 900 } },
+      new Date(Date.now() + 300_000),
+    );
+    expect(done?.seconds).toBe(90);
+    for (const k of keys) expect((await readBudgets([k])).get(k)).toEqual({ used: 90, held: 0 });
+  });
+
+  it("a hand-made report can't charge more than the clock or less than the speech the service and the chat prove", async () => {
+    const { session } = await voiceUser();
+    const { client } = fakeRealtime();
+    const key = `u:${session.id}:${month()}:vsecs`;
+    // more than the clock: 5 minutes in, claims an hour
+    const a = await startVoiceSession(session, "home", client);
+    const big = await settleVoiceUsage(session.id, a.conversationId, { report: { userMs: 3_600_000, skylingMs: 0 } }, new Date(Date.now() + 300_000));
+    expect(big?.seconds).toBe(300);
+    // less than the audio the service reported: claims nothing, but 1,200 audio tokens (60 s) came out
+    const b = await startVoiceSession(session, "home", client);
+    const tokens = await settleVoiceUsage(
+      session.id,
+      b.conversationId,
+      { report: { userMs: 0, skylingMs: 0, outputAudioTokens: 1200 } },
+      new Date(Date.now() + 300_000),
+    );
+    expect(tokens?.seconds).toBe(60);
+    // less than the lines the call saved: claims nothing, but 160 spoken words were saved (at least 40 s at the fastest pace)
+    const c = await startVoiceSession(session, "home", client);
+    await saveVoiceTranscript(session, c.conversationId, "assistant", Array.from({ length: 160 }, () => "word").join(" "));
+    const words = await settleVoiceUsage(session.id, c.conversationId, { report: { userMs: 0, skylingMs: 0 } }, new Date(Date.now() + 300_000));
+    expect(words?.seconds).toBe(40);
+    expect((await readBudgets([key])).get(key)).toEqual({ used: 300 + 60 + 40, held: 0 });
+  });
+
+  it("a call that has ended takes no more tool calls", async () => {
+    const { session } = await voiceUser();
+    const { client } = fakeRealtime();
+    const call = await startVoiceSession(session, "home", client);
+    await settleVoiceUsage(session.id, call.conversationId, { report: { userMs: 0, skylingMs: 0 } });
+    const { relayVoiceTool } = await import("@/server/jarvis/voice");
+    await expect(
+      relayVoiceTool(
+        { ...session, plan: "pro" },
+        { voiceSessionId: call.voiceSessionId, conversationId: call.conversationId, callId: "c1", name: "list_tasks", arguments: "{}" },
+      ),
+    ).rejects.toThrow(/isn't active any more/);
+  });
+
+  it("each call is capped on how long one spoken answer may run", async () => {
+    const { session } = await voiceUser();
+    const sent: { session: Record<string, unknown> }[] = [];
+    const client = {
+      realtime: {
+        clientSecrets: { create: async (b: { session: Record<string, unknown> }) => (sent.push(b), { value: "ek", expires_at: 1_900_000_000, session: {} }) },
+      },
+    } as unknown as OpenAI;
+    await startVoiceSession(session, "home", client);
+    expect(sent[0].session.max_output_tokens).toBe(VOICE_REPLY_TOKEN_CAP);
+    expect(VOICE_REPLY_TOKEN_CAP).toBeGreaterThanOrEqual(1500);
+    expect(VOICE_REPLY_TOKEN_CAP).toBeLessThanOrEqual(2500);
   });
 
   it("a call whose voice service refuses to create it gives its minutes back", async () => {
     const { session } = await voiceUser();
     const bad = { realtime: { clientSecrets: { create: async () => Promise.reject(Object.assign(new Error("no"), { status: 500 })) } } } as unknown as OpenAI;
     await expect(startVoiceSession(session, "home", bad)).rejects.toThrow();
-    const { readBudgets } = await import("@/server/services/ai-budget");
     const key = `u:${session.id}:${month()}:vsecs`;
     expect((await readBudgets([key])).get(key)).toEqual({ used: 0, held: 0 });
   });

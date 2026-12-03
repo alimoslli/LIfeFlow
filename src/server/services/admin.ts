@@ -416,13 +416,20 @@ export async function health(db: Database, env: Record<string, string | undefine
  * How much of the per-person AI limits people have used, read from the allowance counters (ai_budgets: counts only, no content, and not
  * per-user private data). A person's day and month are in their own time zone. Counts include what is set aside for work in progress.
  */
-export type UsageRow = { userId: string; email: string | null; messagesToday: number; messagesMonth: number; voiceToday: number; voiceMonth: number };
+export type UsageRow = {
+  userId: string;
+  email: string | null;
+  messagesToday: number;
+  messagesMonth: number;
+  voiceSecondsToday: number;
+  voiceSecondsMonth: number;
+};
 export type Usage = {
   pricing: PriceCoverage;
   testing: boolean;
   limits: typeof TESTING_LIMITS;
   messagesToday: number;
-  voiceToday: number;
+  voiceSecondsToday: number;
   people: UsageRow[];
   atLimit: number;
 };
@@ -443,7 +450,7 @@ async function usageRows(tx: Tx, userId?: string) {
     const found = await tx
       .select({ key: aiBudgets.key })
       .from(aiBudgets)
-      .where(or(...months.flatMap((m) => [sql`${aiBudgets.key} like ${"u:%:" + m + ":msgs"}`, sql`${aiBudgets.key} like ${"u:%:" + m + ":vcalls"}`])));
+      .where(or(...months.flatMap((m) => [sql`${aiBudgets.key} like ${"u:%:" + m + ":msgs"}`, sql`${aiBudgets.key} like ${"u:%:" + m + ":vsecs"}`])));
     ids = [...new Set(found.map((r) => r.key.split(":")[1]))].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   }
   if (!ids.length) return [];
@@ -451,7 +458,7 @@ async function usageRows(tx: Tx, userId?: string) {
   const keyOf = (id: string, period: string, what: string) => `u:${id}:${period}:${what}`;
   const wanted = tzs.flatMap((u) => {
     const p = periodsFor(u.tz, now);
-    return [keyOf(u.id, p.day, "msgs"), keyOf(u.id, p.month, "msgs"), keyOf(u.id, p.day, "vcalls"), keyOf(u.id, p.month, "vcalls")];
+    return [keyOf(u.id, p.day, "msgs"), keyOf(u.id, p.month, "msgs"), keyOf(u.id, p.day, "vsecs"), keyOf(u.id, p.month, "vsecs")];
   });
   const counters = wanted.length ? await tx.select().from(aiBudgets).where(inArray(aiBudgets.key, wanted)) : [];
   const count = new Map(counters.map((c) => [c.key, c.used + c.held]));
@@ -462,15 +469,15 @@ async function usageRows(tx: Tx, userId?: string) {
       email: null,
       messagesToday: count.get(keyOf(u.id, p.day, "msgs")) ?? 0,
       messagesMonth: count.get(keyOf(u.id, p.month, "msgs")) ?? 0,
-      voiceToday: count.get(keyOf(u.id, p.day, "vcalls")) ?? 0,
-      voiceMonth: count.get(keyOf(u.id, p.month, "vcalls")) ?? 0,
+      voiceSecondsToday: count.get(keyOf(u.id, p.day, "vsecs")) ?? 0,
+      voiceSecondsMonth: count.get(keyOf(u.id, p.month, "vsecs")) ?? 0,
     };
   });
 }
 
 export async function usage(db: Database): Promise<Usage> {
   return timed(db, async (tx) => {
-    const people = (await usageRows(tx)).sort((a, b) => b.messagesMonth - a.messagesMonth || b.voiceMonth - a.voiceMonth);
+    const people = (await usageRows(tx)).sort((a, b) => b.messagesMonth - a.messagesMonth || b.voiceSecondsMonth - a.voiceSecondsMonth);
     const ids = people
       .slice(0, 20)
       .map((p) => p.userId)
@@ -483,9 +490,10 @@ export async function usage(db: Database): Promise<Usage> {
       testing: inTestingPhase(),
       limits: L,
       messagesToday: people.reduce((n, p) => n + Math.min(p.messagesToday, L.messagesPerDay), 0),
-      voiceToday: people.reduce((n, p) => n + Math.min(p.voiceToday, L.voiceCallsPerDay), 0),
-      atLimit: people.filter((p) => p.messagesToday >= L.messagesPerDay || p.messagesMonth >= L.messagesPerMonth || p.voiceMonth >= L.voiceCallsPerMonth)
-        .length,
+      voiceSecondsToday: people.reduce((n, p) => n + Math.min(p.voiceSecondsToday, L.voiceMinutesPerDay * 60), 0),
+      atLimit: people.filter(
+        (p) => p.messagesToday >= L.messagesPerDay || p.messagesMonth >= L.messagesPerMonth || p.voiceSecondsMonth >= L.voiceMinutesPerMonth * 60,
+      ).length,
       people: people.slice(0, 20).map((p) => ({ ...p, email: emailOf.get(p.userId) ?? null })),
     };
   });
@@ -494,7 +502,7 @@ export async function usage(db: Database): Promise<Usage> {
 export async function usageFor(db: Database, userId: string): Promise<UsageRow> {
   return timed(db, async (tx) => {
     const [row] = await usageRows(tx, userId);
-    return row ?? { userId, email: null, messagesToday: 0, messagesMonth: 0, voiceToday: 0, voiceMonth: 0 };
+    return row ?? { userId, email: null, messagesToday: 0, messagesMonth: 0, voiceSecondsToday: 0, voiceSecondsMonth: 0 };
   });
 }
 

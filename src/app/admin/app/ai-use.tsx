@@ -6,6 +6,8 @@ import { Failed } from "../format";
 import { Head } from "../head";
 import { PageSection } from "../ui";
 
+const minutes = (secs: number) => `${Math.round(secs / 60)} min`;
+
 /** Who is using the assistant this month, against the testing limits. Moved here from the old overview. */
 export async function AiUseSection() {
   const use = await safe("usage", () => usage(getDb()));
@@ -18,8 +20,8 @@ export async function AiUseSection() {
             {use.data.testing && (
               <p className="mt-2 text-sm text-text-2">
                 Each person: {use.data.limits.messagesPerDay} messages a day ({use.data.limits.messagesPerMonth} a month, at most $
-                {use.data.limits.assistantDollarsPerMonth} of AI) and {use.data.limits.voiceCallsPerDay} voice calls a day ({use.data.limits.voiceCallsPerMonth}{" "}
-                a month, {use.data.limits.voiceCallMinutes} min each). Your account isn&apos;t limited.
+                {use.data.limits.assistantDollarsPerMonth} of AI) and {use.data.limits.voiceMinutesPerDay} minutes of talking a day (
+                {use.data.limits.voiceMinutesPerMonth} a month, one call up to {use.data.limits.voiceCallMinutes} min). Your account isn&apos;t limited.
               </p>
             )}
             <p className="mt-2 text-sm text-text-2" data-testid="ai-pricing">
@@ -29,7 +31,7 @@ export async function AiUseSection() {
               {use.data.pricing.unpriced.join(", ")}.
             </p>
             <p className="mt-2 text-sm text-text-2">
-              {use.data.messagesToday} messages and {use.data.voiceToday} voice calls today.
+              {use.data.messagesToday} messages and {minutes(use.data.voiceSecondsToday)} of talking today.
             </p>
             {use.data.people.length === 0 ? (
               <p className="mt-3 text-sm text-muted">No AI use yet this month.</p>
@@ -40,7 +42,8 @@ export async function AiUseSection() {
                     <Link href={`/admin/users/${p.userId}`} className="flex min-h-11 items-center justify-between gap-3 py-3">
                       <span className="min-w-0 truncate text-[0.9375rem]">{p.email ?? "Deleted account"}</span>
                       <span className="tabular shrink-0 text-sm text-text-2">
-                        {Math.min(p.messagesMonth, use.data.limits.messagesPerMonth)} msgs · {Math.min(p.voiceMonth, use.data.limits.voiceCallsPerMonth)} calls
+                        {Math.min(p.messagesMonth, use.data.limits.messagesPerMonth)} msgs ·{" "}
+                        {minutes(Math.min(p.voiceSecondsMonth, use.data.limits.voiceMinutesPerMonth * 60))} talking
                       </span>
                     </Link>
                   </li>

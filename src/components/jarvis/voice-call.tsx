@@ -9,7 +9,17 @@ import { cn } from "@/lib/utils";
 import { nameAtStart } from "@/lib/assistant";
 import { SEEN_LINE } from "@/lib/screen";
 import { gsap, prefersReducedMotion } from "../motion/gsap";
-import { createQuietEnd, createResponseQueue, earlyCancelLine, EARLY_CANCEL_MS, interrupts, isFillerTranscript } from "@/lib/voice-responses";
+import {
+  callIsIdle,
+  createQuietEnd,
+  createResponseQueue,
+  createTalkMeter,
+  earlyCancelLine,
+  EARLY_CANCEL_MS,
+  IDLE_END_MS,
+  interrupts,
+  isFillerTranscript,
+} from "@/lib/voice-responses";
 import { statusWord } from "./status";
 import type { JarvisModule } from "./types";
 
@@ -83,8 +93,10 @@ export type LiveVoiceEvents = {
   onCaption?: (text: string, final: boolean) => void;
   /** LifeFlow for Mac: a tool saved something (its record, with the one-line summary and where to see it). */
   onSaved?: (t: { callId: string; name: string; summary: string; viewAt?: string }) => void;
-  /** LifeFlow for Mac: the call ends by itself after this long with nothing said by either side. */
+  /** The call ends by itself after this long with nobody speaking and nothing running (default one minute). */
   silenceEndMs?: number;
+  /** The call ended on its own for being idle: no paid reply is spoken; the page shows "Call ended. Tap to call again." (it is also `onEnd(null)`). */
+  onIdle?: () => void;
   /** LifeFlow for Mac: one picture of their screen (a JPEG data URL), sent into the call once when it opens, then dropped. */
   look?: { image: string };
 };
@@ -162,11 +174,23 @@ export function LiveVoice({
     voiceSessionId: "",
     lastUserText: "",
     pending: [] as Promise<{ callId: string; output: string }>[],
-    stats: { responses: 0, toolCalls: 0, toolErrors: 0, confirmations: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, usage: false },
+    stats: {
+      responses: 0,
+      toolCalls: 0,
+      toolErrors: 0,
+      confirmations: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      outputAudioTokens: 0,
+      usage: false,
+    },
     ended: false,
     mutated: false,
     caption: "",
     lastActive: 0,
+    lastTalk: 0,
+    talk: createTalkMeter(),
     heardNote: false,
     looked: false,
     circled: [] as string[],
@@ -185,13 +209,15 @@ export function LiveVoice({
     diag: { modalities: "", effective: "", track: false, bytes: 0, playing: false, muted: false, errors: [] as string[], sampling: false, sentLine: false },
   });
 
-  const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const post = (url: string, body: unknown) =>
+    fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true });
 
   const hangUp = useCallback(
-    (reason?: string) => {
+    (reason?: string, idle = false) => {
       const l = live.current;
       if (l.ended) return;
       l.ended = true;
+      l.talk.userStopped(performance.now());
       // a call that answered but never made a sound says exactly where it broke (codes and yes/no only, never words)
       if (!l.diag.sentLine && (l.stats.responses > 0 || l.caption) && !(l.diag.bytes > 0 && l.diag.playing)) {
         l.diag.sentLine = true;
@@ -219,6 +245,8 @@ export function LiveVoice({
             toolErrors: s.toolErrors,
             confirmations: s.confirmations,
             ...(s.usage && { inputTokens: s.inputTokens, outputTokens: s.outputTokens, cachedInputTokens: s.cachedInputTokens }),
+            // only the time people were talking counts against their minutes (the server holds this inside what it can check)
+            talk: { ...l.talk.total(performance.now()), outputAudioTokens: s.outputAudioTokens },
             ...(reason && { error: reason.slice(0, 200) }),
           },
         });
@@ -226,6 +254,7 @@ export function LiveVoice({
       if (l.mutated) router.refresh();
       setPhase(reason ? "error" : "ended");
       cb.current.onEnd(reason ?? null);
+      if (idle) cb.current.onIdle?.();
     },
     [router, setPhase],
   );
@@ -248,6 +277,7 @@ export function LiveVoice({
     const endQuietTurn = () => {
       if (l.dc?.readyState !== "open") return;
       send({ type: "input_audio_buffer.commit" });
+      l.talk.userStopped(performance.now());
       l.manualTurn = true;
       queue.request();
       setPhase("thinking");
@@ -307,12 +337,16 @@ export function LiveVoice({
 
     async function onEvent(ev: { type: string; [k: string]: unknown }) {
       if (ev.type !== "error") l.lastActive = performance.now();
+      // someone is talking or something is running: the call isn't idle
+      if (/^(input_audio_buffer\.speech_|response\.(created|output_audio_transcript\.delta|function_call_arguments))/.test(ev.type))
+        l.lastTalk = performance.now();
       switch (ev.type) {
         case "input_audio_buffer.speech_started": {
           // Sound that starts while she talks (her own voice in the mic, a video, the room) is only a candidate until it has lasted
           // long enough and the transcriber has heard real words; until then she keeps talking and nothing changes on screen.
           l.micPeak = 0;
           l.quiet.begin();
+          l.talk.userStarted(performance.now());
           const t = { during: talking(), at: performance.now(), ms: 0, id: String(ev.item_id ?? "") };
           l.turn = t;
           l.turns.push(t);
@@ -325,6 +359,7 @@ export function LiveVoice({
         }
         case "input_audio_buffer.speech_stopped":
           l.quiet.end();
+          l.talk.userStopped(performance.now());
           if (l.turn) l.turn.ms = performance.now() - l.turn.at;
           if (l.turn && !l.turn.during) {
             // The end of a turn answers at once (a finished sentence never waits for Done or for the transcript); if the transcript
@@ -426,12 +461,22 @@ export function LiveVoice({
           l.stats.responses++;
           l.responseAt = 0;
           queue.done();
-          const usage = (ev.response as { usage?: { input_tokens?: number; output_tokens?: number; input_token_details?: { cached_tokens?: number } } })?.usage;
+          const usage = (
+            ev.response as {
+              usage?: {
+                input_tokens?: number;
+                output_tokens?: number;
+                input_token_details?: { cached_tokens?: number };
+                output_token_details?: { audio_tokens?: number };
+              };
+            }
+          )?.usage;
           if (usage?.input_tokens != null) {
             l.stats.usage = true;
             l.stats.inputTokens += usage.input_tokens;
             l.stats.outputTokens += usage.output_tokens ?? 0;
             l.stats.cachedInputTokens += usage.input_token_details?.cached_tokens ?? 0;
+            l.stats.outputAudioTokens += usage.output_token_details?.audio_tokens ?? 0;
           }
           if (l.pending.length) {
             // while the tools run the turn is still ours: nothing else starts a response, and what they said waits for the results
@@ -577,16 +622,16 @@ export function LiveVoice({
           }
           for (const image of l.circled) sendCircled(l, image);
           l.circled = [];
-          l.started = l.lastActive = performance.now();
+          l.started = l.lastActive = l.lastTalk = performance.now();
           setPhase("listening");
           l.timer = window.setInterval(() => {
             const secs = Math.round((performance.now() - l.started) / 1000);
             setSeconds(secs);
             sampleSound();
             if (secs >= s.maxSeconds) hangUp();
-            // nothing said by either side for a while: the call ends by itself (LifeFlow for Mac)
-            const quiet = cb.current.silenceEndMs;
-            if (quiet && performance.now() - l.lastActive > quiet) hangUp();
+            // nobody speaking and nothing running for a minute: the call ends by itself, quietly, with no reply to pay for
+            if (queue.isActive() || l.pending.length || talking()) l.lastTalk = performance.now();
+            else if (callIsIdle(performance.now(), l.lastTalk, cb.current.silenceEndMs ?? IDLE_END_MS)) hangUp(undefined, true);
           }, 1000);
         };
         pc.onconnectionstatechange = () => {
@@ -630,6 +675,7 @@ export function LiveVoice({
         const [a, b] = [them(), me()];
         if (b > l.micPeak) l.micPeak = b;
         if (a > 0.02) l.voiceAt = performance.now();
+        l.talk.frame(performance.now(), a);
         // a turn the service never closes (background sound keeps it open): after speech, a quiet mic ends it, once
         if (l.quiet.level(b, performance.now(), queue.isActive())) endQuietTurn();
         setScale?.(1 + Math.min(0.35, Math.max(a, b * 0.6) * 1.6));
@@ -656,6 +702,7 @@ export function LiveVoice({
     if (dc?.readyState !== "open") return;
     const l = live.current;
     dc.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    l.talk.userStopped(performance.now());
     l.manualTurn = true;
     l.quiet.end();
     l.queue?.request();

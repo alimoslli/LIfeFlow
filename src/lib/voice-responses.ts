@@ -119,3 +119,47 @@ export function createQuietEnd() {
     },
   };
 }
+
+/** A call with nobody speaking (and nothing running) for this long ends by itself, quietly (owner, 2026-12-03). */
+export const IDLE_END_MS = 60_000;
+
+/** The note shown in place of a call that ended on its own. No paid reply is spoken for it. */
+export const IDLE_END_NOTE = "Call ended. Tap to call again.";
+
+/** Is a call idle? `lastTalk` is the last moment either side was speaking or a tool was running. Pure, so it is tested without a call. */
+export const callIsIdle = (now: number, lastTalk: number, limitMs = IDLE_END_MS) => now - lastTalk > limitMs;
+
+/**
+ * Counts only the time people are talking, for the minutes a call uses (owner, 2026-12-03; server side: services/voice-talk.ts).
+ * The person's own speech is the span from the service's "speech started" to its "speech stopped" (or to the page's own quiet end,
+ * or to the end of the call). The skyling's side is the time its voice was really coming out of the speakers, counted frame by frame
+ * from the meter on the playing audio; a long gap between frames (a hidden tab) adds nothing, which can only count less, and the
+ * server's floor from the service's own audio tokens makes up for that.
+ */
+export function createTalkMeter() {
+  let userMs = 0;
+  let spanStart: number | null = null;
+  let skylingMs = 0;
+  let lastFrame: number | null = null;
+  const MAX_FRAME_MS = 250;
+  return {
+    /** The service heard the person start. */
+    userStarted(now: number) {
+      spanStart ??= now;
+    },
+    /** The person stopped (or the page ended the turn itself). */
+    userStopped(now: number) {
+      if (spanStart != null) userMs += Math.max(0, now - spanStart);
+      spanStart = null;
+    },
+    /** One meter frame: the skyling's voice level right now. */
+    frame(now: number, voiceLevel: number) {
+      if (lastFrame != null && voiceLevel > 0.02) skylingMs += Math.min(MAX_FRAME_MS, Math.max(0, now - lastFrame));
+      lastFrame = now;
+    },
+    /** What was counted so far (an open speech span counts up to now). */
+    total(now: number) {
+      return { userMs: Math.round(userMs + (spanStart != null ? Math.max(0, now - spanStart) : 0)), skylingMs: Math.round(skylingMs) };
+    },
+  };
+}

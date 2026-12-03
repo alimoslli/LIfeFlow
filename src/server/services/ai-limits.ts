@@ -20,8 +20,8 @@ export type PersonLimits = {
   microsPerMonth?: number;
   /** A per-person dollar guard for one day (after launch, so one account can't use up the company's day alone). */
   microsPerDay?: number;
-  voiceCallsPerDay?: number;
-  voiceCallsPerMonth?: number;
+  /** Seconds of talk (the person's speech plus the skyling's voice actually played), by their own day and month. */
+  voiceSecondsPerDay?: number;
   voiceSecondsPerMonth?: number;
   searchesPerMonth?: number;
   documentsPerMonth?: number;
@@ -61,9 +61,8 @@ export function personLimits(
       msgsPerDay: L.messagesPerDay,
       msgsPerMonth: L.messagesPerMonth,
       microsPerMonth: L.assistantDollarsPerMonth * MICROS_PER_DOLLAR,
-      voiceCallsPerDay: L.voiceCallsPerDay,
-      voiceCallsPerMonth: L.voiceCallsPerMonth,
-      voiceSecondsPerMonth: L.voiceCallsPerMonth * L.voiceCallMinutes * 60,
+      voiceSecondsPerDay: L.voiceMinutesPerDay * 60,
+      voiceSecondsPerMonth: L.voiceMinutesPerMonth * 60,
       searchesPerMonth: L.webSearchesPerMonth,
       documentsPerMonth: L.documentsPerMonth,
       tidyRunsPerDay: L.tidyRunsPerDay,
@@ -129,8 +128,7 @@ export function budgetLines(
       }
       break;
     case "voice":
-      mine(day, "vcalls", 1, limits.voiceCallsPerDay);
-      mine(month, "vcalls", 1, limits.voiceCallsPerMonth);
+      mine(day, "vsecs", work.seconds, limits.voiceSecondsPerDay, "seconds");
       mine(month, "vsecs", work.seconds, limits.voiceSecondsPerMonth, "seconds");
       break;
     case "web_search":
@@ -166,7 +164,7 @@ export function budgetLines(
 
 export type AiRefusal = {
   scope: "company" | "person";
-  /** msgs, micros, vcalls, vsecs, searches, docs, tidy; or micros / calls for the company. */
+  /** msgs, micros, vsecs, searches, docs, tidy; or micros / calls for the company. */
   what: string;
   period: "day" | "month";
   key: string;
@@ -203,8 +201,14 @@ export function refusalMessage(r: AiRefusal, subject: Pick<AiSubject, "tz" | "na
     return testingLimitMessage("messages", limit, secondsToNextDay(subject, now), r.period, r.period === "month" ? opens : undefined);
   if (r.what === "looks" && limit != null)
     return `You've used today's ${limit} looks at your screen. They open up again tomorrow. Everything else keeps working.`;
-  if (r.what === "vcalls" && limit != null)
-    return testingLimitMessage("voice calls", limit, secondsToNextDay(subject, now), r.period, r.period === "month" ? opens : undefined);
+  if (r.what === "vsecs" && limit != null)
+    return testingLimitMessage(
+      "minutes of talking",
+      Math.round(limit / 60),
+      secondsToNextDay(subject, now),
+      r.period,
+      r.period === "month" ? opens : undefined,
+    );
   if (r.period === "day") return "You've reached today's limit for this. It opens up again tomorrow. Everything else in the app keeps working.";
   return monthlyLimitMessage(opens);
 }

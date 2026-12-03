@@ -53,12 +53,12 @@ describe("voice usage from our own clock", () => {
     expect(r).toMatchObject({ usageFrom: "browser", inputTokens: 123, outputTokens: 45, costMicros: null });
   });
 
-  it("never lets the browser report a longer call than was reserved plus a minute", async () => {
+  it("never counts more than was reserved, however late the end comes", async () => {
     const { session } = await voiceUser();
     const call = await startVoiceSession(session, "home", fakeOpenAI());
     const later = new Date(Date.now() + 3 * 3600_000);
     const done = await settleVoiceUsage(session.id, call.conversationId, {}, later);
-    expect(done?.seconds).toBe(call.maxSeconds + 60);
+    expect(done?.seconds).toBe(call.maxSeconds);
   });
 
   it("a second end changes nothing", async () => {

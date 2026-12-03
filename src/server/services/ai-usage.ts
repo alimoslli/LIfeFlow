@@ -1,9 +1,10 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { getDb } from "../db/client";
-import { aiUsage, type AiFeature, type AiState, type AiUsageFrom } from "../db/schema";
+import { aiUsage, messages, voiceSessions, type AiFeature, type AiState, type AiUsageFrom } from "../db/schema";
 import { withUser, type UserScope } from "../db/with-user";
 import { settleBudget } from "./ai-budget";
+import { talkSecondsToCount, wordCount, type TalkReport } from "./voice-talk";
 import type { TokenUsage } from "../jarvis/providers/types";
 
 /**
@@ -131,14 +132,16 @@ export async function expireStaleAiUsage(s: UserScope, now = new Date()) {
 }
 
 /**
- * Closes a voice call's row when the browser says the call ended. Minutes are counted at what was reserved (the longest the call could
- * run), whatever the browser says: an early "end" can't free minutes while the same session secret keeps working. Whatever the browser
- * reported (token counts) is kept but marked as the browser's. A repeat finds nothing held and changes nothing.
+ * Closes a voice call's row when the browser says the call ended. Minutes are the talk that really happened (owner, 2026-12-03; ADR 0035
+ * addendum): the browser's own count of the person's speech and of the skyling's voice played, held inside bounds the server works out
+ * itself (`talkSecondsToCount`: our clock above, the service's audio tokens and the lines saved to the chat below). With no usable report
+ * the whole hold counts, as before. The rest of the hold goes back. Whatever the browser reported (token counts) is kept but marked as
+ * the browser's. The call's session stops taking tool calls once it has ended. A repeat finds nothing held and changes nothing.
  */
 export async function settleVoiceUsage(
   userId: string,
   conversationId: string,
-  browser: { inputTokens?: number; outputTokens?: number; cachedInputTokens?: number; error?: boolean },
+  browser: { inputTokens?: number; outputTokens?: number; cachedInputTokens?: number; error?: boolean; report?: TalkReport },
   now = new Date(),
   graceSeconds = 60,
   db: Database = getDb(),
@@ -154,12 +157,22 @@ export async function settleVoiceUsage(
         .limit(1)
         .for("update");
       if (!held) return null;
-      // The server never sees the call itself close: the browser's "end" is only a request, and the same client secret keeps working
-      // until its time is up. So an early end frees nothing: the call counts as long as it could have run. The elapsed time is
-      // used only if it is longer (it can't be, but the clock decides, never the browser).
       const elapsed = Math.max(0, Math.round((now.getTime() - held.createdAt.getTime()) / 1000));
       const reserved = held.seconds ?? elapsed;
-      const seconds = Math.min(Math.max(elapsed, reserved), reserved + graceSeconds);
+      // What the call saved to the chat while it ran: the server wrote these rows, so the browser can't hide them.
+      const lines = await s.tx
+        .select({ content: messages.content })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.conversationId, conversationId),
+            eq(messages.userId, userId),
+            inArray(messages.role, ["user", "assistant"]),
+            gte(messages.createdAt, held.createdAt),
+          ),
+        );
+      const savedWords = lines.reduce((n, l) => n + wordCount(l.content ?? ""), 0);
+      const seconds = talkSecondsToCount({ heldSeconds: reserved, elapsedSeconds: elapsed, report: browser.report ?? null, savedWords });
       const reported = browser.inputTokens != null || browser.outputTokens != null;
       await s.tx
         .update(aiUsage)
@@ -173,12 +186,19 @@ export async function settleVoiceUsage(
           outputTokens: reported ? (browser.outputTokens ?? null) : null,
         })
         .where(eq(aiUsage.id, held.id));
+      // the call is over: its session takes no more tool calls (the same client secret can't keep acting on their data)
+      if (held.holdId)
+        await s.tx
+          .update(voiceSessions)
+          .set({ expiresAt: now })
+          .where(and(eq(voiceSessions.id, held.holdId), eq(voiceSessions.userId, userId)));
       return { id: held.id, seconds, holdId: held.holdId };
     },
     db,
   ).then(async (done) => {
-    // The hold becomes "used" at the full reserved time (an early end frees nothing). A hold that already expired was counted in full and stays so.
-    if (done?.holdId) await settleBudget(done.holdId, {}, db).catch((e) => console.error("[ai-budget] settle", e instanceof Error ? e.name : typeof e));
+    // The hold becomes "used" at the talk counted; the rest goes back. A hold that already expired was counted in full and stays so.
+    if (done?.holdId)
+      await settleBudget(done.holdId, { seconds: done.seconds }, db).catch((e) => console.error("[ai-budget] settle", e instanceof Error ? e.name : typeof e));
     return done && { id: done.id, seconds: done.seconds };
   });
 }

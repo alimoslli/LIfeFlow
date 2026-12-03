@@ -11,6 +11,7 @@ import { runJarvisTurn } from "@/server/jarvis/agent";
 import { ScriptedProvider } from "@/server/jarvis/providers/scripted";
 import type { ModelProvider, ChatItem, TurnEffort } from "@/server/jarvis/providers/types";
 import { startVoiceSession } from "@/server/jarvis/voice";
+import { settleVoiceUsage } from "@/server/services/ai-usage";
 import { AiRefusedError } from "@/server/services/ai-gate";
 import { readSchedulePhoto } from "@/server/services/schedule-photo";
 import { screenImage, takeLook } from "@/server/services/screen";
@@ -147,6 +148,8 @@ describe("a call that carries a look", () => {
     const { session } = await lookUser();
     const plain = await startVoiceSession(session, "home", fake());
     expect(plain.session.instructions).not.toContain("You are looking at their screen");
+    // the plain call ends before the next one starts (one call at a time holds the day's minutes)
+    await settleVoiceUsage(session.id, plain.conversationId, { report: { userMs: 0, skylingMs: 0 } });
     const call = await startVoiceSession(session, "home", fake(), undefined, { look: true });
     expect(call.session.instructions).toContain("You are looking at their screen");
     const rows = await ledger(session.id);

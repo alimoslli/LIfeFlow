@@ -92,10 +92,13 @@ export default async function AdminUser({
                     k="Messages this month"
                     v={`${Math.min(use.data.messagesMonth, TESTING_LIMITS.messagesPerMonth)} of ${TESTING_LIMITS.messagesPerMonth}`}
                   />
-                  <Row k="Voice calls today" v={`${Math.min(use.data.voiceToday, TESTING_LIMITS.voiceCallsPerDay)} of ${TESTING_LIMITS.voiceCallsPerDay}`} />
                   <Row
-                    k="Voice calls this month"
-                    v={`${Math.min(use.data.voiceMonth, TESTING_LIMITS.voiceCallsPerMonth)} of ${TESTING_LIMITS.voiceCallsPerMonth}`}
+                    k="Talking today"
+                    v={`${Math.min(Math.round(use.data.voiceSecondsToday / 60), TESTING_LIMITS.voiceMinutesPerDay)} of ${TESTING_LIMITS.voiceMinutesPerDay} min`}
+                  />
+                  <Row
+                    k="Talking this month"
+                    v={`${Math.min(Math.round(use.data.voiceSecondsMonth / 60), TESTING_LIMITS.voiceMinutesPerMonth)} of ${TESTING_LIMITS.voiceMinutesPerMonth} min`}
                   />
                 </dl>
                 {!u.isDemo && (

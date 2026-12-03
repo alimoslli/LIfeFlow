@@ -30,6 +30,7 @@ import { useShell } from "../shell/app-shell";
 import { AiConsentCard } from "./ai-consent-card";
 import { Markdown } from "./markdown";
 import { LiveVoice, VoiceButton } from "./voice-call";
+import { IDLE_END_NOTE } from "@/lib/voice-responses";
 import { ScreenLookButton } from "@/components/screen/look-sheet";
 import { defaultFollowUps, FOLLOW_UPS, OFFER_REPLIES, offersToAct, UNDOABLE_TOOLS } from "./suggestions";
 import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
@@ -886,6 +887,9 @@ export function JarvisChat({
                   ...m,
                   { id: `c-${actionId}`, role: "assistant", text: "", tools: [], confirmations: [{ actionId, summary, status: "pending" }], memories: [] },
                 ])
+              }
+              onIdle={() =>
+                setMessages((m) => [...m, { id: `i-${Date.now()}`, role: "assistant", text: IDLE_END_NOTE, tools: [], confirmations: [], memories: [] }])
               }
               onEnd={(error) => {
                 setTalking(false);

@@ -6,7 +6,16 @@ import { closeDb } from "@/server/db/client";
 import { jarvisRuns, voiceSessions } from "@/server/db/schema";
 import { listMessages } from "@/server/jarvis/conversations";
 import { REPLY_SHAPE, instructionSection } from "@/server/jarvis/prompt";
-import { VOICE_BUDGET, VOICE_TOOLS, buildVoiceSession, recordVoiceRun, relayVoiceTool, saveVoiceTranscript, startVoiceSession } from "@/server/jarvis/voice";
+import {
+  VOICE_BUDGET,
+  VOICE_RULES,
+  VOICE_TOOLS,
+  buildVoiceSession,
+  recordVoiceRun,
+  relayVoiceTool,
+  saveVoiceTranscript,
+  startVoiceSession,
+} from "@/server/jarvis/voice";
 import { listTasks } from "@/server/services/tasks";
 import { listPersonalGoals } from "@/server/services/personal-goals";
 import { listActiveMemories } from "@/server/services/memory";
@@ -15,14 +24,15 @@ import { makeUser, TZ } from "../helpers";
 
 afterAll(closeDb);
 
-async function voiceUser(prefs?: SessionUser["preferences"]) {
+/** `several`: a person who holds more than one call open at once (the demo account has no per-person minutes, so the test can start two calls). */
+async function voiceUser(prefs?: SessionUser["preferences"], several = false) {
   const u = await makeUser("Voice Person");
   const session: SessionUser = {
     id: u.user.id,
     email: u.user.email,
     name: u.user.name,
     timezone: TZ,
-    accountKind: "standard",
+    accountKind: several ? "demo" : "standard",
     preferences: { aiConsentAt: "2026-01-01T00:00:00.000Z", ...prefs },
   };
   return { ...u, session };
@@ -108,7 +118,7 @@ describe("live voice", () => {
   });
 
   it("continues the chat it was started from, knowing what was typed, and refuses someone else's chat", async () => {
-    const { session } = await voiceUser();
+    const { session } = await voiceUser(undefined, true);
     const { client, calls } = fakeOpenAI();
     process.env.OPENAI_API_KEY ||= "sk-test";
     const first = await startVoiceSession(session, "home", client);
@@ -171,7 +181,7 @@ describe("live voice", () => {
   });
 
   it("refuses a tool call without a live server-issued session of the same user and conversation", async () => {
-    const a = await voiceUser();
+    const a = await voiceUser(undefined, true);
     const b = await voiceUser();
     const { client } = fakeOpenAI();
     const call = await startVoiceSession(a.session, "home", client);
@@ -210,8 +220,24 @@ describe("live voice", () => {
     }
   });
 
-  it("a repeated call id returns the first result and never runs the tool twice", async () => {
+  it("the static part of every call is byte-identical (so the service's prompt cache hits): the tools, and the instructions up to the person's own context", async () => {
     const a = await voiceUser();
+    const b = await voiceUser();
+    const x = await buildVoiceSession(a.session, "home", new Date("2026-12-03T15:00:00Z"));
+    const y = await buildVoiceSession(b.session, "home", new Date("2026-12-04T09:30:00Z"));
+    expect(JSON.stringify(x.tools)).toBe(JSON.stringify(y.tools));
+    // everything before the person's context (the rules and the spoken style) is the same text for everyone, every call
+    const staticPart = (t: string) => t.slice(0, t.indexOf(VOICE_RULES) + VOICE_RULES.length);
+    expect(staticPart(x.instructions)).toBe(staticPart(y.instructions));
+    expect(staticPart(x.instructions).length).toBeGreaterThan(4000);
+    // the call sends its settings once when it opens and never edits the instructions again
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync("src/components/jarvis/voice-call.tsx", "utf8");
+    expect((page.match(/type: "session\.update"/g) ?? []).length).toBe(1);
+  });
+
+  it("a repeated call id returns the first result and never runs the tool twice", async () => {
+    const a = await voiceUser(undefined, true);
     const { client } = fakeOpenAI();
     const call = await startVoiceSession(a.session, "home", client);
     const input = {

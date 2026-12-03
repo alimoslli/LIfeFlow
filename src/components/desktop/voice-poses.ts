@@ -1,7 +1,7 @@
 import type { VoicePhase } from "@/components/jarvis/voice-call";
 
 /** The call is over after this long with nothing said by either side (the bubble is the chat again). */
-export const VOICE_SILENCE_MS = 45_000;
+export const VOICE_SILENCE_MS = 60_000;
 
 /**
  * How open the skyling's mouth is for the loudness of the voice being played (0 closed to 3 wide). Pure, so it is tested. With

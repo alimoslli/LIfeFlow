@@ -30,8 +30,7 @@ describe("per-person limits", () => {
       msgsPerDay: 30,
       msgsPerMonth: 300,
       microsPerMonth: 4_000_000,
-      voiceCallsPerDay: 2,
-      voiceCallsPerMonth: 10,
+      voiceSecondsPerDay: 600,
       voiceSecondsPerMonth: 1800,
       searchesPerMonth: 60,
       documentsPerMonth: 200,
@@ -98,12 +97,11 @@ describe("what a piece of work sets aside", () => {
     ]);
   });
 
-  it("voice sets aside a call and its minutes; search, documents and tidying their own counts", () => {
+  it("voice sets aside the call's seconds against the day's and the month's minutes, and no count of calls; search, documents and tidying their own counts", () => {
     expect(
       budgetLines(person(), { feature: "voice", seconds: 180 }, NOW, limits, co).map((l) => [l.key.replace(person().userId, "U"), l.amount, l.limit]),
     ).toEqual([
-      ["u:U:2026-11-12:vcalls", 1, 2],
-      ["u:U:2026-11:vcalls", 1, 10],
+      ["u:U:2026-11-12:vsecs", 180, 600],
       ["u:U:2026-11:vsecs", 180, 1800],
     ]);
     expect(keys(budgetLines(person(), { feature: "web_search", estimateMicros: null }, NOW, limits, co))).toEqual(["u:U:2026-11:searches"]);

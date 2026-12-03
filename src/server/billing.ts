@@ -28,16 +28,16 @@ export const FREE_JARVIS_PER_DAY = 15;
  * person costs at most a few dollars a month (target: $2 to $7).
  * - Messages: a dollar cap on the skyling's own measured cost (jarvis_runs.cost_micros, set when
  *   model prices are configured), plus day and 30-day counts as a floor when they aren't.
- * - Voice: calls and call length, because a call streams straight between the phone and the
- *   voice service and its cost isn't measured: at most 10 calls x 3 minutes = 30 minutes a month.
+ * - Voice (owner, 2026-12-03): minutes of talk, not a number of calls: 10 a day and 30 a month, one call up to 10 minutes. Only the time
+ *   the person and the skyling are actually talking counts (voice-talk.ts); thinking, tool runs and silence don't.
  */
 export const TESTING_LIMITS = {
   messagesPerDay: 30,
   messagesPerMonth: 300,
   assistantDollarsPerMonth: 4,
-  voiceCallsPerDay: 2,
-  voiceCallsPerMonth: 10,
-  voiceCallMinutes: 3,
+  voiceMinutesPerDay: 10,
+  voiceMinutesPerMonth: 30,
+  voiceCallMinutes: 10,
   /** Counted limits that apply while model prices aren't set (owner, 2026-11-12, decision 4; documents raised to 200 so Gmail's reading fits). */
   webSearchesPerMonth: 60,
   documentsPerMonth: 200,
@@ -57,7 +57,7 @@ export const inTestingPhase = (cfg = billingConfig()) => !cfg;
  * a day's says roughly when (hours or days), as before.
  */
 export function testingLimitMessage(
-  what: "messages" | "voice calls",
+  what: "messages" | "minutes of talking",
   limit: number,
   retryAfterSeconds: number,
   period: "day" | "month" = "day",
