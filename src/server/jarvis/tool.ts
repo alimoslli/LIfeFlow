@@ -15,6 +15,8 @@ export type ToolContext = {
   userText: string;
   /** The user's "let Jarvis suggest memories" setting. */
   memorySuggestions: boolean;
+  /** The person's learning consent (`preferences.jarvis.learning`). */
+  learning?: boolean;
   /** Money is behind the Face ID lock and not unlocked in this session: money tools refuse. */
   moneyLocked?: boolean;
   /** Runs `fn` inside an RLS-scoped transaction for this user. */

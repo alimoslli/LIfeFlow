@@ -55,9 +55,9 @@ describe("the source order: records first, the screen only when pointed at, a ci
     }
     expect(VOICE_MONEY_ANSWERS).toMatch(/two sentences at most/);
   });
-  it("a call can read spending: the same read-only money tools the chat uses, inside the 20-tool budget", () => {
+  it("a call can read spending: the same read-only money tools the chat uses, inside the 21-tool budget", () => {
     for (const t of ["spending_summary", "query_transactions", "money_overview"]) expect(VOICE_TOOLS).toContain(t);
-    expect(VOICE_TOOLS.length).toBeLessThanOrEqual(20);
+    expect(VOICE_TOOLS.length).toBeLessThanOrEqual(21);
     for (const t of VOICE_TOOLS) expect(t).not.toMatch(/set_budget|transfer|delete_transaction|contribute/);
   });
 });

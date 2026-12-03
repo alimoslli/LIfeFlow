@@ -112,6 +112,7 @@ export function makeToolContext(user: SessionUser, conversationId: string, now =
     conversationId,
     userText,
     memorySuggestions: user.preferences?.memorySuggestions !== false,
+    learning: user.preferences?.jarvis?.learning === true,
     moneyLocked,
     run: (fn) => withUser(user.id, fn),
   };
