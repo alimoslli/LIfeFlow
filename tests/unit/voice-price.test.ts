@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { priceCoverage } from "@/server/services/ai-prices";
-import { TRANSCRIBE_MODEL, voiceCostMicros, voiceEstimateMicros } from "@/server/services/voice-price";
+import { TRANSCRIBE_MODEL, boundedVoiceCost, voiceCostMicros, voiceEstimateMicros } from "@/server/services/voice-price";
 
 // Made-up round numbers, only to check the arithmetic. They are not any provider's prices.
 const PRICED = {
@@ -52,8 +52,31 @@ describe("voice cost", () => {
     expect(cost({}, { ...detail, imageIn: 300 })).toBeNull();
   });
 
-  it("a priced call with no tokens and no speech costs what the numbers say", () => {
-    expect(cost({}, {}, 0)).toBe(0);
+  it("an empty or all-zero detail is unknown, never a number", () => {
+    expect(cost({}, {}, 0)).toBeNull();
+    expect(cost({}, {}, 60)).toBeNull();
+    expect(cost({}, { audioIn: 0, textIn: 0, audioOut: 0, textOut: 0 }, 60)).toBeNull();
+  });
+
+  describe("a cost the browser reports is bounded by what the call could have produced", () => {
+    // 600 s held; the estimate per minute is 63,000, so 600 s is 630,000
+    const call = { heldSeconds: 600, estimateMicros: 630_000 };
+    const ok = { audioIn: 6000, audioOut: 12_000, textIn: 3000, textOut: 500 };
+    it("an honest cost passes, and a cost far above or far below the estimate for the call's time is unknown", () => {
+      expect(boundedVoiceCost({ ...call, cost: 100_000, detail: ok, callSeconds: 300 })).toBe(100_000);
+      expect(boundedVoiceCost({ ...call, cost: 1_000_000, detail: ok, callSeconds: 300 })).toBeNull();
+      expect(boundedVoiceCost({ ...call, cost: 100, detail: ok, callSeconds: 300 })).toBeNull();
+    });
+    it("counts no bigger than one response's context a go are unknown (a forged 100 million)", () => {
+      expect(boundedVoiceCost({ ...call, cost: 100_000, detail: { ...ok, audioIn: 100_000_000 }, callSeconds: 300 })).toBeNull();
+      expect(boundedVoiceCost({ ...call, cost: 100_000, detail: { ...ok, textOut: 100_000_000 }, callSeconds: 300 })).toBeNull();
+      expect(boundedVoiceCost({ ...call, cost: 100_000, detail: { ...ok, audioOut: 5_000_000 }, callSeconds: 300 })).toBeNull();
+    });
+    it("a call's time past the hold is held at the hold, and with no estimate or no usage it is unknown", () => {
+      expect(boundedVoiceCost({ ...call, cost: 400_000, detail: ok, callSeconds: 99_999 })).toBe(400_000);
+      expect(boundedVoiceCost({ ...call, estimateMicros: null, cost: 100_000, detail: ok, callSeconds: 300 })).toBeNull();
+      expect(boundedVoiceCost({ ...call, cost: 100_000, detail: null, callSeconds: 300 })).toBeNull();
+    });
   });
 
   it("the estimate for a call is set from the prices and grows with the minutes", () => {
