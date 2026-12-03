@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bookWeekPlan, plannerOn, planWeek } from "../../services/planner/week";
+import { bookWeekPlan, plannerOnFor, planWeek } from "../../services/planner/week";
 import { dateArg, defineTool, timeArg } from "../tool";
 
 /**
@@ -23,8 +23,8 @@ export const planWeekTools = [
     schema: z.object({}),
     mutates: false,
     async execute(_a, ctx) {
-      if (!plannerOn()) return OFF;
-      const plan = await ctx.run((s) => planWeek(s, ctx.tz, ctx.now));
+      const plan = await ctx.run(async (s) => ((await plannerOnFor(s)) ? planWeek(s, ctx.tz, ctx.now) : null));
+      if (!plan) return OFF;
       if (!plan.blocks.length && !plan.short.length)
         return { ...plan, nothingToPlan: true, note: "Nothing due in the next 7 days needs time planned. Say so in one line." };
       return plan;
@@ -38,8 +38,7 @@ export const planWeekTools = [
     mutates: true,
     confirm: (a) => `Book ${a.blocks.length} work session${a.blocks.length === 1 ? "" : "s"} on your calendar this week?`,
     async execute(a, ctx) {
-      if (!plannerOn()) return OFF;
-      return ctx.run((s) => bookWeekPlan(s, ctx.tz, ctx.now, a.blocks));
+      return ctx.run(async (s) => ((await plannerOnFor(s)) ? bookWeekPlan(s, ctx.tz, ctx.now, a.blocks) : OFF));
     },
   }),
 ];

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { localToInstant } from "@/lib/dates";
 import { closeDb } from "@/server/db/client";
 import { createEvent, listEventsInRange } from "@/server/services/calendar";
-import { bookWeekPlan, planWeek } from "@/server/services/planner/week";
+import { bookWeekPlan, plannerOnFor, planWeek } from "@/server/services/planner/week";
 import { createAssignment, createCourse } from "@/server/services/school";
 import { createEmployer, createShift } from "@/server/services/work";
 import { makeUser, TZ } from "../helpers";
@@ -80,5 +80,25 @@ describe("plan my week", () => {
       return (await createAssignment(s, TZ, { courseId: c.id, title: "Set 4", kind: "assignment", dueDate: "2026-12-10", dueTime: "23:59" })).assignment.id;
     });
     await expect(b.run((s) => bookWeekPlan(s, TZ, NOW, [{ workId: theirs, date: "2026-12-08", start: "09:00", end: "10:00" }]))).rejects.toThrow();
+  });
+
+  it("is on only for the owner's own accounts until it's switched on for everyone", async () => {
+    const { user, run } = await makeUser("Planner Gate");
+    const before = { admins: process.env.ADMIN_EMAILS, on: process.env.PLAN_MY_WEEK };
+    try {
+      delete process.env.PLAN_MY_WEEK;
+      process.env.ADMIN_EMAILS = "someone-else@test.local";
+      expect(await run((s) => plannerOnFor(s))).toBe(false);
+      process.env.ADMIN_EMAILS = `someone-else@test.local, ${user.email.toUpperCase()}`;
+      expect(await run((s) => plannerOnFor(s))).toBe(true);
+      process.env.ADMIN_EMAILS = "";
+      process.env.PLAN_MY_WEEK = "on";
+      expect(await run((s) => plannerOnFor(s))).toBe(true);
+    } finally {
+      if (before.admins === undefined) delete process.env.ADMIN_EMAILS;
+      else process.env.ADMIN_EMAILS = before.admins;
+      if (before.on === undefined) delete process.env.PLAN_MY_WEEK;
+      else process.env.PLAN_MY_WEEK = before.on;
+    }
   });
 });

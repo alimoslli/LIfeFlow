@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { addDaysStr, daysBetween, formatDateStr, localDateOf, localTimeOf, localToInstant } from "@/lib/dates";
 import { courseLabel, examLabel } from "@/lib/course-label";
+import { isAdminEmail } from "../../auth/admin";
 import { users } from "../../db/schema";
 import type { UserScope } from "../../db/with-user";
 import { busyAgenda, createEvent, findConflicts, restAfterNightShifts, type AgendaItem } from "../calendar";
@@ -18,8 +19,15 @@ import { solvePlan } from "./solve";
 
 export const PLAN_DAYS = 7;
 
-/** Is the planner on? Off until the owner turns it on for everyone (`PLAN_MY_WEEK=on`). */
+/** Is the planner on for everyone? Off until the owner turns it on (`PLAN_MY_WEEK=on`). */
 export const plannerOn = () => process.env.PLAN_MY_WEEK === "on";
+
+/** On for this person: for everyone once switched on, and before that for the owner's own accounts (ADMIN_EMAILS) to try it (owner, 2026-12-03). */
+export async function plannerOnFor(scope: UserScope) {
+  if (plannerOn()) return true;
+  const [u] = await scope.tx.select({ email: users.email }).from(users).where(eq(users.id, scope.userId));
+  return !!u && isAdminEmail(u.email);
+}
 
 /** The hours a session may use, and the hours the person studies in when they've said (their own setting). */
 const WINDOW = { start: "09:00", end: "22:00" } as const;
