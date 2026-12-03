@@ -1910,6 +1910,8 @@ export const voiceSessions = pgTable(
       .notNull()
       .references(() => conversations.id, { onDelete: "cascade" }),
     expiresAt: tstz("expires_at").notNull(),
+    /** A call from LifeFlow for Mac, which was given the look tool (the server counts its looks; no other call may look). */
+    desktop: boolean("desktop").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("voice_sessions_user_idx").on(t.userId, t.expiresAt), ownerPolicy()],

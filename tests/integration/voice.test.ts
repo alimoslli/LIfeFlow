@@ -230,10 +230,13 @@ describe("live voice", () => {
     const staticPart = (t: string) => t.slice(0, t.indexOf(VOICE_RULES) + VOICE_RULES.length);
     expect(staticPart(x.instructions)).toBe(staticPart(y.instructions));
     expect(staticPart(x.instructions).length).toBeGreaterThan(4000);
-    // the call sends its settings once when it opens and never edits the instructions again
+    // the call sends its settings once when it opens and never edits the instructions again, with ONE exception: a call from the Mac app that began
+    // without a picture adds coach mode and the pointer (the server's own words, `lookKit`) when its first picture goes in (owner's yes, 2026-12-03)
     const { readFileSync } = await import("node:fs");
     const page = readFileSync("src/components/jarvis/voice-call.tsx", "utf8");
-    expect((page.match(/type: "session\.update"/g) ?? []).length).toBe(1);
+    expect((page.match(/type: "session\.update"/g) ?? []).length).toBe(2);
+    expect((page.match(/event_id: "lf-call-look-kit"/g) ?? []).length).toBe(1);
+    expect(page).toMatch(/kit\.addendum/);
   });
 
   it("a repeated call id returns the first result and never runs the tool twice", async () => {

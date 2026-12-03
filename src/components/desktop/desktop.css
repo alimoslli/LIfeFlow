@@ -698,6 +698,32 @@ p.lf-look-note {
   inset: 0;
   pointer-events: none;
 }
+/* Pointing (owner's yes, 2026-12-03): one small calm ring where the skyling points, with at most four words beside it (never over the spot).
+   It takes no clicks, appears with a short fade and goes the same way; opacity only (reduced motion: it simply appears). */
+.lf-look-ring {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 3px solid #f5b83d;
+  box-shadow:
+    0 0 0 2px rgba(24, 28, 48, 0.85),
+    inset 0 0 0 2px rgba(24, 28, 48, 0.55);
+  animation: lf-look-card-in 160ms ease-out both;
+}
+.lf-look-point-label {
+  position: absolute;
+  max-width: 220px;
+  padding: 4px 10px;
+  border-radius: 100vmax;
+  font-size: var(--t-body);
+  line-height: 1.2;
+  color: #f4f6fb;
+  background: rgba(24, 30, 52, 0.94);
+  pointer-events: none;
+  animation: lf-look-card-in 160ms ease-out both;
+}
 @keyframes lf-look-in {
   from {
     opacity: 0;
@@ -714,6 +740,8 @@ p.lf-look-note {
     transition: none;
   }
   .lf-look-note,
+  .lf-look-ring,
+  .lf-look-point-label,
   .lf-look-card {
     animation: none;
   }

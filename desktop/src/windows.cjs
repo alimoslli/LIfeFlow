@@ -90,6 +90,8 @@ function pruneGonePlaces() {
 /** The drag ends: the drop (grid, clear of the box, which way the bubble opens) and the remembered place. Safe to call twice. */
 function endSkylingDrag(w) {
   if (!w || w.isDestroyed()) return;
+  // a point moves the window to a spot and home again (point.cjs): that is not a drop, and it never changes the remembered place
+  if (w.__pointing) return;
   clearTimeout(w.__dragTimer);
   w.__dragTimer = undefined;
   w.__dragging = false;
@@ -290,8 +292,8 @@ function create(kind) {
           prefs.write({ bounds: { ...prefs.read().bounds, [kind]: { x: b.x, y: b.y, width: b.width, height: b.height } } });
           return;
         }
-        // never while it is being carried: the flip happens after the drop, never mid-drag
-        if (kind === "skyling" && win.__dragging) return;
+        // never while it is being carried: the flip happens after the drop, never mid-drag; never while it points
+        if (kind === "skyling" && (win.__dragging || win.__pointing)) return;
         if (kind === "skyling") return endSkylingDrag(win);
         const fixed = tidy(kind, win.getBounds());
         win.setBounds(fixed);
@@ -497,7 +499,7 @@ function registerIpc() {
   });
   ipcMain.on("lf:move-by", (e, dx, dy) => {
     const w = kindOf(e);
-    if (!w || w.isDestroyed() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (!w || w.isDestroyed() || !Number.isFinite(dx) || !Number.isFinite(dy) || w.__pointing) return;
     const b = w.getBounds();
     // carried: the orientation stays as it is until the drop
     if (w.__orient) {

@@ -1,6 +1,7 @@
 /** One word for what Jarvis is doing, from the tool he's running. */
 export function statusWord(tool?: string) {
   if (!tool) return "Thinking";
+  if (/^(look|point)_at_screen$/.test(tool)) return "Looking";
   if (/web|search|research|price|cancel_help/.test(tool)) return "Researching";
   if (
     /^(add|create|update|set|delete|move|categorize|recategorize|edit|log|save|remember|complete|apply|contribute|import|schedule|sync|send|draft|plan_paycheck)/.test(

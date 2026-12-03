@@ -4,7 +4,7 @@
 // the realtime transport is the scripted stand-in in desktop/tests/fake-realtime.js; the page, the server and the records are real.
 import { _electron as electron, chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -611,6 +611,39 @@ const record = () => {
   new MutationObserver(note).observe(el, { attributes: true, attributeFilter: ["data-pose", "data-frame"] });
 };
 const poses = (w) => w.evaluate(() => window.__poses);
+// a made-up screen picture (grey, one blue block) for the shell to "capture" under test: nothing real
+function fixtureShot() {
+  const png = new PNG({ width: 2880, height: 1800 });
+  for (let y = 0; y < 1800; y++)
+    for (let x = 0; x < 2880; x++) {
+      const i = (y * 2880 + x) * 4;
+      const blue = x > 600 && x < 1600 && y > 500 && y < 1200;
+      png.data[i] = blue ? 30 : 200;
+      png.data[i + 1] = blue ? 90 : 200;
+      png.data[i + 2] = blue ? 200 : 200;
+      png.data[i + 3] = 255;
+    }
+  return PNG.sync.write(png);
+}
+// every caption line the bubble shows, in order (who it is from, its words, how many lines tall), to prove one line at a time
+const captionLog = () => {
+  window.__captions = [];
+  const take = () => {
+    const p = document.querySelector("[data-testid=desktop-caption]");
+    if (!p) return;
+    const key = `${p.dataset.who}|${p.textContent}`;
+    if (window.__captions.at(-1)?.key === key) return;
+    const lh = parseFloat(getComputedStyle(p).lineHeight) || 20;
+    window.__captions.push({
+      key,
+      who: p.dataset.who,
+      text: p.textContent,
+      lines: Math.round(p.getBoundingClientRect().height / lh),
+      count: document.querySelectorAll("[data-testid=desktop-caption]").length,
+    });
+  };
+  new MutationObserver(take).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-who"] });
+};
 
 describe("live voice", () => {
   let sky;
@@ -652,6 +685,7 @@ describe("live voice", () => {
     execFileSync("psql", [DB, "-c", `delete from rate_limit_buckets where key like 'voice:%:${user.userId}'`]);
     await sky.evaluate((s) => (window.__fakeVoiceScript = s), script);
     await sky.evaluate(record);
+    await sky.evaluate(captionLog);
     if (via === "mic") {
       if (!(await sky.getByTestId("desktop-bubble").count())) await sky.getByTestId("desktop-character").click();
       await sky.getByTestId("desktop-mic").click();
@@ -688,7 +722,7 @@ describe("live voice", () => {
     });
     assert.deepEqual(fit, [], "the call bar's words fit");
     // while you speak it listens; the words you said and the words it says show as captions
-    await sky.getByTestId("desktop-heard").waitFor({ timeout: 15_000 });
+    await until(async () => (await sky.evaluate(() => window.__captions)).some((c) => c.who === "you"), 15_000, "what it heard shows in the bubble");
     await sky
       .getByTestId("desktop-caption")
       .getByText(/I added it to your list/)
@@ -1098,7 +1132,10 @@ describe("live voice", () => {
     assert.equal(update.session.tool_choice, "auto");
     assert.ok(update.session.instructions.length > 2000 && update.session.instructions.length < 14_000, "lean instructions");
     assert.match(update.session.instructions, /skyling/);
-    assert.ok(update.session.tools.length >= 8 && update.session.tools.length <= 21, `a small tool set: ${update.session.tools.length}`);
+    // the 21 of every call, plus the one tool only a Mac call has (look now); the pointer joins only once a picture is in the call
+    assert.ok(update.session.tools.length >= 8 && update.session.tools.length <= 22, `a small tool set: ${update.session.tools.length}`);
+    assert.ok(update.session.tools.some((t) => t.name === "look_at_screen"));
+    assert.ok(!update.session.tools.some((t) => t.name === "point_at_screen"), "no pointer before there is a picture");
     assert.ok(JSON.stringify(update.session.tools).length < 20_000, "small tool schemas");
     assert.ok(update.session.tools.every((t) => t.type === "function" && t.name && t.parameters));
     await sky.getByRole("button", { name: "End", exact: true }).click();
@@ -1139,6 +1176,324 @@ describe("live voice", () => {
     );
     assert.match(line, /asked=audio service=audio\/tools\d+\/instry track=y bytes=0 /);
     assert.doesNotMatch(line, /dentist|Quiet task|added it/i);
+  });
+
+  // ---- live captions (owner's yes, 2026-12-03) ----
+  it("captions: the newest of what was heard and what is being said, one plain line of at most two short lines, fading after the turn; a noise line is never shown", async () => {
+    await fresh();
+    const long = "Sure, I will add that for you right now and tell you when it is done on your list today. Anything else?";
+    await talk({ noTool: true, heard: "Add a to-do called Call the dentist.", answer: long, events: speech(9500, 600, "um") });
+    await answered();
+    await sky.waitForTimeout(1200);
+    const log = await sky.evaluate(() => window.__captions);
+    assert.equal(log[0].who, "you", "what it heard comes first");
+    assert.match(log[0].text, /Add a to-do called Call the dentist\./);
+    assert.ok(
+      log.some((c) => c.who === "her"),
+      "then its own words, as it says them",
+    );
+    assert.ok(
+      log.every((c) => c.count === 1),
+      "one line at a time: a newer one replaces the older",
+    );
+    assert.ok(
+      log.every((c) => c.lines <= 2),
+      `never more than two short lines: ${log.map((c) => c.lines)}`,
+    );
+    // the end of a long sentence is shown (it is what is being said), kept short, plain
+    const last = log.at(-1);
+    assert.equal(last.who, "her");
+    assert.ok(last.text.length <= 90 && last.text.startsWith("…") && last.text.endsWith("Anything else?"), last.text);
+    // a noise burst turned into filler afterwards shows nothing: the last line is still hers
+    assert.ok(!log.some((c) => /um/i.test(c.text) && c.who === "you" && c.text.length < 8), "a filler line is never shown");
+    // it never covers the character, and uses the app's own text size units and colours
+    const geo = await sky.evaluate(() => {
+      const p = document.querySelector("[data-testid=desktop-caption]").getBoundingClientRect();
+      const c = document.querySelector("[data-testid=desktop-character]").getBoundingClientRect();
+      const el = document.querySelector("[data-testid=desktop-caption]");
+      return {
+        bottom: p.bottom,
+        charTop: c.top,
+        charBottom: c.bottom,
+        top: p.top,
+        fontPx: parseFloat(getComputedStyle(el).fontSize),
+        rootPx: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      };
+    });
+    assert.ok(geo.bottom <= geo.charTop + 1 || geo.top >= geo.charBottom - 1, "the line never lies over the skyling");
+    assert.ok(Math.abs(geo.fontPx / geo.rootPx - 0.9375) < 0.01, "its size follows Text size (rem)");
+    await sky.screenshot({ path: path.join(SHOTS, "caption-said.png"), omitBackground: true });
+    // a few seconds after the turn it fades and is gone
+    await until(async () => (await sky.getByTestId("desktop-caption").count()) === 0, 12_000, "the caption fades away");
+    await finish();
+  });
+
+  it("captions with reduced motion: no transition at all, the line just appears", async () => {
+    await sky.emulateMedia({ reducedMotion: "reduce" });
+    await fresh();
+    await talk({ noTool: true, heard: "Hello there.", answer: "Hi, good to hear you." });
+    await sky.getByTestId("desktop-caption").waitFor({ timeout: 15_000 });
+    assert.equal(await sky.getByTestId("desktop-caption").evaluate((el) => getComputedStyle(el).transitionProperty), "none");
+    await finish();
+    await sky.emulateMedia({ reducedMotion: "no-preference" });
+  });
+
+  // ---- look now and pointing (owner's yes, 2026-12-03) ----
+  const lookStats = () => app.evaluate(() => ({ ...globalThis.__lifeflow.look.stats }));
+  const lookState = () => app.evaluate(() => globalThis.__lifeflow.look.state());
+  const resetLook = async () => {
+    await app.evaluate(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => (await lookState()).stage === "none", 10_000, "no look is open");
+    execFileSync("psql", [
+      DB,
+      "-c",
+      `delete from ai_budgets where key like 'u:${user.userId}:%'; delete from rate_limit_buckets where key like '%${user.userId}%';`,
+    ]);
+    await app.evaluate((_, b64) => (globalThis.__fakeShot = Buffer.from(b64, "base64")), fixtureShot().toString("base64"));
+    await sky.evaluate(() =>
+      Object.assign(window.__fakeVoice, { images: [], items: [], outputs: [], updates: [], said: [], sent: [], log: [], responses: 0, active: 0 }),
+    );
+  };
+  const skyBounds = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().includes("/desktop/skyling"))
+        .getBounds(),
+    );
+  const displayBounds = () => app.evaluate(({ screen }) => screen.getPrimaryDisplay().bounds);
+  const savedPlace = () =>
+    app.evaluate(() => JSON.stringify({ bounds: globalThis.__lifeflow.prefs.read().bounds, places: globalThis.__lifeflow.prefs.read().places }));
+
+  it("look now: asked by voice it counts one look, takes ONE fresh picture with the glow up, sends it into the call as an image, says it is there, and the answer follows", async () => {
+    await resetLook();
+    const before = await lookStats();
+    await talk({ callId: `call_${Date.now()}`, tool: "look_at_screen", args: {}, heard: "Look at my screen", answer: "I can see your page." });
+    await answered();
+    const s = await lookStats();
+    assert.equal(s.captures - before.captures, 1, "one picture for the look");
+    assert.equal(s.glows - before.glows, 1, "the edge glow is up while it looks");
+    assert.deepEqual(rows("select count(*) from ai_usage where feature = 'screen'"), ["1"], "one look counted, numbers only");
+    assert.deepEqual(rows("select desktop from voice_sessions order by created_at desc limit 1"), ["t"], "the call is a Mac call that may look");
+    const v = await sky.evaluate(() => ({
+      images: window.__fakeVoice.images,
+      items: window.__fakeVoice.items,
+      outputs: window.__fakeVoice.outputs,
+      updates: window.__fakeVoice.updates,
+    }));
+    assert.equal(v.images.length, 1, "the picture went in once");
+    assert.match(v.images[0].text, /taken because I asked you to look/);
+    assert.equal(v.images[0].detail, "high");
+    assert.ok(v.images[0].chars > 200 && v.images[0].chars < 250_000, "one data-channel message");
+    // the picture, then the tool's answer that it is there, then the spoken answer
+    assert.ok(v.items.indexOf("image") >= 0 && v.items.indexOf("image") < v.items.indexOf("output"), `picture before its answer: ${v.items}`);
+    assert.deepEqual(JSON.parse(v.outputs[0]), {
+      ok: true,
+      looked: true,
+      note: "A fresh picture of their screen is now in the conversation. Answer about it.",
+    });
+    // coach mode and the pointer join the call with the first picture, in the server's own words
+    const kit = v.updates.find((u) => u.event_id === "lf-call-look-kit");
+    assert.ok(kit, "the call was updated when its first picture went in");
+    assert.match(kit.session.instructions, /You are looking at their screen \(coach mode, always\)/);
+    assert.ok(kit.session.tools.some((t) => t.name === "point_at_screen") && kit.session.tools.some((t) => t.name === "look_at_screen"));
+    // nothing was saved as a to-do or a memory, and no picture row exists
+    assert.deepEqual(rows("select count(*) from attachments"), ["0"]);
+    // the look ends with the call: the glow goes, the picture is dropped
+    await finish();
+    await until(async () => (await lookState()).stage === "none", 10_000, "the look ended with the call");
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.look.held()), false);
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.look.glow()), null);
+  });
+
+  it("look now twice: each ask is its own fresh picture and its own counted look; nothing is looked at unless it is asked", async () => {
+    await resetLook();
+    // a call with no look word in it: no capture, no overlay, no glow
+    const before = await lookStats();
+    const counted = () => Number(rows("select count(*) from ai_usage where feature = 'screen'")[0]);
+    const looks0 = counted();
+    await talk({ callId: `call_${Date.now()}`, tool: "create_tasks", args: { tasks: [{ title: "Not a look" }] }, answer: "Added." });
+    await answered();
+    const quiet = await lookStats();
+    assert.equal(quiet.captures, before.captures);
+    assert.equal(quiet.overlays, before.overlays);
+    assert.equal(counted(), looks0);
+    await finish();
+    // asking again from a page that is already in a look: one more capture, one more look, still one glow
+    await resetLook();
+    const b2 = await lookStats();
+    await talk({ callId: `call_${Date.now()}`, tool: "look_at_screen", args: {}, answer: "Got it." });
+    await answered();
+    await sky.evaluate(() => window.lifeflowDesktop.lookNow());
+    const s2 = await lookStats();
+    assert.equal(s2.captures - b2.captures, 2, "two asks, two pictures");
+    assert.equal(s2.glows - b2.glows, 1, "one glow for the one call");
+    await finish();
+  });
+
+  it("look now when the limit is reached: the plain words go to the skyling, nothing is captured, no picture goes in", async () => {
+    await resetLook();
+    const before = await lookStats();
+    const words = "You've used today's 20 looks at your screen. They open up again tomorrow. Everything else keeps working.";
+    await sky.evaluate((w) => {
+      window.__realFetch ??= window.fetch;
+      window.fetch = (input, init) =>
+        String(typeof input === "string" ? input : (input.url ?? input.href)).includes("/api/jarvis/voice/tool") &&
+        String(init?.body).includes("look_at_screen")
+          ? Promise.resolve(new Response(JSON.stringify({ error: w }), { status: 429, headers: { "content-type": "application/json" } }))
+          : window.__realFetch(input, init);
+    }, words);
+    await talk({ callId: `call_${Date.now()}`, tool: "look_at_screen", args: {}, answer: "I can't look right now." });
+    await answered();
+    await sky.evaluate(() => (window.fetch = window.__realFetch));
+    const s = await lookStats();
+    assert.equal(s.captures, before.captures, "refused: no picture was taken");
+    assert.equal(s.overlays, before.overlays, "and no glow");
+    const v = await sky.evaluate(() => ({ images: window.__fakeVoice.images.length, outputs: window.__fakeVoice.outputs }));
+    assert.equal(v.images, 0);
+    assert.deepEqual(JSON.parse(v.outputs[0]), { ok: false, error: words });
+    assert.doesNotMatch(words, /model|token|setting/i);
+    await finish();
+  });
+
+  it("pointing: a ring at the mapped pixel with its words beside it, the skyling glides beside the spot and comes home, its saved place is unchanged, and nothing takes a click", async () => {
+    await resetLook();
+    const place = await savedPlace();
+    const home = await skyBounds();
+    const d = await displayBounds();
+    await sky.evaluate((s) => (window.__fakeVoiceScript = s), {
+      callId: `call_${Date.now()}`,
+      tool: "point_at_screen",
+      args: { x: 0.25, y: 0.5, label: "Submit button" },
+      heard: "Where do I submit?",
+      answer: "That is the Submit button.",
+    });
+    await sky.evaluate(record);
+    await app.evaluate(() => globalThis.__lifeflow.look.pressKey());
+    const overlay = await windowAt(app, "/desktop/look", 15_000);
+    const ring = overlay.getByTestId("point-ring");
+    await ring.waitFor({ timeout: 25_000 });
+    const rb = await ring.boundingBox();
+    const spot = { x: Math.round(d.width * 0.25), y: Math.round(d.height * 0.5) };
+    assert.ok(
+      Math.abs(rb.x + rb.width / 2 - spot.x) <= 1 && Math.abs(rb.y + rb.height / 2 - spot.y) <= 1,
+      `ring at the mapped pixel ${JSON.stringify(rb)} vs ${JSON.stringify(spot)}`,
+    );
+    // its words beside it, never over the spot
+    const label = overlay.getByTestId("point-label");
+    await label.waitFor();
+    await overlay.waitForTimeout(200);
+    const lb = await label.boundingBox();
+    assert.equal(await label.innerText(), "Submit button");
+    const hit = lb.x < rb.x + rb.width && rb.x < lb.x + lb.width && lb.y < rb.y + rb.height && rb.y < lb.y + lb.height;
+    assert.equal(hit, false, "the words never lie over the ring");
+    // one ring only, and the ring and its words take no clicks
+    assert.equal(await overlay.getByTestId("point-ring").count(), 1);
+    assert.equal(await overlay.evaluate(() => getComputedStyle(document.querySelector("[data-testid=point-ring]")).pointerEvents), "none");
+    // the skyling went beside the spot: its character box stands a short way to the right of it (default place: right half of the screen, bubble up)
+    await until(async () => (await skyBounds()).x !== home.x || (await skyBounds()).y !== home.y, 3000, "the skyling moves");
+    await sky.waitForTimeout(700);
+    const at = await skyBounds();
+    const o = await sky.evaluate(() => ({
+      side: document.querySelector("[data-testid=desktop-skyling]").dataset.side,
+      vertical: document.querySelector("[data-testid=desktop-skyling]").dataset.vertical,
+    }));
+    const fp = {
+      x: o.side === "left" ? at.x + 12 : at.x + at.width - 124 - 12,
+      y: o.vertical === "down" ? at.y + 12 : at.y + at.height - 124 - 12,
+    };
+    assert.ok(Math.abs(fp.x - (spot.x + 28)) <= 2 && Math.abs(fp.y + 62 - spot.y) <= 2, `beside the spot: ${JSON.stringify(fp)} vs ${JSON.stringify(spot)}`);
+    assert.deepEqual([at.width, at.height], [home.width, home.height], "the window moved; it did not grow");
+    // its words are never under the skyling, and it faces the spot (it stands to the right of it, so it is turned to point left)
+    const under = lb.x < fp.x + 124 && fp.x < lb.x + lb.width && lb.y < fp.y + 124 && fp.y < lb.y + lb.height;
+    assert.equal(under, false, `the words ${JSON.stringify(lb)} are clear of the skyling ${JSON.stringify(fp)}`);
+    assert.ok(await sky.locator(".lf-sk-flip").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a < 0), "it is turned toward the spot");
+    // the pointing pose, and the bubble steps aside so nothing covers the spot
+    assert.ok(
+      (await poses(sky)).some((k) => k.startsWith("point:")),
+      `it pointed: ${await poses(sky)}`,
+    );
+    assert.equal(await sky.getByTestId("desktop-bubble").getAttribute("data-pointing"), "true");
+    await overlay.screenshot({ path: path.join(SHOTS, "point-ring.png"), omitBackground: true });
+    // for the pictures: the skyling at the spot (transparent) and where its window is, to lay them over a made-up screen
+    await sky.screenshot({ path: path.join(SHOTS, "point-skyling.png"), omitBackground: true });
+    writeFileSync(path.join(SHOTS, "point-meta.json"), JSON.stringify({ window: at, display: d }));
+    // the look is on while it points (the glow), and the saved place was never touched
+    assert.equal(await savedPlace(), place, "a point never changes where the skyling lives");
+    // up to six seconds, then home, exactly where it was; the ring and the pose go
+    await until(async () => (await ring.count()) === 0, 12_000, "the ring goes");
+    await until(async () => JSON.stringify(await skyBounds()) === JSON.stringify(home), 3000, "the skyling is home");
+    assert.equal(await sky.getByTestId("desktop-bubble").getAttribute("data-pointing"), "false");
+    assert.equal(await savedPlace(), place);
+    await finish();
+  });
+
+  it("a click on the skyling, a new point, Esc and the call ending all bring it home; a spot outside the picture is never drawn", async () => {
+    await resetLook();
+    const home = await skyBounds();
+    await sky.evaluate((s) => (window.__fakeVoiceScript = s), {
+      callId: `call_${Date.now()}`,
+      tool: "point_at_screen",
+      args: { x: 0.7, y: 0.3 },
+      answer: "Right there.",
+    });
+    await app.evaluate(() => globalThis.__lifeflow.look.pressKey());
+    const overlay = await windowAt(app, "/desktop/look", 15_000);
+    await overlay.getByTestId("point-ring").waitFor({ timeout: 25_000 });
+    await sky.waitForTimeout(600);
+    // a new point replaces the old ring (one at a time) and home is still the real home
+    const r = await sky.evaluate(() => window.lifeflowDesktop.pointAt({ x: 0.4, y: 0.4, label: "Here", reduced: false }));
+    assert.equal(r.ok, true);
+    await overlay.getByTestId("point-label").waitFor();
+    assert.equal(await overlay.getByTestId("point-ring").count(), 1);
+    // a spot outside the newest picture is dropped, in words, and nothing changes
+    const out = await sky.evaluate(() => window.lifeflowDesktop.pointAt({ x: 1.3, y: 0.4, reduced: false }));
+    assert.equal(out.ok, false);
+    assert.match(out.reason, /isn't on the picture/);
+    assert.equal(await overlay.getByTestId("point-ring").count(), 1, "the dropped point drew nothing and the earlier ring stays");
+    // a click on the skyling ends it: home
+    await sky.waitForTimeout(500);
+    await sky.getByTestId("desktop-character").click({ force: true });
+    await until(async () => JSON.stringify(await skyBounds()) === JSON.stringify(home), 4000, "home after a click");
+    await until(async () => (await overlay.getByTestId("point-ring").count()) === 0, 4000, "the ring went");
+    // Esc ends the whole look and takes a point with it at once
+    await sky.evaluate(() => window.lifeflowDesktop.pointAt({ x: 0.5, y: 0.5, reduced: false }));
+    await sky.waitForTimeout(300);
+    await app.evaluate(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => JSON.stringify(await skyBounds()) === JSON.stringify(home), 4000, "home after Esc");
+    assert.equal(await app.evaluate(() => globalThis.__lifeflow.look.pointer.isPointing()), false);
+    await until(async () => (await sky.getByRole("group", { name: "Talking with Ray" }).count()) === 0, 10_000, "the call ended with the look");
+  });
+
+  it("pointing before there is any picture is refused in words (the tool is only used against a picture)", async () => {
+    await resetLook();
+    await talk({ callId: `call_${Date.now()}`, tool: "point_at_screen", args: { x: 0.5, y: 0.5 }, answer: "I can't show that yet." });
+    await answered();
+    const outs = await sky.evaluate(() => window.__fakeVoice.outputs);
+    assert.deepEqual(JSON.parse(outs[0]), { ok: false, error: "There is no picture of their screen yet. Look first, then point." });
+    await finish();
+  });
+
+  it("pointing with reduced motion: it appears at the spot and back with a fade, no glide", async () => {
+    await resetLook();
+    await sky.emulateMedia({ reducedMotion: "reduce" });
+    const st0 = await app.evaluate(() => ({ ...globalThis.__lifeflow.look.pointer.stats }));
+    const home = await skyBounds();
+    await sky.evaluate((s) => (window.__fakeVoiceScript = s), {
+      callId: `call_${Date.now()}`,
+      tool: "point_at_screen",
+      args: { x: 0.3, y: 0.4, label: "This" },
+      answer: "That one.",
+    });
+    await app.evaluate(() => globalThis.__lifeflow.look.pressKey());
+    const overlay = await windowAt(app, "/desktop/look", 15_000);
+    await overlay.getByTestId("point-ring").waitFor({ timeout: 25_000 });
+    await sky.waitForTimeout(600);
+    const st = await app.evaluate(() => ({ ...globalThis.__lifeflow.look.pointer.stats }));
+    assert.equal(st.glides, st0.glides, "no glide");
+    assert.ok(st.fades > st0.fades, "a fade instead");
+    await app.evaluate(() => globalThis.__lifeflow.look.dispatch("escape"));
+    await until(async () => JSON.stringify(await skyBounds()) === JSON.stringify(home), 4000, "home");
+    await sky.emulateMedia({ reducedMotion: "no-preference" });
   });
 
   it("says plainly when voice isn't there (or a limit is reached): no call, no model or setting named, the microphone closed again", async () => {

@@ -69,6 +69,39 @@ contextBridge.exposeInMainWorld("lifeflowDesktop", {
     ipcRenderer.on("lf:look-stage", handler);
     return () => ipcRenderer.removeListener("lf:look-stage", handler);
   },
+  // in a call: look now (one fresh picture) and point (a ring where the answer is about, the skyling beside it, then home)
+  lookNow: () => ipcRenderer.invoke("lf:look-now"),
+  pointAt: (p) =>
+    ipcRenderer.invoke("lf:point", {
+      x: Number(p?.x),
+      y: Number(p?.y),
+      label: typeof p?.label === "string" ? p.label.slice(0, 40) : undefined,
+      reduced: !!p?.reduced,
+    }),
+  pointEnd: () => ipcRenderer.send("lf:point-end"),
+  onPointPose: (listener) => {
+    const handler = (_e, p) => listener(!!p?.on, p?.toward === "right" ? "right" : "left");
+    ipcRenderer.on("lf:point-pose", handler);
+    return () => ipcRenderer.removeListener("lf:point-pose", handler);
+  },
+  onPoint: (listener) => {
+    const handler = (_e, p) =>
+      listener(
+        p
+          ? {
+              x: Number(p.x),
+              y: Number(p.y),
+              label: typeof p.label === "string" ? p.label : undefined,
+              reduced: !!p.reduced,
+              skyling: p.skyling
+                ? { x: Number(p.skyling.x), y: Number(p.skyling.y), width: Number(p.skyling.width), height: Number(p.skyling.height) }
+                : undefined,
+            }
+          : null,
+      );
+    ipcRenderer.on("lf:point", handler);
+    return () => ipcRenderer.removeListener("lf:point", handler);
+  },
   // something was saved in this window: the shell tells the others (the day box looks again at once)
   notifyChanged: () => ipcRenderer.send("lf:changed"),
   onChanged: (listener) => {

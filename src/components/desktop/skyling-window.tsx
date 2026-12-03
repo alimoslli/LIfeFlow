@@ -68,6 +68,8 @@ export function SkylingWindow({
     given: named ? givenName : null,
     open,
     onClick: () => {
+      // a click on the skyling while it points sends it home (and is only that)
+      if (pointingNow.current) return desktop()?.pointEnd();
       if (holdFired.current) {
         holdFired.current = false;
         return;
@@ -91,6 +93,11 @@ export function SkylingWindow({
   const lookOn = useRef(false);
   // which look the call belongs to, told back to the shell when it ends so a late end never closes a newer look
   const lookId = useRef(0);
+  // the skyling is out at a spot it points at (the shell moved the window): its bubble steps aside so nothing covers the spot
+  const [pointing, setPointing] = useState(false);
+  const pointingNow = useRef(false);
+  // which way its pointing arm faces: toward the spot, so the sprite is turned to it while it points
+  const [pointToward, setPointToward] = useState<"left" | "right" | null>(null);
   const consent = useRef(aiConsent);
   useEffect(() => {
     consent.current = aiConsent;
@@ -111,6 +118,17 @@ export function SkylingWindow({
     return () => window.clearTimeout(t);
   }, []);
   useEffect(() => desktop()?.setName(name), [name]);
+  useEffect(
+    () =>
+      desktop()?.onPointPose((on, toward) => {
+        pointingNow.current = on;
+        setPointing(on);
+        setPointToward(on ? toward : null);
+        if (on) skylingDoes("point", 6500);
+        else if (skylingDoing() === "point") skylingDoes(null);
+      }),
+    [],
+  );
   // the first time after the first connection: one short line on where the rest is (the menu bar's sun can be hidden)
   useEffect(() => {
     let timer = 0;
@@ -271,7 +289,12 @@ export function SkylingWindow({
     >
       <TodayOwner userId={userId} />
       {open && (
-        <div className="w-full" {...hot} data-testid="desktop-bubble">
+        <div
+          className={`w-full transition-opacity duration-150 motion-reduce:transition-none ${pointing ? "pointer-events-none opacity-0" : ""}`}
+          {...hot}
+          data-testid="desktop-bubble"
+          data-pointing={pointing}
+        >
           <div className="lf-desktop-bubble flex max-h-[calc(100dvh-10.5rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-[1.5rem] bg-surface p-3 shadow-lift ring-1 ring-border/70">
             {hint && (
               <p className="px-1 text-sm text-text-2" data-testid="desktop-hint">
@@ -306,6 +329,11 @@ export function SkylingWindow({
                 look={look ?? undefined}
                 onIdle={() => setVoiceNote(IDLE_END_NOTE)}
                 onCircle={() => desktop()?.lookCircle()}
+                onLookNow={(id) => {
+                  // a look made in the middle of a call is this call's look: it ends with it (the glow and the note leave with the call)
+                  lookOn.current = true;
+                  lookId.current = id;
+                }}
                 onEnd={(error, endedLook) => {
                   // the end of an OLD look's call (it was hung up by the shell a moment ago) never touches the look that has started since
                   if (endedLook !== undefined && endedLook !== lookId.current) return;
@@ -383,7 +411,7 @@ export function SkylingWindow({
           holdFired.current = false;
           window.clearTimeout(holdTimer.current);
           holdTimer.current = window.setTimeout(() => {
-            if (life.dragging.current) return;
+            if (life.dragging.current || pointingNow.current) return;
             holdFired.current = true;
             desktop()?.callLook();
           }, 350);
@@ -400,7 +428,10 @@ export function SkylingWindow({
         className="lf-sk-walker touch-none cursor-grab rounded-full active:cursor-grabbing"
         style={{ transform: `translateX(${mirrored ? -life.walk.x : life.walk.x}px)`, transitionDuration: `${life.walk.ms}ms` }}
       >
-        <span className="lf-sk-flip block" style={life.walk.flip !== mirrored ? { transform: "scaleX(-1)" } : undefined}>
+        <span
+          className="lf-sk-flip block"
+          style={(pointToward ? pointToward === "left" : life.walk.flip !== mirrored) ? { transform: "scaleX(-1)" } : undefined}
+        >
           <span
             ref={fx}
             className={`lf-sk-fx block ${life.phase === "leaving" ? "lf-sk-leave" : life.phase === "arriving" ? (life.float ? "lf-sk-arrive-moon" : "lf-sk-arrive") : ""}${life.float ? " lf-sk-float" : ""}`}

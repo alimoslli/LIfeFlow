@@ -15,6 +15,8 @@ const body = z.object({
   conversationId: z.string().uuid().nullish(),
   /** The call carries one look at their screen (the Mac app sends the picture itself into the call): counted a day, coach mode for the whole call. */
   look: z.boolean().optional(),
+  /** The call is on LifeFlow for Mac, whose shell can take a fresh picture when asked: the call gets the look (and, with a picture, the pointer). */
+  desktop: z.boolean().optional(),
 });
 
 /** Starts a live voice call: returns a short-lived OpenAI client secret (never the API key). */
@@ -30,9 +32,15 @@ export async function POST(req: Request) {
     await enforceRateLimit(`voice:min:${user.id}`, 4, 60);
     await enforceRateLimit(`voice:day:${user.id}`, 40, 86_400);
     try {
-      return NextResponse.json(await startVoiceSession(user, parsed.data.module ?? null, undefined, parsed.data.conversationId, { look: parsed.data.look }), {
-        headers: { "cache-control": "no-store" },
-      });
+      return NextResponse.json(
+        await startVoiceSession(user, parsed.data.module ?? null, undefined, parsed.data.conversationId, {
+          look: parsed.data.look,
+          desktop: parsed.data.desktop,
+        }),
+        {
+          headers: { "cache-control": "no-store" },
+        },
+      );
     } catch (e) {
       // A limit (calls, minutes, the company's ceiling) is said plainly; anything else is a generic "couldn't start".
       if (e instanceof AiRefusedError) throw new HttpError(e.refusal.scope === "company" ? 503 : 429, e.message);
