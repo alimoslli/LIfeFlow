@@ -234,25 +234,30 @@ describe("the lasso, then Put them on your sky", () => {
   });
   it("the card says what was read; Put them on my sky saves with Undo, lands on the day box and plays the star; Undo takes back exactly those", async () => {
     const overlay = lookWin();
-    assert.match(await overlay.getByTestId("pin-headline").innerText(), /^6 things this week\. Put them on your sky\?$/);
+    assert.match(await overlay.getByTestId("pin-headline").innerText(), /^5 things this week\. Put them on your sky\?$/);
+    // the Lab report they already have on their sky (same words, same week) is marked, left out, and never added again
+    const known = overlay.getByTestId("pin-row").filter({ hasText: "Lab report" });
+    assert.equal(await known.getAttribute("data-already"), "true");
+    assert.match(await known.innerText(), /Already on your sky/);
     // nothing is saved before the yes
     assert.deepEqual(rows("select count(*) from work_shifts"), ["0"]);
     const box = await showBox(app);
     await box.evaluate(() => ((window.__changed = 0), window.lifeflowDesktop.onChanged(() => window.__changed++)));
     await sky.evaluate(() => (window.__cheers = 0));
-    await overlay.getByRole("button", { name: "Leave out Reflection" }).click();
     await overlay.getByTestId("pin-save").click();
     await overlay.getByTestId("pin-done").waitFor();
     assert.match(await overlay.getByTestId("pin-done").innerText(), /Added 4 shifts and 1 to-do\./);
     assert.deepEqual(rows("select count(*) from work_shifts"), ["4"]);
-    assert.deepEqual(rows("select title from tasks where title like 'BIO 110%'"), ["BIO 110: Lab report"]);
+    assert.deepEqual(rows("select title from tasks where title = 'Reflection'"), ["Reflection"]);
+    assert.deepEqual(rows("select count(*) from tasks where title like '%Lab report%'"), ["1"]);
     await until(async () => (await box.evaluate(() => window.__changed)) >= 1, 10_000, "the day box heard it");
     await until(async () => (await sky.evaluate(() => window.__cheers)) >= 1, 10_000, "the skyling's star");
     await overlay.screenshot({ path: path.join(SHOTS, "05-landed.png") });
     await overlay.getByTestId("pin-undo").click();
     await overlay.getByText("Took that back.").waitFor();
     assert.deepEqual(rows("select count(*) from work_shifts"), ["0"]);
-    assert.deepEqual(rows("select count(*) from tasks where title like 'BIO 110%'"), ["0"]);
+    assert.deepEqual(rows("select count(*) from tasks where title = 'Reflection'"), ["0"]);
+    assert.deepEqual(rows("select count(*) from tasks where title like '%Lab report%'"), ["1"]);
     // Done closes the card; the call is still open, so the small note comes back (one thing at a time), and ⌥ Z ends the look: the overlay and the picture are gone
     await overlay.getByRole("button", { name: "Done" }).click();
     await glowWin().getByTestId("look-note").waitFor();

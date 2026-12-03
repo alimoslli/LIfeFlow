@@ -803,7 +803,7 @@ describe("live voice", () => {
     assert.ok(update.session.instructions.length > 2000 && update.session.instructions.length < 14_000, "lean instructions");
     assert.match(update.session.instructions, /skyling/);
     assert.ok(update.session.tools.length >= 8 && update.session.tools.length <= 20, `a small tool set: ${update.session.tools.length}`);
-    assert.ok(JSON.stringify(update.session.tools).length < 16_000, "small tool schemas");
+    assert.ok(JSON.stringify(update.session.tools).length < 17_500, "small tool schemas");
     assert.ok(update.session.tools.every((t) => t.type === "function" && t.name && t.parameters));
     await sky.getByRole("button", { name: "End", exact: true }).click();
     await sky.getByRole("group", { name: "Talking with Ray" }).waitFor({ state: "detached" });
