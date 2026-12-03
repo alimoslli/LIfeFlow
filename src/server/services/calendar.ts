@@ -450,7 +450,10 @@ export function findConflicts(items: AgendaItem[]) {
  * `SLEEP_AFTER_NIGHT_SHIFT_HOURS` of rest. A fixed gap until a learned sleep model exists (none is stored today).
  */
 export const SLEEP_AFTER_NIGHT_SHIFT_HOURS = 8;
-function restAfterNightShifts<T extends Pick<AgendaItem, "blocksTime" | "startsAt" | "endsAt"> & { origin?: AgendaItem["origin"] }>(items: T[], tz: string) {
+export function restAfterNightShifts<T extends Pick<AgendaItem, "blocksTime" | "startsAt" | "endsAt"> & { origin?: AgendaItem["origin"] }>(
+  items: T[],
+  tz: string,
+) {
   const rest: Pick<AgendaItem, "blocksTime" | "startsAt" | "endsAt">[] = [];
   for (const i of items) {
     if (i.origin !== "shift" || !i.endsAt) continue;

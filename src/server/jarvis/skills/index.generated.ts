@@ -1912,6 +1912,52 @@ export const SKILLS: SkillFile[] = [
     ]
   },
   {
+    "name": "week-plan",
+    "title": "Plan my week",
+    "description": "Lays out work sessions for the next 7 days around the user's real classes, shifts and events, says what doesn't fit and which one thing would have to give, and books the plan only after they confirm.",
+    "triggers": [
+      "plan my week",
+      "plan out my week",
+      "plan the week",
+      "plan this week",
+      "lay out my week",
+      "fit everything in this week",
+      "fit it all in this week",
+      "make me a plan for the week",
+      "week plan"
+    ],
+    "modules": [
+      "school"
+    ],
+    "tools": [
+      "plan_my_week",
+      "book_week_plan"
+    ],
+    "body": "## Steps\n1. Call plan_my_week.\n2. Say the plan in a few short lines, by day, with the times it gave (never move them).\n3. If something is short, say how much and the one change in gives (\"Everything fits if the Tuesday 5 PM shift moves\").\n4. Offer to book it; on yes, call book_week_plan with the blocks exactly as returned.\n\n## Quality rules\n- The planner decides the times; never invent, round or shift one.\n- Never book without their yes; mention anything that came back skipped.\n- Nothing about money.\n\n## Example\nUser: Plan my week\nAssistant: Here's your week: Monday 6 PM, Study for BIO 101 exam (2 hours). Tuesday 3:30 PM, Work on Essay draft (2 hours). Wednesday 6 PM, Work on Essay draft (2 hours). Everything fits. Want me to book these?",
+    "evals": [
+      {
+        "prompt": "Plan my week",
+        "expect": "routes to week-plan"
+      },
+      {
+        "prompt": "Can you plan out my week around my shifts?",
+        "expect": "routes to week-plan"
+      },
+      {
+        "prompt": "Lay out my week so I get everything done",
+        "expect": "routes to week-plan"
+      },
+      {
+        "prompt": "Help me fit everything in this week",
+        "expect": "routes to week-plan"
+      },
+      {
+        "prompt": "Make me a plan for the week",
+        "expect": "routes to week-plan"
+      }
+    ]
+  },
+  {
     "name": "weekly-review",
     "title": "Weekly review",
     "description": "Recaps the week: wins, what is still open, money vs budget, and one change for next week.",

@@ -1,0 +1,7 @@
+[
+  { "prompt": "Plan my week", "expect": "routes to week-plan" },
+  { "prompt": "Can you plan out my week around my shifts?", "expect": "routes to week-plan" },
+  { "prompt": "Lay out my week so I get everything done", "expect": "routes to week-plan" },
+  { "prompt": "Help me fit everything in this week", "expect": "routes to week-plan" },
+  { "prompt": "Make me a plan for the week", "expect": "routes to week-plan" }
+]

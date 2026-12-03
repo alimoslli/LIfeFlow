@@ -14,7 +14,10 @@ const nextConfig: NextConfig = {
   // render per request instead of using Cache Components (see docs/adr/0002).
   cacheComponents: false,
   poweredByHeader: false,
-  serverExternalPackages: ["pg"],
+  // highs loads its WebAssembly from its own folder at run time (the week planner, ADR 0038), so it stays a plain package
+  serverExternalPackages: ["pg", "highs"],
+  // and its .wasm must ship with the skyling's routes, where the planner runs
+  outputFileTracingIncludes: { "/api/jarvis/**": ["./node_modules/highs/build/highs.wasm"] },
   experimental: {
     serverActions: { bodySizeLimit: "6mb" },
     // Tabs feel instant: a page you've seen in the last 2 minutes opens from the browser's copy, and fully

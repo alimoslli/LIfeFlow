@@ -102,6 +102,8 @@ const LABELS: Record<string, string> = {
   record_practice: "Saving how practice went",
   missed_practice: "Finding what you missed",
   find_school_dates: "Looking up your school's dates",
+  plan_my_week: "Planning your week",
+  book_week_plan: "Booking your week",
   list_memories: "Reading memory",
   forget_memory: "Forgetting",
   integration_status: "Checking integrations",
