@@ -21,6 +21,7 @@ import { reserveAi, subjectFor } from "../services/ai-gate";
 import { readBudgets } from "../services/ai-budget";
 import { personLimits } from "../services/ai-limits";
 import { callSecondsAllowed, type TalkReport } from "../services/voice-talk";
+import { TRANSCRIBE_MODEL, voiceEstimateMicros, type VoiceTokenDetail } from "../services/voice-price";
 import { todayIn } from "@/lib/dates";
 import { takeLook } from "../services/screen";
 import { SCREEN_COACH } from "@/lib/integrity";
@@ -233,7 +234,9 @@ export async function startVoiceSession(
   const seen = await readBudgets([dayKey, monthKey]);
   const left = (key: string, limit: number | undefined) => (limit == null ? undefined : limit - seen.get(key)!.used - seen.get(key)!.held);
   const maxSeconds = callSecondsAllowed(callMax, { day: left(dayKey, limits.voiceSecondsPerDay), month: left(monthKey, limits.voiceSecondsPerMonth) });
-  const hold = await reserveAi(subject, { feature: "voice", seconds: maxSeconds }, { holdId: voiceSessionId });
+  // With voice prices set, the dollars for the longest call are set aside too (so the dollar limits and ceilings count voice); else minutes only.
+  const estimateMicros = voiceEstimateMicros(e.OPENAI_REALTIME_MODEL, maxSeconds, e);
+  const hold = await reserveAi(subject, { feature: "voice", seconds: maxSeconds, estimateMicros }, { holdId: voiceSessionId });
   let secret;
   let session;
   let config;
@@ -253,7 +256,7 @@ export async function startVoiceSession(
         input: {
           // A hint so silence and room noise come back as nothing, never as words nobody said.
           transcription: {
-            model: "gpt-4o-mini-transcribe",
+            model: TRANSCRIBE_MODEL,
             prompt:
               "Someone talking to their skyling about school, work, to-dos and money, in English, Arabic (Syrian or Egyptian) or French, sometimes mixed. Write each language in its own script. Transcribe only words that are clearly spoken; for silence or noise, return nothing.",
           },
@@ -290,7 +293,7 @@ export async function startVoiceSession(
     return { id: c.id, voiceSessionId: vs.id };
   });
   // The usage record (ADR 0035): held now for the longest the call can run, settled from our own clock when it ends,
-  // or closed as expired by the daily clean-up if no end ever arrives. Prices for voice aren't configured, so the cost stays unknown.
+  // or closed as expired by the daily clean-up if no end ever arrives. The cost is worked out when the call ends, and stays unknown without voice prices.
   await recordAiQuiet({
     userId: user.id,
     feature: "voice",
@@ -302,6 +305,7 @@ export async function startVoiceSession(
     holdId: conversation.voiceSessionId,
     seconds: maxSeconds,
     usageFrom: "server_clock",
+    estimateMicros,
   });
   return {
     voiceSessionId: conversation.voiceSessionId,
@@ -475,13 +479,15 @@ export type VoiceEndStats = {
   inputTokens?: number;
   outputTokens?: number;
   cachedInputTokens?: number;
+  /** The same tokens split the way the service bills them (audio, text, cached), for the call's cost. */
+  tokenDetail?: VoiceTokenDetail;
   error?: string;
 };
 
 /** One metrics row per call (same table as typed turns; content-free). */
 export async function recordVoiceRun(user: SessionUser, conversationId: string, stats: VoiceEndStats) {
   await ownedConversation(user, conversationId);
-  await settleVoiceUsage(user.id, conversationId, { ...stats, error: !!stats.error, report: stats.talk }).catch((e) =>
+  await settleVoiceUsage(user.id, conversationId, { ...stats, error: !!stats.error, report: stats.talk, detail: stats.tokenDetail }).catch((e) =>
     console.error("[ai-usage] could not settle the call", e instanceof Error ? e.name : typeof e),
   );
   const usage =

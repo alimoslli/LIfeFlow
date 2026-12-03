@@ -1,0 +1,120 @@
+import { eq } from "drizzle-orm";
+import type OpenAI from "openai";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SessionUser } from "@/server/auth/sessions";
+import { todayIn } from "@/lib/dates";
+import { closeDb } from "@/server/db/client";
+import { aiUsage } from "@/server/db/schema";
+import { withUser } from "@/server/db/with-user";
+import { recordVoiceRun, startVoiceSession } from "@/server/jarvis/voice";
+import { readBudgets } from "@/server/services/ai-budget";
+import { AiRefusedError } from "@/server/services/ai-gate";
+import { makeUser, TZ } from "../helpers";
+
+// Made-up prices (not a provider's) set through a mocked environment. Only an injected fake voice service is used: nothing real is called.
+const prices = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
+vi.mock("@/server/env", async (orig) => {
+  const real = (await orig()) as { env: () => Record<string, unknown> };
+  return { ...real, env: () => ({ ...real.env(), ...prices.values }) };
+});
+
+const PRICED = {
+  OPENAI_REALTIME_MODEL: "rt-test",
+  JARVIS_PRICE_REALTIME_AUDIO_IN_PER_MTOK: 10,
+  JARVIS_PRICE_REALTIME_AUDIO_OUT_PER_MTOK: 20,
+  JARVIS_PRICE_REALTIME_TEXT_IN_PER_MTOK: 4,
+  JARVIS_PRICE_REALTIME_TEXT_OUT_PER_MTOK: 16,
+  JARVIS_PRICE_TRANSCRIBE_PER_MIN: 0.003,
+};
+
+afterAll(closeDb);
+beforeEach(() => {
+  prices.values = {};
+});
+
+const fakeOpenAI = () =>
+  ({ realtime: { clientSecrets: { create: async () => ({ value: "ek_test", expires_at: 1_900_000_000, session: {} }) } } }) as unknown as OpenAI;
+const ledger = (userId: string) => withUser(userId, (s) => s.tx.select().from(aiUsage).where(eq(aiUsage.userId, userId)));
+async function voiceUser() {
+  const u = await makeUser("Caller");
+  const session: SessionUser = {
+    id: u.user.id,
+    email: u.user.email,
+    name: u.user.name,
+    timezone: TZ,
+    accountKind: "standard",
+    preferences: { aiConsentAt: "2026-01-01T00:00:00.000Z" },
+  };
+  process.env.OPENAI_API_KEY ||= "sk-test";
+  return { ...u, session };
+}
+const stats = {
+  durationMs: 60_000,
+  responses: 2,
+  toolCalls: 0,
+  toolErrors: 0,
+  confirmations: 0,
+  inputTokens: 1500,
+  outputTokens: 600,
+  talk: { userMs: 600_000, skylingMs: 0, outputAudioTokens: 0 },
+  tokenDetail: { audioIn: 1000, textIn: 500, audioOut: 500, textOut: 100 },
+};
+
+describe("a priced voice call", () => {
+  it("with no prices the call is minutes only and its cost stays empty", async () => {
+    const { session } = await voiceUser();
+    const call = await startVoiceSession(session, "home", fakeOpenAI());
+    await recordVoiceRun(session, call.conversationId, stats);
+    const [r] = await ledger(session.id);
+    expect(r.costMicros).toBeNull();
+    expect(r.countedMicros).toBeNull();
+  });
+
+  it("with prices the cost is worked out when the call ends, and the person's dollars count it", async () => {
+    prices.values = PRICED;
+    const { session } = await voiceUser();
+    const call = await startVoiceSession(session, "home", fakeOpenAI());
+    const [held] = await ledger(session.id);
+    expect(held.countedMicros).toBeGreaterThan(0); // the hold's estimate
+    await recordVoiceRun(session, call.conversationId, stats);
+    const [r] = await ledger(session.id);
+    // the speech counted is what the server accepted of the page's report (bounded by the call's clock)
+    const speechMinutes = (r.seconds ?? 0) / 60;
+    expect(r.costMicros).toBe(Math.round(10_000 + 2000 + 10_000 + 1600 + speechMinutes * 3000));
+    expect(r.priceKey).toBe("rt-test");
+    expect(r.countedMicros).toBe(r.costMicros);
+    const key = `u:${session.id}:${todayIn(TZ).slice(0, 7)}:micros`;
+    // testing-phase per-person monthly dollar line, and holds nothing once settled
+    const seen = (await readBudgets([key])).get(key)!;
+    expect(seen).toEqual({ used: r.costMicros, held: 0 });
+  });
+
+  it("a call whose model isn't the one priced has no cost", async () => {
+    prices.values = { ...PRICED, JARVIS_PRICE_REALTIME_MODEL: "another" };
+    const { session } = await voiceUser();
+    const call = await startVoiceSession(session, "home", fakeOpenAI());
+    await recordVoiceRun(session, call.conversationId, stats);
+    expect((await ledger(session.id))[0].costMicros).toBeNull();
+  });
+
+  it("a priced call that reports no usage keeps cost empty and the estimate counted", async () => {
+    prices.values = PRICED;
+    const { session } = await voiceUser();
+    const call = await startVoiceSession(session, "home", fakeOpenAI());
+    const [held] = await ledger(session.id);
+    await recordVoiceRun(session, call.conversationId, { durationMs: 1000, responses: 0, toolCalls: 0, toolErrors: 0, confirmations: 0 });
+    const [r] = await ledger(session.id);
+    expect(r.costMicros).toBeNull();
+    expect(r.countedMicros).toBe(held.countedMicros);
+  });
+
+  it("a dollar cap blocks a call whose estimate would pass it, with the usual words", async () => {
+    // the company's day ceiling is far below what a call could cost at these prices
+    prices.values = { ...PRICED, AI_GLOBAL_DAY_DOLLARS: 0.001, AI_GLOBAL_MONTH_DOLLARS: 0.001 };
+    const { session } = await voiceUser();
+    const refused = await startVoiceSession(session, "home", fakeOpenAI()).catch((e) => e);
+    expect(refused).toBeInstanceOf(AiRefusedError);
+    expect(String(refused.message)).not.toMatch(/token|model|setting|dollar/i);
+    expect(await ledger(session.id)).toHaveLength(0);
+  });
+});

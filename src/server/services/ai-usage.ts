@@ -4,6 +4,7 @@ import { getDb } from "../db/client";
 import { aiUsage, messages, voiceSessions, type AiFeature, type AiState, type AiUsageFrom } from "../db/schema";
 import { withUser, type UserScope } from "../db/with-user";
 import { settleBudget } from "./ai-budget";
+import { TRANSCRIBE_MODEL, voiceCostMicros, type VoiceTokenDetail } from "./voice-price";
 import { talkSecondsToCount, wordCount, type TalkReport } from "./voice-talk";
 import type { TokenUsage } from "../jarvis/providers/types";
 
@@ -56,6 +57,7 @@ export type AiUsageInput = {
   estimateMicros?: number | null;
 };
 
+const whole0 = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null);
 const whole = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? null : Math.max(0, Math.round(n)));
 
 function rowOf(i: AiUsageInput): typeof aiUsage.$inferInsert {
@@ -141,7 +143,7 @@ export async function expireStaleAiUsage(s: UserScope, now = new Date()) {
 export async function settleVoiceUsage(
   userId: string,
   conversationId: string,
-  browser: { inputTokens?: number; outputTokens?: number; cachedInputTokens?: number; error?: boolean; report?: TalkReport },
+  browser: { inputTokens?: number; outputTokens?: number; cachedInputTokens?: number; error?: boolean; report?: TalkReport; detail?: VoiceTokenDetail },
   now = new Date(),
   graceSeconds = 60,
   db: Database = getDb(),
@@ -174,6 +176,12 @@ export async function settleVoiceUsage(
       const savedWords = lines.reduce((n, l) => n + wordCount(l.content ?? ""), 0);
       const seconds = talkSecondsToCount({ heldSeconds: reserved, elapsedSeconds: elapsed, report: browser.report ?? null, savedWords });
       const reported = browser.inputTokens != null || browser.outputTokens != null;
+      // The cost, from the usage the page relayed and the person's speech minutes (never more than the talk counted), at the configured
+      // prices. Unknown (no prices, another model, no usage) stays null; the hold's estimate then stays counted.
+      const speechSeconds = Math.min(seconds, Math.ceil((whole0(browser.report?.userMs) ?? 0) / 1000));
+      const cost = browser.error
+        ? null
+        : voiceCostMicros({ realtimeModel: held.model, transcribeModel: TRANSCRIBE_MODEL, detail: browser.detail, speechSeconds });
       await s.tx
         .update(aiUsage)
         .set({
@@ -184,6 +192,9 @@ export async function settleVoiceUsage(
           inputTokens: reported ? (browser.inputTokens ?? null) : null,
           cachedInputTokens: reported ? (browser.cachedInputTokens ?? null) : null,
           outputTokens: reported ? (browser.outputTokens ?? null) : null,
+          costMicros: cost,
+          priceKey: cost == null ? null : (held.model ?? null),
+          countedMicros: cost ?? held.countedMicros,
         })
         .where(eq(aiUsage.id, held.id));
       // the call is over: its session takes no more tool calls (the same client secret can't keep acting on their data)
@@ -192,13 +203,15 @@ export async function settleVoiceUsage(
           .update(voiceSessions)
           .set({ expiresAt: now })
           .where(and(eq(voiceSessions.id, held.holdId), eq(voiceSessions.userId, userId)));
-      return { id: held.id, seconds, holdId: held.holdId };
+      return { id: held.id, seconds, holdId: held.holdId, cost };
     },
     db,
   ).then(async (done) => {
     // The hold becomes "used" at the talk counted; the rest goes back. A hold that already expired was counted in full and stays so.
     if (done?.holdId)
-      await settleBudget(done.holdId, { seconds: done.seconds }, db).catch((e) => console.error("[ai-budget] settle", e instanceof Error ? e.name : typeof e));
+      await settleBudget(done.holdId, { seconds: done.seconds, micros: done.cost }, db).catch((e) =>
+        console.error("[ai-budget] settle", e instanceof Error ? e.name : typeof e),
+      );
     return done && { id: done.id, seconds: done.seconds };
   });
 }
