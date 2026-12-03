@@ -330,14 +330,20 @@ export function TodayReplyCard({ name, refresh, fill = false }: { name: string; 
             week && c.tool === "book_week_plan" ? (
               <div key={c.actionId} className="mt-3">
                 {c.status === "pending" ? (
-                  <div className="flex items-center gap-5" role="group" aria-label={c.summary}>
-                    <button type="button" onClick={() => void decide(c.actionId, "confirm", refresh)} className="lf-sb lf-sb-sun lf-sb-sm">
-                      Book it
-                    </button>
-                    <button type="button" onClick={() => void decide(c.actionId, "cancel", refresh)} className="tap text-[0.9375rem] text-muted">
-                      Not now
-                    </button>
-                  </div>
+                  <>
+                    {/* every session it would book, from their own records, one plain line each (QA, 2026-12-03) */}
+                    <p className="text-[0.9375rem] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]" data-testid="week-sessions">
+                      {c.summary}
+                    </p>
+                    <div className="mt-3 flex items-center gap-5" role="group" aria-label="Book these sessions?">
+                      <button type="button" onClick={() => void decide(c.actionId, "confirm", refresh)} className="lf-sb lf-sb-sun lf-sb-sm">
+                        Book it
+                      </button>
+                      <button type="button" onClick={() => void decide(c.actionId, "cancel", refresh)} className="tap text-[0.9375rem] text-muted">
+                        Not now
+                      </button>
+                    </div>
+                  </>
                 ) : (
                   <p className={cn("text-[0.9375rem]", c.status === "done" ? "font-medium text-text" : "text-text-2")} data-testid="week-booked">
                     {c.status === "working" ? "Booking…" : c.result}

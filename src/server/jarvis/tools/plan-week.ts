@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatDateStr } from "@/lib/dates";
-import { bookWeekPlan, plannerOn, planWeek } from "../../services/planner/week";
+import { bookWeekPlan, plannerOn, planWeek, sessionLines, type WeekPlan } from "../../services/planner/week";
 import { dateArg, defineTool, timeArg } from "../tool";
 
 /**
@@ -32,16 +32,21 @@ export function bookedLine(data: Booked) {
   return `Booked ${made.length} study session${made.length === 1 ? "" : "s"} this week. ${at(made[0].start)} is first.${gone}`;
 }
 
+const planned = new WeakMap<object, Promise<WeekPlan>>();
+
 export const planWeekTools = [
   defineTool({
     name: "plan_my_week",
     description:
-      "Lay out work sessions for the next 7 days around the user's real classes, shifts and events, before each deadline (our planner decides; never change its times). Returns blocks, anything that doesn't fit (short) and the one change that would make it fit (gives). Show one short line, then one plain line per session (like Mon 4 – 6 PM · Essay draft), say what doesn't fit and what would have to give, then call book_week_plan with the blocks in the same answer (it asks the user to confirm; don't ask in words). Estimates are starting guesses by kind of work; say so if asked. Books nothing.",
+      "Lay out work sessions for the next 7 days around the user's real classes, shifts and events, before each deadline (our planner decides; never change its times). Returns blocks, anything that doesn't fit (short) and the one change that would make it fit (gives). Say one short line; if something is short, what doesn't fit and what would have to give; if leftOut has items, that those come next time. Don't list the sessions in words: call book_week_plan with the blocks in the same answer, and its card lists each session for the user to confirm (don't ask in words). Estimates are starting guesses by kind of work; say so if asked. Books nothing.",
     schema: z.object({}),
     mutates: false,
     async execute(_a, ctx) {
       if (!plannerOn()) return OFF;
-      const plan = await ctx.run((s) => planWeek(s, ctx.tz, ctx.now));
+      // one plan per turn (QA, 2026-12-03): asked again in the same turn, the same plan comes back without solving again
+      let pending = planned.get(ctx);
+      if (!pending) planned.set(ctx, (pending = ctx.run((s) => planWeek(s, ctx.tz, ctx.now))));
+      const plan = await pending;
       if (!plan.blocks.length && !plan.short.length)
         return { ...plan, nothingToPlan: true, note: "Nothing due in the next 7 days needs time planned. Say so in one line." };
       return plan;
@@ -53,7 +58,11 @@ export const planWeekTools = [
       "Book the sessions from plan_my_week as study events, exactly as the plan gave them (workId, date, start, end). Call it right after showing the plan; the user taps Book it or Not now first; each is checked again and anything no longer free comes back in skipped. Undo is offered after.",
     schema: z.object({ blocks: z.array(blockArg).min(1).max(30) }),
     mutates: true,
-    confirm: (a) => `Book ${a.blocks.length} work session${a.blocks.length === 1 ? "" : "s"} on your calendar this week?`,
+    // the card lists every session, from their own records, so they approve exactly what gets booked (QA, 2026-12-03)
+    confirm: async (a, ctx) => {
+      const lines = await ctx.run((s) => sessionLines(s, a.blocks));
+      return [`Book ${lines.length === 1 ? "this study session" : `these ${lines.length} study sessions`}?`, ...lines].join("\n");
+    },
     async execute(a, ctx) {
       if (!plannerOn()) return OFF;
       return ctx.run((s) => bookWeekPlan(s, ctx.tz, ctx.now, a.blocks));

@@ -7,7 +7,7 @@ import { COACH_MODE, SCREEN_COACH } from "@/lib/integrity";
 import { SOURCE_ORDER } from "@/lib/source-order";
 
 /** Bump whenever the prompt's wording or structure changes; recorded with every run. */
-export const PROMPT_VERSION = "2026-12-03.7";
+export const PROMPT_VERSION = "2026-12-03.8";
 
 const MODULE_HINTS: Record<JarvisModule, string> = {
   home: "the Today screen",

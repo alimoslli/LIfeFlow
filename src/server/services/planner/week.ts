@@ -6,8 +6,21 @@ import type { UserScope } from "../../db/with-user";
 import { busyAgenda, createEvent, findConflicts, restAfterNightShifts, type AgendaItem } from "../calendar";
 import { ServiceError } from "../errors";
 import { getAssignment, listAssignments } from "../school";
-import { whatGives, type Busy, type Gives, type PlanDay, type PlanInput, type PlanWork } from "./model";
-import { solvePlan } from "./solve";
+import {
+  DAY_CAP_MINUTES,
+  DUE_BUFFER_MINUTES,
+  greedyPlan,
+  MAX_WORKS,
+  SESSION_LENGTHS,
+  SLOT_MINUTES,
+  whatGives,
+  type Busy,
+  type Gives,
+  type PlanDay,
+  type PlanInput,
+  type PlanWork,
+} from "./model";
+import { budgetedSolver } from "./solve";
 
 /**
  * "Plan my week" (owner's yes, 2026-12-03; docs/backlog/2026-12-03-plan-my-week.md, ADR 0038): our code lays out work
@@ -61,6 +74,8 @@ export type WeekPlan = {
   gives: { rule: "shift_moves"; shift: string; when: string } | { rule: "longer_days"; hoursADay: number } | { rule: "nothing_fits"; minutes: number } | null;
   /** Pieces of work with nothing left to plan (already booked enough). */
   covered: string[];
+  /** Work due later than the MAX_WORKS soonest, not planned this time (said in plain words). */
+  leftOut: string[];
   /** The estimates are starting guesses until the person's own pace is learned. */
   estimates: "by_kind";
 };
@@ -96,7 +111,7 @@ export async function weekInput(
   scope: UserScope,
   tz: string,
   now: Date,
-): Promise<{ input: PlanInput; titles: Map<string, string>; covered: string[]; from: string; to: string }> {
+): Promise<{ input: PlanInput; titles: Map<string, string>; covered: string[]; leftOut: string[]; from: string; to: string }> {
   const from = localDateOf(now, tz);
   const to = addDaysStr(from, PLAN_DAYS - 1);
   const agenda = await busyAgenda(scope, tz, addDaysStr(from, -1), to, { now });
@@ -159,7 +174,10 @@ export async function weekInput(
       needMinutes: Math.ceil(need / 30) * 30,
     });
   }
-  return { input: { days, work }, titles, covered, from, to };
+  // the pieces due soonest, at most MAX_WORKS, so the problem stays small; the rest are named, never dropped silently
+  work.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
+  const leftOut = work.slice(MAX_WORKS).map((w) => w.title);
+  return { input: { days, work: work.slice(0, MAX_WORKS) }, titles, covered, leftOut, from, to };
 }
 
 function wordsOfGives(g: Gives | null, tz: string): WeekPlan["gives"] {
@@ -172,9 +190,11 @@ function wordsOfGives(g: Gives | null, tz: string): WeekPlan["gives"] {
 
 /** The plan for the next 7 days. Read only: nothing is booked. */
 export async function planWeek(scope: UserScope, tz: string, now: Date): Promise<WeekPlan> {
-  const { input, covered, from, to } = await weekInput(scope, tz, now);
-  const plan = await solvePlan(input);
-  const gives = plan.short.length ? await whatGives(input, solvePlan) : null;
+  const { input, covered, leftOut, from, to } = await weekInput(scope, tz, now);
+  // one time budget for the plan and every what-if (QA, 2026-12-03); out of time, the first-free-slot rule plans the week
+  const solve = budgetedSolver();
+  const plan = (await solve(input)) ?? greedyPlan(input);
+  const gives = plan.short.length ? await whatGives(input, plan, solve) : null;
   return {
     from,
     to,
@@ -198,33 +218,60 @@ export async function planWeek(scope: UserScope, tz: string, now: Date): Promise
     })),
     gives: wordsOfGives(gives, tz),
     covered,
+    leftOut,
     estimates: "by_kind",
   };
 }
 
 /**
- * Books the sessions a person said yes to. Each is checked again: the work is theirs and still open, the time is inside
- * the week and still free, and the session is 30 to 120 minutes. The title comes from their record, never the request.
- * What can't be booked comes back in `skipped` with the reason.
+ * Books the sessions a person said yes to, under the planner's own rules (QA, 2026-12-03: never trust the request more than
+ * the plan). Each is checked again: the work is theirs, still open and still needs time this week; the session is 60, 90 or
+ * 120 minutes on the half hour, inside the week, ends an hour before it's due (and an exam or quiz is never studied on its
+ * own day); one a day for each piece; a piece gets at most what it needs plus half an hour; a day holds at most 4 hours of
+ * them; and the time is still free. The title comes from their record, never the request. What can't be booked comes back
+ * in `skipped` with the reason.
  */
 export async function bookWeekPlan(scope: UserScope, tz: string, now: Date, blocks: { workId: string; date: string; start: string; end: string }[]) {
   if (!blocks.length) throw new ServiceError("There's nothing in the plan to book.");
-  const from = localDateOf(now, tz);
-  const to = addDaysStr(from, PLAN_DAYS - 1);
+  const { input, from, to } = await weekInput(scope, tz, now);
+  const need = new Map(input.work.map((w) => [w.id, w]));
   const created: { id: string; title: string; start: string; end: string; forWork: string }[] = [];
   const skipped: { title: string; why: string }[] = [];
+  const perDay = new Map<string, number>();
+  const perWork = new Map<string, number>();
+  const workDay = new Set<string>();
   for (const b of blocks.slice(0, 30)) {
     const work = await getAssignment(scope, b.workId); // theirs, or not found
     const title = studyFor(work);
     const startsAt = localToInstant(b.date, b.start, tz);
     const endsAt = localToInstant(b.date, b.end, tz);
     const minutes = (endsAt.getTime() - startsAt.getTime()) / 60_000;
+    const w = need.get(work.id);
+    const skip = (why: string) => skipped.push({ title, why });
     if (work.status === "done") {
-      skipped.push({ title, why: "already done" });
+      skip("already done");
       continue;
     }
-    if (b.date < from || b.date > to || startsAt <= now || minutes < 30 || minutes > 120 || (work.dueAt && endsAt > work.dueAt)) {
-      skipped.push({ title, why: "outside this week's plan" });
+    if (!w) {
+      skip("it doesn't need more time this week");
+      continue;
+    }
+    const onGrid = Number(b.start.slice(3)) % SLOT_MINUTES === 0;
+    const late = endsAt.getTime() > w.dueAt.getTime() - DUE_BUFFER_MINUTES * 60_000 || (w.sitting && b.date >= w.dueDate);
+    if (b.date < from || b.date > to || startsAt <= now || !onGrid || !(SESSION_LENGTHS as readonly number[]).includes(minutes) || late) {
+      skip("outside this week's plan");
+      continue;
+    }
+    if (workDay.has(`${work.id}|${b.date}`)) {
+      skip("one session a day for each thing");
+      continue;
+    }
+    if ((perWork.get(work.id) ?? 0) + minutes > w.needMinutes + SLOT_MINUTES) {
+      skip("it already has the time it needs");
+      continue;
+    }
+    if ((perDay.get(b.date) ?? 0) + minutes > DAY_CAP_MINUTES) {
+      skip("that day already has 4 hours of work planned");
       continue;
     }
     const day = await busyAgenda(scope, tz, b.date, b.date, { now });
@@ -244,7 +291,7 @@ export async function bookWeekPlan(scope: UserScope, tz: string, now: Date, bloc
     };
     const rest = restAfterNightShifts(day, tz).some((r) => r.endsAt && r.startsAt < endsAt && r.endsAt > startsAt);
     if (rest || findConflicts([...day, probe]).some((c) => c.a.id === "new" || c.b.id === "new")) {
-      skipped.push({ title, why: "that time isn't free any more" });
+      skip("that time isn't free any more");
       continue;
     }
     const row = await createEvent(
@@ -253,7 +300,32 @@ export async function bookWeekPlan(scope: UserScope, tz: string, now: Date, bloc
       { title, date: b.date, startTime: b.start, endTime: b.end, kind: "study", courseId: work.course.id, description: `For ${work.title}` },
       "jarvis",
     );
+    perDay.set(b.date, (perDay.get(b.date) ?? 0) + minutes);
+    perWork.set(work.id, (perWork.get(work.id) ?? 0) + minutes);
+    workDay.add(`${work.id}|${b.date}`);
     created.push({ id: row.id, title: row.title, start: `${b.date} ${b.start}`, end: `${b.date} ${b.end}`, forWork: work.title });
   }
   return { created, skipped, viewAt: `/calendar?date=${blocks[0].date}` };
+}
+
+/** "Mon 4 – 6 PM · Work on Essay draft": one line a session, for the Confirm card, from their own records. */
+export async function sessionLines(scope: UserScope, blocks: { workId: string; date: string; start: string; end: string }[]) {
+  const titles = new Map<string, string>();
+  const lines: string[] = [];
+  for (const b of blocks) {
+    if (!titles.has(b.workId)) titles.set(b.workId, await getAssignment(scope, b.workId).then(studyFor, () => "Study"));
+    lines.push(`${formatDateStr(b.date, "EEE")} ${span(b.start, b.end)} · ${titles.get(b.workId)}`);
+  }
+  return lines;
+}
+
+const hm = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return { h, text: `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}`, pm: h >= 12 };
+};
+/** "4 – 6 PM", or "11 AM – 1 PM" when it crosses noon. */
+function span(start: string, end: string) {
+  const a = hm(start);
+  const b = hm(end);
+  return a.pm === b.pm ? `${a.text} – ${b.text} ${b.pm ? "PM" : "AM"}` : `${a.text} ${a.pm ? "PM" : "AM"} – ${b.text} ${b.pm ? "PM" : "AM"}`;
 }

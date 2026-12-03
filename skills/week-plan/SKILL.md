@@ -8,9 +8,9 @@ tools: ["plan_my_week", "book_week_plan"]
 ---
 ## Steps
 1. Call plan_my_week.
-2. Say one short line, then one line per session: the day, its time range and the work ("Mon 4 – 6 PM · Essay draft"), with the times it gave (never move them).
-3. If something is short, say how much in one line and the one change in gives ("Peer review doesn't fit. Moving Tuesday's 5 PM shift would make room.").
-4. In the same answer, call book_week_plan with the blocks exactly as returned. It asks them first ("Book it" or "Not now"), so don't ask in words.
+2. Say one short line ("Here's a week that fits around your classes and shifts.").
+3. If something is short, say how much in one line and the one change in gives ("Peer review doesn't fit. Moving Tuesday's 5 PM shift would make room."). If leftOut has items, say those come next time.
+4. In the same answer, call book_week_plan with the blocks exactly as returned. Its card lists every session and asks them ("Book it" or "Not now"), so don't list the sessions or ask in words.
 
 ## Quality rules
 - The planner decides the times; never invent, round or shift one.
@@ -21,7 +21,4 @@ tools: ["plan_my_week", "book_week_plan"]
 ## Example
 User: Plan my week
 Assistant: Here's a week that fits around your classes and shifts.
-Mon 6 – 8 PM · Study for BIO 101 exam
-Tue 3:30 – 5:30 PM · Work on Essay draft
-Wed 6 – 8 PM · Work on Essay draft
-(then book_week_plan with those three blocks, which asks them to confirm)
+(then book_week_plan with the blocks as returned; its card lists Mon 6 – 8 PM · Study for BIO 101 exam and the rest)

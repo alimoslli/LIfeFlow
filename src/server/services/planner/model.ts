@@ -18,6 +18,8 @@ export const SESSION_LENGTHS = [60, 90, 120] as const;
 export const DAY_CAP_MINUTES = 240;
 /** A session ends at least this long before a deadline (time to hand it in). */
 export const DUE_BUFFER_MINUTES = 60;
+/** At most this many pieces of work go into one plan, the ones due soonest (QA, 2026-12-03: the problem's size stays small). */
+export const MAX_WORKS = 15;
 
 export type PlanWork = {
   id: string;
@@ -155,25 +157,30 @@ export function toLp(input: PlanInput, cands: Candidate[]) {
   lines.push(...wrap(terms.length ? terms : ["0 dummy"]));
   lines.push("Subject To");
   let n = 0;
-  // one session per half hour
+  // grouped in one pass each (pushing, never copying a list per candidate)
   const bySlot = new Map<number, number[]>();
-  cands.forEach((c, i) => c.slots.forEach((k) => bySlot.set(k, [...(bySlot.get(k) ?? []), i])));
+  const byWorkDay = new Map<string, number[]>();
+  const byWork = new Map<string, number[]>();
+  const byDay = new Map<string, number[]>();
+  cands.forEach((c, i) => {
+    for (const k of c.slots) push(bySlot, k, i);
+    push(byWorkDay, `${c.work}|${c.date}`, i);
+    push(byWork, c.work, i);
+    push(byDay, c.date, i);
+  });
+  // one session per half hour
   for (const ids of bySlot.values()) if (ids.length > 1) lines.push(` c${n++}: ${ids.map(v).join(" + ")} <= 1`);
   // one session a day for each piece of work
-  const byWorkDay = new Map<string, number[]>();
-  cands.forEach((c, i) => byWorkDay.set(`${c.work}|${c.date}`, [...(byWorkDay.get(`${c.work}|${c.date}`) ?? []), i]));
   for (const ids of byWorkDay.values()) if (ids.length > 1) lines.push(` c${n++}: ${ids.map(v).join(" + ")} <= 1`);
   // enough time for each piece, never much more than it needs
   input.work.forEach((w, j) => {
     if (w.needMinutes <= 0) return;
-    const ids = cands.map((c, i) => (c.work === w.id ? i : -1)).filter((i) => i >= 0);
+    const ids = byWork.get(w.id) ?? [];
     const sum = ids.map((i) => `${cands[i].minutes} ${v(i)}`);
     lines.push(` c${n++}: ${[...sum, `s${j}`].join(" + ")} >= ${w.needMinutes}`);
     if (sum.length) lines.push(` c${n++}: ${sum.join(" + ")} <= ${w.needMinutes + SLOT_MINUTES}`);
   });
   // a day's planned work stays under the cap
-  const byDay = new Map<string, number[]>();
-  cands.forEach((c, i) => byDay.set(c.date, [...(byDay.get(c.date) ?? []), i]));
   for (const ids of byDay.values()) lines.push(` c${n++}: ${ids.map((i) => `${cands[i].minutes} ${v(i)}`).join(" + ")} <= ${cap}`);
   if (n === 0) lines.push(" c0: dummy >= 0");
   lines.push("Bounds");
@@ -192,6 +199,12 @@ export function toLp(input: PlanInput, cands: Candidate[]) {
   }
   lines.push("End");
   return lines.join("\n");
+}
+
+function push<K>(m: Map<K, number[]>, k: K, i: number) {
+  const list = m.get(k);
+  if (list) list.push(i);
+  else m.set(k, [i]);
 }
 
 /** LP lines are kept short; HiGHS reads a term per token. */
@@ -269,10 +282,11 @@ export type Gives = { rule: "shift_moves"; busy: Busy } | { rule: "longer_days";
 
 /**
  * When a week doesn't fit: try moving one shift (nearest the work that's short first, at most `tries`), then letting a day
- * hold more planned work. Returns the first change that places everything, or that nothing single does.
+ * hold more planned work. Returns the first change that places everything, or that nothing single does. `base` is the plan
+ * already solved (never solved twice); `solve` gives null once the time for the whole plan is used up, and then nothing is
+ * said about what gives rather than a guess.
  */
-export async function whatGives(input: PlanInput, solve: (i: PlanInput) => Promise<PlanResult>, tries = 4): Promise<Gives | null> {
-  const base = await solve(input);
+export async function whatGives(input: PlanInput, base: PlanResult, solve: (i: PlanInput) => Promise<PlanResult | null>, tries = 4): Promise<Gives | null> {
   if (!base.short.length) return null;
   const firstDue = Math.min(...base.short.map((s) => s.dueAt.getTime()));
   const shifts = input.days
@@ -282,10 +296,12 @@ export async function whatGives(input: PlanInput, solve: (i: PlanInput) => Promi
     .slice(0, tries);
   for (const shift of shifts) {
     const r = await solve({ ...input, without: new Set([...(input.without ?? []), shift.id]) });
+    if (!r) return null;
     if (!r.short.length) return { rule: "shift_moves", busy: shift };
   }
   const bigger = (input.dayCapMinutes ?? DAY_CAP_MINUTES) + 120;
   const r = await solve({ ...input, dayCapMinutes: bigger });
+  if (!r) return null;
   if (!r.short.length) return { rule: "longer_days", dayCapMinutes: bigger };
   return { rule: "nothing_fits", minutes: base.short.reduce((a, s) => a + s.minutes, 0) };
 }

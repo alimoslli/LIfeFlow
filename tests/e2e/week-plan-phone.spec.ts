@@ -25,7 +25,10 @@ test("Plan my week on a phone: plain lines, Book it books, one line back with Un
 
   const reply = page.locator('[data-testid="today-reply"]:visible');
   const plan = reply.getByTestId("week-plan");
-  await expect(plan).toContainText("Work on Essay draft", { timeout: 20_000 });
+  await expect(plan).toContainText("Here's a week that fits", { timeout: 20_000 });
+  // the card lists every session it would book, from the person's own records (QA, 2026-12-03)
+  await expect(reply.getByTestId("week-sessions")).toContainText(/Book (this study session|these \d+ study sessions)\?/);
+  await expect(reply.getByTestId("week-sessions")).toContainText(/\w{3} \d{1,2}(:\d\d)?( [AP]M)? – \d{1,2}(:\d\d)? [AP]M · Work on Essay draft/);
   // no box: no card background, ring or shadow around the plan (owner: "i hate boxes")
   const look = await reply.evaluate((el) => {
     const s = getComputedStyle(el);

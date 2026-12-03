@@ -15,8 +15,25 @@ async function highs(): Promise<Highs> {
   return loading;
 }
 
-/** Seconds HiGHS may take before it hands back its best plan so far. */
+/** Seconds HiGHS may take on one solve before it hands back its best plan so far. */
 export const SOLVE_SECONDS = 2;
+/** Seconds for the whole plan: the plan and every what-if together (QA, 2026-12-03: one budget per tool call, not per solve). */
+export const PLAN_SECONDS = 3;
+/** Under this much time left, a what-if isn't started. */
+const MIN_SOLVE_SECONDS = 0.25;
+
+/**
+ * One time budget for a whole plan: each solve gets what's left (at most SOLVE_SECONDS), and once it's used up the solver
+ * answers null, so the caller stops asking (the first plan falls back to the first-free-slot rule, see week.ts).
+ */
+export function budgetedSolver(totalSeconds = PLAN_SECONDS, clock: () => number = () => performance.now()) {
+  const end = clock() + totalSeconds * 1000;
+  return async (input: PlanInput): Promise<PlanResult | null> => {
+    const left = (end - clock()) / 1000;
+    if (left < MIN_SOLVE_SECONDS) return null;
+    return solvePlan(input, Math.min(SOLVE_SECONDS, left));
+  };
+}
 
 export async function solvePlan(input: PlanInput, seconds = SOLVE_SECONDS): Promise<PlanResult> {
   const cands = candidates(input);

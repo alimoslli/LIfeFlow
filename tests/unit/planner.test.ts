@@ -3,6 +3,7 @@ import {
   candidates,
   freeOf,
   greedyPlan,
+  toLp,
   whatGives,
   type Busy,
   type PlanDay,
@@ -10,7 +11,7 @@ import {
   type PlanResult,
   type PlanWork,
 } from "@/server/services/planner/model";
-import { solvePlan } from "@/server/services/planner/solve";
+import { budgetedSolver, solvePlan } from "@/server/services/planner/solve";
 
 /** Plan my week (ADR 0038): the planner's rules, on made-up weeks in UTC so times read plainly. */
 const at = (d: string, hm: string) => new Date(`${d}T${hm}:00Z`);
@@ -89,7 +90,7 @@ describe("plan my week: the rules", () => {
     const plan = await solvePlan(input);
     expect(plan.placed).toEqual([]);
     expect(plan.short[0].minutes).toBe(120);
-    expect(await whatGives(input, solvePlan)).toEqual({ rule: "nothing_fits", minutes: 120 });
+    expect(await whatGives(input, plan, solvePlan)).toEqual({ rule: "nothing_fits", minutes: 120 });
   });
 
   it("finds the one shift that, moved, lets everything fit", async () => {
@@ -102,7 +103,7 @@ describe("plan my week: the rules", () => {
     };
     const plan = await solvePlan(input);
     expect(plan.short.length).toBe(1);
-    const g = await whatGives(input, solvePlan);
+    const g = await whatGives(input, plan, solvePlan);
     expect(g).toEqual({ rule: "shift_moves", busy: shift });
   });
 
@@ -111,8 +112,9 @@ describe("plan my week: the rules", () => {
       days: [day(DATES[0])],
       work: [work("a", DATES[1], "23:59", 120), work("b", DATES[1], "23:59", 120), work("c", DATES[1], "23:59", 120)],
     };
-    expect((await solvePlan(input)).short.length).toBe(1);
-    expect(await whatGives(input, solvePlan)).toEqual({ rule: "longer_days", dayCapMinutes: 360 });
+    const base = await solvePlan(input);
+    expect(base.short.length).toBe(1);
+    expect(await whatGives(input, base, solvePlan)).toEqual({ rule: "longer_days", dayCapMinutes: 360 });
   });
 
   it("frees a shift's rest along with the shift in a what-if", () => {
@@ -207,4 +209,33 @@ describe("plan my week: beats today's first-free-slot rule", () => {
       expect(minutes(s, input)).toBeGreaterThanOrEqual(minutes(greedyPlan(input), input));
     }
   }, 60_000);
+});
+
+describe("plan my week: one time budget for the whole plan (QA, 2026-12-03)", () => {
+  it("gives each solve what's left and answers null once it's used up", async () => {
+    let now = 0;
+    const solve = budgetedSolver(3, () => now);
+    const input = studentWeek(1);
+    expect(await solve(input)).not.toBeNull();
+    now = 2_900; // 0.1 s left: no new what-if starts
+    expect(await solve(input)).toBeNull();
+  });
+
+  it("what gives says nothing, rather than guess, when the time runs out", async () => {
+    const [mon, tue] = DATES;
+    const shift = busyOn(tue, "17:00", "22:00", "shift", "Target shift");
+    const input: PlanInput = {
+      days: [day(mon, [busyOn(mon, "09:00", "20:00")]), day(tue, [busyOn(tue, "09:00", "17:00"), shift])],
+      work: [work("paper", DATES[2], "12:00", 240)],
+    };
+    const base = await solvePlan(input);
+    expect(await whatGives(input, base, async () => null)).toBeNull();
+  });
+
+  it("builds the problem for a full 15-piece week quickly", () => {
+    const input = studentWeek(3);
+    const t = performance.now();
+    toLp(input, candidates(input));
+    expect(performance.now() - t).toBeLessThan(500);
+  });
 });

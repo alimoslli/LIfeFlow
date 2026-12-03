@@ -62,7 +62,8 @@ function respond(body) {
   if (last?.type === "function_call_output" && input.findLast((i) => i.type === "function_call" && i.call_id === last.call_id)?.name === "plan_my_week") {
     const blocks = JSON.parse(last.output).data?.blocks ?? [];
     if (blocks.length) {
-      const words = ["Here's a week that fits around your classes and shifts.", ...blocks.map((b) => `${b.when} · ${b.title}`)].join("\n");
+      // the sessions themselves are listed on the Confirm card, never in words
+      const words = "Here's a week that fits around your classes and shifts.";
       const call = {
         type: "function_call",
         id: `fc_${n}_book`,
