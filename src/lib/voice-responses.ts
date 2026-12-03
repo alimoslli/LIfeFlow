@@ -75,3 +75,47 @@ export function isFillerTranscript(text: string) {
 export function interrupts(t: { speechMs: number; transcript: string }) {
   return t.speechMs >= MIN_INTERRUPT_MS && !isFillerTranscript(t.transcript);
 }
+
+/** The mic level (0 to 1) that counts as a person speaking, and how long it must stay below it, after speech, before the page ends the turn itself. */
+export const SPEECH_LEVEL = 0.03;
+export const QUIET_END_MS = 1200;
+
+/**
+ * The backstop for a turn that never ends because background sound keeps the service's own detector open: after real speech in
+ * this turn, a mic that stays below speech for QUIET_END_MS ends it, once per turn, and only while no response is running.
+ * Pure (levels and the clock go in), so it is tested without a call.
+ */
+export function createQuietEnd() {
+  let open = false;
+  let spoke = false;
+  let quietSince: number | null = null;
+  let fired = false;
+  return {
+    /** The service heard a turn begin. */
+    begin() {
+      open = true;
+      spoke = false;
+      quietSince = null;
+      fired = false;
+    },
+    /** The turn ended by itself, or by Done: nothing left to back up. */
+    end() {
+      open = false;
+    },
+    /** One mic reading; true exactly once when the turn should be committed now. */
+    level(level: number, now: number, busy: boolean) {
+      if (!open || fired) return false;
+      if (level >= SPEECH_LEVEL) {
+        spoke = true;
+        quietSince = null;
+        return false;
+      }
+      if (!spoke || busy) return false;
+      quietSince ??= now;
+      if (now - quietSince < QUIET_END_MS) return false;
+      fired = true;
+      open = false;
+      return true;
+    },
+  };
+}
