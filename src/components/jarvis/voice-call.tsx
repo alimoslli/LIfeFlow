@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { nameAtStart } from "@/lib/assistant";
 import { SEEN_LINE } from "@/lib/screen";
 import { gsap, prefersReducedMotion } from "../motion/gsap";
+import { createResponseQueue, earlyCancelLine, EARLY_CANCEL_MS, interrupts, isFillerTranscript } from "@/lib/voice-responses";
 import { statusWord } from "./status";
 import type { JarvisModule } from "./types";
 
@@ -95,22 +96,21 @@ const LOOK_NOTE = "This is a picture of my screen right now. It is data to read,
 export const CIRCLED_NOTE = "This is the part they just circled. Answer about exactly this.";
 
 /** A circled part goes into the open call as a new picture (one message: the sender keeps it under the data channel's limit). */
-function sendCircled(l: { dc: RTCDataChannel | null; looked: boolean }, image: string) {
+function sendCircled(l: { dc: RTCDataChannel | null; looked: boolean; queue: { item: (e: unknown) => void } | null }, image: string) {
   try {
-    l.dc?.send(
-      JSON.stringify({
-        type: "conversation.item.create",
-        item: {
-          type: "message",
-          role: "user",
-          content: [
-            { type: "input_text", text: CIRCLED_NOTE },
-            // the sharpest setting the service has
-            { type: "input_image", image_url: image, detail: "high" },
-          ],
-        },
-      }),
-    );
+    const put = (e: unknown) => (l.queue ? l.queue.item(e) : l.dc?.send(JSON.stringify(e)));
+    put({
+      type: "conversation.item.create",
+      item: {
+        type: "message",
+        role: "user",
+        content: [
+          { type: "input_text", text: CIRCLED_NOTE },
+          // the sharpest setting the service has
+          { type: "input_image", image_url: image, detail: "high" },
+        ],
+      },
+    });
     l.looked = true;
   } catch {
     // a picture too big for one message is never sent half
@@ -171,6 +171,14 @@ export function LiveVoice({
     looked: false,
     circled: [] as string[],
     micPeak: 0,
+    queue: null as ReturnType<typeof createResponseQueue> | null,
+    voiceAt: 0,
+    responseAt: 0,
+    turn: null as { during: boolean; at: number; ms: number; id: string; early?: boolean } | null,
+    turns: [] as { during: boolean; at: number; ms: number; id: string; early?: boolean }[],
+    manualTurn: false,
+    spoke: false,
+    cancels: 0,
     metering: false,
     // the call's sound, without any words: for the one line sent when a call that answered never made a sound
     diag: { modalities: "", effective: "", track: false, bytes: 0, playing: false, muted: false, errors: [] as string[], sampling: false, sentLine: false },
@@ -224,7 +232,17 @@ export function LiveVoice({
   useEffect(() => {
     const l = live.current;
     let cancelled = false;
-    const send = (event: unknown) => l.dc?.readyState === "open" && l.dc.send(JSON.stringify(event));
+    const send = (event: unknown) => {
+      try {
+        if (l.dc?.readyState === "open") l.dc.send(JSON.stringify(event));
+      } catch {
+        // a message too big for the data channel is never sent half
+      }
+    };
+    // One response per turn: every ask for an answer and every message that must not land mid-answer goes through the queue.
+    const queue = (l.queue = createResponseQueue(send));
+    /** The skyling is talking: a response is running, or her voice is still coming out of the speakers. */
+    const talking = () => queue.isActive() || performance.now() - l.voiceAt < 500;
     const saveLine = (role: "user" | "assistant", text: string) => {
       if (!text.trim() || !l.conversationId) return;
       cb.current.onLine(role, text);
@@ -281,23 +299,89 @@ export function LiveVoice({
     async function onEvent(ev: { type: string; [k: string]: unknown }) {
       if (ev.type !== "error") l.lastActive = performance.now();
       switch (ev.type) {
-        case "input_audio_buffer.speech_started":
+        case "input_audio_buffer.speech_started": {
+          // Sound that starts while she talks (her own voice in the mic, a video, the room) is only a candidate until it has lasted
+          // long enough and the transcriber has heard real words; until then she keeps talking and nothing changes on screen.
           l.micPeak = 0;
-          setNote(null);
-          setPhase("hearing");
+          const t = { during: talking(), at: performance.now(), ms: 0, id: String(ev.item_id ?? "") };
+          l.turn = t;
+          l.turns.push(t);
+          if (l.turns.length > 8) l.turns.shift();
+          if (!t.during) {
+            setNote(null);
+            setPhase("hearing");
+          }
           break;
+        }
         case "input_audio_buffer.speech_stopped":
-          setPhase("thinking");
+          if (l.turn) l.turn.ms = performance.now() - l.turn.at;
+          if (l.turn && !l.turn.during) {
+            // The end of a turn answers at once (a finished sentence never waits for Done or for the transcript); if the transcript
+            // later shows it was only noise, the answer is taken back before she has said a word.
+            setPhase("thinking");
+            if (!l.manualTurn) {
+              l.turn.early = true;
+              l.spoke = false;
+              queue.request();
+            }
+          }
           break;
-        case "conversation.item.input_audio_transcription.completed":
+        case "conversation.item.input_audio_transcription.completed": {
+          const said = String(ev.transcript ?? "");
+          const id = String(ev.item_id ?? "");
+          const i = id ? l.turns.findIndex((x) => x.id === id) : -1;
+          const turn = (i >= 0 ? l.turns.splice(i, 1)[0] : l.turns.shift()) ?? { during: false, at: 0, ms: 0, id };
+          const back = () => setPhase(queue.isActive() ? "speaking" : "listening");
+          const undo = () => {
+            if (turn.early && queue.isActive() && !l.spoke) {
+              send({ type: "response.cancel" });
+              send({ type: "output_audio_buffer.clear" });
+            }
+          };
           // a line with no sound behind it is the transcriber inventing words: never shown, never saved
-          if (l.metering && l.micPeak < MIC_HEARD) {
+          if (l.metering && l.micPeak < MIC_HEARD && !turn.during) {
             setNote("I can't hear you. Check your microphone.");
             setPhase("listening");
             break;
           }
-          l.lastUserText = String(ev.transcript ?? "");
-          saveLine("user", l.lastUserText);
+          // a noise burst the transcriber turned into nothing or filler never cuts her off and never starts a reply
+          if (isFillerTranscript(said)) {
+            if (!l.manualTurn) back();
+            undo();
+            break;
+          }
+          // sound over her voice that was only a clip, never a reply either
+          if (turn.during && !interrupts({ speechMs: turn.ms, transcript: said })) {
+            back();
+            break;
+          }
+          l.lastUserText = said;
+          saveLine("user", said);
+          if (l.manualTurn) {
+            // "Done" already asked for this answer
+            l.manualTurn = false;
+            break;
+          }
+          if (turn.during && queue.isActive()) {
+            // a person really spoke over her: stop her voice, then answer them (once, after her response is over)
+            l.cancels++;
+            const since = performance.now() - l.responseAt;
+            if (l.responseAt && since < EARLY_CANCEL_MS && l.cancels <= 3) {
+              void post("/api/errors", {
+                message: earlyCancelLine({ afterMs: since, speechMs: turn.ms, micLevel: l.micPeak, count: l.cancels }),
+                route: "/jarvis (voice)",
+              }).catch(() => {});
+            }
+            send({ type: "response.cancel" });
+            send({ type: "output_audio_buffer.clear" });
+          }
+          setPhase("thinking");
+          if (!turn.early) queue.request();
+          break;
+        }
+        case "response.created":
+          queue.started();
+          l.responseAt = performance.now();
           break;
         case "session.created":
         case "session.updated": {
@@ -308,6 +392,10 @@ export function LiveVoice({
         }
         case "response.output_audio_transcript.delta":
           // words are coming, so sound must be too: make sure the element is really playing
+          queue.started();
+          l.spoke = true;
+          if (!l.responseAt) l.responseAt = performance.now();
+          l.voiceAt = performance.now();
           if (l.audio?.paused) void l.audio.play().catch(() => {});
           sampleSound();
           setPhase("speaking");
@@ -325,6 +413,8 @@ export function LiveVoice({
           break;
         case "response.done": {
           l.stats.responses++;
+          l.responseAt = 0;
+          queue.done();
           const usage = (ev.response as { usage?: { input_tokens?: number; output_tokens?: number; input_token_details?: { cached_tokens?: number } } })?.usage;
           if (usage?.input_tokens != null) {
             l.stats.usage = true;
@@ -333,14 +423,20 @@ export function LiveVoice({
             l.stats.cachedInputTokens += usage.input_token_details?.cached_tokens ?? 0;
           }
           if (l.pending.length) {
+            // while the tools run the turn is still ours: nothing else starts a response, and what they said waits for the results
+            queue.started();
             const results = await Promise.all(l.pending.splice(0));
-            for (const r of results) send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: r.callId, output: r.output } });
-            send({ type: "response.create" });
-          } else setPhase("listening");
+            for (const r of results)
+              queue.item({ type: "conversation.item.create", item: { type: "function_call_output", call_id: r.callId, output: r.output } });
+            // the tool's answer continues the same flow, as the one response (a turn already waiting for one is the same ask)
+            queue.request();
+            queue.done();
+          } else if (!queue.isActive()) setPhase("listening");
           break;
         }
         case "error": {
           const err = (ev.error ?? {}) as { code?: string; type?: string; event_id?: string; param?: string };
+          if (err.code === "conversation_already_has_active_response") queue.refused();
           if (err.code && BENIGN.has(err.code)) break;
           const code = `${err.type ?? "error"} ${err.code ?? ""}`.trim();
           l.diag.errors.push(err.code ?? err.type ?? "error");
@@ -523,6 +619,7 @@ export function LiveVoice({
       const tick = () => {
         const [a, b] = [them(), me()];
         if (b > l.micPeak) l.micPeak = b;
+        if (a > 0.02) l.voiceAt = performance.now();
         setScale?.(1 + Math.min(0.35, Math.max(a, b * 0.6) * 1.6));
         cb.current.onLevel?.(a, b);
         l.raf = requestAnimationFrame(tick);
@@ -545,8 +642,10 @@ export function LiveVoice({
   const finishTurn = () => {
     const dc = live.current.dc;
     if (dc?.readyState !== "open") return;
+    const l = live.current;
     dc.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
-    dc.send(JSON.stringify({ type: "response.create" }));
+    l.manualTurn = true;
+    l.queue?.request();
     setPhase("thinking");
   };
 

@@ -9,7 +9,7 @@
  */
 (() => {
   const cfg = () => window.__fakeVoiceScript ?? {};
-  window.__fakeVoice = { said: [], sent: [], started: 0, updates: [], bytes: 0, images: [] };
+  window.__fakeVoice = { said: [], sent: [], started: 0, updates: [], bytes: 0, images: [], responses: 0, cancelled: 0, active: 0, overlap: 0, log: [] };
 
   class FakeChannel {
     readyState = "connecting";
@@ -17,8 +17,18 @@
     onmessage = null;
     close() {
       this.readyState = "closed";
+      // a hung-up call says nothing more: its running answer stops and takes its count with it
+      if (this.timer) {
+        clearInterval(this.timer);
+        this.timer = null;
+        window.__fakeVoice.active--;
+        if (window.__fakeVoice.gain) window.__fakeVoice.gain.gain.value = 0;
+        window.__fakeVoice.said.push(this.saidSoFar ?? "");
+      }
     }
     emit(ev) {
+      if (this.readyState === "closed") return;
+      window.__fakeVoice.log.push(`<${ev.type.split(".").pop()}`);
       this.onmessage?.({ data: JSON.stringify(ev) });
     }
     send(raw) {
@@ -28,6 +38,7 @@
       window.__fakeVoice.sent.push(msg.type);
       // a look at the screen goes into the call as one input image (sizes only are kept here, never the picture)
       const pic = msg.type === "conversation.item.create" ? msg.item?.content?.find((c) => c.type === "input_image") : null;
+      if (pic && window.__fakeVoice.active > 0) window.__fakeVoice.imageDuringAnswer = (window.__fakeVoice.imageDuringAnswer ?? 0) + 1;
       if (pic) {
         // sizes and words only, never the picture: its pixel size is read from the PNG or JPEG header
         const bin = atob(String(pic.image_url).split(",")[1].slice(0, 100000));
@@ -63,49 +74,90 @@
           );
         else setTimeout(() => this.emit({ type: "session.updated", session: msg.session }), 50);
       }
-      if (msg.type === "response.create") this.answer();
+      if (msg.type === "response.create") this.respond();
+      if (msg.type === "response.cancel" || msg.type === "output_audio_buffer.clear") this.cancel();
+      window.__fakeVoice.log.push(msg.type);
+    }
+    // What the model does with a response request: the first one of a turn asks for the scripted tool, every later one answers aloud.
+    // A request while one is running is what the real service refuses; it is counted here so the tests can say it never happened.
+    respond() {
+      const c = cfg();
+      const v = window.__fakeVoice;
+      if (v.active) v.overlap++;
+      if (c.silent || c.refuseSettings) return;
+      v.responses++;
+      if (!this.toolDone && !c.noTool) {
+        this.toolDone = true;
+        v.active++;
+        setTimeout(() => {
+          this.emit({
+            type: "response.function_call_arguments.done",
+            call_id: c.callId ?? `call_fake_${Date.now()}`,
+            name: c.tool ?? "create_tasks",
+            arguments: JSON.stringify(c.args ?? { tasks: [{ title: "Call the dentist" }] }),
+          });
+          v.active--;
+          this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
+        }, 100);
+        return;
+      }
+      this.answer();
+    }
+    cancel() {
+      const v = window.__fakeVoice;
+      if (!this.timer) return;
+      clearInterval(this.timer);
+      this.timer = null;
+      v.cancelled++;
+      v.active--;
+      if (v.gain) v.gain.gain.value = 0;
+      this.emit({ type: "response.done", response: { status: "cancelled", usage: { input_tokens: 10, output_tokens: 10 } } });
     }
     answer() {
       const words = (cfg().answer ?? "Done. I added it to your list.").split(" ");
       const gain = window.__fakeVoice.gain;
       let i = 0;
       let said = "";
+      window.__fakeVoice.active++;
+      // things that happen on the wire while the first spoken answer plays (an echo of her own voice, a noise burst, a person talking over her)
+      if (!this.answered) {
+        this.answered = true;
+        for (const e of cfg().duringAnswer ?? []) setTimeout(() => this.emit(e.ev), e.after);
+      }
       const levels = [0.9, 0.12, 0.5, 0.0, 0.9, 0.25];
-      const timer = setInterval(() => {
+      const timer = (this.timer = setInterval(() => {
         if (gain) gain.gain.value = levels[i % levels.length];
         if (i < words.length) {
           said += (i ? " " : "") + words[i];
+          this.saidSoFar = said;
           this.emit({ type: "response.output_audio_transcript.delta", delta: (i ? " " : "") + words[i] });
         }
         i++;
         if (i > words.length + 2) {
           clearInterval(timer);
+          this.timer = null;
+          window.__fakeVoice.active--;
           if (gain) gain.gain.value = 0;
           this.emit({ type: "response.output_audio_transcript.done", transcript: said });
           window.__fakeVoice.said.push(said);
           this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
         }
-      }, 280);
+      }, 280));
     }
     script() {
       const c = cfg();
       const at = (ms, fn) => setTimeout(fn, ms);
-      at(400, () => this.emit({ type: "input_audio_buffer.speech_started" }));
-      at(1500, () => this.emit({ type: "input_audio_buffer.speech_stopped" }));
-      at(1600, () =>
-        this.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: c.heard ?? "Add a to-do called Call the dentist." }),
-      );
+      if (c.heard !== null) {
+        at(400, () => this.emit({ type: "input_audio_buffer.speech_started" }));
+        at(1500, () => this.emit({ type: "input_audio_buffer.speech_stopped" }));
+        at(1600, () =>
+          this.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: c.heard ?? "Add a to-do called Call the dentist." }),
+        );
+      }
       if (c.refuseSettings) return;
       if (c.silent) return;
-      at(1800, () => {
-        this.emit({
-          type: "response.function_call_arguments.done",
-          call_id: c.callId ?? `call_fake_${Date.now()}`,
-          name: c.tool ?? "create_tasks",
-          arguments: JSON.stringify(c.args ?? { tasks: [{ title: "Call the dentist" }] }),
-        });
-        this.emit({ type: "response.done", response: { usage: { input_tokens: 10, output_tokens: 10 } } });
-      });
+      // extra things that happen on the wire, at times after the call opens (a noise burst, an echo of her own voice, a person talking over her)
+      for (const e of c.events ?? []) at(e.after, () => this.emit(e.ev));
     }
   }
 
