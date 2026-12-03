@@ -3,7 +3,7 @@ Blender passes (wireframe, clay, lighting, depth, final), the green screen and i
 log, the edit timeline and the OCR privacy check. Only synthetic or cleaned pictures are used: nothing from the real
 recordings before replacement, no real chat or file names.
 
-  python3 tools/howmade.py <bookend_dir> <work_dir> <vlog.mp4> <ocr_report.json> <out.mp4>
+  python3 tools/howmade.py <bookend_dir> <work_dir> <vlog.mp4> <ocr_report.json> <out.mp4> [timeline.json]
 """
 import io
 import json
@@ -184,7 +184,7 @@ for ts, shot, f, s in LOG:  # render order, each frame once (a restart repeats n
     if (shot, f) not in seen:
         seen.add((shot, f))
         order.append((ts, shot, f, s))
-TL_ = json.load(open(f"{WORK}/out/timeline.json"))
+TL_ = json.load(open(sys.argv[6] if len(sys.argv) > 6 else f"{WORK}/out/timeline_noop.json"))  # the cut of <vlog.mp4> (no opening)
 VDUR = dur(VLOG)
 N_EDIT = 195
 EDITF = frames_of(VLOG, 540, 960, fps=N_EDIT / VDUR)[:N_EDIT]
