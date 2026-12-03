@@ -41,7 +41,8 @@ export type AiSubject = {
 
 export type AiWork =
   | { feature: "chat" | "sms"; firstStep: boolean; estimateMicros: number | null }
-  | { feature: "voice"; seconds: number }
+  /** `estimateMicros`: the dollars set aside for the longest the call can run, only when voice has a price (voice-price.ts). */
+  | { feature: "voice"; seconds: number; estimateMicros?: number | null }
   | { feature: "web_search" | "document" | "tidy"; estimateMicros: number | null }
   /** One look at the person's screen (the sees-your-screen moment), counted a day. The model call it leads to is reserved on its own (chat, voice or a document). */
   | { feature: "screen" };

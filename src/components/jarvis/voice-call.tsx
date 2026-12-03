@@ -199,6 +199,7 @@ export function LiveVoice({
       outputTokens: 0,
       cachedInputTokens: 0,
       outputAudioTokens: 0,
+      detail: { audioIn: 0, audioInCached: 0, textIn: 0, textInCached: 0, imageIn: 0, audioOut: 0, textOut: 0 },
       usage: false,
     },
     ended: false,
@@ -269,7 +270,7 @@ export function LiveVoice({
             toolCalls: s.toolCalls,
             toolErrors: s.toolErrors,
             confirmations: s.confirmations,
-            ...(s.usage && { inputTokens: s.inputTokens, outputTokens: s.outputTokens, cachedInputTokens: s.cachedInputTokens }),
+            ...(s.usage && { inputTokens: s.inputTokens, outputTokens: s.outputTokens, cachedInputTokens: s.cachedInputTokens, tokenDetail: s.detail }),
             // only the time people were talking counts against their minutes (the server holds this inside what it can check)
             talk: { ...l.talk.total(performance.now()), outputAudioTokens: s.outputAudioTokens },
             ...(reason && { error: reason.slice(0, 200) }),
@@ -534,8 +535,14 @@ export function LiveVoice({
               usage?: {
                 input_tokens?: number;
                 output_tokens?: number;
-                input_token_details?: { cached_tokens?: number };
-                output_token_details?: { audio_tokens?: number };
+                input_token_details?: {
+                  cached_tokens?: number;
+                  text_tokens?: number;
+                  audio_tokens?: number;
+                  image_tokens?: number;
+                  cached_tokens_details?: { text_tokens?: number; audio_tokens?: number };
+                };
+                output_token_details?: { audio_tokens?: number; text_tokens?: number };
               };
             }
           )?.usage;
@@ -545,6 +552,16 @@ export function LiveVoice({
             l.stats.outputTokens += usage.output_tokens ?? 0;
             l.stats.cachedInputTokens += usage.input_token_details?.cached_tokens ?? 0;
             l.stats.outputAudioTokens += usage.output_token_details?.audio_tokens ?? 0;
+            const din = usage.input_token_details;
+            const dout = usage.output_token_details;
+            const dt = l.stats.detail;
+            dt.audioIn += din?.audio_tokens ?? 0;
+            dt.textIn += din?.text_tokens ?? 0;
+            dt.imageIn += din?.image_tokens ?? 0;
+            dt.audioInCached += din?.cached_tokens_details?.audio_tokens ?? 0;
+            dt.textInCached += din?.cached_tokens_details?.text_tokens ?? 0;
+            dt.audioOut += dout?.audio_tokens ?? 0;
+            dt.textOut += dout?.text_tokens ?? 0;
           }
           if (l.pending.length) {
             // while the tools run the turn is still ours: nothing else starts a response, and what they said waits for the results

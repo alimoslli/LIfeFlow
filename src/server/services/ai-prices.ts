@@ -1,6 +1,7 @@
 import { env } from "../env";
 import { estimateCostMicros, type ModelPrices } from "../jarvis/metrics";
 import type { TokenUsage } from "../jarvis/providers/types";
+import { TRANSCRIBE_MODEL, voicePrices } from "./voice-price";
 import { modelPrices, smallModelPrices } from "../jarvis/providers";
 
 /**
@@ -60,7 +61,7 @@ export type PriceCoverage = { dollarsCounting: boolean; unpriced: string[] };
 
 /**
  * Which kinds of paid work have a configured price, for the admin AI panel. The dollar limits and ceilings count only priced work;
- * the rest is held by counted limits. Voice has no price setting at all, so it is always listed.
+ * the rest is held by counted limits. Voice is priced only with every JARVIS_PRICE_REALTIME_* and JARVIS_PRICE_TRANSCRIBE_* setting for the running models.
  */
 export function priceCoverage(e = env()): PriceCoverage {
   const set = (i?: number, o?: number) => i != null && o != null;
@@ -72,6 +73,6 @@ export function priceCoverage(e = env()): PriceCoverage {
   if (!main) unpriced.push("Chat and texts (main model)", "Reading documents");
   if (!small) unpriced.push("Quick chat turns and tidying transactions (small model)");
   if (!searchTokens || e.JARVIS_PRICE_WEB_SEARCH_PER_1K_CALLS == null) unpriced.push("Web search");
-  unpriced.push("Voice");
-  return { dollarsCounting: main || small, unpriced };
+  if (!voicePrices(e.OPENAI_REALTIME_MODEL, TRANSCRIBE_MODEL, e)) unpriced.push("Voice");
+  return { dollarsCounting: main || small || !!voicePrices(e.OPENAI_REALTIME_MODEL, TRANSCRIBE_MODEL, e), unpriced };
 }

@@ -1,0 +1,100 @@
+import { env } from "../env";
+
+/**
+ * What a live voice call costs (owner's yes, 2026-12-03; ADR 0035 addendum). Prices come only from settings (JARVIS_PRICE_REALTIME_*,
+ * JARVIS_PRICE_TRANSCRIBE_*), never from code. Anything unknown (a price missing, a model other than the one priced, no usage reported)
+ * gives null, never 0.
+ */
+
+/** The transcription model the call asks the voice service to use (voice.ts sends exactly this). */
+export const TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
+
+/** The usage the page adds up from the service's `response.done` reports (tokens, split the way the service bills them). */
+export type VoiceTokenDetail = {
+  audioIn?: number;
+  audioInCached?: number;
+  textIn?: number;
+  textInCached?: number;
+  imageIn?: number;
+  audioOut?: number;
+  textOut?: number;
+};
+
+type Prices = {
+  audioIn: number;
+  audioInCached: number | undefined;
+  audioOut: number;
+  textIn: number;
+  textInCached: number | undefined;
+  textOut: number;
+  transcribePerMin: number;
+};
+
+/** The configured prices, or null unless the call is priced for `realtimeModel` and `transcribeModel`. */
+export function voicePrices(realtimeModel: string | null | undefined, transcribeModel: string | null | undefined = TRANSCRIBE_MODEL, e = env()): Prices | null {
+  if (!realtimeModel || (e.JARVIS_PRICE_REALTIME_MODEL ?? e.OPENAI_REALTIME_MODEL) !== realtimeModel) return null;
+  if (!transcribeModel || (e.JARVIS_PRICE_TRANSCRIBE_MODEL ?? TRANSCRIBE_MODEL) !== transcribeModel) return null;
+  const p = {
+    audioIn: e.JARVIS_PRICE_REALTIME_AUDIO_IN_PER_MTOK,
+    audioInCached: e.JARVIS_PRICE_REALTIME_AUDIO_IN_CACHED_PER_MTOK,
+    audioOut: e.JARVIS_PRICE_REALTIME_AUDIO_OUT_PER_MTOK,
+    textIn: e.JARVIS_PRICE_REALTIME_TEXT_IN_PER_MTOK,
+    textInCached: e.JARVIS_PRICE_REALTIME_TEXT_IN_CACHED_PER_MTOK,
+    textOut: e.JARVIS_PRICE_REALTIME_TEXT_OUT_PER_MTOK,
+    transcribePerMin: e.JARVIS_PRICE_TRANSCRIBE_PER_MIN,
+  };
+  if (p.audioIn == null || p.audioOut == null || p.textIn == null || p.textOut == null || p.transcribePerMin == null) return null;
+  return p as Prices;
+}
+
+const count = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0);
+
+/**
+ * A call's cost in millionths of a dollar: its tokens at the realtime prices (cached input at the cached price, which falls back to the
+ * plain input price) plus the person's speech minutes at the transcription price. Null when unpriced, when the page reported no usage,
+ * or when the call carried image tokens (no image price is set, so it is never guessed).
+ */
+export function voiceCostMicros(input: {
+  realtimeModel: string | null | undefined;
+  transcribeModel?: string | null;
+  detail: VoiceTokenDetail | null | undefined;
+  /** The person's speech, in seconds (what the server counted, never more). */
+  speechSeconds: number;
+  env?: ReturnType<typeof env>;
+}): number | null {
+  const p = voicePrices(input.realtimeModel, input.transcribeModel, input.env);
+  const d = input.detail;
+  if (!p || !d) return null;
+  if (count(d.imageIn) > 0) return null;
+  const cachedAudio = Math.min(count(d.audioInCached), count(d.audioIn));
+  const cachedText = Math.min(count(d.textInCached), count(d.textIn));
+  // tokens × (dollars per 1M tokens) = micro-dollars
+  const tokens =
+    (count(d.audioIn) - cachedAudio) * p.audioIn +
+    cachedAudio * (p.audioInCached ?? p.audioIn) +
+    (count(d.textIn) - cachedText) * p.textIn +
+    cachedText * (p.textInCached ?? p.textIn) +
+    count(d.audioOut) * p.audioOut +
+    count(d.textOut) * p.textOut;
+  const transcribe = (Math.max(0, input.speechSeconds) / 60) * p.transcribePerMin * 1_000_000;
+  return Math.round(tokens + transcribe);
+}
+
+/** The service bills audio at one token per 100 ms in and per 50 ms out. */
+const AUDIO_IN_TOKENS_PER_MIN = 600;
+const AUDIO_OUT_TOKENS_PER_MIN = 1200;
+/**
+ * How much more than the bare audio a minute of a real call can cost (the instructions and the call's growing context are sent again with
+ * each answer, and the answers carry text). A guard I chose, not a price: the estimate only sets a hold aside and is replaced by the real
+ * cost when the call ends.
+ */
+export const VOICE_ESTIMATE_FACTOR = 2;
+
+/** What to set aside for `seconds` of talk, in micro-dollars; null when voice is unpriced (then only the minutes are counted). */
+export function voiceEstimateMicros(realtimeModel: string | null | undefined, seconds: number, e = env()): number | null {
+  const p = voicePrices(realtimeModel, TRANSCRIBE_MODEL, e);
+  if (!p) return null;
+  const minutes = Math.max(0, seconds) / 60;
+  const perMinute = (AUDIO_IN_TOKENS_PER_MIN * p.audioIn + AUDIO_OUT_TOKENS_PER_MIN * p.audioOut) * VOICE_ESTIMATE_FACTOR + p.transcribePerMin * 1_000_000;
+  return Math.ceil(minutes * perMinute);
+}

@@ -68,6 +68,27 @@ const schema = z.object({
     .string()
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  /**
+   * Live voice prices (ADR 0035 addendum 2026-12-03), US dollars per 1M tokens of the realtime model, from the provider's pricing page.
+   * All six plus the transcription price are needed for a call to have a cost; one missing, or a running model that differs from
+   * JARVIS_PRICE_REALTIME_MODEL (unset: OPENAI_REALTIME_MODEL), leaves the cost unknown (never 0).
+   */
+  JARVIS_PRICE_REALTIME_AUDIO_IN_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_AUDIO_IN_CACHED_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_AUDIO_OUT_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TEXT_IN_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TEXT_IN_CACHED_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TEXT_OUT_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_MODEL: z
+    .string()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  /** The transcription model's price in US dollars per minute of the person's speech, and the model it was copied for (unset: the one the call uses). */
+  JARVIS_PRICE_TRANSCRIBE_PER_MIN: optionalNumber,
+  JARVIS_PRICE_TRANSCRIBE_MODEL: z
+    .string()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   /** The provider's fee in US dollars per 1,000 web searches. Unset: a search's cost is unknown (never guessed). */
   JARVIS_PRICE_WEB_SEARCH_PER_1K_CALLS: optionalNumber,
   /**

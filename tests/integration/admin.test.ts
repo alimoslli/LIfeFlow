@@ -240,7 +240,7 @@ describe("AI use, limits and invites", () => {
     const { usage, usageFor, resetLimits } = await import("@/server/services/admin");
     expect(await usageFor(db(), user.id)).toMatchObject({ messagesToday: 3, messagesMonth: 3, voiceSecondsToday: 90, voiceSecondsMonth: 0 });
     const all = await usage(db());
-    expect(all.pricing.unpriced).toContain("Voice"); // voice is never priced
+    expect(all.pricing.unpriced).toContain("Voice"); // no voice prices set here
     expect(typeof all.pricing.dollarsCounting).toBe("boolean");
     expect(all.people.find((p) => p.userId === user.id)).toMatchObject({ email: user.email, messagesMonth: 3 });
 

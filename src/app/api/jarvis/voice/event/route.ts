@@ -21,6 +21,18 @@ const body = z.discriminatedUnion("kind", [
       inputTokens: n.optional(),
       outputTokens: n.optional(),
       cachedInputTokens: n.optional(),
+      // the same tokens split the way the service bills them (for the call's cost; the server never trusts them for minutes)
+      tokenDetail: z
+        .object({
+          audioIn: n.optional(),
+          audioInCached: n.optional(),
+          textIn: n.optional(),
+          textInCached: n.optional(),
+          imageIn: n.optional(),
+          audioOut: n.optional(),
+          textOut: n.optional(),
+        })
+        .optional(),
       // what the page measured of the talk (see services/voice-talk.ts): the server bounds it, never trusts it
       talk: z.object({ userMs: n, skylingMs: n, outputAudioTokens: n.optional() }).optional(),
       error: z.string().max(200).optional(),
