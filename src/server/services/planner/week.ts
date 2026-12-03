@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { addDaysStr, daysBetween, formatDateStr, localDateOf, localTimeOf, localToInstant } from "@/lib/dates";
+import { addDaysStr, dayOfWeek, daysBetween, formatDateStr, localDateOf, localTimeOf, localToInstant } from "@/lib/dates";
 import { courseLabel, examLabel } from "@/lib/course-label";
 import { users } from "../../db/schema";
 import type { UserScope } from "../../db/with-user";
@@ -20,6 +20,9 @@ export const PLAN_DAYS = 7;
 
 /** Is the planner on? Off until the owner turns it on for everyone (`PLAN_MY_WEEK=on`). */
 export const plannerOn = () => process.env.PLAN_MY_WEEK === "on";
+
+/** "Plan my week →" sits under Today's note on Sundays, in their own time zone (owner's yes on the picture, 2026-12-03). */
+export const planWeekToday = (tz: string, now: Date) => plannerOn() && dayOfWeek(localDateOf(now, tz)) === 0;
 
 /** The hours a session may use, and the hours the person studies in when they've said (their own setting). */
 const WINDOW = { start: "09:00", end: "22:00" } as const;

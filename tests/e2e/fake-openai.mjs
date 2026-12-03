@@ -58,6 +58,23 @@ function respond(body) {
       .map((delta) => ({ type: "response.output_text.delta", delta, item_id: `msg_${n}`, output_index: 0, content_index: 0, logprobs: [] })),
     done([message(text)]),
   ];
+  // "Plan my week" (week-plan-phone.spec.ts): the plan in plain lines, then the booking it asks about, in one answer
+  if (last?.type === "function_call_output" && input.findLast((i) => i.type === "function_call" && i.call_id === last.call_id)?.name === "plan_my_week") {
+    const blocks = JSON.parse(last.output).data?.blocks ?? [];
+    if (blocks.length) {
+      const words = ["Here's a week that fits around your classes and shifts.", ...blocks.map((b) => `${b.when} · ${b.title}`)].join("\n");
+      const call = {
+        type: "function_call",
+        id: `fc_${n}_book`,
+        call_id: `call_${n}_book`,
+        name: "book_week_plan",
+        arguments: JSON.stringify({ blocks: blocks.map(({ workId, date, start, end }) => ({ workId, date, start, end })) }),
+        status: "completed",
+      };
+      const streamed = textEvents(words);
+      return [...streamed.slice(0, -1), done([message(words), call])];
+    }
+  }
   if (last?.type === "function_call_output") {
     const outputs = input.filter((i) => i.type === "function_call_output").slice(-5);
     const lines = outputs.map((o) => {
@@ -84,6 +101,8 @@ function respond(body) {
       },
     ];
   }
+  if (text.trim() === "Plan my week")
+    return [done([{ type: "function_call", id: `fc_${n}_plan`, call_id: `call_${n}_plan`, name: "plan_my_week", arguments: "{}", status: "completed" }])];
   const calls = text
     .split("\n")
     .map((l) => l.match(/^\/tool\s+([a-z_]+)\s*(.*)$/))

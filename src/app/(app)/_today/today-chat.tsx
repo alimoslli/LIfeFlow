@@ -16,6 +16,7 @@ import { AI_CONSENT_NEEDED } from "@/lib/ai-consent";
 import { isNarration } from "@/lib/narration";
 import { savesSomething } from "@/lib/tool-saves";
 import { cn } from "@/lib/utils";
+import { PLAN_WEEK_ASK } from "@/lib/plan-week";
 
 /**
  * The skyling answers right on Today (owner, 2026-11-10: "there's no different page for the assistant. You just type it
@@ -24,7 +25,14 @@ import { cn } from "@/lib/utils";
  * and what it saves lands on the sky at once. "Open the chat" keeps the whole conversation one tap away.
  */
 type Tool = { callId: string; name: string; label: string; status: "running" | "ok" | "error"; summary?: string; viewAt?: string };
-type Confirm = { actionId: string; summary: string; status: "pending" | "working" | "done" | "cancelled" | "failed"; result?: string };
+type Confirm = {
+  actionId: string;
+  callId?: string;
+  tool?: string;
+  summary: string;
+  status: "pending" | "working" | "done" | "cancelled" | "failed";
+  result?: string;
+};
 export type TodayReply = {
   question: string;
   text: string;
@@ -137,6 +145,7 @@ export async function askOnToday(message: string, refresh: () => void) {
           summary?: string;
           viewAt?: string;
           actionId?: string;
+          toolName?: string;
           message?: string;
         };
         if (ev.type === "conversation" && ev.id) {
@@ -167,8 +176,9 @@ export async function askOnToday(message: string, refresh: () => void) {
           if (ev.ok && savesSomething(ev.name ?? "")) saved = true;
         } else if (ev.type === "confirmation")
           patch((r) => {
+            const tool = r.tools.find((t) => t.callId === ev.callId)?.name ?? ev.toolName;
             r.tools = r.tools.filter((t) => t.callId !== ev.callId);
-            r.confirmations.push({ actionId: ev.actionId!, summary: ev.summary ?? "", status: "pending" });
+            r.confirmations.push({ actionId: ev.actionId!, callId: ev.callId, tool, summary: ev.summary ?? "", status: "pending" });
           });
         else if (ev.type === "error") {
           if (conversationId && /not found/i.test(ev.message ?? "")) gone = true;
@@ -222,19 +232,51 @@ async function undoLast(callIds: string[], refresh: () => void) {
   refresh();
 }
 
+/**
+ * "Plan my week →": one line of words, no box or badge (owner, 2026-12-03: "i hate boxes"). It asks the skyling, and the
+ * plan comes back in plain lines with "Book it" and "Not now" (TodayReplyCard's week plan).
+ */
+export function PlanWeekLink({ className }: { className?: string }) {
+  const router = useRouter();
+  const { busy } = useTodayChat();
+  return (
+    <button
+      type="button"
+      data-testid="plan-week"
+      disabled={busy}
+      onClick={() => void askOnToday(PLAN_WEEK_ASK, () => router.refresh())}
+      className={cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 text-[0.9375rem] font-medium text-accent", className)}
+    >
+      Plan my week <PixelIcon name="arrow" className="h-4 w-4" aria-hidden />
+    </button>
+  );
+}
+
 /** Under the bar: the answer, what was saved, its buttons, and the way into the whole chat. */
 export function TodayReplyCard({ name, refresh, fill = false }: { name: string; refresh: () => void; fill?: boolean }) {
   const { reply, conversationId, busy } = useTodayChat();
   if (!reply) return null;
   const saved = reply.tools.filter((t) => t.status === "ok" && savesSomething(t.name));
-  const undoable = reply.settled ? [] : saved.filter((t) => (UNDOABLE_TOOLS as readonly string[]).includes(t.name)).map((t) => t.callId);
+  const canUndo = (name?: string) => !!name && (UNDOABLE_TOOLS as readonly string[]).includes(name);
+  // what a Confirm just saved can be taken back too (a booked week: owner's picture, "one line back, with Undo")
+  const undoable = reply.settled
+    ? []
+    : [
+        ...saved.filter((t) => canUndo(t.name)).map((t) => t.callId),
+        ...reply.confirmations.filter((c) => c.status === "done" && c.callId && canUndo(c.tool)).map((c) => c.callId!),
+      ];
+  // the week plan (owner's yes on the picture, 2026-12-03): plain words, no box, "Book it" and "Not now", and once booked
+  // only the one line that says so
+  const week = reply.tools.some((t) => t.name === "plan_my_week") || reply.confirmations.some((c) => c.tool === "book_week_plan");
+  const booked = week && reply.confirmations.some((c) => c.tool === "book_week_plan" && c.status === "done");
   const offer = !reply.streaming && !reply.settled && !reply.confirmations.some((c) => c.status === "pending") && offersToAct(reply.text);
   return (
     <section
       aria-label={`${name}'s answer`}
       data-testid="today-reply"
       className={cn(
-        "lf-reply flex flex-col rounded-[1.25rem] bg-surface px-4 py-3 shadow-soft ring-1 ring-border/60",
+        "lf-reply flex flex-col",
+        week ? "px-1 py-1" : "rounded-[1.25rem] bg-surface px-4 py-3 shadow-soft ring-1 ring-border/60",
         // in the middle of a phone's Today the card keeps the middle's height and, under its top row, the answer and its
         // buttons scroll together, the buttons always after the words (COO, 2026-11-11, 432x768: Undo lay over the answer)
         fill && "h-full overflow-hidden py-2",
@@ -259,7 +301,7 @@ export function TodayReplyCard({ name, refresh, fill = false }: { name: string; 
       </div>
       <div className={cn(fill && "min-h-0 flex-1 overflow-y-auto overscroll-contain")}>
         <div data-testid="today-reply-body">
-          {saved.length > 0 && (
+          {saved.length > 0 && !week && (
             <ul className="mt-1.5 flex flex-col gap-1" aria-label="Saved">
               {saved.map((t) => (
                 <li key={t.callId} className="flex items-start gap-2 text-sm font-medium">
@@ -269,8 +311,13 @@ export function TodayReplyCard({ name, refresh, fill = false }: { name: string; 
               ))}
             </ul>
           )}
-          {reply.text ? (
-            <p className="mt-1.5 line-clamp-6 text-[0.9375rem] leading-snug whitespace-pre-line [overflow-wrap:anywhere]">{reply.text}</p>
+          {booked ? null : reply.text ? (
+            <p
+              className={cn("mt-1.5 text-[0.9375rem] leading-snug whitespace-pre-line [overflow-wrap:anywhere]", !week && "line-clamp-6")}
+              data-testid={week ? "week-plan" : undefined}
+            >
+              {reply.text}
+            </p>
           ) : (
             reply.streaming && (
               <p className="mt-1.5 text-sm text-muted" role="status">
@@ -279,24 +326,44 @@ export function TodayReplyCard({ name, refresh, fill = false }: { name: string; 
             )
           )}
           {reply.undoNote && <p className="mt-1.5 text-sm text-text-2">{reply.undoNote}</p>}
-          {reply.confirmations.map((c) => (
-            <div key={c.actionId} className="mt-2 rounded-xl bg-surface-2 px-3 py-2">
-              <p className="text-sm whitespace-pre-line">{c.summary}</p>
-              {c.status === "pending" ? (
-                <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => void decide(c.actionId, "confirm", refresh)} className="lf-sb lf-sb-sun lf-sb-sm">
-                    Confirm
-                  </button>
-                  <button type="button" onClick={() => void decide(c.actionId, "cancel", refresh)} className="lf-sb lf-sb-app lf-sb-sm">
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-1 text-sm text-text-2">{c.status === "working" ? "Working…" : c.result}</p>
-              )}
-              {c.status === "pending" && c.result && <p className="mt-1 text-sm text-danger">{c.result}</p>}
-            </div>
-          ))}
+          {reply.confirmations.map((c) =>
+            week && c.tool === "book_week_plan" ? (
+              <div key={c.actionId} className="mt-3">
+                {c.status === "pending" ? (
+                  <div className="flex items-center gap-5" role="group" aria-label={c.summary}>
+                    <button type="button" onClick={() => void decide(c.actionId, "confirm", refresh)} className="lf-sb lf-sb-sun lf-sb-sm">
+                      Book it
+                    </button>
+                    <button type="button" onClick={() => void decide(c.actionId, "cancel", refresh)} className="tap text-[0.9375rem] text-muted">
+                      Not now
+                    </button>
+                  </div>
+                ) : (
+                  <p className={cn("text-[0.9375rem]", c.status === "done" ? "font-medium text-text" : "text-text-2")} data-testid="week-booked">
+                    {c.status === "working" ? "Booking…" : c.result}
+                  </p>
+                )}
+                {c.status === "pending" && c.result && <p className="mt-1 text-sm text-danger">{c.result}</p>}
+              </div>
+            ) : (
+              <div key={c.actionId} className="mt-2 rounded-xl bg-surface-2 px-3 py-2">
+                <p className="text-sm whitespace-pre-line">{c.summary}</p>
+                {c.status === "pending" ? (
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={() => void decide(c.actionId, "confirm", refresh)} className="lf-sb lf-sb-sun lf-sb-sm">
+                      Confirm
+                    </button>
+                    <button type="button" onClick={() => void decide(c.actionId, "cancel", refresh)} className="lf-sb lf-sb-app lf-sb-sm">
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-text-2">{c.status === "working" ? "Working…" : c.result}</p>
+                )}
+                {c.status === "pending" && c.result && <p className="mt-1 text-sm text-danger">{c.result}</p>}
+              </div>
+            ),
+          )}
           {reply.askAi && (
             <div className="mt-2">
               <p className="text-sm text-text-2">
@@ -336,7 +403,11 @@ export function TodayReplyCard({ name, refresh, fill = false }: { name: string; 
                 </button>
               ))}
             {undoable.length > 0 && (
-              <button type="button" onClick={() => void undoLast(undoable, refresh)} className="lf-sb lf-sb-app lf-sb-sm">
+              <button
+                type="button"
+                onClick={() => void undoLast(undoable, refresh)}
+                className={week ? "tap inline-flex items-center gap-1.5 text-[0.9375rem] font-medium text-accent" : "lf-sb lf-sb-app lf-sb-sm"}
+              >
                 <PixelIcon name="undo" className="h-4 w-4" /> Undo
               </button>
             )}
@@ -360,6 +431,7 @@ const fillBar = (ask: string) => window.dispatchEvent(new CustomEvent(FILL_BAR, 
 export function TodayMiddle({
   name,
   note,
+  planWeek = false,
   brief,
   work,
   children,
@@ -371,6 +443,8 @@ export function TodayMiddle({
   work?: string | null;
   /** The skyling's one note: a link, a question it sends, or words it puts in the bar. */
   note: { text: string; href?: string; prompt?: string; fill?: string; attention?: boolean } | null;
+  /** "Plan my week →" under the note (Sundays, services/planner/week.ts `planWeekToday`). */
+  planWeek?: boolean;
   /** Something that must come first (the birthday question). */
   children?: React.ReactNode;
 }) {
@@ -412,6 +486,7 @@ export function TodayMiddle({
           </button>
         </section>
       )}
+      {planWeek && <PlanWeekLink />}
       {work && (
         <p className="max-w-[22rem] shrink-0 text-center text-sm font-medium text-text-2" data-testid="work-today">
           {work}

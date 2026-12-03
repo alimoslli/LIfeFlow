@@ -35,6 +35,8 @@ export type ToolDefinition<S extends z.ZodType = z.ZodType> = {
    */
   confirm?: (args: z.infer<S>, ctx: ToolContext) => Promise<string> | string;
   execute: (args: z.infer<S>, ctx: ToolContext) => Promise<unknown>;
+  /** A confirm tool's one line once it ran, worded from its real result (else the usual "Confirmed and done: …"). */
+  done?: (data: unknown) => string | null;
 };
 
 export function defineTool<S extends z.ZodType>(def: ToolDefinition<S>): ToolDefinition<S> {

@@ -59,6 +59,8 @@ export default defineConfig({
         VERCEL_GIT_COMMIT_SHA: "e2e-build",
         // the thumbs-down reason (answer-reason-phone.spec.ts); off in the app until the owner says yes
         SKYLING_RATING_WHY: "on",
+        // Plan my week (on in production since 2026-12-03; week-plan-phone.spec.ts)
+        PLAN_MY_WEEK: "on",
       },
     },
   ],
