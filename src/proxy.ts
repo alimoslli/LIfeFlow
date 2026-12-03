@@ -31,6 +31,7 @@ const PUBLIC = [
   "/api/hq/errors",
   "/api/hq/files",
   "/api/hq/mcp",
+  "/api/hq/whatsapp",
   "/api/integrations/plaid/webhook",
   "/api/cron/sync",
   "/api/cron/notify",
