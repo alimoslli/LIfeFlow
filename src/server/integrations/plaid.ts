@@ -208,6 +208,8 @@ export async function setPlaidAccountIncluded(scope: UserScope, accountId: strin
 /** Deletes the synced transactions and holdings of these accounts (bank data only; nothing the user typed in). */
 async function removeSyncedData(scope: UserScope, accountIds: string[]) {
   if (!accountIds.length) return;
+  // the paychecks the bank made from these deposits go with them (a removed note stays, so the same deposit isn't made again later)
+  await dropBankPay(scope, and(eq(transactions.source, "plaid"), inArray(transactions.accountId, accountIds)));
   await scope.tx
     .delete(transactions)
     .where(and(eq(transactions.userId, scope.userId), eq(transactions.source, "plaid"), inArray(transactions.accountId, accountIds)));

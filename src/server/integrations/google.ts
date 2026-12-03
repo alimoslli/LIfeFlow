@@ -6,7 +6,6 @@ import { truncate } from "@/lib/utils";
 import { decryptSecret, encryptSecret } from "../crypto";
 import { calendarEvents, connectionRegistry, gmailMessages, integrations } from "../db/schema";
 import { withUser, type UserScope } from "../db/with-user";
-import { shiftMemory } from "../services/calendar-shift-memory";
 import { calendarJobs, claimCalendarShift, dropStaleCalendarShifts } from "../services/calendar-shifts";
 import { upsertProviderEvent } from "./calendar-upsert";
 import { fetchWithTimeout, ProviderTimeout, readJson } from "./timeout";
@@ -464,7 +463,8 @@ function eventTimes(e: GEvent, tz: string) {
   return { startsAt, endsAt, allDay: false };
 }
 
-export async function listGoogleEvents(scope: UserScope, timeMin: Date, timeMax: Date, f: Fetch = fetch, base = CAL) {
+/** `info.cut` is set when the list stopped before the end of the calendar (more pages were left), counted before anything is filtered out. */
+export async function listGoogleEvents(scope: UserScope, timeMin: Date, timeMax: Date, f: Fetch = fetch, base = CAL, info: { cut?: boolean } = {}) {
   const out: GEvent[] = [];
   let pageToken: string | undefined;
   do {
@@ -480,6 +480,7 @@ export async function listGoogleEvents(scope: UserScope, timeMin: Date, timeMax:
     out.push(...(page.items ?? []).filter((e) => e.status !== "cancelled"));
     pageToken = page.nextPageToken;
   } while (pageToken && out.length < 2000);
+  info.cut = !!pageToken;
   return out;
 }
 
@@ -492,12 +493,11 @@ export async function syncGoogleCalendar(scope: UserScope, tz: string, now = new
   const today = localDateOf(now, tz);
   const from = startOfLocalDay(addDaysStr(today, -7), tz);
   const to = startOfLocalDay(addDaysStr(today, 60), tz);
-  const events = (await listGoogleEvents(scope, from, to, f)).filter((e) => e.start && (e.start.date || e.start.dateTime));
+  const listed: { cut?: boolean } = {};
+  const events = (await listGoogleEvents(scope, from, to, f, CAL, listed)).filter((e) => e.start && (e.start.date || e.start.dateTime));
   const ids: string[] = [];
   const jobs = await calendarJobs(scope);
-  const memory = await shiftMemory(scope, "google");
   // Events come oldest first and a list this long stops early: shifts are dropped only for the part that was fully read.
-  const truncated = events.length >= 2000;
   let readThrough = to;
   let latest = from;
   let added = 0;
@@ -508,7 +508,7 @@ export async function syncGoogleCalendar(scope: UserScope, tz: string, now = new
     ids.push(e.id);
     // a work shift in the calendar counts as a shift (owner, 2026-12-03), kept once as a shift and not as a second event
     if (t.startsAt > latest) latest = t.startsAt;
-    if (await claimCalendarShift(scope, "google", e.id, { title: e.summary ?? "", ...t }, jobs, memory)) continue;
+    if (await claimCalendarShift(scope, "google", e.id, { title: e.summary ?? "", ...t }, jobs)) continue;
     const values = {
       title: truncate(e.summary || "(No title)", 300),
       description: e.description ? truncate(e.description, 5000) : null,
@@ -519,8 +519,8 @@ export async function syncGoogleCalendar(scope: UserScope, tz: string, now = new
     if (r.added) added++;
     else updated++;
   }
-  if (truncated) readThrough = latest;
-  await dropStaleCalendarShifts(scope, "google", from, readThrough, ids);
+  if (listed.cut) readThrough = latest;
+  await dropStaleCalendarShifts(scope, "google", from, readThrough, ids, { cut: listed.cut });
   const followed = await syncFollowedDaysOff(scope, tz, from, to, f);
   if (followed) {
     ids.push(...followed.ids);

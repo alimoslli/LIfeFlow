@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lte, or, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, or, type SQL } from "drizzle-orm";
 import { addDaysStr, daysBetween } from "@/lib/dates";
 import { personPaymentApp } from "@/lib/vendor";
 import { categories, employers, financialAccounts, paychecks, transactions } from "../../db/schema";
@@ -173,6 +173,12 @@ export async function settleBankPay(scope: UserScope, today: string): Promise<nu
     );
   const byTxn = new Map(linked.flatMap((p) => (p.transactionId ? [[p.transactionId, p] as const] : [])));
   const loose = linked.filter((p) => !p.transactionId && !p.dismissedAt);
+  // removed notes whose deposit is gone from the bank rows (an account turned off and on brings its deposits back under new ids): the same
+  // deposit (job, amount, near day) is recognised again and stays removed
+  const removed = await scope.tx
+    .select()
+    .from(paychecks)
+    .where(and(eq(paychecks.userId, scope.userId), isNotNull(paychecks.dismissedAt), isNull(paychecks.transactionId)));
   for (const { t, job } of pay) {
     const have = byTxn.get(t.id);
     if (have) {
@@ -184,6 +190,15 @@ export async function settleBankPay(scope: UserScope, today: string): Promise<nu
           .where(and(eq(paychecks.id, have.id), eq(paychecks.userId, scope.userId)));
         changed++;
       }
+      continue;
+    }
+    const again = removed.find((p) => p.employerId === job.id && p.netCents === t.amountCents && Math.abs(daysBetween(p.payDate, t.date)) <= ADOPT_DAYS);
+    if (again) {
+      removed.splice(removed.indexOf(again), 1);
+      await scope.tx
+        .update(paychecks)
+        .set({ transactionId: t.id })
+        .where(and(eq(paychecks.id, again.id), eq(paychecks.userId, scope.userId)));
       continue;
     }
     const typed = loose.find((p) => p.employerId === job.id && p.netCents === t.amountCents && Math.abs(daysBetween(p.payDate, t.date)) <= ADOPT_DAYS);
@@ -220,12 +235,15 @@ async function retireBankPay(scope: UserScope, today: string): Promise<number> {
 
 /**
  * The bank took these deposits away (removed by the bank, or their account is no longer shared): the paychecks it made from
- * them go too. `where` picks the bank rows; a paycheck typed by hand stays.
+ * them go too. `where` picks the bank rows; a paycheck typed by hand stays, and so does a removed note (it is how the same deposit
+ * is recognised if it comes back).
  */
 export async function dropBankPay(scope: UserScope, where: SQL | undefined): Promise<void> {
   const gone = scope.tx
     .select({ id: transactions.id })
     .from(transactions)
     .where(and(eq(transactions.userId, scope.userId), where));
-  await scope.tx.delete(paychecks).where(and(eq(paychecks.userId, scope.userId), eq(paychecks.source, "plaid"), inArray(paychecks.transactionId, gone)));
+  await scope.tx
+    .delete(paychecks)
+    .where(and(eq(paychecks.userId, scope.userId), eq(paychecks.source, "plaid"), isNull(paychecks.dismissedAt), inArray(paychecks.transactionId, gone)));
 }

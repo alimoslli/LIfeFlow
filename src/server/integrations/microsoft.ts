@@ -7,7 +7,6 @@ import { calendarEvents, connectionRegistry, integrations } from "../db/schema";
 import { getDb } from "../db/client";
 import { withUser, type UserScope } from "../db/with-user";
 import { recordError } from "../services/error-reports";
-import { shiftMemory } from "../services/calendar-shift-memory";
 import { calendarJobs, claimCalendarShift, dropStaleCalendarShifts } from "../services/calendar-shifts";
 import { upsertProviderEvent } from "./calendar-upsert";
 import { fetchWithTimeout, ProviderTimeout, readJson } from "./timeout";
@@ -253,7 +252,8 @@ export function msEventTimes(e: MsEvent, tz: string) {
 
 const isTeams = (e: MsEvent) => !!e.isOnlineMeeting && (e.onlineMeetingProvider ?? "teamsForBusiness").toLowerCase().includes("teams");
 
-export async function listMicrosoftEvents(scope: UserScope, from: Date, to: Date, f: Fetch = fetch) {
+/** `info.cut` is set when the list stopped before the end of the calendar (more pages were left), counted before anything is filtered out. */
+export async function listMicrosoftEvents(scope: UserScope, from: Date, to: Date, f: Fetch = fetch, info: { cut?: boolean } = {}) {
   const out: MsEvent[] = [];
   const select = "id,subject,bodyPreview,isAllDay,isCancelled,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,location,start,end";
   let url: string | undefined =
@@ -265,6 +265,7 @@ export async function listMicrosoftEvents(scope: UserScope, from: Date, to: Date
     out.push(...(page.value ?? []).filter((e) => !e.isCancelled));
     url = page["@odata.nextLink"];
   }
+  info.cut = !!url;
   return out;
 }
 
@@ -277,12 +278,11 @@ export async function syncMicrosoftCalendar(scope: UserScope, tz: string, now = 
   const today = localDateOf(now, tz);
   const from = startOfLocalDay(addDaysStr(today, -7), tz);
   const to = startOfLocalDay(addDaysStr(today, 60), tz);
-  const events = await listMicrosoftEvents(scope, from, to, f);
+  const listed: { cut?: boolean } = {};
+  const events = await listMicrosoftEvents(scope, from, to, f, listed);
   const ids: string[] = [];
   const jobs = await calendarJobs(scope);
-  const memory = await shiftMemory(scope, "outlook");
   // Events come oldest first and a list this long stops early: shifts are dropped only for the part that was fully read.
-  const truncated = events.length >= 2000;
   let readThrough = to;
   let latest = from;
   let added = 0;
@@ -293,7 +293,7 @@ export async function syncMicrosoftCalendar(scope: UserScope, tz: string, now = 
     ids.push(e.id);
     // a work shift in the calendar counts as a shift (owner, 2026-12-03), kept once as a shift and not as a second event
     if (t.startsAt > latest) latest = t.startsAt;
-    if (await claimCalendarShift(scope, "outlook", e.id, { title: e.subject ?? "", ...t }, jobs, memory)) continue;
+    if (await claimCalendarShift(scope, "outlook", e.id, { title: e.subject ?? "", ...t }, jobs)) continue;
     const teams = isTeams(e);
     const join = e.onlineMeeting?.joinUrl && /^https:\/\//.test(e.onlineMeeting.joinUrl) ? e.onlineMeeting.joinUrl : null;
     const notes = [join ? `Join the Teams meeting: ${join}` : null, e.bodyPreview?.trim() || null].filter(Boolean).join("\n\n");
@@ -307,8 +307,8 @@ export async function syncMicrosoftCalendar(scope: UserScope, tz: string, now = 
     if (r.added) added++;
     else updated++;
   }
-  if (truncated) readThrough = latest;
-  await dropStaleCalendarShifts(scope, "outlook", from, readThrough, ids);
+  if (listed.cut) readThrough = latest;
+  await dropStaleCalendarShifts(scope, "outlook", from, readThrough, ids, { cut: listed.cut });
   const stale = await scope.tx
     .delete(calendarEvents)
     .where(

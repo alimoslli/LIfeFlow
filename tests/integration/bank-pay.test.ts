@@ -2,14 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { addDaysStr, todayIn } from "@/lib/dates";
 import { closeDb } from "@/server/db/client";
-import { categories, paychecks, transactions } from "@/server/db/schema";
+import { categories, financialAccounts, paychecks, transactions } from "@/server/db/schema";
 import type { UserScope } from "@/server/db/with-user";
 import { createManualAccount } from "@/server/services/finance/accounts";
 import { exportChunks } from "@/server/services/data-export";
 import { dropBankPay, regularCadence, settleBankPay } from "@/server/services/finance/bank-pay";
 import { createTransaction } from "@/server/services/finance/transactions";
 import { addPaycheck, createEmployer, deletePaycheck, listPaychecks } from "@/server/services/work";
-import { exchangePublicToken, syncConnection } from "@/server/integrations/plaid";
+import { exchangePublicToken, setPlaidAccountIncluded, syncConnection } from "@/server/integrations/plaid";
 import { makeUser, TZ } from "../helpers";
 
 afterAll(closeDb);
@@ -206,6 +206,29 @@ describe("a bank sync makes the paycheck by itself", () => {
     expect((await run(pays)).map((p) => [p.employerId, p.netCents])).toEqual([[job.id, 48_213]]);
     await syncConnection(user.id, item.id, TZ, f);
     expect(await run(pays)).toHaveLength(0);
+  });
+
+  it("turning an account off and on: the paychecks the bank made go with its deposits, and one the person removed isn't made again when they return", async () => {
+    const dep2 = (id: string, amount: number) => ({ ...dep(id, "TARGET CORP PAYROLL", amount), date: addDaysStr(today, -9) });
+    const f = plaid([
+      { added: [dep("pay1", "TARGET CORP PAYROLL", -482.13), dep2("pay2", -400)], modified: [], removed: [], next_cursor: "c1", has_more: false },
+      { added: [dep("pay1b", "TARGET CORP PAYROLL", -482.13), dep2("pay2b", -400)], modified: [], removed: [], next_cursor: "c2", has_more: false },
+    ]);
+    const { user, run } = await makeUser();
+    await run((s) => createEmployer(s, { name: "Target" }));
+    const item = await run((s) => exchangePublicToken(s, "public-sandbox-xyz", "First Platypus Bank", f));
+    await syncConnection(user.id, item.id, TZ, f);
+    expect(await run(pays)).toHaveLength(2);
+    const removed = (await run(pays)).find((p) => p.netCents === 48_213)!;
+    await run((s) => deletePaycheck(s, removed.id));
+    const [acct] = await run((s) => s.tx.select().from(financialAccounts).where(eq(financialAccounts.userId, s.userId)));
+    await run((s) => setPlaidAccountIncluded(s, acct.id, false));
+    // the bank-made one went with its deposit; the removed note stays
+    expect((await run(pays)).map((p) => [p.netCents, !!p.dismissedAt])).toEqual([[48_213, true]]);
+    await run((s) => setPlaidAccountIncluded(s, acct.id, true));
+    await syncConnection(user.id, item.id, TZ, f);
+    expect((await run((s) => listPaychecks(s))).map((p) => p.netCents)).toEqual([40_000]);
+    expect(await run(pays)).toHaveLength(2);
   });
 });
 

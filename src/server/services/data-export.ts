@@ -41,6 +41,7 @@ export const EXPORT_TABLES = {
   employers: schema.employers,
   shifts: schema.workShifts,
   paychecks: schema.paychecks,
+  calendarShiftMarks: schema.calendarShiftMarks,
   memories: schema.memories,
   conversations: schema.conversations,
   messages: schema.messages,

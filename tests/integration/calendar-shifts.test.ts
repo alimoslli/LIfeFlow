@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { closeDb } from "@/server/db/client";
 import { calendarEvents, workShifts } from "@/server/db/schema";
-import { saveGoogleConnection, syncGoogleCalendar } from "@/server/integrations/google";
+import { disconnectGoogle, saveGoogleConnection, syncGoogleCalendar } from "@/server/integrations/google";
 import { shiftJobFor } from "@/server/services/calendar-shifts";
 import { getAgenda } from "@/server/services/calendar";
 import { moveToTrash, restoreFromTrash } from "@/server/services/trash";
@@ -85,7 +85,7 @@ describe("a Google Calendar shift counts as a shift, once", () => {
     (async (input: string | URL) => {
       const url = String(input);
       const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
-      if (url.includes("/calendars/primary/events?")) return json({ items: events });
+      if (url.includes("/calendars/primary/events?")) return json({ items: events, ...(events.length >= 2000 && { nextPageToken: "more" }) });
       if (url.includes("/users/me/calendarList?")) return json({ items: [{ id: "me@example.com", primary: true }] });
       return json({ error: { message: "unhandled" } });
     }) as typeof fetch;
@@ -207,5 +207,72 @@ describe("a Google Calendar shift counts as a shift, once", () => {
     // a short list is the whole calendar: the shift is gone from it, so it goes
     await sync(u, filler.slice(0, 5));
     expect(await shifts(u)).toHaveLength(0);
+  });
+
+  it("what the person did outlives the connection: reconnecting Google doesn't bring a deleted shift back or overwrite an edited one", async () => {
+    const u = await connected();
+    const day = (id: string, h1: string, h2: string) => g(id, "Target shift", `2026-12-05T${h1}:00Z`, `2026-12-05T${h2}:00Z`);
+    await sync(u, [day("s1", "14:00", "22:00"), day("s2", "09:00", "12:00")]);
+    const [first, second] = (await shifts(u)).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+    await u.run((s) => moveToTrash(s, "shift", first.id));
+    await u.run((s) => updateShift(s, TZ, second.id, { startTime: "10:00", endTime: "13:00" }));
+    const edited = (await shifts(u)).find((x) => x.id === second.id)!;
+    await u.run((s) => disconnectGoogle(s, fakeGoogle([])));
+    await u.run((s) => saveGoogleConnection(s, { refreshToken: "rt", accessToken: "at", expiresAt: Date.now() + 3_600_000, scope: SCOPE }, "x@y.z"));
+    await sync(u, [day("s1", "14:00", "22:00"), g("s2", "Target shift", "2026-12-05T08:00:00Z", "2026-12-05T11:00:00Z")]);
+    const rows = await shifts(u);
+    expect(rows.map((x) => x.providerShiftId)).toEqual(["s2"]);
+    expect(rows[0].startsAt.getTime()).toBe(edited.startsAt.getTime());
+  });
+
+  it("two deletes at once both stick, and a shift deleted while a sync is running is not made again", async () => {
+    const u = await connected();
+    const day = (id: string, h: number) =>
+      g(id, "Target shift", `2026-12-05T${String(h).padStart(2, "0")}:00:00Z`, `2026-12-05T${String(h + 3).padStart(2, "0")}:00:00Z`);
+    await sync(u, [day("a", 8), day("b", 12), day("c", 16)]);
+    const rows = await shifts(u);
+    const id = (p: string) => rows.find((x) => x.providerShiftId === p)!.id;
+    await Promise.all([u.run((s) => moveToTrash(s, "shift", id("a"))), u.run((s) => moveToTrash(s, "shift", id("b")))]);
+    // c is deleted by the person while the sync is reading Google
+    const slow = (async (input: string | URL) => {
+      const url = String(input);
+      const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.includes("/calendars/primary/events?")) {
+        await u.run((s) => moveToTrash(s, "shift", id("c")));
+        return json({ items: [day("a", 8), day("b", 12), day("c", 16)] });
+      }
+      return json({ items: [{ id: "me@example.com", primary: true }] });
+    }) as typeof fetch;
+    await u.run((s) => syncGoogleCalendar(s, TZ, NOW, slow));
+    expect(await shifts(u)).toHaveLength(0);
+  });
+
+  it("a list that stopped early is judged by its page links, not by what is left after filtering, and never at its last start time", async () => {
+    const u = await connected();
+    const cutFake = (items: object[]) =>
+      (async (input: string | URL) => {
+        const url = String(input);
+        const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+        if (url.includes("/calendars/primary/events?")) return json({ items, nextPageToken: "more" });
+        return json({ items: [{ id: "me@example.com", primary: true }] });
+      }) as typeof fetch;
+    const edgeStart = new Date("2026-12-04T10:00:00Z");
+    await sync(u, [
+      g("far", "Target shift", "2027-01-20T14:00:00Z", "2027-01-20T22:00:00Z"),
+      g("edge", "Target shift", edgeStart.toISOString(), "2026-12-04T13:00:00Z"),
+    ]);
+    expect(await shifts(u)).toHaveLength(2);
+    // 2000 items, 20 of them without a start (so 1980 are left after filtering), the last one starting exactly when "edge" does
+    const filler = Array.from({ length: 1980 }, (_, i) =>
+      g(
+        `f${i}`,
+        `Study block ${i}`,
+        new Date(edgeStart.getTime() - (1979 - i) * 60_000).toISOString(),
+        new Date(edgeStart.getTime() - (1978 - i) * 60_000).toISOString(),
+      ),
+    );
+    const noStart = Array.from({ length: 20 }, (_, i) => ({ id: `n${i}`, summary: "No start" }));
+    await u.run((s) => syncGoogleCalendar(s, TZ, NOW, cutFake([...filler, ...noStart])));
+    expect((await shifts(u)).map((x) => x.providerShiftId).sort()).toEqual(["edge", "far"]);
   });
 });
