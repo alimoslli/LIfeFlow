@@ -65,9 +65,8 @@ const SPAN = DAY / 4;
 const HF = 0.78;
 /** LifeFlow for Mac's box (data-panel): the header takes this much of the top; the skyling and the wheel stay clear of it (docs/desktop/SPEC.md "The box's grid"). */
 export const PANEL_SAFE_TOP = 48;
-/** The box: the skyling is 3 x 24 px by day and 4 x 24 at night (the moon, bigger), never more, so it always fits under the header. */
+/** The box: every skyling, the night moon included, is 3 x 24 px (it floats a little at night), so the wheel's radius and horizon never change as time turns. */
 const PANEL_SIZE = 72;
-const PANEL_MOON = 96;
 /** The box: the sky ends no lower than this, so a short list never leaves a wide empty band under the horizon. */
 const PANEL_HOR_MAX = 330;
 /** The box: the widest the wheel gets (px), the same on every moment. */
@@ -622,8 +621,8 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     // the box: the horizon sits just above the list (one grid: header, sky, list), the skyling and the wheel fit between the header and it
     const shownKey = root.dataset.companion === SKY_CHOICE ? viewKey : companionOf(root.dataset.companion).key;
     const moonUp0 = night && shownKey === "moon";
-    const pSize = moonUp0 ? PANEL_MOON : PANEL_SIZE;
-    const pLift = moonUp0 ? Math.round(pSize * 0.08) : 0;
+    const pSize = PANEL_SIZE;
+    const pLift = moonUp0 ? Math.round(pSize * 0.08) : 0; // the moon's float; PANEL_STAND already keeps that room, so it never changes the radius
     const hyC = panel
       ? Math.round(Math.min(PANEL_HOR_MAX, H - footH - 8))
       : full
@@ -632,7 +631,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     const hy = lerp(hyC, geo.hor, k);
     const cx = wide ? Math.round(colL / 2 + 8) : W / 2;
     const R = panel
-      ? Math.round(clamp((hyC - (PANEL_SAFE_TOP + pSize * 0.97 + pLift + PANEL_STAND)) / HF, 70, PANEL_R_MAX))
+      ? Math.round(clamp((hyC - (PANEL_SAFE_TOP + pSize * 0.97 + PANEL_STAND)) / HF, 70, PANEL_R_MAX))
       : wheelR(full ? colL - 20 : win.w, full ? hyC - 36 : hyC - win.y, wide ? 270 : 240);
     if (root.dataset.wheelR !== String(R)) root.dataset.wheelR = String(R);
     // the wheel's words grow with it (in rem, so the Text size setting still applies)
