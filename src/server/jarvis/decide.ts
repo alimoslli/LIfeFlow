@@ -4,6 +4,7 @@ import { messages } from "../db/schema";
 import { withUser } from "../db/with-user";
 import { audit } from "../services/audit";
 import { makeToolContext } from "./agent";
+import { getTool } from "./registry";
 import { resolvePendingAction } from "./executor";
 
 /**
@@ -15,7 +16,7 @@ export async function decidePendingAction(user: SessionUser, id: string, decisio
   const { action, status, result, replayed } = await resolvePendingAction(id, decision, toolCtx);
   const message =
     status === "executed"
-      ? `Confirmed and done: ${action.summary.split("\n")[0].replace(/\?$/, "")}.`
+      ? (getTool(action.toolName)?.done?.(result.data) ?? `Confirmed and done: ${action.summary.split("\n")[0].replace(/\?$/, "")}.`)
       : status === "cancelled"
         ? "Cancelled. Nothing was changed."
         : (result.error ?? "Failed.");

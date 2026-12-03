@@ -9,6 +9,7 @@ import { missingConnections } from "@/server/services/integrations";
 import { ideaClouds } from "@/server/services/idea-clouds";
 import { skyCounts } from "@/server/services/sky-home";
 import { assistantProfile } from "@/lib/assistant";
+import { plannerOn } from "@/server/services/planner/week";
 import { JarvisPage } from "./jarvis-page";
 
 export const metadata: Metadata = { title: "Skyling" };
@@ -24,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const { ask, voice, c } = await searchParams;
   // one id per server render: the chat adopts the page it was given only when a new render arrives (components/jarvis/chat.tsx)
   const version = crypto.randomUUID();
-  const { conversations, tz, connect, ideas, messages, activeId, home } = await withCurrentUser(async (s, u) => {
+  const { conversations, tz, connect, ideas, messages, activeId, home, planWeek } = await withCurrentUser(async (s, u) => {
     const conversations = await listConversations(s);
     // A link (?c=) opens that chat, however old, when it's theirs; otherwise this app's chat (lib/chat-session.ts) opens here,
     // the same one Today's bar carries on. Another person's chat finds nothing (row-level security), so a new chat starts.
@@ -46,6 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       // the skyling's cloud: its stars and suns (owner, 2026-11-11)
       home: await skyCounts(s),
       tz: u.timezone,
+      planWeek: plannerOn(),
     };
   });
   return (
@@ -59,6 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       ideas={ideas}
       voice={voice === "1"}
       home={home}
+      planWeek={planWeek}
       version={version}
     />
   );

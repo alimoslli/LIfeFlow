@@ -29,7 +29,7 @@ import { integrationStatus } from "@/server/services/integrations";
 import { dayClockData } from "@/server/services/day-clock";
 import { AskBar } from "./_today/day-plan";
 import { AssistantLine, type AssistantNote } from "./_today/assistant-line";
-import { TodayMiddle, TodayOwner } from "./_today/today-chat";
+import { PlanWeekLink, TodayMiddle, TodayOwner } from "./_today/today-chat";
 import { BirthdayCard } from "./_today/birthday-card";
 import { EmptyNext } from "./_today/empty-next";
 import { ideaClouds } from "@/server/services/idea-clouds";
@@ -38,6 +38,7 @@ import { stopHref } from "@/lib/today-stop";
 import { formatIn, todayIn } from "@/lib/dates";
 import { skyInsights } from "@/server/services/sky-insights";
 import { skyNote } from "@/lib/sky-note";
+import { planWeekToday } from "@/server/services/planner/week";
 
 /**
  * Today (v3): your time as a clock that opens into the timeline of your week (docs/design/clock/spec.md),
@@ -121,7 +122,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     );
   // A phone's Today shows no idea clouds (owner, 2026-11-16), so a phone doesn't work them out either.
   const phone = /\b(iPhone|iPod|Android.+Mobile)\b/.test((await headers()).get("user-agent") ?? "");
-  const { clock, note, brief, work, clash, assistantName, setup, hello, clouds, userId } = await withCurrentUser(async (scope, user) => {
+  const { clock, note, brief, work, clash, assistantName, setup, hello, clouds, userId, planWeek } = await withCurrentUser(async (scope, user) => {
     const tz = user.timezone ?? "UTC";
     // Money (bills due, spent today) joins the clock only while the Money lock is open.
     // Today only reads here, and its parts ask for the same rows (bills, categories, 13 months of transactions) again and
@@ -165,6 +166,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     return {
       clock,
       note,
+      planWeek: planWeekToday(tz, now),
       brief,
       work,
       clash: !!(sky ?? top)?.id?.startsWith("conflict"),
@@ -197,6 +199,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {/* accounts made before the birthday was required are asked once, first (owner, 2026-11-10; not a lockout) */}
             {!me.preferences?.birthDate && <BirthdayCard />}
             {me.preferences?.birthDate && note && <AssistantLine name={assistantName} note={note} brief={brief} work={work} />}
+            {me.preferences?.birthDate && planWeek && <PlanWeekLink className="mt-2 px-1" />}
             {/* nothing planned yet: one next step, on the first screen (connect what can be connected, else tell the skyling) */}
             {me.preferences?.birthDate &&
               !note &&
@@ -230,6 +233,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <div className="dc-middle md:hidden">
         <TodayMiddle
           name={assistantName}
+          planWeek={!!me.preferences?.birthDate && planWeek}
           brief={me.preferences?.birthDate ? brief : null}
           work={me.preferences?.birthDate ? work : null}
           note={

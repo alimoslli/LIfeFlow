@@ -1,4 +1,5 @@
 "use client";
+import { PLAN_WEEK_ASK } from "@/lib/plan-week";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { isNarration } from "@/lib/narration";
 import Link from "next/link";
@@ -91,6 +92,7 @@ export function JarvisChat({
   home,
   pageVersion,
   askWhy,
+  planWeek,
 }: {
   /** A thumbs-down asks one tap more, why (the server's setting; off until the owner has seen it). */
   askWhy?: boolean;
@@ -111,6 +113,8 @@ export function JarvisChat({
   ideas?: IdeaCloud[];
   /** The skyling's cloud in its window (the skyling's own page), with its stars and suns. */
   home?: SkyCounts;
+  /** "Plan my week →" under the clouds of the empty chat (owner's yes on the picture, 2026-12-03). */
+  planWeek?: boolean;
   /** The id of the server render this chat was given (the page's, page.tsx): a new render is the only answer to a resync. */
   pageVersion?: string;
 }) {
@@ -769,6 +773,18 @@ export function JarvisChat({
                   className="mt-5"
                 />
               ) : null}
+              {/* one line of words, no box (owner, 2026-12-03: "i hate boxes"); it asks, and the plan comes back in the chat */}
+              {empty && aiConsent && planWeek && (
+                <button
+                  type="button"
+                  data-testid="plan-week"
+                  disabled={busy || !canSend}
+                  onClick={() => void send(PLAN_WEEK_ASK)}
+                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-medium text-accent"
+                >
+                  Plan my week <PixelIcon name="arrow" className="h-4 w-4" aria-hidden />
+                </button>
+              )}
               {empty && aiConsent && connect && connect.length > 0 && (
                 <Link
                   href="/settings/integrations"

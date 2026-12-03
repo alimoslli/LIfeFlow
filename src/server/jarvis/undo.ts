@@ -52,7 +52,9 @@ export async function undoChatTools(scope: UserScope, conversationId: string, ca
   let tasksRemoved = 0;
   let eventsRemoved = 0;
   for (const r of done) {
-    const created = ((r.toolResult?.data as { created?: Saved[] } | undefined)?.created ?? []).filter((c) => c && typeof c === "object" && str(c.id));
+    // a tool that asked first keeps its result one level down (decide.ts: { status, confirmedByUser, result })
+    const data = r.toolResult?.data as { created?: Saved[]; result?: { created?: Saved[] } } | undefined;
+    const created = (data?.created ?? data?.result?.created ?? []).filter((c) => c && typeof c === "object" && str(c.id));
     if (r.toolName === "create_tasks") {
       for (const t of created) {
         const id = t.id as string;

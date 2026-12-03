@@ -31,6 +31,7 @@ export function JarvisPage({
   ideas,
   voice,
   home,
+  planWeek,
   version,
 }: {
   conversations: Conv[];
@@ -49,6 +50,8 @@ export function JarvisPage({
   home?: SkyCounts;
   /** This server render's id (page.tsx). */
   version: string;
+  /** "Plan my week →" in the empty chat (services/planner/week.ts). */
+  planWeek?: boolean;
 }) {
   const status = jarvisStatus();
   const items = conversations.map((c) => ({ id: c.id, title: c.title, when: formatIn(c.lastMessageAt, tz, "MMM d") }));
@@ -111,6 +114,7 @@ export function JarvisPage({
             ideas={ideas}
             startVoice={voice}
             home={home}
+            planWeek={planWeek}
             module="home"
             availability={{ available: status.available, reason: status.reason, model: status.model }}
             askWhy={env().SKYLING_RATING_WHY === "on"}
