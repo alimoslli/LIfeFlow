@@ -27,6 +27,7 @@ import { ServiceError } from "@/server/services/errors";
 import { decideMemorySuggestion } from "@/server/jarvis/memory-decisions";
 import { createMemory, deleteMemory, editMemory, MEMORY_CATEGORIES, setMemoryStatus } from "@/server/services/memory";
 import { notificationPrefs, notificationPrefsSchema, removeSubscriptionById } from "@/server/services/push";
+import { setVoiceTry } from "@/server/services/voice-model";
 import { setJarvis } from "@/server/services/proactive/respond";
 import { createHash } from "node:crypto";
 
@@ -222,6 +223,14 @@ export async function setJarvisLearningAction(on: boolean): Promise<ActionState>
     await setJarvis(u, { learning: on });
     const n = nameAtStart(assistantProfile(u.preferences, u.timezone).name);
     return on ? `${n} will learn from your responses.` : `Learning is off. ${n} treats every message the same.`;
+  });
+}
+
+/** "Lighter voice (test)": admin accounts only; the service refuses anyone else. */
+export async function setVoiceTryAction(on: boolean): Promise<ActionState> {
+  return mutate("jarvis.voice_try", async (_s, u) => {
+    await setVoiceTry(getDb(), u, on);
+    return on ? "Calls use the lighter voice." : "Calls use the usual voice.";
   });
 }
 

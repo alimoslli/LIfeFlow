@@ -4,6 +4,7 @@ import { getDb } from "../db/client";
 import { aiUsage, messages, voiceSessions, type AiFeature, type AiState, type AiUsageFrom } from "../db/schema";
 import { withUser, type UserScope } from "../db/with-user";
 import { settleBudget } from "./ai-budget";
+import { countVoiceCall } from "./voice-stats";
 import { TRANSCRIBE_MODEL, boundedVoiceCost, voiceCostMicros, type VoiceTokenDetail } from "./voice-price";
 import { talkSecondsToCount, wordCount, type TalkReport } from "./voice-talk";
 import type { TokenUsage } from "../jarvis/providers/types";
@@ -207,7 +208,7 @@ export async function settleVoiceUsage(
           .update(voiceSessions)
           .set({ expiresAt: now })
           .where(and(eq(voiceSessions.id, held.holdId), eq(voiceSessions.userId, userId)));
-      return { id: held.id, seconds, holdId: held.holdId, cost };
+      return { id: held.id, seconds, holdId: held.holdId, cost, model: held.model, failed: !!browser.error };
     },
     db,
   ).then(async (done) => {
@@ -216,6 +217,8 @@ export async function settleVoiceUsage(
       await settleBudget(done.holdId, { seconds: done.seconds, micros: done.cost }, db).catch((e) =>
         console.error("[ai-budget] settle", e instanceof Error ? e.name : typeof e),
       );
+    // The call counted for the voice comparison on the Admin page: numbers per day and model, no person (voice-stats.ts).
+    if (done) await countVoiceCall(db, { model: done.model, seconds: done.seconds, cost: done.cost, failed: done.failed });
     return done && { id: done.id, seconds: done.seconds };
   });
 }

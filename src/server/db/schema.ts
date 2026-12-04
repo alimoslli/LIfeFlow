@@ -151,6 +151,8 @@ export type JarvisSettings = {
   topics?: Partial<Record<JarvisTopic, boolean>>;
   /** What Jarvis may do without asking. Money and contacting people always ask. */
   autonomy?: { tasks?: boolean; calendar?: boolean };
+  /** Admin accounts only: calls use the lighter voice model under test (OPENAI_REALTIME_MODEL_TRY). Ignored for anyone else, at call start too. */
+  voiceTry?: boolean;
   /** Consent to adapt from how the user responds (undefined = not asked yet). */
   learning?: boolean;
   /** Message kinds the user said never to suggest again. */
@@ -1879,6 +1881,26 @@ export const aiUsage = pgTable(
  * ("u:<user>:2026-11:msgs", "g:2026-11:micros"), what has been used and what is set aside right now. Numbers only, no RLS.
  * Written only by the SQL functions ai_reserve / ai_settle / ai_release / ai_sweep through services/ai-budget.ts.
  */
+/**
+ * Live voice, counted per day and model for the owner's comparison (2026-12-04; ADR 0035 addendum). Numbers only, no person, no
+ * conversation: one row per UTC day and model name that ran, so the Admin page can read it without reaching anyone's rows.
+ */
+export const voiceModelStats = pgTable(
+  "voice_model_stats",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    model: text("model").notNull(),
+    calls: integer("calls").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    seconds: bigint("seconds", { mode: "number" }).notNull().default(0),
+    /** Calls that ended well and had a measured cost, the cost in millionths of a dollar and the talk seconds of just those calls. */
+    pricedCalls: integer("priced_calls").notNull().default(0),
+    costMicros: bigint("cost_micros", { mode: "number" }).notNull().default(0),
+    pricedSeconds: bigint("priced_seconds", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.model] })],
+);
+
 export const aiBudgets = pgTable("ai_budgets", {
   key: text("key").primaryKey(),
   used: bigint("used", { mode: "number" }).notNull().default(0),

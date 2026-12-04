@@ -1,3 +1,4 @@
+import { voiceModelFor } from "../services/voice-model";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import { inTestingPhase, requirePro, TESTING_LIMITS } from "../billing";
@@ -269,6 +270,8 @@ export async function startVoiceSession(
   if (!e.OPENAI_API_KEY) throw new Error("Voice isn't available right now.");
   const openai = client ?? new OpenAI({ apiKey: e.OPENAI_API_KEY, baseURL: e.OPENAI_BASE_URL, maxRetries: 1, timeout: 20_000 });
   if (conversationId) await ownedConversation(user, conversationId);
+  // the model that runs this call: the main one, or the admin's own try model (voice-model.ts); every record below carries this name
+  const model = voiceModelFor(user, e);
   const callMax = inTestingPhase() ? TESTING_LIMITS.voiceCallMinutes * 60 : VOICE_SESSION_SECONDS;
   const voiceSessionId = randomUUID();
   const subject = await subjectFor(user.id, {
@@ -289,14 +292,14 @@ export async function startVoiceSession(
   const left = (key: string, limit: number | undefined) => (limit == null ? undefined : limit - seen.get(key)!.used - seen.get(key)!.held);
   const maxSeconds = callSecondsAllowed(callMax, { day: left(dayKey, limits.voiceSecondsPerDay), month: left(monthKey, limits.voiceSecondsPerMonth) });
   // With voice prices set, the dollars for the longest call are set aside too (so the dollar limits and ceilings count voice); else minutes only.
-  const estimateMicros = voiceEstimateMicros(e.OPENAI_REALTIME_MODEL, maxSeconds, e);
+  const estimateMicros = voiceEstimateMicros(model, maxSeconds, e);
   const hold = await reserveAi(subject, { feature: "voice", seconds: maxSeconds, estimateMicros }, { holdId: voiceSessionId });
   let secret;
   let session;
   let config;
   try {
     // A call that carries a look at their screen counts as one look (20 a day while testing); refused, the call's minutes go back too.
-    if (opts.look) await takeLook(user, { provider: "openai-realtime", model: e.OPENAI_REALTIME_MODEL });
+    if (opts.look) await takeLook(user, { provider: "openai-realtime", model: model });
     session = await buildVoiceSession(user, module, new Date(), conversationId ? await recentLines(user, conversationId) : [], !!opts.look, !!opts.desktop);
     config = {
       type: "realtime" as const,
@@ -329,7 +332,7 @@ export async function startVoiceSession(
     };
     secret = await openai.realtime.clientSecrets.create({
       expires_after: { anchor: "created_at", seconds: 120 },
-      session: { ...config, model: e.OPENAI_REALTIME_MODEL },
+      session: { ...config, model: model },
     });
   } catch (err) {
     // No call was made: give the minutes back.
@@ -359,7 +362,7 @@ export async function startVoiceSession(
     feature: "voice",
     door: "voice_session",
     provider: "openai-realtime",
-    model: e.OPENAI_REALTIME_MODEL,
+    model: model,
     state: "held",
     conversationId: conversation.id,
     holdId: conversation.voiceSessionId,
@@ -373,7 +376,7 @@ export async function startVoiceSession(
     // The same settings, sent again by the call itself the moment it opens, so a call never runs on the service's defaults (a generic chatbot).
     session: config,
     expiresAt: secret.expires_at,
-    model: e.OPENAI_REALTIME_MODEL,
+    model: model,
     conversationId: conversation.id,
     // Shorter calls while LifeFlow is in testing (see TESTING_LIMITS).
     maxSeconds,
@@ -496,7 +499,7 @@ export async function purgeExpiredVoiceSessions(s: UserScope) {
  */
 async function runLook(user: SessionUser, conversationId: string): Promise<VoiceToolResult> {
   try {
-    await takeLook(user, { provider: "openai-realtime", model: env().OPENAI_REALTIME_MODEL, conversationId });
+    await takeLook(user, { provider: "openai-realtime", model: voiceModelFor(user), conversationId });
   } catch (e) {
     if (e instanceof AiRefusedError) throw new HttpError(e.refusal.scope === "company" ? 503 : 429, e.message);
     throw e;
@@ -582,7 +585,7 @@ export async function recordVoiceRun(user: SessionUser, conversationId: string, 
       conversationId,
       messageId: null,
       provider: "openai-realtime",
-      model: env().OPENAI_REALTIME_MODEL,
+      model: voiceModelFor(user),
       promptVersion: PROMPT_VERSION,
       outcome: stats.error ? "error" : "ok",
       errorKind: stats.error ? "voice" : null,

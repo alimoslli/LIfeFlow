@@ -20,6 +20,7 @@ import { todayIn } from "@/lib/dates";
 import { isAdminEmail, type Admin } from "../auth/admin";
 import { billingConfig, inTestingPhase, TESTING_LIMITS } from "../billing";
 import { priceCoverage, type PriceCoverage } from "./ai-prices";
+import { voiceByModel } from "./voice-stats";
 import { emailConfig } from "../integrations/email";
 import { googleConfig } from "../integrations/google";
 import { plaidConfig } from "../integrations/plaid";
@@ -497,6 +498,11 @@ export async function usage(db: Database): Promise<Usage> {
       people: people.slice(0, 20).map((p) => ({ ...p, email: emailOf.get(p.userId) ?? null })),
     };
   });
+}
+
+/** Live voice per model over the last 7 days (calls, talk, cost, errors): counters with no person in them, read like the other panels. */
+export async function voiceModels(db: Database) {
+  return timed(db, (tx) => voiceByModel(tx));
 }
 
 export async function usageFor(db: Database, userId: string): Promise<UsageRow> {
