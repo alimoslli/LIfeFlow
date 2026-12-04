@@ -1,7 +1,7 @@
 import { env } from "../env";
 
 /**
- * What a live voice call costs (owner's yes, 2026-12-03; ADR 0035 addendum). Prices come only from settings (JARVIS_PRICE_REALTIME_*,
+ * What a live voice call costs (owner's yes, 2026-12-03; ADR 0035 addendum). Prices come only from settings (JARVIS_PRICE_REALTIME_* and JARVIS_PRICE_REALTIME_TRY_* for the model under test,
  * JARVIS_PRICE_TRANSCRIBE_*), never from code. Anything unknown (a price missing, a model other than the one priced, no usage reported)
  * gives null, never 0.
  */
@@ -32,17 +32,31 @@ type Prices = {
 
 /** The configured prices, or null unless the call is priced for `realtimeModel` and `transcribeModel`. */
 export function voicePrices(realtimeModel: string | null | undefined, transcribeModel: string | null | undefined = TRANSCRIBE_MODEL, e = env()): Prices | null {
-  if (!realtimeModel || (e.JARVIS_PRICE_REALTIME_MODEL ?? e.OPENAI_REALTIME_MODEL) !== realtimeModel) return null;
+  if (!realtimeModel) return null;
   if (!transcribeModel || (e.JARVIS_PRICE_TRANSCRIBE_MODEL ?? TRANSCRIBE_MODEL) !== transcribeModel) return null;
-  const p = {
-    audioIn: e.JARVIS_PRICE_REALTIME_AUDIO_IN_PER_MTOK,
-    audioInCached: e.JARVIS_PRICE_REALTIME_AUDIO_IN_CACHED_PER_MTOK,
-    audioOut: e.JARVIS_PRICE_REALTIME_AUDIO_OUT_PER_MTOK,
-    textIn: e.JARVIS_PRICE_REALTIME_TEXT_IN_PER_MTOK,
-    textInCached: e.JARVIS_PRICE_REALTIME_TEXT_IN_CACHED_PER_MTOK,
-    textOut: e.JARVIS_PRICE_REALTIME_TEXT_OUT_PER_MTOK,
-    transcribePerMin: e.JARVIS_PRICE_TRANSCRIBE_PER_MIN,
-  };
+  // Each price set belongs to the one model it was copied for; the model that ran picks the set (the main one first), else unknown.
+  let p;
+  if ((e.JARVIS_PRICE_REALTIME_MODEL ?? e.OPENAI_REALTIME_MODEL) === realtimeModel) {
+    p = {
+      audioIn: e.JARVIS_PRICE_REALTIME_AUDIO_IN_PER_MTOK,
+      audioInCached: e.JARVIS_PRICE_REALTIME_AUDIO_IN_CACHED_PER_MTOK,
+      audioOut: e.JARVIS_PRICE_REALTIME_AUDIO_OUT_PER_MTOK,
+      textIn: e.JARVIS_PRICE_REALTIME_TEXT_IN_PER_MTOK,
+      textInCached: e.JARVIS_PRICE_REALTIME_TEXT_IN_CACHED_PER_MTOK,
+      textOut: e.JARVIS_PRICE_REALTIME_TEXT_OUT_PER_MTOK,
+      transcribePerMin: e.JARVIS_PRICE_TRANSCRIBE_PER_MIN,
+    };
+  } else if ((e.JARVIS_PRICE_REALTIME_TRY_MODEL ?? e.OPENAI_REALTIME_MODEL_TRY) === realtimeModel) {
+    p = {
+      audioIn: e.JARVIS_PRICE_REALTIME_TRY_AUDIO_IN_PER_MTOK,
+      audioInCached: e.JARVIS_PRICE_REALTIME_TRY_AUDIO_IN_CACHED_PER_MTOK,
+      audioOut: e.JARVIS_PRICE_REALTIME_TRY_AUDIO_OUT_PER_MTOK,
+      textIn: e.JARVIS_PRICE_REALTIME_TRY_TEXT_IN_PER_MTOK,
+      textInCached: e.JARVIS_PRICE_REALTIME_TRY_TEXT_IN_CACHED_PER_MTOK,
+      textOut: e.JARVIS_PRICE_REALTIME_TRY_TEXT_OUT_PER_MTOK,
+      transcribePerMin: e.JARVIS_PRICE_TRANSCRIBE_PER_MIN,
+    };
+  } else return null;
   if (p.audioIn == null || p.audioOut == null || p.textIn == null || p.textOut == null || p.transcribePerMin == null) return null;
   return p as Prices;
 }

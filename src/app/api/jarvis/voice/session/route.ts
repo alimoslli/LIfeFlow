@@ -6,6 +6,10 @@ import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/
 import { startVoiceSession } from "@/server/jarvis/voice";
 import { requirePro } from "@/server/billing";
 import { AiRefusedError } from "@/server/services/ai-gate";
+import { voiceModelFor } from "@/server/services/voice-model";
+import { recordError } from "@/server/services/error-reports";
+import { getDb } from "@/server/db/client";
+import { env } from "@/server/env";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +50,21 @@ export async function POST(req: Request) {
       if (e instanceof AiRefusedError) throw new HttpError(e.refusal.scope === "company" ? 503 : 429, e.message);
       console.error("[voice] session", e);
       const status = (e as { status?: number }).status;
-      const off = status === 401 || (e instanceof Error && /isn't available/.test(e.message));
+      // The model under test refused the call's settings (a 4xx from the service): say the usual words and keep its code (numbers and letters only,
+      // never what was said) on Admin → Errors. No fallback to the usual model: the owner needs to see it.
+      const tried = voiceModelFor(user) !== env().OPENAI_REALTIME_MODEL;
+      const refused = tried && typeof status === "number" && status >= 400 && status < 500 && status !== 429;
+      if (refused) {
+        const code = String((e as { code?: unknown }).code ?? "")
+          .replace(/[^a-z0-9_.-]/gi, "")
+          .slice(0, 40);
+        await recordError(getDb(), {
+          source: "server",
+          route: "/api/jarvis/voice/session",
+          message: `Voice: the try model refused the call ${status} ${code}`.trim(),
+        }).catch(() => {});
+      }
+      const off = status === 401 || refused || (e instanceof Error && /isn't available/.test(e.message));
       throw new HttpError(503, off ? "Voice isn't available yet." : "Couldn't start a voice call right now. Try again in a moment.");
     }
   } catch (e) {

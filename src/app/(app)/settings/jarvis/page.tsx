@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { assistantProfile, nameAtStart } from "@/lib/assistant";
 import { requireUser } from "@/server/auth/current-user";
 import { jarvisSettings } from "@/server/services/proactive/engine";
-import { setAiConsentAction, updateAssistantAction } from "../actions";
+import { setAiConsentAction, setVoiceTryAction, updateAssistantAction } from "../actions";
+import { canTryVoice } from "@/server/services/voice-model";
 import { ActionButton } from "@/components/action-form";
 import { Card } from "@/components/ui/surface";
 import { aiAllowed } from "@/lib/ai-consent";
@@ -37,6 +38,22 @@ export default async function JarvisSettings() {
           {aiAllowed(u.preferences) ? "Turn off" : "Allow"}
         </ActionButton>
       </Card>
+      {canTryVoice(u) && (
+        <Card className="flex items-center justify-between gap-3 p-5" data-testid="voice-try">
+          <div>
+            <h2 className="font-medium">Lighter voice (test)</h2>
+            <p className="mt-1 text-sm text-text-2">Calls use the lighter voice while this is on. Only you see this.</p>
+          </div>
+          <ActionButton
+            action={setVoiceTryAction.bind(null, u.preferences?.jarvis?.voiceTry !== true)}
+            title={u.preferences?.jarvis?.voiceTry === true ? "Turn the lighter voice off" : "Turn the lighter voice on"}
+            className="tap flex shrink-0 items-center justify-center"
+          >
+            <span className="lf-switch-view" data-on={u.preferences?.jarvis?.voiceTry === true} />
+            <span className="sr-only">{u.preferences?.jarvis?.voiceTry === true ? "On" : "Off"}</span>
+          </ActionButton>
+        </Card>
+      )}
       <CompanionPicker current={isCompanionChoice(u.preferences?.companion) ? u.preferences.companion : null} tz={u.timezone ?? "UTC"} />
       <AssistantCard
         key={`${profile.name}|${profile.style}`}

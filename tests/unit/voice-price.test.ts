@@ -92,3 +92,40 @@ describe("voice cost", () => {
     expect(priceCoverage(env()).dollarsCounting).toBe(true);
   });
 });
+
+describe("the model under test has its own price set", () => {
+  const TRY_ENV = {
+    OPENAI_REALTIME_MODEL_TRY: "rt-light",
+    JARVIS_PRICE_REALTIME_TRY_AUDIO_IN_PER_MTOK: 1,
+    JARVIS_PRICE_REALTIME_TRY_AUDIO_OUT_PER_MTOK: 2,
+    JARVIS_PRICE_REALTIME_TRY_TEXT_IN_PER_MTOK: 0.4,
+    JARVIS_PRICE_REALTIME_TRY_TEXT_OUT_PER_MTOK: 1.6,
+  };
+  const d = { audioIn: 1000, textIn: 500, audioOut: 500, textOut: 100 };
+  const run = (model: string, over: Record<string, unknown> = {}) =>
+    voiceCostMicros({ realtimeModel: model, detail: d, speechSeconds: 60, env: env({ ...TRY_ENV, ...over }) });
+
+  it("is priced by the set whose model ran, else unknown", () => {
+    expect(run("rt-light")).toBe(1000 + 200 + 1000 + 160 + 3000);
+    expect(run("rt-test")).toBe(10_000 + 2000 + 10_000 + 1600 + 3000);
+    expect(run("rt-third")).toBeNull();
+    expect(run("rt-light", { JARVIS_PRICE_REALTIME_TRY_MODEL: "copied-for-another" })).toBeNull();
+    expect(run("rt-light", { JARVIS_PRICE_REALTIME_TRY_TEXT_OUT_PER_MTOK: undefined })).toBeNull();
+  });
+
+  it("with no try model set it is unknown, and the main set is never used for it", () => {
+    expect(run("rt-light", { OPENAI_REALTIME_MODEL_TRY: undefined })).toBeNull();
+  });
+
+  it("the estimate and the bounds work per model", () => {
+    const e = env(TRY_ENV);
+    const light = voiceEstimateMicros("rt-light", 600, e)!;
+    const main = voiceEstimateMicros("rt-test", 600, e)!;
+    expect(light).toBeLessThan(main);
+    expect(voiceEstimateMicros("rt-third", 600, e)).toBeNull();
+    // a call's worth of usage for 10 minutes: inside the bounds of the try model's own estimate (and far under the main model's ceiling logic)
+    const big = { audioIn: 6000, textIn: 500, audioOut: 3000, textOut: 100 };
+    const c = voiceCostMicros({ realtimeModel: "rt-light", detail: big, speechSeconds: 60, env: e })!;
+    expect(boundedVoiceCost({ cost: c, detail: big, callSeconds: 600, heldSeconds: 600, estimateMicros: light })).toBe(c);
+  });
+});

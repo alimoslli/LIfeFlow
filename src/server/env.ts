@@ -28,6 +28,14 @@ const schema = z.object({
     .or(z.literal("").transform(() => undefined)),
   /** Live voice model (OpenAI Realtime). */
   OPENAI_REALTIME_MODEL: z.string().default("gpt-realtime"),
+  /**
+   * A second live-voice model to try (owner's yes, 2026-12-04; ADR 0035 addendum). Unset: the try does not exist anywhere. Set: an admin
+   * account that turned on "Lighter voice (test)" calls with it; nobody else ever does.
+   */
+  OPENAI_REALTIME_MODEL_TRY: z
+    .string()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   /** "auto" (default): each turn thinks low, medium or high depending on the request. Or one fixed level. */
   OPENAI_REASONING_EFFORT: z
     .enum(["auto", "none", "minimal", "low", "medium", "high"])
@@ -80,6 +88,17 @@ const schema = z.object({
   JARVIS_PRICE_REALTIME_TEXT_IN_CACHED_PER_MTOK: optionalNumber,
   JARVIS_PRICE_REALTIME_TEXT_OUT_PER_MTOK: optionalNumber,
   JARVIS_PRICE_REALTIME_MODEL: z
+    .string()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  /** The same six prices for OPENAI_REALTIME_MODEL_TRY, and the model they were copied for (unset: OPENAI_REALTIME_MODEL_TRY). */
+  JARVIS_PRICE_REALTIME_TRY_AUDIO_IN_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TRY_AUDIO_IN_CACHED_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TRY_AUDIO_OUT_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TRY_TEXT_IN_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TRY_TEXT_IN_CACHED_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TRY_TEXT_OUT_PER_MTOK: optionalNumber,
+  JARVIS_PRICE_REALTIME_TRY_MODEL: z
     .string()
     .optional()
     .or(z.literal("").transform(() => undefined)),

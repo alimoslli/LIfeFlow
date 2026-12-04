@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getDb } from "@/server/db/client";
-import { safe, usage } from "@/server/services/admin";
+import { safe, usage, voiceModels } from "@/server/services/admin";
 import { Card } from "@/components/ui/surface";
 import { Failed } from "../format";
 import { Head } from "../head";
@@ -11,6 +11,7 @@ const minutes = (secs: number) => `${Math.round(secs / 60)} min`;
 /** Who is using the assistant this month, against the testing limits. Moved here from the old overview. */
 export async function AiUseSection() {
   const use = await safe("usage", () => usage(getDb()));
+  const models = await safe("voice-models", () => voiceModels(getDb()));
   return (
     <PageSection id="ai-use" title="AI use" sub={use.ok && use.data.testing ? "Testing limits are on (paid plans are off)." : undefined}>
       <Card className="p-5">
@@ -53,6 +54,30 @@ export async function AiUseSection() {
           </>
         ) : (
           <p className="mt-3 text-sm text-danger">{Failed()}</p>
+        )}
+      </Card>
+      <Card className="mt-4 p-5" data-testid="voice-models">
+        <Head title="Live voice by model, last 7 days" />
+        {!models.ok ? (
+          <p className="mt-3 text-sm text-danger">{Failed()}</p>
+        ) : models.data.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">No calls yet.</p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-3">
+            {models.data.map((m) => (
+              <li key={m.model} className="text-sm" data-model={m.model}>
+                <p className="break-all font-medium">{m.model}</p>
+                <p className="tabular text-text-2">
+                  {m.calls} calls · {m.talkMinutes} min talk · {m.failed} ended on an error
+                </p>
+                <p className="tabular text-text-2">
+                  {m.costDollars == null ? "Not measured" : `$${m.costDollars.toFixed(2)}${m.allPriced ? "" : " (priced calls only)"}`}
+                  {" · "}
+                  {m.perMinute == null ? "Not measured per minute" : `$${m.perMinute.toFixed(3)} a talk minute`}
+                </p>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </PageSection>
