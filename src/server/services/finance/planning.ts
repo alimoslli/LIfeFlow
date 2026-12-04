@@ -120,11 +120,7 @@ export const PACE_FROM_DAY = 5;
  * paid on day 6 is not a pace) and any single purchase over 40% of the limit. `roomCents` is what the limit will really
  * have left: its limit less the more of spent and projected.
  */
-export async function limitPace(
-  scope: UserScope,
-  b: { categoryId: string; childIds: string[]; limitCents: number; spentCents: number },
-  today: string,
-) {
+export async function limitPace(scope: UserScope, b: { categoryId: string; childIds: string[]; limitCents: number; spentCents: number }, today: string) {
   const start = monthStart(today);
   const elapsed = daysBetween(start, today) + 1;
   const daysLeft = daysBetween(today, monthEnd(today));
