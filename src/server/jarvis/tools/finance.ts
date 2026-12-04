@@ -1,7 +1,7 @@
 import { series } from "@/server/db/series";
 import { ServiceError } from "../../services/errors";
 import { z } from "zod";
-import { monthStart } from "@/lib/dates";
+import { daysBetween, monthEnd, monthStart } from "@/lib/dates";
 import { ACCOUNT_TYPES, createManualAccount, listAccounts, summarizeBalances } from "../../services/finance/accounts";
 import { moneyOverview } from "../../services/finance/overview";
 import { listCategories, resolveCategory } from "../../services/finance/categories";
@@ -14,6 +14,7 @@ import {
   deleteRecurring,
   getRecurring,
   listRecurring,
+  removeBudget,
   setBudget,
   suggestRecurring,
   upcomingRecurring,
@@ -334,32 +335,61 @@ export const financeTools = [
   }),
   defineTool({
     name: "budget_status",
-    description: "Budget limits vs. actual net spending for a month.",
+    description:
+      "Their monthly spending limits (what are my limits, how's my food limit): each limit with spent this month, left and days left, from the records. Say the numbers as given; never work them out.",
     schema: z.object({ month: dateArg("Any date in the month").optional() }),
     mutates: false,
     async execute(a, ctx) {
       const m = monthStart(a.month ?? ctx.today);
-      return centsToDollarsDeep({ month: m.slice(0, 7), budgets: await ctx.run((s) => budgetStatus(s, m)) });
+      const rows = await ctx.run((s) => budgetStatus(s, m));
+      const daysLeft = m === monthStart(ctx.today) ? daysBetween(ctx.today, monthEnd(m)) + 1 : null;
+      return centsToDollarsDeep({
+        month: m.slice(0, 7),
+        daysLeft,
+        limits: rows.map((b) => ({
+          category: b.categoryName,
+          limitCents: b.limitCents,
+          spentCents: b.spentCents,
+          leftCents: Math.max(0, b.remainingCents),
+          overCents: Math.max(0, -b.remainingCents),
+        })),
+        ...(rows.length ? {} : { note: "No limits set. They can set one by saying it, like keep food under $300 a month." }),
+      });
     },
   }),
   defineTool({
     name: "set_budget",
-    description: "Create or change a monthly category budget.",
+    description:
+      "Set or change a monthly spending limit for one of their categories (keep food under $300, eating out 150 a month). It holds this month and every month after until changed or removed. Use their words for the category; an unknown one saves nothing and lists theirs. Say it in one line with what it was before, if anything.",
     schema: z.object({
       category: z.string().min(1).max(80),
-      monthlyLimit: moneyArg("Limit"),
-      month: dateArg("Any date in the month (default: this month)").optional(),
+      monthlyLimit: moneyArg("Limit per month"),
     }),
     mutates: true,
     async execute(a, ctx) {
       return ctx.run(async (s) => {
         const cat = await resolveCategory(s, a.category);
         if (!cat) throw new ServiceError(await unknownCategory(s, a.category));
-        const b = await setBudget(s, { month: a.month ?? ctx.today, categoryId: cat.category.id, limitCents: toCents(a.monthlyLimit) });
+        const b = await setBudget(s, { month: ctx.today, categoryId: cat.category.id, limitCents: toCents(a.monthlyLimit) });
         return centsToDollarsDeep({
-          saved: { category: cat.category.name, month: b.month.slice(0, 7), limitCents: b.limitCents },
+          saved: { category: cat.category.name, limitCents: b.limitCents, everyMonth: true, wasCents: b.previousCents },
           viewAt: "/money",
         });
+      });
+    },
+  }),
+  defineTool({
+    name: "remove_budget",
+    description: "End a monthly spending limit (stop the food limit, no more limit on shopping) from this month on. Earlier months keep theirs.",
+    schema: z.object({ category: z.string().min(1).max(80) }),
+    mutates: true,
+    async execute(a, ctx) {
+      return ctx.run(async (s) => {
+        const cat = await resolveCategory(s, a.category);
+        if (!cat) throw new ServiceError(await unknownCategory(s, a.category));
+        const was = await removeBudget(s, { month: ctx.today, categoryId: cat.category.id });
+        if (!was) return { removed: false, note: `${cat.category.name} has no limit to remove.` };
+        return centsToDollarsDeep({ removed: { category: cat.category.name, wasCents: was.limitCents }, viewAt: "/money" });
       });
     },
   }),

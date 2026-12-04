@@ -1,6 +1,6 @@
 import { personPaymentApp } from "@/lib/vendor";
 import { series } from "@/server/db/series";
-import { and, asc, eq, max, ne } from "drizzle-orm";
+import { and, asc, desc, eq, lte, max, ne } from "drizzle-orm";
 import { z } from "zod";
 import { DATE_RE, addDaysStr, daysBetween, monthEnd, monthStart } from "@/lib/dates";
 import { budgets, categories, financialAccounts, financialGoals, integrations, recurringItems } from "../../db/schema";
@@ -35,16 +35,78 @@ export const budgetInputSchema = z.object({
   limitCents: z.number().int().min(0).max(1_000_000_000),
 });
 
+/**
+ * Limits are monthly and standing (owner's yes, 2026-12-04; docs/backlog/2026-12-04-skyling-budgets.md): a month's limit
+ * for a category is that month's own row, else what the last earlier row carries (`carryCents`; a removed row carries
+ * nothing). A move between limits changes one month only and leaves what carries on.
+ */
+type BudgetRow = typeof budgets.$inferSelect;
+export type EffectiveBudget = { row: BudgetRow; own: boolean; limitCents: number };
+
+/** Every limit in force for the month, one per category. */
+export async function effectiveBudgets(scope: UserScope, month: string): Promise<EffectiveBudget[]> {
+  const m = monthStart(month);
+  const rows = await scope.tx
+    .select()
+    .from(budgets)
+    .where(and(eq(budgets.userId, scope.userId), lte(budgets.month, m)))
+    .orderBy(desc(budgets.month));
+  const seen = new Set<string>();
+  const out: EffectiveBudget[] = [];
+  for (const r of rows) {
+    if (seen.has(r.categoryId)) continue;
+    seen.add(r.categoryId);
+    if (r.removed) continue;
+    const own = r.month === m;
+    const limit = own ? r.limitCents : r.carryCents;
+    if (limit == null) continue;
+    out.push({ row: r, own, limitCents: limit });
+  }
+  return out;
+}
+
+/** The limit for one category this month, and what it carries on (null when there's none). */
+async function limitFor(scope: UserScope, month: string, categoryId: string) {
+  const e = (await effectiveBudgets(scope, month)).find((b) => b.row.categoryId === categoryId);
+  return e ? { limitCents: e.limitCents, carryCents: e.own ? e.row.carryCents : e.limitCents } : null;
+}
+
+async function writeMonth(scope: UserScope, month: string, categoryId: string, values: { limitCents: number; carryCents: number | null; removed: boolean }) {
+  const [row] = await scope.tx
+    .insert(budgets)
+    .values({ userId: scope.userId, month, categoryId, ...values })
+    .onConflictDoUpdate({ target: [budgets.userId, budgets.month, budgets.categoryId], set: values })
+    .returning();
+  return row;
+}
+
+/** A standing monthly limit from this month on. Returns the row and what it was before (null when new). */
 export async function setBudget(scope: UserScope, input: z.input<typeof budgetInputSchema>) {
   const d = budgetInputSchema.parse(input);
   await assertOwned(scope, categories, d.categoryId, "Category");
   const month = monthStart(d.month);
-  const [row] = await scope.tx
-    .insert(budgets)
-    .values({ userId: scope.userId, month, categoryId: d.categoryId, limitCents: d.limitCents })
-    .onConflictDoUpdate({ target: [budgets.userId, budgets.month, budgets.categoryId], set: { limitCents: d.limitCents } })
-    .returning();
-  return row;
+  const before = await limitFor(scope, month, d.categoryId);
+  const row = await writeMonth(scope, month, d.categoryId, { limitCents: d.limitCents, carryCents: d.limitCents, removed: false });
+  return Object.assign(row, { previousCents: before?.limitCents ?? null });
+}
+
+/** This month only (a move between limits): what carries into later months stays as it was. */
+export async function setMonthLimit(scope: UserScope, input: z.input<typeof budgetInputSchema>) {
+  const d = budgetInputSchema.parse(input);
+  await assertOwned(scope, categories, d.categoryId, "Category");
+  const month = monthStart(d.month);
+  const before = await limitFor(scope, month, d.categoryId);
+  return writeMonth(scope, month, d.categoryId, { limitCents: d.limitCents, carryCents: before?.carryCents ?? null, removed: false });
+}
+
+/** Ends a limit from this month on; earlier months keep theirs. Returns what it was, or null when there was none. */
+export async function removeBudget(scope: UserScope, input: { month: string; categoryId: string }) {
+  await assertOwned(scope, categories, input.categoryId, "Category");
+  const month = monthStart(input.month);
+  const before = await limitFor(scope, month, input.categoryId);
+  if (!before) return null;
+  await writeMonth(scope, month, input.categoryId, { limitCents: 0, carryCents: null, removed: true });
+  return before;
 }
 
 export async function deleteBudget(scope: UserScope, id: string) {
@@ -58,11 +120,7 @@ export function budgetStatus(scope: UserScope, month: string) {
 async function readBudgetStatus(scope: UserScope, month: string) {
   const m = monthStart(month);
   const [rows, cats, spentById] = await series(
-    () =>
-      scope.tx
-        .select()
-        .from(budgets)
-        .where(and(eq(budgets.userId, scope.userId), eq(budgets.month, m))),
+    () => effectiveBudgets(scope, m),
     () => listCategories(scope),
     () => netSpendingByCategory(scope, { from: m, to: monthEnd(m) }),
   );
@@ -81,7 +139,7 @@ async function readBudgetStatus(scope: UserScope, month: string) {
     return set;
   };
   return rows
-    .map((b) => {
+    .map(({ row: b, limitCents }) => {
       const cat = cats.find((c) => c.id === b.categoryId)!;
       const ids = descendants(b.categoryId);
       let spent = 0;
@@ -92,10 +150,10 @@ async function readBudgetStatus(scope: UserScope, month: string) {
         categoryName: cat?.name ?? "Unknown",
         childIds: [...ids],
         color: cat?.color ?? null,
-        limitCents: b.limitCents,
+        limitCents,
         spentCents: spent,
-        remainingCents: b.limitCents - spent,
-        percent: b.limitCents ? Math.round((spent / b.limitCents) * 100) : 0,
+        remainingCents: limitCents - spent,
+        percent: limitCents ? Math.round((spent / limitCents) * 100) : spent > 0 ? 100 : 0,
       };
     })
     .sort((a, b) => b.percent - a.percent);

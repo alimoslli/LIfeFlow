@@ -1,0 +1,9 @@
+[
+  { "prompt": "Keep food under 300 a month", "expect": "routes to spending-limits" },
+  { "prompt": "Set a budget for eating out, 150", "expect": "routes to spending-limits" },
+  { "prompt": "What are my limits?", "expect": "routes to spending-limits" },
+  { "prompt": "Stop the shopping limit", "expect": "routes to spending-limits" },
+  { "prompt": "I want to spend at most $200 on gas this month", "expect": "routes to spending-limits" },
+  { "prompt": "خلي الأكل تحت ٣٠٠ بالشهر", "expect": "routes to spending-limits" },
+  { "prompt": "شو حدود المصاريف عندي؟", "expect": "routes to spending-limits" }
+]

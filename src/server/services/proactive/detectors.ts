@@ -19,7 +19,7 @@ import { gmailMessages, jarvisMessages, notificationLog, tasks, type JarvisTopic
 import type { UserScope } from "../../db/with-user";
 import { listAccounts } from "../finance/accounts";
 import { balancesOf } from "../finance/overview";
-import { cashForecast, upcomingBills } from "../finance/forecast";
+import { budgetPace, cashForecast, upcomingBills } from "../finance/forecast";
 import { goalsWithPlans } from "../finance/goals";
 import { budgetStatus } from "../finance/planning";
 import { planPaycheck, subscriptionReport } from "../finance/coach";
@@ -160,6 +160,75 @@ const spendingPace: Detector = async ({ scope, today }) => {
   ];
 };
 
+/**
+ * A monthly limit before it's passed, and when it is (owner's yes, 2026-12-04; docs/backlog/2026-12-04-skyling-budgets.md).
+ * Facts only, from `budgetStatus` and `budgetPace`: heading over once a limit a week, over once a limit a month (and then no
+ * more heading-over for it that month). The fix moves room this month from another limit that will really have it left
+ * (its limit less the more of what it has spent and what it's on pace to spend); with none, it asks the skyling.
+ */
+const MAX_LIMIT_NOTES = 2;
+const budgetLimits: Detector = async ({ scope, today }) => {
+  const rows = await budgetStatus(scope, today);
+  if (!rows.length) return [];
+  const month = monthStart(today);
+  const paced = rows.map((b) => ({
+    b,
+    p: budgetPace({ category: b.categoryName, limitCents: b.limitCents, spentCents: b.spentCents, today, topMerchant: null }),
+  }));
+  // a limit already said to be over this month gets no more heading-over notes
+  const overKey = (id: string) => `budget_over:${id}:${month}`;
+  const saidOver = new Set(
+    (
+      await scope.tx
+        .select({ key: jarvisMessages.dedupeKey })
+        .from(jarvisMessages)
+        .where(
+          and(
+            eq(jarvisMessages.userId, scope.userId),
+            inArray(
+              jarvisMessages.dedupeKey,
+              rows.map((r) => overKey(r.categoryId)),
+            ),
+          ),
+        )
+    ).map((r) => r.key),
+  );
+  const room = (x: (typeof paced)[number]) => x.b.limitCents - Math.max(x.b.spentCents, x.p.projectedCents);
+  const out: Candidate[] = [];
+  for (const x of paced
+    .filter((x) => x.p.status === "over" || (x.p.status === "heading_over" && !saidOver.has(overKey(x.b.categoryId))))
+    .sort((a, b) => b.b.spentCents - b.b.limitCents - (a.b.spentCents - a.b.limitCents))) {
+    if (out.length >= MAX_LIMIT_NOTES) break;
+    const over = x.p.status === "over";
+    const need = over ? x.b.spentCents - x.b.limitCents : x.p.projectedCents - x.b.limitCents;
+    const move = Math.max(500, Math.ceil(need / 500) * 500);
+    const from = paced
+      .filter((y) => y !== x && !x.b.childIds.includes(y.b.categoryId) && !y.b.childIds.includes(x.b.categoryId) && room(y) >= move)
+      .sort((a, b) => room(b) - room(a))[0];
+    out.push({
+      kind: over ? "budget_over" : "budget_pace",
+      topic: "money",
+      // over: once a limit a month; heading over: once a limit a week, and never after it's over that month
+      dedupeKey: over ? overKey(x.b.categoryId) : `budget_pace:${x.b.categoryId}:${weekStart(today)}`,
+      facts: {
+        category: x.b.categoryName,
+        limitCents: x.b.limitCents,
+        spentCents: x.b.spentCents,
+        leftCents: Math.max(0, x.b.limitCents - x.b.spentCents),
+        overCents: Math.max(0, x.b.spentCents - x.b.limitCents),
+        projectedOverCents: Math.max(0, x.p.projectedCents - x.b.limitCents),
+        daysLeft: x.p.daysLeft,
+        fromCategory: from ? from.b.categoryName : null,
+        moveCents: from ? move : 0,
+      },
+      action: from
+        ? { type: "shift_budget", label: `Move ${usd(move)}`, fromCategoryId: from.b.categoryId, toCategoryId: x.b.categoryId, cents: move, month }
+        : { type: "ask", label: "Make a plan", prompt: `Help me keep ${x.b.categoryName} under its ${usd(x.b.limitCents)} limit this month.` },
+      priority: over ? 74 : 71,
+    });
+  }
+  return out;
+};
 /** Milestones (25/50/75/100%) and how far ahead or behind plan. */
 const goalMilestones: Detector = async ({ scope, today }) => {
   const goals = await goalsWithPlans(scope, today);
@@ -718,6 +787,7 @@ const savingsCheck: Detector = async ({ scope, today }) => {
 export const DETECTORS = {
   emailBrief,
   spendingPace,
+  budgetLimits,
   goalMilestones,
   deadlineConflicts,
   billsDue,
@@ -765,7 +835,7 @@ export const RUNS: Record<string, DetectorName[]> = {
     "goalMilestones",
     "savedMore",
   ],
-  midday: ["spendingPace", "unusualSpend", "billsDue", "overdueTasks", "subscriptionWatch", "moneyFinds", "reviewTransactions"],
+  midday: ["budgetLimits", "spendingPace", "unusualSpend", "billsDue", "overdueTasks", "subscriptionWatch", "moneyFinds", "reviewTransactions"],
   // The evening wrap-up offers to move what's left, so late to-dos are raised at midday.
   evening: [
     "eveningWrap",
@@ -781,7 +851,7 @@ export const RUNS: Record<string, DetectorName[]> = {
   ],
   // Sundays from 6 PM, once (owner, 2026-11-12): the look back at the week and the look ahead at the next one.
   sunday: ["weeklyReview", "weekAhead", "sundayLearned"],
-  transaction: ["spendingPace", "unusualSpend", "billsDue", "goalMilestones", "moneyFinds"],
+  transaction: ["budgetLimits", "spendingPace", "unusualSpend", "billsDue", "goalMilestones", "moneyFinds"],
   shift: ["deadlineConflicts"],
   goal: ["goalMilestones"],
   task: ["taskStreak", "promiseCheckin"],

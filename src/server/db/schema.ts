@@ -861,6 +861,10 @@ export const budgets = pgTable(
       .notNull()
       .references(() => categories.id, { onDelete: "cascade" }),
     limitCents: cents("limit_cents").notNull(),
+    /** What carries into later months that have no row of their own; null carries nothing (migration 0092). */
+    carryCents: cents("carry_cents"),
+    /** The limit ends from this month on (later months carry nothing from it). */
+    removed: boolean("removed").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

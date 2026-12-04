@@ -181,7 +181,7 @@ export const SKILLS: SkillFile[] = [
       "budget_status",
       "query_transactions"
     ],
-    "body": "## Steps\n1. For \"where did my money go\" in a period, one spending_summary call for that range is the whole answer: quote the date range and stop. No second tool for that question.\n2. For any other spending or budget question (am I overspending, how is my budget, where can I cut back), start from money_overview or budget_status and quote the date range. Call money_findings in that same step and mention anything it caught (a double charge, bank fees, a recurring charge they aren't tracking).\n3. Find the 1-2 categories driving the change (compare_spending).\n4. Suggest one or two specific fixes with dollar amounts.\n5. Change budgets only when asked (set_budget, in the money_edit tools).\n6. For \"when did I last pay or Zelle someone\", one query_transactions with the person's name (and the app, if they said one) as search answers it (newest first; for \"paid or sent\" take the newest row with a negative amount, for \"received\" the newest positive one). If it comes back similar or none, say what you didn't find and ask if one of the closest payments is who they meant.\n\n## Quality rules\n- Never estimate numbers the tools return.\n- Never project income.\n\n## Example\nUser: Why am I spending more this month?\nAssistant: Food is $86 over last month (Oct 1-29), mostly delivery (6 orders). Cutting 2 orders saves about $40.",
+    "body": "## Steps\n1. For \"where did my money go\" in a period, one spending_summary call for that range is the whole answer: quote the date range and stop. No second tool for that question.\n2. For any other spending or budget question (am I overspending, how is my budget, where can I cut back), start from money_overview or budget_status and quote the date range. Call money_findings in that same step and mention anything it caught (a double charge, bank fees, a recurring charge they aren't tracking).\n3. Find the 1-2 categories driving the change (compare_spending).\n4. Suggest one or two specific fixes with dollar amounts.\n5. Change limits only when asked (set_budget or remove_budget, in the money_edit tools; the spending-limits skill).\n6. For \"when did I last pay or Zelle someone\", one query_transactions with the person's name (and the app, if they said one) as search answers it (newest first; for \"paid or sent\" take the newest row with a negative amount, for \"received\" the newest positive one). If it comes back similar or none, say what you didn't find and ask if one of the closest payments is who they meant.\n\n## Quality rules\n- Never estimate numbers the tools return.\n- Never project income.\n\n## Example\nUser: Why am I spending more this month?\nAssistant: Food is $86 over last month (Oct 1-29), mostly delivery (6 orders). Cutting 2 orders saves about $40.",
     "evals": [
       {
         "prompt": "How's my budget this month?",
@@ -1494,6 +1494,69 @@ export const SKILLS: SkillFile[] = [
       {
         "prompt": "Help me catch up on what's overdue this week.",
         "expect": "routes to smart-scheduler"
+      }
+    ]
+  },
+  {
+    "name": "spending-limits",
+    "title": "Spending limits",
+    "description": "Sets, changes, removes and reads monthly spending limits by a sentence (\"keep food under $300 a month\"); our code keeps the numbers.",
+    "triggers": [
+      "limit",
+      "limits",
+      "keep food under",
+      "keep it under",
+      "under $",
+      "spend at most",
+      "no more than",
+      "cap my",
+      "what are my limits",
+      "my limits",
+      "budget for",
+      "set a budget",
+      "حد",
+      "حدود",
+      "تحت",
+      "ما بدي اصرف اكتر من"
+    ],
+    "modules": [
+      "finances"
+    ],
+    "tools": [
+      "set_budget",
+      "remove_budget",
+      "budget_status",
+      "list_categories"
+    ],
+    "body": "## Steps\n1. \"Keep food under 300\", \"eating out 150 a month\", \"خلي الأكل تحت ٣٠٠\": call set_budget once with their category words and the amount. It holds every month until they change it. Say it in one line, with what it was before if it had one (\"Food: $300 a month, was $250\").\n2. A category it doesn't know comes back with their real ones: ask which one in one short question naming two or three of them. Never pick one for them.\n3. \"Stop the food limit\", \"no more limit on shopping\": remove_budget, then one line.\n4. \"What are my limits\", \"how's my food limit\": budget_status, then one line a limit with spent, left and the days left, as given.\n5. Say in the same answer that you'll give them a heads-up before they pass it.\n\n## Quality rules\n- Numbers come only from the tools; never work out a pace, a total or what's left yourself.\n- One category per limit, from their own categories. Ask when it's unclear.\n- Money only through these tools; never say anything moves real money.\n- Reply in their language.\n\n## Example\nUser: keep eating out under 150 a month\nAssistant: Done: Restaurants is $150 a month now. I'll give you a heads-up before you pass it.",
+    "evals": [
+      {
+        "prompt": "Keep food under 300 a month",
+        "expect": "routes to spending-limits"
+      },
+      {
+        "prompt": "Set a budget for eating out, 150",
+        "expect": "routes to spending-limits"
+      },
+      {
+        "prompt": "What are my limits?",
+        "expect": "routes to spending-limits"
+      },
+      {
+        "prompt": "Stop the shopping limit",
+        "expect": "routes to spending-limits"
+      },
+      {
+        "prompt": "I want to spend at most $200 on gas this month",
+        "expect": "routes to spending-limits"
+      },
+      {
+        "prompt": "خلي الأكل تحت ٣٠٠ بالشهر",
+        "expect": "routes to spending-limits"
+      },
+      {
+        "prompt": "شو حدود المصاريف عندي؟",
+        "expect": "routes to spending-limits"
       }
     ]
   },

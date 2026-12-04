@@ -8,7 +8,7 @@ import { createEvent, deleteEvent } from "../calendar";
 import { ServiceError } from "../errors";
 import { contributeToGoal, deleteContribution } from "../finance/goals";
 import { createMemory, deleteMemory } from "../memory";
-import { budgetStatus, setBudget } from "../finance/planning";
+import { budgetStatus, setMonthLimit } from "../finance/planning";
 import { createTask, deleteTask, updateTask } from "../tasks";
 import { promiseReply, PROMISE_CHOICES } from "@/lib/promise-voice";
 import { movePromise, promiseStats, resolvePromise } from "../promises";
@@ -34,10 +34,11 @@ export async function performAction(
       const budgets = await budgetStatus(scope, a.month);
       const from = budgets.find((b) => b.categoryId === a.fromCategoryId);
       const to = budgets.find((b) => b.categoryId === a.toCategoryId);
-      if (!from || !to) throw new ServiceError("Those budgets changed since this message. Open Budgets to adjust them.");
+      if (!from || !to) throw new ServiceError("Those limits changed since this message. Ask your skyling to adjust them.");
       if (from.limitCents < a.cents) throw new ServiceError(`${from.categoryName}'s budget is smaller than ${usd(a.cents)} now.`);
-      await setBudget(scope, { month: a.month, categoryId: from.categoryId, limitCents: from.limitCents - a.cents });
-      await setBudget(scope, { month: a.month, categoryId: to.categoryId, limitCents: to.limitCents + a.cents });
+      // this month only: the standing limits carry on as they were (docs/backlog/2026-12-04-skyling-budgets.md)
+      await setMonthLimit(scope, { month: a.month, categoryId: from.categoryId, limitCents: from.limitCents - a.cents });
+      await setMonthLimit(scope, { month: a.month, categoryId: to.categoryId, limitCents: to.limitCents + a.cents });
       return {
         text: `Moved ${usd(a.cents)} from ${from.categoryName} (now ${usd(from.limitCents - a.cents)}) to ${to.categoryName} (now ${usd(to.limitCents + a.cents)}).`,
         undo: {
@@ -87,7 +88,7 @@ export async function performAction(
 
 async function undoAction(scope: UserScope, undo: Record<string, unknown>) {
   if (Array.isArray(undo.budgets))
-    for (const b of undo.budgets as { categoryId: string; limitCents: number }[]) await setBudget(scope, { month: String(undo.month), ...b });
+    for (const b of undo.budgets as { categoryId: string; limitCents: number }[]) await setMonthLimit(scope, { month: String(undo.month), ...b });
   if (typeof undo.eventId === "string") await deleteEvent(scope, undo.eventId);
   if (typeof undo.taskId === "string") await deleteTask(scope, undo.taskId);
   if (typeof undo.contributionId === "string") await deleteContribution(scope, undo.contributionId);

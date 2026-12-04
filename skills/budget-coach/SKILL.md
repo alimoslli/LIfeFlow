@@ -11,7 +11,7 @@ tools: ["money_findings", "money_overview", "spending_summary", "compare_spendin
 2. For any other spending or budget question (am I overspending, how is my budget, where can I cut back), start from money_overview or budget_status and quote the date range. Call money_findings in that same step and mention anything it caught (a double charge, bank fees, a recurring charge they aren't tracking).
 3. Find the 1-2 categories driving the change (compare_spending).
 4. Suggest one or two specific fixes with dollar amounts.
-5. Change budgets only when asked (set_budget, in the money_edit tools).
+5. Change limits only when asked (set_budget or remove_budget, in the money_edit tools; the spending-limits skill).
 6. For "when did I last pay or Zelle someone", one query_transactions with the person's name (and the app, if they said one) as search answers it (newest first; for "paid or sent" take the newest row with a negative amount, for "received" the newest positive one). If it comes back similar or none, say what you didn't find and ask if one of the closest payments is who they meant.
 
 ## Quality rules

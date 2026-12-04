@@ -43,6 +43,21 @@ const KINDS: Record<string, (f: F) => Parts> = {
     ask: f.fromCategory ? `Want me to move ${usd(n(f, "moveCents"))} from ${s(f, "fromCategory")} to ${s(f, "category")}?` : "Want to see where it went?",
     mood: "warn",
   }),
+  // a monthly limit before it's passed, and when it is (owner's yes, 2026-12-04): the amount left and the days left, never guilt
+  budget_pace: (f) => ({
+    headline: `${s(f, "category")} is on pace to pass ${usd(n(f, "limitCents"))}`,
+    fact: `${usd(n(f, "leftCents"))} left of your ${usd(n(f, "limitCents"))} ${s(f, "category").toLowerCase()} limit, with ${plural(n(f, "daysLeft"), "day")} to go.`,
+    ask: f.fromCategory ? `Want me to move ${usd(n(f, "moveCents"))} from ${s(f, "fromCategory")} this month?` : "Want a plan to keep it under?",
+    mood: "warn",
+  }),
+  budget_over: (f) => ({
+    headline: `${s(f, "category")} passed its ${usd(n(f, "limitCents"))} limit`,
+    fact: `${usd(n(f, "spentCents"))} so far this month, ${usd(n(f, "overCents"))} over, with ${plural(n(f, "daysLeft"), "day")} to go.`,
+    ask: f.fromCategory
+      ? `Want me to move ${usd(n(f, "moveCents"))} from ${s(f, "fromCategory")} to cover it this month?`
+      : "Want a plan for the rest of the month?",
+    mood: "warn",
+  }),
   goal_milestone: (f) => ({
     headline: `${n(f, "percent")}% of the way to ${s(f, "goal")}`,
     fact:
@@ -391,6 +406,8 @@ export function pushSummary(name: string, s: { pushLimit: number; quietStart: st
 export const KIND_LABELS: Record<string, string> = {
   email_brief: "Morning email brief",
   spending_pace: "Spending pace in a budget",
+  budget_pace: "A limit you're on pace to pass",
+  budget_over: "A limit you passed",
   goal_milestone: "Goal milestones",
   deadline_conflict: "Deadlines that clash with shifts",
   exam_study: "Study time before exams",
