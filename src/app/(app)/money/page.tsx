@@ -103,6 +103,8 @@ export default async function MoneyPage() {
   const early = Number(d.today.slice(8)) <= 7 || !d.categories.some((c) => c.cents > 0);
   const shown = (early ? d.lastCategories : d.categories).filter((c) => c.cents > 0).slice(0, 5);
   const lastByName = new Map(d.lastCategories.map((c) => [c.name, c.cents]));
+  // a category with a monthly limit reads "$212 of $300", plainly (owner's yes, 2026-12-04; docs/backlog/2026-12-04-skyling-budgets.md)
+  const limitById = new Map(early ? [] : d.o.budgets.items.map((b) => [b.categoryId, b.limitCents]));
   const maxCat = Math.max(1, ...shown.map((c) => c.cents));
   const lastShort = d.lastLabel.slice(0, 3);
   const asOf = o.balances.asOf ? formatIn(o.balances.asOf, d.tz, "MMM d, h:mm a") : null;
@@ -286,10 +288,17 @@ export default async function MoneyPage() {
                       <span className="min-w-0 truncate">{c.name}</span>
                       <span className="tabular shrink-0">
                         {whole(c.cents)}
-                        {!early && lastByName.has(c.name) && (
-                          <span className="ml-1.5 text-xs text-muted">
-                            {lastShort} {whole(lastByName.get(c.name)!)}
+                        {c.id && limitById.has(c.id) ? (
+                          <span className="ml-1 text-muted" data-testid="limit-of">
+                            of {whole(limitById.get(c.id)!)}
                           </span>
+                        ) : (
+                          !early &&
+                          lastByName.has(c.name) && (
+                            <span className="ml-1.5 text-xs text-muted">
+                              {lastShort} {whole(lastByName.get(c.name)!)}
+                            </span>
+                          )
                         )}
                       </span>
                     </div>
