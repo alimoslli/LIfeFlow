@@ -331,7 +331,7 @@ describe("the carry migration (QA money review, 2026-12-04)", () => {
         { userId: s.userId, month: "2025-06-01", categoryId: food.id, limitCents: 30_000 },
         { userId: s.userId, month: thisMonth, categoryId: shop.id, limitCents: 20_000 },
       ]);
-      const sqlText = readFileSync("drizzle/0092_budget_carry.sql", "utf8");
+      const sqlText = readFileSync("drizzle/0093_budget_carry.sql", "utf8");
       for (const stmt of sqlText.split("--> statement-breakpoint")) if (stmt.trim()) await s.tx.execute(sql.raw(stmt));
       // safe to run again
       for (const stmt of sqlText.split("--> statement-breakpoint")) if (stmt.trim()) await s.tx.execute(sql.raw(stmt));

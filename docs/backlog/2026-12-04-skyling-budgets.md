@@ -76,7 +76,7 @@ Owner, 2026-12-04, through the COO: "yes for all", after "for 5, yes, we need th
 
 ## Build order
 
-1. Migration `0092_budget_carry` (`when` 1801100000000): `budgets.carry_cents` (what carries into later months, null = nothing) and `budgets.removed`. Only a limit set for the current month carries on (and only where the category has no carry yet); older one-month rows stay in their month (QA money review, 2026-12-04).
+1. Migration `0093_budget_carry` (`when` 1801200000000): `budgets.carry_cents` (what carries into later months, null = nothing) and `budgets.removed`. Only a limit set for the current month carries on (and only where the category has no carry yet); older one-month rows stay in their month (QA money review, 2026-12-04).
 2. `effectiveBudgets` (planning.ts): for a month, its own row, else the last earlier row's carry. `budgetStatus` and every reader use it. `setStandingLimit`, `removeLimit`, `setMonthLimit` (the move).
 3. Tools: `set_budget` standing with what it was, new `remove_budget`, `budget_status` as "what are my limits". Skill and evals (English and Arabic).
 4. Detector `budgetPace` with the move, wording, tests.
