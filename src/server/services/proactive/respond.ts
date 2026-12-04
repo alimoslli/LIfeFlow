@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { formatDateStr } from "@/lib/dates";
+import { formatDateStr, monthStart } from "@/lib/dates";
 import { jarvisMessages, tasks, type ProactiveAction, type UserPreferences } from "../../db/schema";
 import type { UserScope } from "../../db/with-user";
 import { getDb } from "../../db/client";
@@ -8,7 +8,7 @@ import { createEvent, deleteEvent } from "../calendar";
 import { ServiceError } from "../errors";
 import { contributeToGoal, deleteContribution } from "../finance/goals";
 import { createMemory, deleteMemory } from "../memory";
-import { budgetStatus, setMonthLimit } from "../finance/planning";
+import { budgetStatus, limitRoom, setMonthLimit } from "../finance/planning";
 import { createTask, deleteTask, updateTask } from "../tasks";
 import { promiseReply, PROMISE_CHOICES } from "@/lib/promise-voice";
 import { movePromise, promiseStats, resolvePromise } from "../promises";
@@ -31,11 +31,15 @@ export async function performAction(
 ): Promise<{ text: string; undo?: Record<string, unknown>; href?: string }> {
   switch (a.type) {
     case "shift_budget": {
+      // a card from another month never edits that month (QA, 2026-12-04)
+      if (monthStart(a.month) !== monthStart(today)) throw new ServiceError("That was about last month. Ask your skyling to look at this month's limits.");
       const budgets = await budgetStatus(scope, a.month);
       const from = budgets.find((b) => b.categoryId === a.fromCategoryId);
       const to = budgets.find((b) => b.categoryId === a.toCategoryId);
       if (!from || !to) throw new ServiceError("Those limits changed since this message. Ask your skyling to adjust them.");
-      if (from.limitCents < a.cents) throw new ServiceError(`${from.categoryName}'s budget is smaller than ${usd(a.cents)} now.`);
+      // the room is worked out again now, by the same rule the card used, never trusted from the card
+      const room = await limitRoom(scope, from, today);
+      if (room < a.cents) throw new ServiceError(`${from.categoryName} doesn't have ${usd(a.cents)} to spare any more (about ${usd(Math.max(0, room))}).`);
       // this month only: the standing limits carry on as they were (docs/backlog/2026-12-04-skyling-budgets.md)
       await setMonthLimit(scope, { month: a.month, categoryId: from.categoryId, limitCents: from.limitCents - a.cents });
       await setMonthLimit(scope, { month: a.month, categoryId: to.categoryId, limitCents: to.limitCents + a.cents });
@@ -103,7 +107,7 @@ async function undoAction(scope: UserScope, undo: Record<string, unknown>) {
 
 /** A button on a Jarvis message. Every response is kept; it's how Jarvis learns what helps. */
 export async function respondToMessage(scope: UserScope, user: User, id: string, response: Response, today: string, value?: string) {
-  const m = await getMessage(scope, id);
+  const m = await getMessage(scope, id, { lock: response === "do" || response === "undo" || response === "answer" });
   if (!m) throw new ServiceError("That message is gone.", "not_found");
   const set = (patch: Partial<typeof jarvisMessages.$inferInsert>) => scope.tx.update(jarvisMessages).set(patch).where(eq(jarvisMessages.id, id));
   switch (response) {

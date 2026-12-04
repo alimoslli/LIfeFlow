@@ -32,9 +32,10 @@ Owner, 2026-12-04, through the COO: "yes for all", after "for 5, yes, we need th
 ### 3. Warned before, not after
 
 - New detector `budgetPace` (facts only):
-  - **heading over**: from day 5 of the month, the pace of this month's real spending in that category passes the limit before the month ends (`budgetPace`'s projection above 105% of it). Facts: category, limit, spent, left (can be 0), days left, projected over. At most once per limit per week (key `budget_pace:<category>:<week start>`).
+  - **heading over**: from day 5 of the month, the pace of this month's real spending in that category passes the limit before the month ends (`budgetPace`'s projection above 105% of it). The projection is `limitPace` (planning.ts): spent plus the day-to-day rate for the days left, where that rate leaves out purchases of a tracked bill (rent on day 6 is not a pace) and any single purchase over 40% of the limit. Facts: category, limit, spent, left (can be 0), days left, projected over. At most once per limit per week (key `budget_pace:<category>:<week start>`).
   - **over**: spent passed the limit. Facts: category, limit, spent, over by, days left. Once per limit per month (key `budget_over:<category>:<month>`), and the heading-over one stops for that limit that month.
 - Wording in `lib/jarvis-voice.ts`, no guilt words ("slipping", "blew", "missed"), the amount left and the days left named: "Food is on pace to pass $300 this month. $88 left for 12 days."
+- Priority 76 (heading over) and 78 (over), so the note is pushed (pushes take 75 and up).
 - Topic `money`: under the Money lock the push says only "Money heads-up" (`pushText`), nothing on the lock screen.
 - Runs with the existing money runs (midday and after a bank sync), like `spendingPace`.
 
@@ -44,7 +45,9 @@ Owner, 2026-12-04, through the COO: "yes for all", after "for 5, yes, we need th
 - "Room" is what that limit will really have left: its limit less its projected spend for the month, never below what it has already spent.
 - The move is **this month only**: the standing limits stay as they were for next month.
 - With no room anywhere, the card opens the chat with the question typed (as today), never a made-up fix.
+- "Do it" works the room out again by the same rule (`limitRoom`) and refuses if it's no longer there, refuses a card from another month, and locks the message row so two taps move it once.
 - It never moves real money and never touches a bank.
+- Set, change or remove only when the person asked for that limit in the conversation (tool rules and the skill, `tests/unit/budget-limits-policy.test.ts`); every save says the limit carries on every month.
 
 ### 5. Numbers
 
@@ -54,6 +57,7 @@ Owner, 2026-12-04, through the COO: "yes for all", after "for 5, yes, we need th
 ## Edge cases
 
 - A new month with no rows of its own reads the standing limits carried from the last month that had them.
+- A limit is never deleted: ending one writes a removed row (`removeBudget`), so an earlier carry can't come back. The unused delete and form actions are gone, and a budget can't be moved to the trash.
 - Removing a limit in a month where it was only carried writes a "removed" row for that month, so it stops from then on.
 - A move this month on a carried limit writes this month's row with the moved amount and keeps the standing amount for later months.
 - A limit on a parent category counts its subcategories (as today).
@@ -72,7 +76,7 @@ Owner, 2026-12-04, through the COO: "yes for all", after "for 5, yes, we need th
 
 ## Build order
 
-1. Migration `0092_budget_carry` (`when` 1801100000000): `budgets.carry_cents` (what carries into later months, null = nothing) and `budgets.removed`. Existing rows carry their limit.
+1. Migration `0092_budget_carry` (`when` 1801100000000): `budgets.carry_cents` (what carries into later months, null = nothing) and `budgets.removed`. Only a limit set for the current month carries on (and only where the category has no carry yet); older one-month rows stay in their month (QA money review, 2026-12-04).
 2. `effectiveBudgets` (planning.ts): for a month, its own row, else the last earlier row's carry. `budgetStatus` and every reader use it. `setStandingLimit`, `removeLimit`, `setMonthLimit` (the move).
 3. Tools: `set_budget` standing with what it was, new `remove_budget`, `budget_status` as "what are my limits". Skill and evals (English and Arabic).
 4. Detector `budgetPace` with the move, wording, tests.

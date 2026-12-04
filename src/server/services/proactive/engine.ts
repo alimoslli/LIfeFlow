@@ -308,11 +308,13 @@ export async function listMessages(scope: UserScope, limit = 100) {
     .limit(limit);
 }
 
-export async function getMessage(scope: UserScope, id: string) {
-  const [row] = await scope.tx
+export async function getMessage(scope: UserScope, id: string, opts: { lock?: boolean } = {}) {
+  const q = scope.tx
     .select()
     .from(jarvisMessages)
     .where(and(eq(jarvisMessages.id, id), eq(jarvisMessages.userId, scope.userId)));
+  // a tap that acts holds the row, so a second tap waits and then finds it done (QA, 2026-12-04: two taps moved twice)
+  const [row] = opts.lock ? await q.for("update") : await q;
   return row ?? null;
 }
 

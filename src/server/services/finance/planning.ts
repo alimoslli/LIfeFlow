@@ -109,8 +109,56 @@ export async function removeBudget(scope: UserScope, input: { month: string; cat
   return before;
 }
 
-export async function deleteBudget(scope: UserScope, id: string) {
-  await scope.tx.delete(budgets).where(and(eq(budgets.id, id), eq(budgets.userId, scope.userId)));
+/** A single purchase this big a share of a limit is one-off, never a pace (QA, 2026-12-04: one big buy read as "heading over"). */
+export const ONE_OFF_SHARE = 0.4;
+/** Before this many days into a month, too little has happened to say a limit is heading over. */
+export const PACE_FROM_DAY = 5;
+
+/**
+ * Where a limit is heading this month, worked out the same way for the heads-up and for "Do it" (never copied): what is
+ * spent already, plus the day-to-day rate for the days left. The rate leaves out what belongs to a tracked bill (rent
+ * paid on day 6 is not a pace) and any single purchase over 40% of the limit. `roomCents` is what the limit will really
+ * have left: its limit less the more of spent and projected.
+ */
+export async function limitPace(
+  scope: UserScope,
+  b: { categoryId: string; childIds: string[]; limitCents: number; spentCents: number },
+  today: string,
+) {
+  const start = monthStart(today);
+  const elapsed = daysBetween(start, today) + 1;
+  const daysLeft = daysBetween(today, monthEnd(today));
+  const [txns, bills] = await series(
+    () => queryAllTransactions(scope, { from: start, to: today, kinds: ["expense"] }),
+    () =>
+      scope.tx
+        .select({ name: recurringItems.name, merchantKey: recurringItems.merchantKey })
+        .from(recurringItems)
+        .where(and(eq(recurringItems.userId, scope.userId), eq(recurringItems.status, "active"), ne(recurringItems.kind, "income"))),
+  );
+  const ids = new Set([b.categoryId, ...b.childIds]);
+  const billKeys = bills.map((r) => trackedKeys(r));
+  const isBill = (t: { merchantName: string | null; description: string }) => {
+    const k = merchantKey(t);
+    return !!k && billKeys.some((keys) => nameRelation(keys, [k]) !== null);
+  };
+  let steady = 0;
+  for (const t of txns) {
+    if (!t.categoryId || !ids.has(t.categoryId)) continue;
+    const cents = Math.max(0, -t.amountCents);
+    if (b.limitCents > 0 && cents > b.limitCents * ONE_OFF_SHARE) continue;
+    if (isBill(t)) continue;
+    steady += cents;
+  }
+  const projectedCents = b.spentCents + Math.round((steady / elapsed) * daysLeft);
+  const status: "over" | "heading_over" | "on_track" =
+    b.spentCents > b.limitCents ? "over" : elapsed >= PACE_FROM_DAY && daysLeft > 0 && projectedCents > b.limitCents * 1.05 ? "heading_over" : "on_track";
+  return { status, projectedCents, daysLeft, roomCents: b.limitCents - Math.max(b.spentCents, projectedCents) };
+}
+
+/** The room a limit really has this month (see limitPace). */
+export async function limitRoom(scope: UserScope, b: Parameters<typeof limitPace>[1], today: string) {
+  return (await limitPace(scope, b, today)).roomCents;
 }
 
 /** Budget vs. actual for a month. Budgets on a parent category include its subcategories. */

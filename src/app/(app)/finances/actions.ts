@@ -2,14 +2,13 @@
 import { trashAction } from "../trash-actions";
 import { withPlaidSyncLock } from "@/server/db/job-lock";
 import { PlaidError, removeItem, setPlaidAccountIncluded, syncConnection } from "@/server/integrations/plaid";
-import { applyBudgetPlan } from "@/server/services/finance/smart-budgets";
 import { contributeToGoal } from "@/server/services/finance/goals";
 import { todayIn } from "@/lib/dates";
 import { applyRuleToPast, deleteCategoryRule } from "@/server/services/finance/categorize";
 import { formBool, formCents, formObject, mutate, type ActionState } from "@/server/actions";
 import { ServiceError } from "@/server/services/errors";
 import { archiveAccount, createManualAccount, updateAccountBalance, updateAccountDetails } from "@/server/services/finance/accounts";
-import { createGoal, createRecurring, setBudget, setRecurringStatus, updateGoal } from "@/server/services/finance/planning";
+import { createGoal, createRecurring, setRecurringStatus, updateGoal } from "@/server/services/finance/planning";
 import { createTransaction, importTransactionsCsv, updateTransaction } from "@/server/services/finance/transactions";
 import { tidyForUser } from "@/server/services/finance/tidy";
 
@@ -128,34 +127,6 @@ export async function importCsvAction(_p: ActionState, fd: FormData): Promise<Ac
     const r = await importTransactionsCsv(s, accountId, await file.text());
     return `Imported ${r.imported} transaction${r.imported === 1 ? "" : "s"}${r.duplicates ? `, skipped ${r.duplicates} already imported` : ""}${r.errors.length ? `, ${r.errors.length} row(s) couldn't be read (first: line ${r.errors[0].line})` : ""}.`;
   });
-}
-
-export async function setBudgetAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const f = formObject(fd);
-  return mutate("budget.set", async (s) => {
-    await setBudget(s, { month: f.month ?? "", categoryId: f.categoryId ?? "", limitCents: need(formCents(f.limit), "limit") });
-    return "Budget saved.";
-  });
-}
-
-/** Saves the lines of a suggested plan. Fields: month, and line:<categoryId> = dollars (blank or 0 skips). */
-export async function applyBudgetPlanAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const month = String(fd.get("month") ?? "");
-  const lines: { categoryId: string; limitCents: number }[] = [];
-  for (const [k, v] of fd.entries()) {
-    if (!k.startsWith("line:") || typeof v !== "string") continue;
-    const cents = formCents(v.trim() || undefined);
-    if (cents && cents > 0) lines.push({ categoryId: k.slice(5), limitCents: cents });
-  }
-  return mutate("budget.apply_plan", async (s) => {
-    if (!lines.length) throw new ServiceError("Enter at least one amount.");
-    const r = await applyBudgetPlan(s, { month, lines });
-    return `Saved ${r.saved} budget${r.saved === 1 ? "" : "s"}.`;
-  });
-}
-
-export async function deleteBudgetAction(id: string): Promise<ActionState> {
-  return trashAction("budget", id);
 }
 
 export async function createRecurringAction(_p: ActionState, fd: FormData): Promise<ActionState> {

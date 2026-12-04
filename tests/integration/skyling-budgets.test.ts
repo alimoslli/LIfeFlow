@@ -1,15 +1,17 @@
+import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { closeDb } from "@/server/db/client";
 import { budgets, jarvisMessages } from "@/server/db/schema";
 import type { UserScope } from "@/server/db/with-user";
 import type { SessionUser } from "@/server/auth/sessions";
 import { createManualAccount } from "@/server/services/finance/accounts";
 import { getCategoryByName } from "@/server/services/finance/categories";
-import { budgetStatus, removeBudget, setBudget, setMonthLimit } from "@/server/services/finance/planning";
+import { budgetStatus, createRecurring, effectiveBudgets, removeBudget, setBudget, setMonthLimit } from "@/server/services/finance/planning";
 import { createTransaction } from "@/server/services/finance/transactions";
 import { DETECTORS } from "@/server/services/proactive/detectors";
-import { performAction } from "@/server/services/proactive/respond";
+import { performAction, respondToMessage } from "@/server/services/proactive/respond";
+import { pushImportant, saveMessage } from "@/server/services/proactive/engine";
 import { makeToolContext } from "@/server/jarvis/agent";
 import { executeToolCall } from "@/server/jarvis/executor";
 import { composeMessage, LOCKED_MONEY_PUSH, pushText } from "@/lib/jarvis-voice";
@@ -104,7 +106,8 @@ describe("warned before, not after", () => {
       const shop = await cat(s, "Shopping");
       await setBudget(s, { month: today, categoryId: food.id, limitCents: 30_000 });
       await setBudget(s, { month: today, categoryId: shop.id, limitCents: 20_000 });
-      await spend(s, food.id, "2026-12-04", 15_000, "Kroger"); // $150 in 10 days: on pace for $465
+      // $15 a day for 10 days: $150, on pace for $465 (a steady pace, not one big buy)
+      for (let d = 1; d <= 10; d++) await spend(s, food.id, `2026-12-${String(d).padStart(2, "0")}`, 1_500, "Kroger");
       await spend(s, shop.id, "2026-12-05", 1_000, "Target"); // $10: lots of room
     });
     const out = await run((s) => DETECTORS.budgetLimits({ scope: s, tz: TZ, today, now: new Date(`${today}T17:00:00Z`) }));
@@ -183,5 +186,160 @@ describe("set, change, remove and read limits by a sentence (tools)", () => {
     const locked = makeToolContext(session(user), "00000000-0000-0000-0000-000000000000", new Date("2026-12-10T17:00:00Z"), "", true);
     const r = await executeToolCall("set_budget", JSON.stringify({ category: "Groceries", monthlyLimit: 200 }), locked, "call_locked");
     expect(r.kind === "result" && r.result.ok).toBe(false);
+  });
+});
+
+describe("only a steady pace warns (QA money review, 2026-12-04)", () => {
+  const run6 = (run: <T>(fn: (s: UserScope) => Promise<T>) => Promise<T>) =>
+    run((s) => DETECTORS.budgetLimits({ scope: s, tz: TZ, today: "2026-12-06", now: new Date("2026-12-06T17:00:00Z") }));
+
+  it("rent paid on day 6 is not a pace", async () => {
+    const { run } = await makeUser("Rent Day");
+    await run(async (s) => {
+      const housing = await cat(s, "Housing");
+      await setBudget(s, { month: "2026-12-01", categoryId: housing.id, limitCents: 180_000 });
+      await createRecurring(s, { name: "Oak Apartments", amountCents: -150_000, frequency: "monthly", nextDueDate: "2027-01-01", kind: "bill" });
+      await spend(s, (await cat(s, "Rent")).id, "2026-12-01", 150_000, "Oak Apartments");
+    });
+    expect(await run6(run)).toEqual([]);
+  });
+
+  it("a tracked bill under 40% of the limit is not a pace either", async () => {
+    const { run } = await makeUser("Bill Day");
+    await run(async (s) => {
+      const util = await cat(s, "Utilities");
+      await setBudget(s, { month: "2026-12-01", categoryId: util.id, limitCents: 10_000 });
+      await createRecurring(s, { name: "Comcast", amountCents: -3_500, frequency: "monthly", nextDueDate: "2027-01-02", kind: "bill" });
+      await spend(s, util.id, "2026-12-02", 3_500, "Comcast"); // as a pace this would be $180 by the 31st
+    });
+    expect(await run6(run)).toEqual([]);
+  });
+
+  it("one big buy over 40% of the limit is not a pace", async () => {
+    const { run } = await makeUser("Big Buy");
+    await run(async (s) => {
+      const shop = await cat(s, "Shopping");
+      await setBudget(s, { month: "2026-12-01", categoryId: shop.id, limitCents: 30_000 });
+      await spend(s, shop.id, "2026-12-03", 15_000, "Best Buy");
+    });
+    expect(await run6(run)).toEqual([]);
+  });
+
+  it("steady daily spending still warns, and the note is pushed (priority 75 or more)", async () => {
+    const { user, run } = await makeUser("Steady");
+    await run(async (s) => {
+      const food = await cat(s, "Groceries");
+      await setBudget(s, { month: "2026-12-01", categoryId: food.id, limitCents: 30_000 });
+      for (let d = 1; d <= 6; d++) await spend(s, food.id, `2026-12-0${d}`, 1_500, "Kroger"); // $90, on pace for $465
+    });
+    const [c] = await run6(run);
+    expect(c).toMatchObject({ kind: "budget_pace", facts: { category: "Groceries", spentCents: 9_000 } });
+    expect(c.priority).toBeGreaterThanOrEqual(75);
+    await run((s) => saveMessage(s, c, "friend", false, "midday"));
+    const sent: { title: string; body: string }[] = [];
+    const push = async (_k: string, p: { title: string; body: string }) => (sent.push(p), true);
+    const now = new Date();
+    const quiet = { quietStart: "00:00", quietEnd: "00:00", pushLimit: 5 };
+    expect(await run((s) => pushImportant(s, TZ, { ...user.preferences, jarvis: quiet } as never, push, now))).toBe(1);
+    expect(`${sent[0].title} ${sent[0].body}`).toMatch(/groceries/i);
+  });
+
+  it("under the Money lock the push says only the money heads-up, with no amounts", async () => {
+    const { user, run } = await makeUser("Locked Push");
+    await run(async (s) => {
+      const food = await cat(s, "Groceries");
+      await setBudget(s, { month: "2026-12-01", categoryId: food.id, limitCents: 30_000 });
+      for (let d = 1; d <= 6; d++) await spend(s, food.id, `2026-12-0${d}`, 1_500, "Kroger");
+    });
+    const [c] = await run6(run);
+    await run((s) => saveMessage(s, c, "friend", false, "midday"));
+    const sent: { title: string; body: string }[] = [];
+    const push = async (_k: string, p: { title: string; body: string }) => (sent.push(p), true);
+    const prefs = { ...user.preferences, moneyLock: { enabled: true }, jarvis: { quietStart: "00:00", quietEnd: "00:00", pushLimit: 5 } };
+    expect(await run((s) => pushImportant(s, TZ, prefs as never, push))).toBe(1);
+    expect(sent[0]).toMatchObject({ title: LOCKED_MONEY_PUSH.title, body: LOCKED_MONEY_PUSH.body });
+    expect(`${sent[0].title} ${sent[0].body}`).not.toMatch(/\$|groceries|kroger/i);
+  });
+});
+
+describe("'Do it' checks the move again (QA money review, 2026-12-04)", () => {
+  const setup = async (name: string) => {
+    const { user, run } = await makeUser(name);
+    const ids = await run(async (s) => {
+      const food = await cat(s, "Groceries");
+      const shop = await cat(s, "Shopping");
+      await setBudget(s, { month: "2026-12-01", categoryId: food.id, limitCents: 30_000 });
+      await setBudget(s, { month: "2026-12-01", categoryId: shop.id, limitCents: 20_000 });
+      return { groc: food.id, shop: shop.id };
+    });
+    const card = (cents: number, month = "2026-12-01") =>
+      run(
+        async (s) =>
+          (await saveMessage(
+            s,
+            {
+              kind: "budget_pace",
+              topic: "money",
+              dedupeKey: `budget_pace:${ids.groc}:${month}:${cents}`,
+              facts: { category: "Groceries" },
+              action: { type: "shift_budget", label: "Move", fromCategoryId: ids.shop, toCategoryId: ids.groc, cents, month },
+              priority: 76,
+            },
+            "friend",
+            false,
+            "midday",
+          ))!,
+      );
+    return { user, run, ids, card };
+  };
+
+  it("refuses when the limit it takes from no longer has the room", async () => {
+    const { user, run, ids, card } = await setup("Room Gone");
+    const m = await card(10_000);
+    // since the card: $150 spent on Shopping, so it has about $50 left, not $100
+    await run((s) => spend(s, ids.shop, "2026-12-09", 15_000, "Target"));
+    await expect(run((s) => respondToMessage(s, user, m.id, "do", "2026-12-10"))).rejects.toThrow(/Shopping doesn't have \$100 to spare any more/);
+    expect(await limits(run, "2026-12-01")).toEqual({ Groceries: 30_000, Shopping: 20_000 });
+  });
+
+  it("refuses a card from another month", async () => {
+    const { user, run, card } = await setup("Old Card");
+    const m = await card(4_000, "2026-11-01");
+    await expect(run((s) => respondToMessage(s, user, m.id, "do", "2026-12-02"))).rejects.toThrow(/last month/);
+    expect(await limits(run, "2026-11-01")).toEqual({}); // nothing written into that month
+    expect(await limits(run, "2026-12-01")).toEqual({ Groceries: 30_000, Shopping: 20_000 });
+  });
+
+  it("two taps at once move the room once", async () => {
+    const { user, run, card } = await setup("Double Tap");
+    const m = await card(4_000);
+    const both = await Promise.allSettled([1, 2].map(() => run((s) => respondToMessage(s, user, m.id, "do", "2026-12-10"))));
+    expect(both.every((r) => r.status === "fulfilled")).toBe(true);
+    expect(await limits(run, "2026-12-01")).toEqual({ Groceries: 34_000, Shopping: 16_000 });
+  });
+});
+
+describe("the carry migration (QA money review, 2026-12-04)", () => {
+  it("only this month's rows carry on; an older one-month row stays in its month", async () => {
+    const { run } = await makeUser("Migrated");
+    const thisMonth = new Date().toISOString().slice(0, 7) + "-01";
+    await run(async (s) => {
+      const food = await cat(s, "Groceries");
+      const shop = await cat(s, "Shopping");
+      // rows as they were before 0092: one month each, nothing to carry
+      await s.tx.insert(budgets).values([
+        { userId: s.userId, month: "2025-06-01", categoryId: food.id, limitCents: 30_000 },
+        { userId: s.userId, month: thisMonth, categoryId: shop.id, limitCents: 20_000 },
+      ]);
+      const sqlText = readFileSync("drizzle/0092_budget_carry.sql", "utf8");
+      for (const stmt of sqlText.split("--> statement-breakpoint")) if (stmt.trim()) await s.tx.execute(sql.raw(stmt));
+      // safe to run again
+      for (const stmt of sqlText.split("--> statement-breakpoint")) if (stmt.trim()) await s.tx.execute(sql.raw(stmt));
+    });
+    const later = new Date(Date.UTC(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5, 7)), 1)).toISOString().slice(0, 10);
+    expect(await limits(run, later)).toEqual({ Shopping: 20_000 });
+    expect(await limits(run, "2025-07-01")).toEqual({});
+    expect(await limits(run, "2025-06-01")).toEqual({ Groceries: 30_000 });
+    expect((await run((s) => effectiveBudgets(s, later))).map((r) => r.limitCents)).toEqual([20_000]);
   });
 });

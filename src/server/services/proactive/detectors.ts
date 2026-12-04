@@ -19,9 +19,9 @@ import { gmailMessages, jarvisMessages, notificationLog, tasks, type JarvisTopic
 import type { UserScope } from "../../db/with-user";
 import { listAccounts } from "../finance/accounts";
 import { balancesOf } from "../finance/overview";
-import { budgetPace, cashForecast, upcomingBills } from "../finance/forecast";
+import { cashForecast, upcomingBills } from "../finance/forecast";
 import { goalsWithPlans } from "../finance/goals";
-import { budgetStatus } from "../finance/planning";
+import { budgetStatus, limitPace } from "../finance/planning";
 import { planPaycheck, subscriptionReport } from "../finance/coach";
 import { firstSpendDates, queryAllTransactions } from "../finance/transactions";
 import { flowTotals } from "../finance/totals";
@@ -171,10 +171,9 @@ const budgetLimits: Detector = async ({ scope, today }) => {
   const rows = await budgetStatus(scope, today);
   if (!rows.length) return [];
   const month = monthStart(today);
-  const paced = rows.map((b) => ({
-    b,
-    p: budgetPace({ category: b.categoryName, limitCents: b.limitCents, spentCents: b.spentCents, today, topMerchant: null }),
-  }));
+  // the same pace and room rule "Do it" checks again (planning.ts limitPace): bills and one big buy are not a pace
+  const paced: { b: (typeof rows)[number]; p: Awaited<ReturnType<typeof limitPace>> }[] = [];
+  for (const b of rows) paced.push({ b, p: await limitPace(scope, b, today) });
   // a limit already said to be over this month gets no more heading-over notes
   const overKey = (id: string) => `budget_over:${id}:${month}`;
   const saidOver = new Set(
@@ -193,7 +192,7 @@ const budgetLimits: Detector = async ({ scope, today }) => {
         )
     ).map((r) => r.key),
   );
-  const room = (x: (typeof paced)[number]) => x.b.limitCents - Math.max(x.b.spentCents, x.p.projectedCents);
+  const room = (x: (typeof paced)[number]) => x.p.roomCents;
   const out: Candidate[] = [];
   for (const x of paced
     .filter((x) => x.p.status === "over" || (x.p.status === "heading_over" && !saidOver.has(overKey(x.b.categoryId))))
@@ -224,7 +223,8 @@ const budgetLimits: Detector = async ({ scope, today }) => {
       action: from
         ? { type: "shift_budget", label: `Move ${usd(move)}`, fromCategoryId: from.b.categoryId, toCategoryId: x.b.categoryId, cents: move, month }
         : { type: "ask", label: "Make a plan", prompt: `Help me keep ${x.b.categoryName} under its ${usd(x.b.limitCents)} limit this month.` },
-      priority: over ? 74 : 71,
+      // a push (owner's rule: what it noticed and why, with the fix); under the Money lock it says only "Money heads-up"
+      priority: over ? 78 : 76,
     });
   }
   return out;

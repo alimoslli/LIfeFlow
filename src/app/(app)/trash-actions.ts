@@ -4,7 +4,9 @@ import { mutate, type ActionState } from "@/server/actions";
 import type { TrashKind } from "@/server/db/schema";
 import { deleteForever, moveToTrash, restoreFromTrash } from "@/server/services/trash";
 
-const KINDS = ["task", "note", "event", "assignment", "shift", "transaction", "goal", "budget", "course", "project"] as const satisfies TrashKind[];
+// A budget is never moved to the trash: deleting a month's row would bring back an earlier month's limit. Limits end
+// through `removeBudget` (a removed row); older trash entries for one still restore.
+const KINDS = ["task", "note", "event", "assignment", "shift", "transaction", "goal", "course", "project"] as const satisfies TrashKind[];
 const NOUN: Record<TrashKind, string> = {
   task: "To-do",
   note: "Note",

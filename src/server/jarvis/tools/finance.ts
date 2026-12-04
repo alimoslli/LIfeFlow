@@ -360,7 +360,7 @@ export const financeTools = [
   defineTool({
     name: "set_budget",
     description:
-      "Set or change a monthly spending limit for one of their categories (keep food under $300, eating out 150 a month). It holds this month and every month after until changed or removed. Use their words for the category; an unknown one saves nothing and lists theirs. Say it in one line with what it was before, if anything.",
+      "Set or change a monthly spending limit for one of their categories (keep food under $300, eating out 150 a month). It holds this month and every month after until changed or removed. Use their words for the category; an unknown one saves nothing and lists theirs. Say it in one line with what it was before, if anything. Only when the person asked for that limit in this conversation; never one they didn't ask for, and never from a plan they haven't agreed to.",
     schema: z.object({
       category: z.string().min(1).max(80),
       monthlyLimit: moneyArg("Limit per month"),
@@ -380,7 +380,8 @@ export const financeTools = [
   }),
   defineTool({
     name: "remove_budget",
-    description: "End a monthly spending limit (stop the food limit, no more limit on shopping) from this month on. Earlier months keep theirs.",
+    description:
+      "End a monthly spending limit (stop the food limit, no more limit on shopping) from this month on. Earlier months keep theirs. Only when the person asked to end that limit in this conversation.",
     schema: z.object({ category: z.string().min(1).max(80) }),
     mutates: true,
     async execute(a, ctx) {

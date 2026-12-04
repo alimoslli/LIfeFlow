@@ -103,7 +103,7 @@ export const moneyCoachTools = [
   defineTool({
     name: "suggest_budgets",
     description:
-      "Build a budget plan from the user's last 3 full months: 'history' (recent averages), '50_30_20' (needs/wants/savings from income), or 'zero_based' (every dollar assigned). Show the plan and ask before applying.",
+      "Build a budget plan from the user's last 3 full months: 'history' (recent averages), '50_30_20' (needs/wants/savings from income), or 'zero_based' (every dollar assigned). Show the plan and ask before applying; say the limits carry on every month until they're changed or removed.",
     schema: z.object({ method: z.enum(BUDGET_METHODS).default("history") }),
     mutates: false,
     async execute({ method }, ctx) {
@@ -112,7 +112,8 @@ export const moneyCoachTools = [
   }),
   defineTool({
     name: "apply_budget_plan",
-    description: "Save budget lines for a month (after the user agreed to a plan from suggest_budgets). Lines use category names and monthly dollars.",
+    description:
+      "Save budget lines as standing monthly limits from that month on, carrying on every month until changed or removed (only after the user agreed to a plan from suggest_budgets in this conversation; never a limit they didn't agree to). Lines use category names and monthly dollars.",
     schema: z.object({
       month: dateArg("Any date in the month").optional(),
       lines: z
@@ -130,7 +131,7 @@ export const moneyCoachTools = [
           lines.push({ categoryId: c.category.id, limitCents: toCents(l.monthlyLimit) });
         }
         const r = await applyBudgetPlan(s, { month: a.month ?? ctx.today, lines });
-        return { saved: r.saved, viewAt: "/money" };
+        return { saved: r.saved, everyMonth: true, note: "These limits carry on every month until changed or removed.", viewAt: "/money" };
       });
     },
   }),

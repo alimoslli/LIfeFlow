@@ -100,9 +100,9 @@ export const applyPlanSchema = z.object({
   lines: z.array(z.object({ categoryId: z.string().uuid(), limitCents: z.number().int().min(0) })).max(60),
 });
 
-/** Saves the chosen lines as this month's budgets (existing budgets for those categories are updated). */
+/** Saves the chosen lines as standing limits from that month on: they carry on every month until changed or removed. */
 export async function applyBudgetPlan(scope: UserScope, input: z.input<typeof applyPlanSchema>) {
   const d = applyPlanSchema.parse(input);
   for (const l of d.lines) await setBudget(scope, { month: d.month, categoryId: l.categoryId, limitCents: l.limitCents });
-  return { saved: d.lines.length };
+  return { saved: d.lines.length, everyMonth: true as const };
 }
