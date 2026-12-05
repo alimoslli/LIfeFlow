@@ -311,7 +311,9 @@ body {
 .lf-glass {
   isolation: isolate;
   --surface: rgb(255 255 255 / 0.72);
-  --surface-2: rgb(255 255 255 / 0.52);
+  /* A soft blue-grey, not white: bar tracks, chips and wells sit on white glass cards and must show against them
+     (owner, 2026-12-05: a white track on a white card "doesn't look like a bar"). */
+  --surface-2: rgb(30 55 90 / 0.08);
   --surface-3: rgb(255 255 255 / 0.82);
   --border: rgb(15 26 42 / 0.08);
   --glass-edge: rgb(255 255 255 / 0.85);
