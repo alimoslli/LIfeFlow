@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 // the same push code as the calm ask in the chat (lib/push-client.ts), so a fix lands once
+import { isNativeApp } from "@/lib/native-app";
+import { turnOffNativePush } from "@/lib/native-push";
 import { pushRegistration, pushState, turnOnPush } from "@/lib/push-client";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
@@ -47,7 +49,8 @@ export function ThisDevice({ available }: { available: boolean }) {
   const turnOff = async () => {
     setBusy(true);
     try {
-      const sub = await (await pushRegistration())?.pushManager.getSubscription();
+      if (isNativeApp()) await turnOffNativePush();
+      const sub = isNativeApp() ? null : await (await pushRegistration())?.pushManager.getSubscription();
       if (sub) {
         await fetch("/api/push/subscribe", {
           method: "DELETE",

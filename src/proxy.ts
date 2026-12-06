@@ -29,6 +29,7 @@ const PUBLIC = [
   "/api/health",
   "/api/version",
   "/api/apple-health/ingest",
+  "/api/push/native", // the route checks the session itself; its DELETE also works on a device token alone (a session that expired)
   "/api/hq/report",
   "/api/hq/inbox",
   "/api/hq/errors",

@@ -28,6 +28,8 @@
 	<string>Skylings uses the camera when you take a picture of a schedule, a receipt or a document for your skyling to read.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Skylings reads a photo only when you choose one to share with your skyling, such as a screenshot of a schedule.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Skylings reads your steps, sleep, active energy, exercise minutes, walking and running distance, resting heart rate, weight and mindful minutes from Apple Health, only after you tap Connect Apple Health, to show them on your Health page and to help your skyling plan your day around them. They are never used for advertising, and Skylings never writes to Health.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

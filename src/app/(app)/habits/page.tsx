@@ -8,6 +8,7 @@ import { healthView } from "@/lib/health-view";
 import { cn } from "@/lib/utils";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { healthSummary } from "@/server/services/health";
+import { ConnectAppleHealth } from "./connect-apple-health";
 import { HealthHeader } from "./health-week";
 import { logHealthAction } from "./actions";
 
@@ -29,6 +30,8 @@ export default async function HealthPage() {
   return (
     <div className="mx-auto flex max-w-[640px] flex-col gap-6">
       <HealthHeader date={formatDateStr(today, "EEEE, MMMM d")} apple={health.fromAppleHealth} action={logHealthAction} today={today} />
+
+      <ConnectAppleHealth />
 
       {empty ? (
         <section aria-label="Health" className="rounded-3xl bg-surface p-5 shadow-soft">
