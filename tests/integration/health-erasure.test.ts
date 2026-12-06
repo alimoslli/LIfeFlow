@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/server/db/client";
+import { withUser } from "@/server/db/with-user";
 import { healthSamples, healthTokens } from "@/server/db/schema";
 import { createAppHealthToken, createHealthToken, ingestHealth } from "@/server/services/health";
 import { deleteAccount } from "@/server/services/accounts";
@@ -36,7 +37,7 @@ async function withHealth(name: string) {
   });
   return u;
 }
-const samplesOf = async (id: string) => (await getDb().select().from(healthSamples).where(eq(healthSamples.userId, id))).length;
+const samplesOf = async (id: string) => (await withUser(id, (s) => s.tx.select().from(healthSamples))).length;
 const keysOf = async (id: string) => (await getDb().select().from(healthTokens).where(eq(healthTokens.userId, id))).length;
 
 describe("Apple Health data and keys leave with the person", () => {
