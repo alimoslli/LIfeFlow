@@ -95,9 +95,9 @@ test("393px: every control on onboarding and the main screens is at least 44x44"
     await page.waitForLoadState("networkidle");
     await check(path);
   }
-  // The filters on Activity, opened.
+  // Find or filter on Activity, opened (a sheet now).
   await page.goto("/finances/transactions");
-  await page.getByText("Filters").click();
+  await page.getByRole("button", { name: /Find or filter/ }).click();
   await check("/finances/transactions (filters open)");
 
   console.log(problems.length ? `SMALL TARGETS:\n${problems.join("\n")}` : "ALL TARGETS 44x44");
