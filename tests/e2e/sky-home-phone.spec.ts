@@ -59,7 +59,7 @@ test("the skyling's cloud: a goal reached is a sun (and plays the sun), a to-do 
 
   // a to-do ticked is a star
   await queryAsUser(email, "insert into tasks (user_id, title) values (current_setting('app.user_id')::uuid, 'Return library books')");
-  await page.goto("/tasks?view=later");
+  await page.goto("/tasks");
   await page.getByRole("checkbox", { name: 'Mark "Return library books" done' }).click();
   await expect.poll(async () => (await queryAsUser(email, "select kind from sky_rewards where kind = 'star'")).length).toBe(1);
 

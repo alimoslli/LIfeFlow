@@ -8,7 +8,7 @@ import { CountedInput } from "@/components/ui/counted-input";
 import { HorizonTabs } from "@/components/ui/horizon-tabs";
 import { courseLabel } from "@/lib/course-label";
 import { DATE_RE, dueLabel, formatDateStr, formatIn, localDateOf, todayIn, type DateStr } from "@/lib/dates";
-import { MAX_NAMED, overdueWords, tabOf, weekFrom } from "@/lib/todo-sky";
+import { byDue, MAX_NAMED, overdueWords, tabOf, weekFrom } from "@/lib/todo-sky";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { listDue, type DueItem } from "@/server/services/due";
 import { listProjects } from "@/server/services/notes";
@@ -53,7 +53,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { tz } = data;
   const today = todayIn(tz);
   const week = weekFrom(today);
-  // the tab: a day of the week, "later" (past it or with no date), or "done"; the old links (?view=today, open, upcoming) land on Today
+  // the tab: a day of the week (no date is Today), "later" (dated past the week), or "done"; the old links (?view=today, open, upcoming) land on Today
   const tab: DateStr | "later" | "done" = view === "done" ? "done" : view === "later" ? "later" : day && DATE_RE.test(day) && week.includes(day) ? day : today;
 
   const bucket = (t: DueItem) => tabOf(t, today, tz);
@@ -66,8 +66,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       ? data.doneItems
       : live
           .filter((t) => bucket(t) === tab)
-          // done first: those are the lit stars; then by when they are due
-          .sort((a, b) => Number(b.done) - Number(a.done) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity));
+          // done first: those are the lit stars; then by when they are due, the undated ("any time") last
+          .sort((a, b) => Number(b.done) - Number(a.done) || byDue(a, b));
 
   const projectName = new Map(data.projects.map((p) => [p.id, p.name]));
 

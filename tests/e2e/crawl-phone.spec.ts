@@ -38,8 +38,8 @@ test("every screen on a new account: no undefined/null/NaN, no sideways scroll, 
   await openQuickAdd(page);
   await page.getByRole("dialog", { name: "Quick add" }).getByLabel("What do you need to do?").fill("Check every screen");
   await page.getByRole("dialog", { name: "Quick add" }).getByRole("button", { name: "Add to-do" }).click();
-  // an undated to-do waits under Later; its sheet leads to its own page
-  await page.goto("/tasks?view=later");
+  // an undated to-do sits on Today as "any time"; its sheet leads to its own page
+  await page.goto("/tasks");
   await page.getByRole("button", { name: /^Check every screen/ }).click();
   const detail = await page.getByRole("dialog", { name: "Check every screen" }).getByRole("link", { name: "All details" }).getAttribute("href");
 

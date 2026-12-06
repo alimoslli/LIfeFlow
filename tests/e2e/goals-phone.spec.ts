@@ -92,3 +92,28 @@ test("Goals: the closest goal on top, Aiming for and Done in one page, both add 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("a countable goal's sheet leads with +1, in reach on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const email = await signUp(page, "Pia Plus");
+  await queryAsUser(
+    email,
+    `insert into personal_goals (user_id, title, target, progress, unit) values (current_setting('app.user_id')::uuid, 'Read 12 books', 12, 7, 'books')`,
+  );
+  await page.goto("/goals");
+  await page
+    .getByRole("button", { name: /Read 12 books/ })
+    .first()
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Read 12 books" });
+  const plus = sheet.getByRole("button", { name: 'One more for "Read 12 books"' });
+  await expect(plus).toBeInViewport({ ratio: 1 });
+  // it's the first control in the sheet, before the done tick and Edit
+  const first = await sheet.evaluate((d) => {
+    const c = d.querySelector("button:not([aria-label='Close']), a, summary, input");
+    return c?.getAttribute("title") ?? c?.textContent;
+  });
+  expect(first).toBe('One more for "Read 12 books"');
+  await plus.click();
+  await expect.poll(async () => (await queryAsUser<{ progress: number }>(email, "select progress from personal_goals"))[0]?.progress).toBe(8);
+});

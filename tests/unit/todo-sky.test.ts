@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_H, countLayout, MAX_NAMED, MAX_STARS, namedLayout, overdueWords, rowsFor, tabOf, weekFrom } from "@/lib/todo-sky";
+import { byDue, CARD_H, countLayout, MAX_NAMED, MAX_STARS, namedLayout, overdueWords, rowsFor, tabOf, weekFrom } from "@/lib/todo-sky";
 
 const TZ = "America/New_York";
 const noon = (d: string) => new Date(`${d}T17:00:00Z`);
@@ -10,11 +10,14 @@ describe("which tab a to-do sits in", () => {
     expect(tabOf({ done: false, dueAt: noon("2026-12-04"), completedAt: null }, today, TZ)).toBe(today);
     expect(tabOf({ done: false, dueAt: noon("2026-12-06"), completedAt: null }, today, TZ)).toBe(today);
   });
-  it("puts the next six days on their own day, and further out or undated under later", () => {
+  it("puts the next six days on their own day, further out under later, and undated on Today", () => {
     expect(tabOf({ done: false, dueAt: noon("2026-12-07"), completedAt: null }, today, TZ)).toBe("2026-12-07");
     expect(tabOf({ done: false, dueAt: noon("2026-12-12"), completedAt: null }, today, TZ)).toBe("2026-12-12");
     expect(tabOf({ done: false, dueAt: noon("2026-12-13"), completedAt: null }, today, TZ)).toBe("later");
-    expect(tabOf({ done: false, dueAt: null, completedAt: null }, today, TZ)).toBe("later");
+    expect(tabOf({ done: false, dueAt: null, completedAt: null }, today, TZ)).toBe(today);
+    // an undated one ticked today stays on Today; ticked another day it's on no day tab
+    expect(tabOf({ done: true, dueAt: null, completedAt: noon("2026-12-06") }, today, TZ)).toBe(today);
+    expect(tabOf({ done: true, dueAt: null, completedAt: noon("2026-12-05") }, today, TZ)).toBeNull();
   });
   it("keeps a done one where it was due, or on today when it was finished today", () => {
     expect(tabOf({ done: true, dueAt: noon("2026-12-08"), completedAt: noon("2026-12-06") }, today, TZ)).toBe("2026-12-08");
@@ -79,5 +82,16 @@ describe("overdue words", () => {
     expect(overdueWords("2026-12-05", "2026-12-06")).toBe("from yesterday");
     expect(overdueWords("2026-12-01", "2026-12-06")).toBe("from 5 days ago");
     expect(overdueWords("2026-12-06", "2026-12-06")).toBe("");
+  });
+});
+
+describe("a day's order", () => {
+  it("puts dated to-dos first by time and undated ones after", () => {
+    const items = [
+      { id: "a", dueAt: null },
+      { id: "b", dueAt: noon("2026-12-06") },
+      { id: "c", dueAt: new Date("2026-12-06T14:00:00Z") },
+    ];
+    expect([...items].sort(byDue).map((x) => x.id)).toEqual(["c", "b", "a"]);
   });
 });

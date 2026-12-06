@@ -16,7 +16,7 @@ async function swipe(page: Page, selector: ReturnType<Page["locator"]>, dx: numb
 test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet and page", async ({ page }) => {
   const email = await signUp(page, "Ivy Phone");
   await page.goto("/tasks");
-  // Quick add from the dock's add control. A to-do with no date waits under Later.
+  // Quick add. A to-do with no date sits on Today as "any time".
   await openQuickAdd(page);
   const sheet = page.getByRole("dialog", { name: "Quick add" });
   await sheet.getByLabel("What do you need to do?").fill("Buy lab goggles");
@@ -25,7 +25,6 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   await openQuickAdd(page);
   await sheet.getByLabel("What do you need to do?").fill("Call the bank");
   await sheet.getByRole("button", { name: "Add to-do" }).click();
-  await page.goto("/tasks?view=later");
   await expect(page.getByRole("button", { name: /^Call the bank/ })).toBeVisible();
 
   // Tapping a star ticks it.
@@ -60,7 +59,7 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   expect(row.priority).toBe("high");
   expect(row.due_at).not.toBeNull();
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page).toHaveURL(/\/tasks(\?view=later)?$/);
+  await expect(page).toHaveURL(/\/tasks$/);
 });
 
 test("phone shell: tab bar never covers content, tap targets are 44px, search finds records", async ({ page }) => {

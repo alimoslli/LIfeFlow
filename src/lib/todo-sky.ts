@@ -11,12 +11,13 @@ export const MAX_NAMED = 5;
 export const MAX_STARS = 15;
 /** Names listed under the sky: more than this many scroll inside their own box. */
 export const LIST_SCROLLS_AFTER = 12;
-/** The tabs: today, the six days after it, then everything further out or with no date. */
+/** The tabs: today, the six days after it, then Later: what is dated past them (COO, 2026-12-06: a to-do with no date sits on
+ *  Today as "any time", after the dated ones, and counts in Today's number). */
 export const DAYS_SHOWN = 7;
 
 export type Dated = { done: boolean; dueAt: Date | null; completedAt: Date | null };
 
-/** The tab a to-do sits in: a date `YYYY-MM-DD` inside the week, "later" past it or with no date, or null when it belongs on none. */
+/** The tab a to-do sits in: a date `YYYY-MM-DD` inside the week (no date is Today), "later" past the week, or null when it belongs on none. */
 export function tabOf(item: Dated, today: DateStr, tz: string): DateStr | "later" | null {
   if (item.done) {
     // a done one shows where it was due, or today when it was finished today with its due day behind us
@@ -27,7 +28,7 @@ export function tabOf(item: Dated, today: DateStr, tz: string): DateStr | "later
     if (due && due >= addDaysStr(today, DAYS_SHOWN)) return "later";
     return null;
   }
-  if (!item.dueAt) return "later";
+  if (!item.dueAt) return today; // no date: any time, so it waits on Today
   const due = localDateOf(item.dueAt, tz);
   if (due <= today) return today; // overdue sits with today: it is still to go
   if (daysBetween(today, due) >= DAYS_SHOWN) return "later";
@@ -98,3 +99,6 @@ export function overdueWords(due: DateStr, today: DateStr): string {
   if (gap === 1) return "from yesterday";
   return `from ${gap} days ago`;
 }
+
+/** A day's order: what's dated first, by its time, then the undated ("any time") ones. Pass done-first or not as the page needs. */
+export const byDue = (a: { dueAt: Date | null }, b: { dueAt: Date | null }) => (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity);
