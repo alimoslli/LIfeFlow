@@ -29,7 +29,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Skylings reads a photo only when you choose one to share with your skyling, such as a screenshot of a schedule.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Skylings reads your steps, sleep, active energy, exercise minutes, walking and running distance, resting heart rate, weight and mindful minutes from Apple Health, only after you tap Connect Apple Health, to show them on your Health page and to help your skyling plan your day around them. They are never used for advertising, and Skylings never writes to Health.</string>
+	<string>Skylings reads your steps, sleep, active energy, exercise minutes, walking and running distance, resting heart rate, weight and mindful minutes from Apple Health, only after you tap Connect Apple Health. They show on your Health page, and when your skyling needs them to help you, it sends them to the AI service that powers it, only to write that answer. They are never used for advertising, and Skylings never writes to Health.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
