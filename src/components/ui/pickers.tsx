@@ -198,7 +198,7 @@ const PRIORITIES = [
   { v: "urgent", label: "Urgent", dot: "bg-danger" },
 ] as const;
 
-/** Priority as a full-width segmented control (no tiny select that cuts off "Medium"). */
+/** Priority as horizon tabs (no tiny select that cuts off "Medium"). */
 export function PriorityField({ name, defaultValue = "medium" }: { name: string; defaultValue?: string }) {
   const [value, setValue] = useState(defaultValue);
   return (
@@ -207,22 +207,20 @@ export function PriorityField({ name, defaultValue = "medium" }: { name: string;
         <PixelIcon name="flag" className="h-4 w-4" /> Priority
       </legend>
       <input type="hidden" name={name} value={value} />
-      <div className="grid grid-cols-4 gap-1 rounded-2xl bg-surface-2 p-1">
+      <div role="radiogroup" aria-label="Priority" className="lf-horizon">
         {PRIORITIES.map((p) => (
           <button
             key={p.v}
             type="button"
+            role="radio"
             onClick={() => {
               haptic("light");
               setValue(p.v);
             }}
-            aria-pressed={value === p.v}
-            className={cn(
-              "flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm",
-              value === p.v ? "bg-surface font-medium shadow-soft" : "text-text-2",
-            )}
+            aria-checked={value === p.v}
+            className="flex-1 gap-1.5"
           >
-            <span className={cn("h-2 w-2 rounded-full", p.dot)} />
+            <span className={cn("mt-1.5 h-2 w-2 rounded-full", p.dot)} />
             {p.label}
           </button>
         ))}

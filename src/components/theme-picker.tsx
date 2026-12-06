@@ -11,6 +11,8 @@ const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
 ];
+/** The chosen tile: the sunrise slice and ink text the other doors and primary buttons wear (owner, 2026-12-06). */
+const SELECTED = "lf-sb-sun relative isolate font-medium";
 const BAR = { light: "#f6f8fb", dark: "#152643" };
 
 /** System / Light / Dark. Applies instantly (page and the phone's status bar color), then saves the choice. */
@@ -38,7 +40,7 @@ export function ThemePicker({ initial }: { initial: Theme }) {
           onClick={() => choose(value)}
           className={cn(
             "flex flex-col items-center gap-2 rounded-2xl px-3 py-4 text-sm transition-all",
-            theme === value ? "bg-hero text-hero-text shadow-lift" : "bg-surface-2 text-text-2 hover:text-text",
+            theme === value ? SELECTED : "bg-surface-2 text-text-2 hover:text-text",
           )}
         >
           <Icon className="h-5 w-5" strokeWidth={1.8} />
@@ -77,7 +79,7 @@ export function TextSizePicker({ initial }: { initial: TextSize }) {
           onClick={() => choose(value)}
           className={cn(
             "flex flex-col items-center gap-1 rounded-2xl px-2 py-3 text-sm transition-all",
-            size === value ? "bg-hero text-hero-text shadow-lift" : "bg-surface-2 text-text-2 hover:text-text",
+            size === value ? SELECTED : "bg-surface-2 text-text-2 hover:text-text",
           )}
         >
           <span className={cn("font-display leading-none font-medium", sample)} aria-hidden>
@@ -115,11 +117,11 @@ export function TodayModePicker({ initial }: { initial: TodayMode }) {
           onClick={() => choose(value)}
           className={cn(
             "flex flex-col items-start gap-0.5 rounded-2xl px-4 py-3 text-left text-sm transition-all",
-            mode === value ? "bg-hero text-hero-text shadow-lift" : "bg-surface-2 text-text-2 hover:text-text",
+            mode === value ? SELECTED : "bg-surface-2 text-text-2 hover:text-text",
           )}
         >
           <span className="font-medium">{label}</span>
-          <span className={cn("text-xs", mode === value ? "text-hero-text" : "text-muted")}>{hint}</span>
+          <span className={cn("text-xs", mode === value ? "text-[#13213d]/75" : "text-muted")}>{hint}</span>
         </button>
       ))}
     </div>

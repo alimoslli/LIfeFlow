@@ -4,7 +4,12 @@ import { ActionForm } from "@/components/action-form";
 import { Markdown } from "@/components/jarvis/markdown";
 import { SubmitButton } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 import type { ActionState } from "@/server/actions";
+
+/** The quiet inset look (.lf-rows): no box of its own, it sits in the row. */
+const QUIET = "h-11 border-transparent bg-transparent px-0 hover:border-transparent";
+const QUIET_AREA = "border-transparent bg-[color-mix(in_oklab,var(--text)_4.5%,transparent)] hover:border-transparent";
 
 type Opt = { id: string; name: string };
 
@@ -31,9 +36,9 @@ export function NoteEditor({
         maxLength={300}
         className="w-full bg-transparent font-display text-[1.75rem] leading-tight font-medium tracking-tight focus:outline-none sm:text-[2rem]"
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Field label="Project" htmlFor="note-project">
-          <Select id="note-project" name="projectId" defaultValue={note.projectId ?? ""} className="h-11">
+      <div className="lf-rows !p-0">
+        <Field label="Project" htmlFor="note-project" className="px-3 py-2">
+          <Select id="note-project" name="projectId" defaultValue={note.projectId ?? ""} className={QUIET}>
             <option value="">No project</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -42,8 +47,8 @@ export function NoteEditor({
             ))}
           </Select>
         </Field>
-        <Field label="Class" htmlFor="note-course">
-          <Select id="note-course" name="courseId" defaultValue={note.courseId ?? ""} className="h-11">
+        <Field label="Class" htmlFor="note-course" className="px-3 py-2">
+          <Select id="note-course" name="courseId" defaultValue={note.courseId ?? ""} className={QUIET}>
             <option value="">No class</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
@@ -52,31 +57,19 @@ export function NoteEditor({
             ))}
           </Select>
         </Field>
-        <Field label="Tags" htmlFor="note-tags">
-          <Input id="note-tags" name="tags" defaultValue={note.tags.join(", ")} placeholder="e.g. ideas, business" className="h-11" />
+        <Field label="Tags" htmlFor="note-tags" className="px-3 py-2">
+          <Input id="note-tags" name="tags" defaultValue={note.tags.join(", ")} placeholder="e.g. ideas, business" className={QUIET} />
         </Field>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[0.9375rem]">
           <input type="checkbox" name="pinned" defaultChecked={note.pinned} className="lf-switch" /> Pin to the top
         </label>
-        <div role="tablist" aria-label="Write or preview" className="flex rounded-full bg-surface-2 p-1 text-sm">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!preview}
-            onClick={() => setPreview(false)}
-            className={`min-h-10 rounded-full px-4 ${!preview ? "bg-surface font-medium shadow-soft" : "text-muted"}`}
-          >
+        <div role="tablist" aria-label="Write or preview" className="lf-horizon">
+          <button type="button" role="tab" aria-selected={!preview} onClick={() => setPreview(false)}>
             Write
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={preview}
-            onClick={() => setPreview(true)}
-            className={`min-h-10 rounded-full px-4 ${preview ? "bg-surface font-medium shadow-soft" : "text-muted"}`}
-          >
+          <button type="button" role="tab" aria-selected={preview} onClick={() => setPreview(true)}>
             Preview
           </button>
         </div>
@@ -92,7 +85,7 @@ export function NoteEditor({
           onChange={(e) => setBody(e.target.value)}
           rows={18}
           placeholder="Start writing… Markdown supported."
-          className="min-h-80 font-[450] leading-relaxed"
+          className={cn(QUIET_AREA, "min-h-80 font-[450] leading-relaxed")}
           aria-label="Note body"
         />
       )}

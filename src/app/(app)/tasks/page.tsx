@@ -95,7 +95,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         </Card>
       ) : (
         <div className="flex flex-col gap-6">
-          <p className="-mt-3 text-xs text-muted md:hidden">Swipe right to complete, left to delete.</p>
           {groups
             .filter((g) => g.items.length)
             .map((g) => (

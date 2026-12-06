@@ -46,7 +46,7 @@ test("to-dos on a phone: quick add, swipe to complete, swipe to delete with Undo
   await page.getByRole("link", { name: /Call the bank/ }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-  await page.getByRole("button", { name: "High" }).click();
+  await page.getByRole("radio", { name: "High" }).click();
   await page.getByRole("button", { name: /^Due/ }).click();
   await page
     .getByRole("dialog", { name: "Due" })

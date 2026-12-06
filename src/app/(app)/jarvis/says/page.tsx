@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { FiledSection } from "@/app/(app)/inbox/filed-section";
 import { JarvisMessageCard } from "@/components/jarvis/message-card";
 import { assistantProfile, nameAtStart } from "@/lib/assistant";
@@ -33,9 +31,6 @@ export default async function JarvisSaysPage({ searchParams }: { searchParams: P
           <h1 className="font-display text-[2.125rem] leading-tight font-medium tracking-tight">Updates</h1>
           <p className="mt-1 text-sm text-text-2">What {d.name} noticed, and what it filed for you.</p>
         </div>
-        <Link href="/settings/jarvis" className="tap flex items-center justify-center text-muted" aria-label="Personality settings">
-          <PixelIcon name="cog" className="h-5 w-5" />
-        </Link>
       </header>
       {d.locked && <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-text-2">Money messages are hidden while Money is locked.</p>}
       {d.rows.length === 0 ? (
