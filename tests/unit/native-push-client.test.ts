@@ -51,6 +51,6 @@ describe("the phone's push wiring", () => {
     expect(read("ios/App/App.xcodeproj/project.pbxproj")).toContain("NativeAccountPlugin.swift in Sources");
     expect(swift).toContain("if prev != next");
     for (const forgets of ["HealthStore.wipe()", "SkylingsShared.clear()", "pushOffKey"]) expect(swift).toContain(forgets);
-    expect(swift).not.toMatch(/localStorage|email/i);
+    expect(swift.replace(/\/\/.*$/gm, "")).not.toMatch(/localStorage|email/i); // the code, not its comments
   });
 });
