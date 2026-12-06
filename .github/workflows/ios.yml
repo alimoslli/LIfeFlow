@@ -6,6 +6,7 @@ on:
   push:
     branches: ["ios/**"]
   workflow_dispatch:
+  workflow_call: # used by ios-main.yml for main
 
 concurrency:
   group: ios-${{ github.ref }}
