@@ -25,7 +25,6 @@ export const nativePushAvailable = () => !!plug();
 export function safePushPath(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > 500) return null;
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return null;
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(raw)) return null;
   return raw;
 }

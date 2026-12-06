@@ -60,4 +60,4 @@ xcodebuild -exportArchive -archivePath build/Skylings.xcarchive -exportPath buil
 
 ## What the shell does not do yet
 
-Push, HealthKit and the widget are added next by other engineers (see `docs/native-app-plan.md`, "Adding targets without a Mac"). Apple rejects thin website wrappers (guideline 4.2); do not submit for review before at least push and one more native feature are in.
+Push, Apple Health and the home-screen widget are in (see `docs/native-app-plan.md`, last section; they need HealthKit, App Groups and Push ticked on the App IDs first). Apple rejects thin website wrappers (guideline 4.2); do not submit for review before at least push and one more native feature are in.
