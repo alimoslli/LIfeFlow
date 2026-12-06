@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/server/db/client";
-import { appAccess, users } from "@/server/db/schema";
+import { appAccess, sessions, users } from "@/server/db/schema";
+import { nativeAccountId } from "@/server/services/native-account";
 import { createSession } from "@/server/auth/sessions";
 import { makeUser } from "../helpers";
 
@@ -41,9 +43,12 @@ const signIn = async (mutate?: (id: string) => Promise<void>) => {
 
 describe("the new routes open only to a signed-in person who may use the app", () => {
   it("a signed-in person in good standing is let through (so the refusals below are the gates, not a broken setup)", async () => {
-    await signIn();
+    const user = await signIn();
     for (const [name, call] of Object.entries(hit)) expect((await call()).status, name).toBe(200);
-    expect(((await (await account.GET()).json()) as { account: string }).account).toMatch(/^[0-9a-f]{24}$/);
+    const me = ((await (await account.GET()).json()) as { account: string }).account;
+    expect(me).toMatch(/^[0-9a-f]{24}$/);
+    expect(me).toBe(nativeAccountId(user.id));
+    expect(me).not.toBe(createHash("sha256").update(`skylings-app-account:${user.id}`).digest("hex").slice(0, 24)); // keyed, not a plain hash
   });
 
   it("signed out: 401 everywhere, and the account route says nobody", async () => {
@@ -52,7 +57,18 @@ describe("the new routes open only to a signed-in person who may use the app", (
     expect(await (await account.GET()).json()).toEqual({ account: null });
   });
 
-  it("an unknown or expired session: 401, nobody", async () => {
+  it("an expired session (its expires_at in the past): 401, nobody", async () => {
+    const user = await signIn();
+    await getDb()
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(sessions.id, createHash("sha256").update(h.token).digest("hex")));
+    for (const [name, call] of Object.entries(hit)) expect((await call()).status, name).toBe(401);
+    expect(await (await account.GET()).json()).toEqual({ account: null });
+    expect(user.id).toBeTruthy();
+  });
+
+  it("an unknown session: 401, nobody", async () => {
     h.token = "not-a-session";
     for (const [name, call] of Object.entries(hit)) expect((await call()).status, name).toBe(401);
     expect(await (await account.GET()).json()).toEqual({ account: null });

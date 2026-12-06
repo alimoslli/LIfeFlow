@@ -6,7 +6,8 @@
  */
 import { isNativeApp, nativePlugin } from "@/lib/native-app";
 import { syncAppleHealthWhenOpen } from "@/lib/native-health";
-import { syncNativePush } from "@/lib/native-push";
+import { accountChanged } from "@/lib/native-flags";
+import { removeThisPhoneFromServer, retryOwedRemoval, syncNativePush } from "@/lib/native-push";
 import { syncWidgetWhenOpen } from "@/lib/native-widget";
 
 const ACCOUNT = /^[0-9a-f]{16,64}$/;
@@ -33,6 +34,11 @@ export function startNativeServices(): () => void {
     const account = await currentAccount();
     if (dead || account === undefined) return;
     const plugin = nativePlugin("NativeAccount") as Record<string, (o?: Record<string, unknown>) => Promise<unknown>> | undefined;
+    // A different account (or none) is signed in: this phone's notification token comes off the server first, before the app forgets anything,
+    // because the earlier account's notices would otherwise reach the next person's lock screen. It needs no session; if the server doesn't
+    // confirm, the token stays marked as owed in the phone's own storage and is retried on every open.
+    if (await accountChanged(account)) await removeThisPhoneFromServer();
+    else await retryOwedRemoval();
     try {
       await plugin?.bind(account ? { account } : {});
     } catch {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/server/auth/current-user";
-import { nativeAccountId } from "@/lib/native-account";
+import { nativeAccountId } from "@/server/services/native-account";
 import { errorResponse } from "@/server/http";
 
 export const dynamic = "force-dynamic";

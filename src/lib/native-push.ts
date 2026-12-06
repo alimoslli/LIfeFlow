@@ -5,7 +5,7 @@
  * web push is never used. Nothing here throws; outside the app every function does nothing.
  */
 import { isNativeApp, nativePlugin } from "@/lib/native-app";
-import { nativeFlags, setPending, setPushOff } from "@/lib/native-flags";
+import { nativeFlags, setOwedToken, setPushOff } from "@/lib/native-flags";
 
 type Call = (opts?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 type Plugin = Record<string, Call> & { addListener?: (name: string, fn: (e: Record<string, unknown>) => void) => Promise<{ remove?: () => void }> };
@@ -76,7 +76,7 @@ export async function turnOnNativePush(): Promise<{ ok: true } | { ok: false; st
     const r = await p.requestPermission();
     if (r.permission !== "granted") return { ok: false, state: r.permission === "denied" ? "denied" : "off" };
     await setPushOff(false);
-    await setPending("push", false);
+    await setOwedToken(null);
     await p.register();
     const t = await tokenWithin(p, 8000);
     if (!t) return { ok: false, error: "Couldn't turn notifications on. Try again in a moment." };
@@ -89,24 +89,45 @@ export async function turnOnNativePush(): Promise<{ ok: true } | { ok: false; st
 }
 
 /**
- * Takes this phone's token off the server. The token is asked of the phone first (it isn't kept in memory between launches), and the
- * removal counts as done only when the server says so: otherwise the mark "still to remove" stays, in the phone's own storage, and the
- * next open tries again. Returns true when the server confirmed.
+ * Takes this phone's token off the server. It needs no session (the token is the proof), so it also works after a session expired or
+ * while another account is signed in. The token is asked of the phone first, kept as an owed mark in the phone's own storage, and the
+ * mark is cleared only when the server says ok; otherwise the next open tries again. Returns true when the server confirmed.
  */
-async function removeToken(p: Plugin): Promise<boolean> {
+export async function removeThisPhoneFromServer(p: Plugin | undefined = plug()): Promise<boolean> {
   try {
-    await p.register(); // makes the phone give its token again
-    const t = await tokenWithin(p, 5000);
-    if (!t) return false;
-    const res = await fetch("/api/push/native", {
-      method: "DELETE",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: t.token, platform: "ios" }),
-    });
-    return res.ok;
+    if (!p) return false;
+    const t = await tokenToRemove(p);
+    return t ? await deleteToken(t) : false;
   } catch {
     return false;
   }
+}
+
+async function tokenToRemove(p: Plugin): Promise<string | null> {
+  const owed = (await nativeFlags()).owedToken;
+  if (owed) return owed;
+  await p.register(); // makes the phone give its token again
+  const t = await tokenWithin(p, 5000);
+  if (!t) return null;
+  await setOwedToken(t.token);
+  return t.token;
+}
+
+async function deleteToken(token: string): Promise<boolean> {
+  const res = await fetch("/api/push/native", {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token, platform: "ios" }),
+  }).catch(() => null);
+  if (!res?.ok) return false;
+  await setOwedToken(null);
+  return true;
+}
+
+/** Retries a removal the server never confirmed (the owed token is kept in the phone's own storage). */
+export async function retryOwedRemoval(): Promise<void> {
+  const owed = (await nativeFlags()).owedToken;
+  if (owed) await deleteToken(owed);
 }
 
 /** "Turn off here": this phone stops getting this account's notifications, and is not signed up again on the next launch. */
@@ -117,8 +138,7 @@ export async function turnOffNativePush() {
     posted = "";
     await setPushOff(true); // in the phone's own storage: the web page's can be cleared
     if ((await p.status()).permission === "prompt") return; // never asked, so nothing was ever registered
-    await setPending("push", true);
-    if (await removeToken(p)) await setPending("push", false);
+    await removeThisPhoneFromServer(p);
   } catch {}
 }
 
@@ -148,10 +168,8 @@ export function syncNativePush(): () => void {
       const flags = await nativeFlags();
       off = flags.pushOff;
       const s = await p.status();
-      if (off) {
-        if (flags.pending.push && s.permission === "granted" && (await removeToken(p))) await setPending("push", false);
-        return;
-      }
+      if (off) return; // a removal still owed was already retried by startNativeServices
+
       if (s.permission === "granted") await p.register();
     } catch {}
   })();

@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Fn = (o?: Record<string, unknown>) => Promise<unknown>;
 const TOKEN = "ab".repeat(32);
 const A = "a".repeat(24);
+const B = "b".repeat(24);
 
 let calls: string[];
-let flags: { pushOff: boolean; pending: { push: boolean; health: boolean } };
+let flags: { pushOff: boolean; pending: { health: boolean }; owedToken: string | null };
+let bound: string | null;
 let responses: Record<string, () => Response | Promise<Response>>;
 let fetched: string[];
 
@@ -23,18 +25,21 @@ const plugin = (name: string, extra: Record<string, Fn> = {}) => {
 beforeEach(() => {
   calls = [];
   fetched = [];
-  flags = { pushOff: false, pending: { push: false, health: false } };
+  flags = { pushOff: false, pending: { health: false }, owedToken: null };
+  bound = A;
   responses = {};
   const plugins: Record<string, unknown> = {
     NativeAccount: plugin("account", {
+      check: (o) => Promise.resolve({ changed: (o?.account ?? null) !== bound }),
       bind: (o) => (calls.push(`account.bind:${JSON.stringify(o)}`), Promise.resolve({})),
-      flags: () => Promise.resolve(flags),
-      setPushOff: (o) => ((flags.pushOff = o?.off === true), calls.push(`account.setPushOff:${o?.off}`), Promise.resolve()),
-      setPending: (o) => (
-        (flags.pending[o?.what as "push" | "health"] = o?.on === true),
-        calls.push(`account.setPending:${o?.what}:${o?.on}`),
+      setOwedToken: (o) => (
+        (flags.owedToken = (o?.token as string) ?? null),
+        calls.push(`account.setOwedToken:${o?.token ? "token" : "none"}`),
         Promise.resolve()
       ),
+      flags: () => Promise.resolve(flags),
+      setPushOff: (o) => ((flags.pushOff = o?.off === true), calls.push(`account.setPushOff:${o?.off}`), Promise.resolve()),
+      setPending: (o) => ((flags.pending[o?.what as "health"] = o?.on === true), calls.push(`account.setPending:${o?.what}:${o?.on}`), Promise.resolve()),
     }),
     NativePush: plugin("push", {
       status: () => Promise.resolve({ permission: "granted", token: TOKEN, environment: "sandbox" }),
@@ -54,6 +59,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string, init?: { method?: string }) => {
     const key = `${init?.method ?? "GET"} ${url}`;
     fetched.push(key);
+    calls.push(`fetch:${key}`);
     return (responses[key] ?? (() => new Response("{}", { status: 200 })))();
   });
 });
@@ -82,8 +88,10 @@ describe("the app learns who is signed in before it starts anything", () => {
       startNativeServices();
       await settle();
       expect(calls).toContain("account.bind:{}");
-      expect(calls.filter((c) => !c.startsWith("account."))).toEqual([]);
-      expect(fetched).toEqual(["GET /api/native/account"]);
+      // only the one removal of this phone's token; no sync of anything, and no widget or Health request
+      expect(fetched.filter((f) => f !== "GET /api/native/account")).toEqual(["DELETE /api/push/native"]);
+      expect(calls.filter((c) => c.startsWith("health.") || c.startsWith("widget."))).toEqual([]);
+      bound = A;
     }
   });
 
@@ -98,14 +106,16 @@ describe("the app learns who is signed in before it starts anything", () => {
       responses["GET /api/native/account"] = answer as () => Response;
       startNativeServices();
       await settle();
-      expect(calls).toEqual([]);
+      expect(calls.filter((c) => c !== "fetch:GET /api/native/account")).toEqual([]);
     }
   });
 
   it("starts nothing when the app cannot be told", async () => {
     responses["GET /api/native/account"] = () => Response.json({ account: A });
     (window as unknown as { Capacitor: { registerPlugin: (n: string) => unknown } }).Capacitor.registerPlugin = (n: string) =>
-      n === "NativeAccount" ? { bind: () => Promise.reject(new Error("x")) } : plugin(n);
+      n === "NativeAccount"
+        ? { check: () => Promise.resolve({ changed: false }), flags: () => Promise.resolve(flags), bind: () => Promise.reject(new Error("x")) }
+        : plugin(n);
     const { startNativeServices } = await import("@/lib/native-bind");
     startNativeServices();
     await settle();
@@ -121,31 +131,66 @@ describe("the app learns who is signed in before it starts anything", () => {
   });
 });
 
-describe("a removal the server hasn't confirmed is kept and tried again", () => {
-  it("turning notifications off marks it owed, asks the phone for its token, and clears the mark only when the server says ok", async () => {
+describe("a phone leaves its account when the account changes, and a removal the server hasn't confirmed is kept", () => {
+  it("A's session expired and B signs in: A's token comes off the server first, with no session, and only then does the phone forget", async () => {
+    responses["GET /api/native/account"] = () => Response.json({ account: B });
+    const { startNativeServices } = await import("@/lib/native-bind");
+    startNativeServices();
+    await settle();
+    const del = calls.indexOf("fetch:DELETE /api/push/native");
+    const bind = calls.indexOf(`account.bind:{"account":"${B}"}`);
+    expect(del).toBeGreaterThan(-1);
+    expect(bind).toBeGreaterThan(del); // removed before anything is wiped
+    expect(flags.owedToken).toBeNull(); // the server said ok, so nothing is owed
+  });
+
+  it("signed out with an account still bound: the same removal happens first", async () => {
+    responses["GET /api/native/account"] = () => new Response("{}", { status: 401 });
+    const { startNativeServices } = await import("@/lib/native-bind");
+    startNativeServices();
+    await settle();
+    expect(calls.indexOf("fetch:DELETE /api/push/native")).toBeGreaterThan(-1);
+    expect(calls.indexOf("account.bind:{}")).toBeGreaterThan(calls.indexOf("fetch:DELETE /api/push/native"));
+  });
+
+  it("the same account: nothing is removed", async () => {
+    responses["GET /api/native/account"] = () => Response.json({ account: A });
+    const { startNativeServices } = await import("@/lib/native-bind");
+    startNativeServices();
+    await settle();
+    expect(fetched).not.toContain("DELETE /api/push/native");
+  });
+
+  it("a server that doesn't confirm leaves the token owed, in the phone's own storage, and every open tries again", async () => {
+    responses["GET /api/native/account"] = () => Response.json({ account: B });
+    responses["DELETE /api/push/native"] = () => new Response("{}", { status: 429 });
+    const { startNativeServices } = await import("@/lib/native-bind");
+    startNativeServices();
+    await settle();
+    expect(flags.owedToken).toBe(TOKEN); // still owed, for no account in particular
+    bound = B; // the phone forgot A and is bound to B now
+    responses["DELETE /api/push/native"] = () => new Response("{}", { status: 200 });
+    fetched = [];
+    startNativeServices();
+    await settle();
+    expect(fetched).toContain("DELETE /api/push/native");
+    expect(flags.owedToken).toBeNull();
+  });
+
+  it("turning notifications off asks the phone for its token, works with no session, and clears the mark only when the server says ok", async () => {
     const { turnOffNativePush } = await import("@/lib/native-push");
     responses["DELETE /api/push/native"] = () => new Response("{}", { status: 429 });
     await turnOffNativePush();
     expect(flags.pushOff).toBe(true);
-    expect(flags.pending.push).toBe(true); // the rate limit left it owed
+    expect(flags.owedToken).toBe(TOKEN);
     expect(calls).toContain("push.register");
     responses["DELETE /api/push/native"] = () => new Response("{}", { status: 200 });
     await turnOffNativePush();
-    expect(flags.pending.push).toBe(false);
+    expect(flags.owedToken).toBeNull();
   });
 
-  it("on the next open, an owed removal is retried before anything else and the phone is not signed up again", async () => {
-    flags = { pushOff: true, pending: { push: true, health: false } };
-    const { syncNativePush } = await import("@/lib/native-push");
-    syncNativePush();
-    await settle();
-    expect(fetched).toContain("DELETE /api/push/native");
-    expect(fetched).not.toContain("POST /api/push/native");
-    expect(flags.pending.push).toBe(false);
-  });
-
-  it("when it is off and nothing is owed, nothing is sent at all", async () => {
-    flags = { pushOff: true, pending: { push: false, health: false } };
+  it("when notifications are off and nothing is owed, nothing is sent at all", async () => {
+    flags = { pushOff: true, pending: { health: false }, owedToken: null };
     const { syncNativePush } = await import("@/lib/native-push");
     syncNativePush();
     await settle();

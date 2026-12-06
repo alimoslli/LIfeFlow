@@ -74,6 +74,22 @@ export async function removeNativeDevice(scope: UserScope, input: { token: strin
 }
 
 /**
+ * Takes a phone off whoever it is registered to, on the token alone (no session): presenting the token is the proof, the same one the
+ * takeover in `saveNativeDevice` accepts. Used when a phone's session ended without the app's own sign-out (it expired), or the web page
+ * is signed in as someone else, so that the earlier account's notices never reach the next person's lock screen. It runs in one
+ * transaction that sees only the row with exactly this token's hash (policy "token_takeover", migration 0094), and says nothing about
+ * whether there was one.
+ */
+export async function removeNativeDeviceByToken(db: Database, input: { token: string; platform: string }) {
+  const parsed = nativeDeviceSchema.pick({ token: true, platform: true }).parse(input);
+  const hash = hashOf(parsed.token);
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.native_token_hash', ${hash}, true)`);
+    await tx.delete(nativePushDevices).where(and(eq(nativePushDevices.platform, parsed.platform), eq(nativePushDevices.tokenHash, hash)));
+  });
+}
+
+/**
  * What the iPhone app holds for this account stops working when all their sessions end (reset, sign out everywhere, suspension, the
  * under-13 lock): every phone stops getting their notifications, and the app's own Apple Health key is revoked, so a phone that is
  * still signed in nowhere can't keep sending health data into the account. Keys the person made by hand are not touched.
