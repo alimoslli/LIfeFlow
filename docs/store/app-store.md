@@ -1,0 +1,70 @@
+# Skylings on the App Store
+
+Owner: the **LF App Store** chat (role created by the owner, 2026-12-06; reports to the COO). This file holds the store listing draft, the path to TestFlight, and the review checklist with evidence. Build steps live in `docs/ios-build.md`; the native plan in `docs/native-app-plan.md`.
+
+Nothing here is submitted, released, priced or sent to outside testers without the owner's yes through the COO.
+
+## 1. The store name (needs the owner's yes)
+
+"Skylings" alone is taken on the App Store. The name under the icon stays **Skylings** either way (`IOS_APP_NAME` in `src/lib/ios-app.ts` sets `CFBundleDisplayName`); only the store listing name needs an addition.
+
+**How Apple's search reads a listing** (Apple, guideline 2.3.7 and App Store Connect help): the name (30 characters), the subtitle (30) and the keywords field (100, commas, no spaces) are searched as one set of words, so words combine across fields ("Student Planner" in the name + "schedule" in the subtitle is found for "student schedule"). A word used twice counts once, so the keywords field must not repeat the name or subtitle. Rule 2.3.7 also forbids other apps' names, trademarks (so no "Canvas" or "Notion"), prices and words that aren't true of the app.
+
+**What students search** (sources below): the student apps that rank all lead with the same few words in the name: *School Planner* (My Study Life, School Planner & Timetable, Classify, Schooly), *Student Planner* (myHomework, UniPlan, My Student Planner), and *timetable / class schedule* next. "class schedule" alone has about 450 competing apps (AppGoblin), so it is searched but crowded. None of the big ones mention work shifts or money in their name or subtitle, which is our open space.
+
+**Not measured yet:** real popularity numbers. Apple's free Search Ads keyword popularity score needs the owner's own account (searchads.apple.com, Advanced, start a campaign draft, type keywords; it shows a 5 to 100 score and costs nothing as long as the campaign is never started). Until then the proposal rests on what the ranking apps use.
+
+**Proposal (recommended A):**
+
+| | Name (≤30) | Subtitle (≤30) |
+|---|---|---|
+| **A** | `Skylings: Student Planner` (25) | `Class schedule, shifts, budget` (30) |
+| B | `Skylings: School Planner` (24) | `Classes, shifts and money` (25) |
+| C | `Skylings: Planner for Students` (30) | `Class schedule, shifts, budget` (30) |
+
+Keywords field for A (99 characters, no word repeated from the name or subtitle):
+`homework,timetable,school,college,calendar,assignment,study,todo,organizer,agenda,exam,work,tracker`
+
+Why A: "student planner" is the phrase both high school and college students type, it leaves "school" free for the keywords field (so "school planner" is still found), and the subtitle fills all 30 characters with three searched words ("class schedule", "budget") plus "shifts", which says what no other planner says. Marketing never leads with "AI", so it is left out on purpose.
+
+**Don't wait on this for TestFlight.** The App Store Connect record can be created now under a working name (A) and renamed any time before the first review submission. TestFlight does not show the store name to internal testers.
+
+Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/keywords), [AppGoblin, School Planner Class Schedule](https://appgoblin.info/apps/1603039692/keywords/discovery), [My Study Life on the App Store](https://apps.apple.com/us/app/-/id910639339), [School Planner & Timetable](https://apps.apple.com/us/app/id6474174333), [myHomework](https://apps.apple.com/app/myhomework/id303490844), [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
+
+## 2. App Store Connect "New App" form
+
+- Platforms: **iOS** only (Mac comes later on the same listing).
+- Name: working name `Skylings: Student Planner` (renameable before the first submission).
+- Primary language: **English (U.S.)**.
+- Bundle ID: **Skylings - com.skylingsapp.app** (not the widget's ID).
+- SKU: `skylings-ios`.
+- User access: **Full Access**.
+
+## 3. Path to the owner's iPhone
+
+1. **TestFlight build 1, from main** (internal testing; Apple doesn't review internal builds): the shell, native Google sign-in, Apple sign-in and passkeys in the web view. Build on the owner's Mac per `docs/ios-build.md`, upload, add him as an internal tester.
+2. **TestFlight build 2**, after the COO merges `ios/native-health-widget`: push registration, Apple Health, the home-screen widget. Needs the APNs key (below) for pushes to arrive.
+3. **First review submission** only after build 2 and the legal read: rule 4.2 rejects a "repackaged website", so push plus Health plus the widget must be in.
+
+## 4. Review checklist (with evidence)
+
+| # | Item | Status | Evidence / next |
+|---|---|---|---|
+| 1 | Apple Developer account, Team ID `3PMK69C5D6` | Done | COO, 2026-12-06 |
+| 2 | App ID `com.skylingsapp.app` with capabilities | Registered; ticks to confirm with the owner | Needed: App Groups, Associated Domains, HealthKit, Push Notifications, Sign In with Apple; optional Time Sensitive, App Attest, Declared Age Range, Data Protection |
+| 3 | Widget App ID `com.skylingsapp.app.widget` (App Groups) | Registered | Confirm the group is attached (Configure) on both IDs |
+| 4 | App Group `group.com.skylingsapp.app` on both IDs | To confirm | Owner clicks Configure on each ID |
+| 5 | `APPLE_TEAM_ID` on Vercel, AASA live | Set; waits for the next production deploy | 2026-12-06: `lifeflowweb.com/.well-known/apple-app-site-association` answers **404** (expected until deploy). Done when it is 200 `application/json` |
+| 6 | App Store Connect record | Blocked on the name only | Create with the working name now (section 2) |
+| 7 | Build 1 on TestFlight | Not started | Owner's Mac, `docs/ios-build.md` |
+| 8 | APNs key (.p8) | Not started | Owner makes it at developer.apple.com › Keys; it reaches Vercel only through the secure credential form, never chat. Settings: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_BUNDLE_ID` |
+| 9 | Rule 4.2 (more than a website) | Waits on build 2 | Push + Apple Health + widget |
+| 10 | App Privacy answers = `PrivacyInfo.xcprivacy` | Draft in `docs/ios-build.md` | Add the health-to-AI disclosure (below) on the privacy page and in review notes |
+| 11 | Rule 5.1.3 (health data) | Wording ready, page held | The sentence in `docs/native-app-plan.md` on `ios/native-health-widget` ("When you ask your skyling about your health numbers ... are never sent when you haven't asked.") goes on the privacy page; the page edit is a held change |
+| 12 | Rule 5.1.1(ix) (finance/health apps "should be submitted by a legal entity") | **Open risk** | The LLC isn't formed; the account is an individual's. Legal read before the first submission; options: form the LLC and move the account to an organization first, or submit as an individual and accept the risk |
+| 13 | Sign in with Apple offered beside Google | Built | ADR 0011 |
+| 14 | Account deletion inside the app | Built | Settings › Privacy & data |
+| 15 | In-app purchase ($13.99, students $8.99) | Waits for the owner's go | Web checkout is already hidden inside the app (`LifeFlowApp` user agent); until IAP exists the app sells nothing |
+| 16 | Age rating, category (Productivity or Education), screenshots (6.9"), description, support URL `support@skylingsapp.com`, privacy URL | Not started | Drafts come with build 2 |
+| 17 | Demo account + review notes (Plaid sandbox, microphone, Health) | Not started | Demo data only via `scripts/seed-demo.ts` |
+| 18 | The rename (domain, sign-in providers, email, passkeys) | One planned job, not piecemeal | App loads `CAP_SERVER_URL` = lifeflowweb.com until skylingsapp.com's DNS is set |
