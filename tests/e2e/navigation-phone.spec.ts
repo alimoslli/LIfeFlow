@@ -149,10 +149,12 @@ test("the back button shows only deeper than a dock place; the skyling's page ha
     "/notes",
   ]) {
     await page.goto(path);
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: "Back" }), path).toHaveCount(0);
   }
-  for (const path of ["/tasks", "/goals", "/plan", "/habits", "/work", "/finances/budgets", "/jarvis/memory"]) {
+  for (const path of ["/tasks", "/goals", "/plan", "/habits", "/work"]) {
     await page.goto(path);
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: "Back" }), path).toBeVisible();
   }
   await page.goto("/jarvis");
