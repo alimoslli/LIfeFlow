@@ -1,222 +1,5 @@
-/* The Calendar's month (picture v6-1): a real grid on the page's sky, no boxes, no shine. Weekend columns are a breath
-   darker; the week you are in is open with big cells; the other weeks are small rows. Colours come from the theme tokens,
-   so the dark sky works the same. */
-.lf-cal-grid {
-  display: flex;
-  flex-direction: column;
-  margin-inline: -0.25rem;
-}
-.lf-cal-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-}
-.lf-cal-row > :nth-child(n + 6) {
-  background: color-mix(in srgb, var(--text) 3.5%, transparent);
-}
-.lf-cal-head > span {
-  padding: 0.375rem 0;
-  text-align: center;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--muted);
-}
-.lf-cal-cell {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0.375rem 0.125rem;
-}
-.lf-cal-week {
-  transition: background-color 0.15s;
-}
-.lf-cal-week:hover {
-  background: color-mix(in srgb, var(--text) 3%, transparent);
-}
-.lf-cal-week .lf-cal-cell {
-  min-height: 2.75rem;
-}
-.lf-cal-open {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-}
-.lf-cal-open .lf-cal-cell {
-  min-height: 9.5rem;
-  justify-content: flex-start;
-  gap: 0.25rem;
-  border-radius: 0;
-}
-.lf-cal-open .lf-cal-picked {
-  background: color-mix(in srgb, var(--sun) 14%, transparent);
-}
-.lf-cal-num {
-  display: flex;
-  height: 1.75rem;
-  min-width: 1.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-}
-.lf-cal-open .lf-cal-num {
-  font-size: 1.0625rem;
-  font-weight: 500;
-}
-/* today glows like the sun */
-.lf-cal-num.lf-cal-today {
-  font-weight: 600;
-  color: var(--text);
-  background: radial-gradient(circle, color-mix(in srgb, var(--sun) 70%, transparent) 0 55%, color-mix(in srgb, var(--sun) 0%, transparent) 72%);
-}
-.lf-cal-out .lf-cal-num {
-  color: var(--muted);
-  opacity: 0.55;
-}
-.lf-cal-past .lf-cal-thing,
-.lf-cal-past .lf-cal-blocks,
-.lf-cal-past .lf-cal-num:not(.lf-cal-today) {
-  opacity: 0.55;
-}
-.lf-cal-thing {
-  display: flex;
-  max-width: 100%;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-}
-.lf-cal-thing > span {
-  max-width: 100%;
-  overflow: hidden;
-  padding-top: 0.125rem;
-  font-size: 0.625rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  text-overflow: clip;
-  white-space: nowrap;
-  color: var(--text-2);
-}
-.lf-cal-done {
-  opacity: 0.5;
-}
-.lf-cal-more,
-.lf-cal-free {
-  font-size: 0.625rem;
-  color: var(--muted);
-}
-.lf-cal-blocks {
-  display: flex;
-  height: 0.375rem;
-  gap: 2px;
-}
-.lf-cal-blocks > i {
-  display: block;
-  height: 0.3125rem;
-  width: 0.4375rem;
-  background: color-mix(in srgb, var(--text) 62%, transparent);
-}
-
-/* PROPOSAL looks (month-looks.tsx), for the owner's pick. */
-.lf-look-cell {
-  min-height: 3.75rem;
-  gap: 0.375rem;
-}
-.lf-horizon-day {
-  position: relative;
-  display: block;
-  height: 0.875rem;
-  width: 100%;
-  border-bottom: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
-}
-.lf-seg {
-  position: absolute;
-  bottom: 0;
-  height: 0.5rem;
-  border-radius: 1px 1px 0 0;
-}
-.lf-seg-class {
-  background: #3f9a68;
-}
-.lf-seg-work {
-  background: #c97a33;
-}
-.lf-seg-other {
-  background: #4f77b8;
-}
-.lf-seg-due {
-  background: #dcae35;
-}
-.lf-tick {
-  position: absolute;
-  bottom: 0;
-  display: block;
-  height: 0.875rem;
-  width: 2px;
-  background: #dcae35;
-  box-shadow: 0 -2px 0 1px #dcae35;
-}
-.lf-look-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
-  padding: 0.625rem 0.25rem 0;
-  font-size: 0.75rem;
-}
-.lf-look-key > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-.lf-look-key i {
-  position: static;
-  display: inline-block;
-  height: 0.5rem;
-  width: 0.75rem;
-  box-shadow: none;
-}
-.lf-cols {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-}
-.lf-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.lf-col:nth-child(n + 6) .lf-col-day {
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-}
-.lf-col-day {
-  position: relative;
-  display: block;
-  height: 15rem;
-  border-radius: 0.25rem;
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-}
-.lf-col-block {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  overflow: hidden;
-  border-radius: 3px;
-  padding-top: 1px;
-  color: #fff;
-  font-size: 0.5625rem;
-  font-weight: 600;
-  line-height: 1;
-}
-.lf-col-block > span {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-/* PROPOSAL: the week view (week-view.tsx). One week fills the screen; weeks sit side by side and snap. */
+/* The Calendar by weeks (week-view.tsx): one week a screen, weeks side by side and snapping. Plain rows on the page's sky,
+   no boxes and no shine; colours come from the theme tokens, so the dark sky works the same. */
 .lf-weeks {
   display: flex;
   margin-inline: -1.25rem;
@@ -229,13 +12,23 @@
   display: none;
 }
 .lf-weeks-panel {
+  min-width: 0;
   flex: 0 0 100%;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   padding-inline: 1.25rem;
 }
+@media (min-width: 640px) {
+  .lf-weeks {
+    margin-inline: -2rem;
+  }
+  .lf-weeks-panel {
+    padding-inline: 2rem;
+  }
+}
 .lf-week {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 0.75rem;
 }
@@ -250,6 +43,10 @@
   min-height: 3.25rem;
   padding: 0.5rem 0.25rem;
   border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  transition: background-color 0.15s;
+}
+.lf-week-day:hover {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
 }
 .lf-week-name {
   display: flex;
@@ -271,6 +68,7 @@
   font-size: 0.875rem;
   line-height: 1.25;
 }
+/* today glows like the sun */
 .lf-week-today {
   border-radius: 0.875rem;
   border-bottom-color: transparent;
@@ -282,18 +80,33 @@
 .lf-week-done > span:nth-child(2) {
   text-decoration: line-through;
 }
-.lf-week-fold > summary {
-  display: flex;
-  min-height: 2.75rem;
-  cursor: pointer;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0 0.25rem;
-  font-size: 0.875rem;
-  opacity: 0.75;
-}
-.lf-weeks-panel,
-.lf-week,
 .lf-week-fold {
   min-width: 0;
+}
+.lf-week-fold > summary {
+  padding: 0 0.25rem;
+  font-size: 0.875rem;
+  opacity: 0.8;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-week-day {
+    transition: none;
+  }
+}
+/* at night, gold over the dark blue turns grey: today is a light glow instead, its name in the sun's ink */
+:root[data-theme="dark"] .lf-week-today {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lf-week-today {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+}
+.lf-week-today .lf-week-name > :first-child {
+  color: var(--sun-ink);
+}
+/* the day sheet's title takes focus so no row opens with a ring; a title isn't a control, so it shows none */
+.lf-sheet-title:focus-visible {
+  outline: none;
 }

@@ -172,7 +172,7 @@ test("testers can send feedback from Settings", async ({ page }) => {
 test("every calendar block opens its editor: change an event right from the day's sheet", async ({ page }) => {
   await signUp(page, "Cal Editor");
   await page.goto("/calendar");
-  await page.getByTestId("open-week").locator("a:has(.lf-cal-today)").click();
+  await page.locator('[data-testid="weeks"] a[aria-current="date"]:visible').click();
   const day = page.getByRole("region", { name: "Selected day" });
   await day.getByRole("button", { name: "Event", exact: true }).click();
   const add = page.getByRole("dialog", { name: "New event" });

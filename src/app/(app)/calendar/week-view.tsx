@@ -1,125 +1,72 @@
 /**
- * PROPOSAL (owner, 2026-12-06: "we should be going by weeks ... the whole screen shows my one week ... I can also scroll to
- * see the upcoming weeks and the weeks that went by"). One week fills the screen; swipe sideways for the weeks before and
- * after. Each day is one row in plain words: the day's name, then each thing as its picture, its name and its time. No colour
- * codes, no letter-and-number day labels. A tap opens the day. `mode` decides what a "week" is: Monday to Sunday, or the
- * next seven days from today.
+ * The Calendar by weeks (owner's pick, 2026-12-06, "Go with C"; the rule is in lib/calendar-week.ts). One real week fills the
+ * screen and a swipe moves a week at a time. Each day is one row in plain words: its name and date, then each thing as its
+ * picture, its name and its time. No colour codes and no letter-and-number day labels. A tap opens the day's sheet.
  */
 import Link from "next/link";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { addDaysStr, formatDateStr, formatIn, localDateOf, weekStart } from "@/lib/dates";
-import { titleFor } from "@/lib/day-clock";
-import { countLine, thingIcon, weekLine } from "@/lib/calendar-month";
+import { formatDateStr } from "@/lib/dates";
+import { countLine, ROW_SHOWS, thingIcon, thingName, thingTime, weekLayout, weekLine, weekSpan, weekTitle } from "@/lib/calendar-week";
 import { cn } from "@/lib/utils";
 import type { AgendaItem } from "@/server/services/calendar";
-import { WeekScroller } from "./week-scroller";
+import { BackToThisWeek, WeekArrows, WeekScroller } from "./week-scroller";
 
-export type WeekMode = "week" | "next7" | "fold";
-const SHOWN = 3;
-
-function when(i: AgendaItem, tz: string) {
-  if (i.allDay) return "all day";
-  const t = (d: Date, ampm: boolean) => formatIn(d, tz, `${formatIn(d, tz, "mm") === "00" ? "h" : "h:mm"}${ampm ? " a" : ""}`);
-  if (i.origin === "assignment" || i.origin === "task" || !i.blocksTime) return `due ${t(i.startsAt, true)}`;
-  if (i.origin === "shift" && i.endsAt) {
-    const same = formatIn(i.startsAt, tz, "a") === formatIn(i.endsAt, tz, "a");
-    return `${t(i.startsAt, !same)} to ${t(i.endsAt, true)}`;
-  }
-  return t(i.startsAt, true);
-}
-
-function name(i: AgendaItem) {
-  const t = titleFor(i.title, i.origin).title;
-  return t.length > 22 ? `${t.slice(0, 21)}…` : t;
-}
-
-export function WeekView({
-  mode,
-  today,
-  tz,
-  byDay,
-  now,
-  dayHref,
-}: {
-  mode: WeekMode;
+type Props = {
+  starts: string[];
+  current: number;
+  open: number;
   today: string;
   tz: string;
+  startsOn: 0 | 1;
   byDay: Map<string, AgendaItem[]>;
+  holidays: Map<string, string>;
   now: Date;
-  dayHref: (day: string) => string;
-}) {
-  const first = mode === "next7" ? today : weekStart(today);
-  const starts = [-2, -1, 0, 1, 2, 3].map((n) => addDaysStr(first, n * 7));
-  const row = (day: string) => {
-    const items = byDay.get(day) ?? [];
-    const isToday = day === today;
-    const past = day < today;
-    return (
-      <li key={day}>
-        <Link
-          href={dayHref(day)}
-          scroll={false}
-          className={cn("lf-week-day", isToday && "lf-week-today", past && "lf-week-past")}
-          aria-label={`${formatDateStr(day, "EEEE, MMMM d")}: ${items.length ? `${items.length} thing${items.length === 1 ? "" : "s"}` : "free"}`}
-        >
-          <span className="lf-week-name">
-            <span className="text-[1rem] font-semibold">{isToday ? "Today" : formatDateStr(day, "EEE")}</span>
-            <span className="text-[0.75rem] text-muted">{formatDateStr(day, "MMM d")}</span>
-          </span>
-          <span className="lf-week-things">
-            {items.length === 0 && <span className="text-[0.875rem] text-muted">Free</span>}
-            {items.slice(0, items.length > SHOWN + 1 ? SHOWN : SHOWN + 1).map((i) => (
-              <span key={i.key} className={cn("lf-week-thing", i.done && "lf-week-done")}>
-                <PixelIcon name={thingIcon(i)} className="h-4 w-4 shrink-0" />
-                <span className="truncate">{name(i)}</span>
-                <span className="shrink-0 text-muted">{when(i, tz)}</span>
-              </span>
-            ))}
-            {items.length > SHOWN + 1 && <span className="pl-6 text-[0.8125rem] text-muted">and {items.length - SHOWN} more</span>}
-          </span>
-        </Link>
-      </li>
-    );
-  };
+  dayHref: (day: string, weekStart: string) => string;
+};
+
+export function WeekView({ starts, current, open, today, tz, startsOn, byDay, holidays, now, dayHref }: Props) {
   return (
-    <WeekScroller current={2}>
-      {starts.map((start, n) => {
-        const days = Array.from({ length: 7 }, (_, k) => addDaysStr(start, k));
-        const offset = n - 2;
-        const title =
-          offset === 0
-            ? mode !== "next7"
-              ? "This week"
-              : "Next 7 days"
-            : offset === -1
-              ? mode !== "next7"
-                ? "Last week"
-                : "The 7 days before"
-              : offset === 1
-                ? mode !== "next7"
-                  ? "Next week"
-                  : "The 7 days after"
-                : `Week of ${formatDateStr(start, "MMM d")}`;
-        const raw = weekLine(days, byDay, today, now);
-        // the next 7 days start today: everything in them is still ahead, so no "this week ... left"
-        const line = mode === "next7" && offset === 0 && raw.lead === "This week:" ? { lead: "Coming up:", rest: raw.rest.replace(" left.", ".") } : raw;
+    <WeekScroller current={current} open={open} titles={starts.map((s) => weekTitle(s, today, startsOn))}>
+      {starts.map((start, index) => {
+        const title = weekTitle(start, today, startsOn);
+        const { past, days, next } = weekLayout(start, today);
+        const line = weekLine([...past, ...days], byDay, today, now, startsOn);
+        const row = (day: string) => (
+          <DayRow key={day} day={day} today={today} tz={tz} items={byDay.get(day) ?? []} holiday={holidays.get(day)} href={dayHref(day, start)} />
+        );
+        const pastCount = countLine(past.flatMap((d) => byDay.get(d) ?? []));
         return (
-          <section key={start} aria-label={title} className="lf-week" data-testid={offset === 0 ? "this-week" : undefined}>
+          <section key={start} aria-label={title} className="lf-week" data-week={start}>
             <header className="flex flex-col gap-0.5 px-1">
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-center justify-between gap-3">
                 <h2 className="font-display text-[1.75rem] leading-tight font-medium">{title}</h2>
-                <span className="text-sm text-muted">
-                  {formatDateStr(days[0], "MMM d")} to {formatDateStr(days[6], days[6].slice(5, 7) === days[0].slice(5, 7) ? "d" : "MMM d")}
-                </span>
+                <WeekArrows index={index} />
               </div>
-              <p className="text-[0.875rem] leading-snug text-text-2">
-                <span className="font-semibold text-text">{line.lead}</span> {line.rest}
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm text-muted">{weekSpan(start)}</span>
+                <BackToThisWeek index={index} />
+              </div>
+              <p data-testid="week-line" className="pt-1 text-[0.875rem] leading-snug text-text-2">
+                {/* the title already names the week; the line says only what's in it */}
+                {line.lead !== `${title}:` && <span className="font-semibold text-text">{line.lead} </span>}
+                {line.rest}
               </p>
             </header>
-            {mode === "fold" && offset === 0 ? (
-              <FoldedWeek days={days} today={today} byDay={byDay} row={row} />
-            ) : (
-              <ol className="lf-week-days">{days.map(row)}</ol>
+            {past.length > 0 && (
+              <details className="lf-week-fold" data-testid="week-fold">
+                <summary>
+                  <span className="font-medium whitespace-nowrap">Earlier this week</span>
+                  <span className="min-w-0 truncate text-muted">{pastCount || "nothing planned"}</span>
+                </summary>
+                <ol className="lf-week-days">{past.map(row)}</ol>
+              </details>
+            )}
+            <ol className="lf-week-days">{days.map(row)}</ol>
+            {next.length > 0 && (
+              <>
+                <p className="px-1 pt-1 text-[0.8125rem] font-semibold text-muted">Next week starts</p>
+                <ol className="lf-week-days">{next.map(row)}</ol>
+              </>
             )}
           </section>
         );
@@ -128,41 +75,42 @@ export function WeekView({
   );
 }
 
-/** Which days the week view needs from the agenda: two weeks back to three ahead. */
-export function weekViewRange(mode: WeekMode, today: string) {
-  const first = mode === "next7" ? today : weekStart(today);
-  return { from: addDaysStr(first, -14), to: addDaysStr(first, 4 * 7 - 1) };
-}
-
-export const dayOf = (i: AgendaItem, tz: string) => localDateOf(i.startsAt, tz);
-
-/**
- * Real weeks with today leading (the COO's both-ways idea): the days already past this week fold into one line at the top
- * (open it to see them), then today and the days left. Near the end of a week, the start of next week follows, named.
- */
-function FoldedWeek({ days, today, byDay, row }: { days: string[]; today: string; byDay: Map<string, AgendaItem[]>; row: (d: string) => React.ReactNode }) {
-  const past = days.filter((d) => d < today);
-  const left = days.filter((d) => d >= today);
-  const next = left.length < 3 ? Array.from({ length: 3 }, (_, k) => addDaysStr(days[6], k + 1)) : [];
-  const pastCount = countLine(past.flatMap((d) => byDay.get(d) ?? []));
+function DayRow({ day, today, tz, items, holiday, href }: { day: string; today: string; tz: string; items: AgendaItem[]; holiday?: string; href: string }) {
+  const isToday = day === today;
+  // a fuller day shows ROW_SHOWS things and "and N more"; one more fits in place of that line
+  const shown = items.length > ROW_SHOWS + 1 ? items.slice(0, ROW_SHOWS) : items;
+  const count = items.length + (holiday ? 1 : 0);
   return (
-    <div className="flex flex-col gap-2">
-      {past.length > 0 && (
-        <details className="lf-week-fold">
-          <summary>
-            <span className="font-medium whitespace-nowrap">Earlier this week</span>
-            <span className="min-w-0 truncate text-muted">{pastCount || "nothing planned"}</span>
-          </summary>
-          <ol className="lf-week-days">{past.map(row)}</ol>
-        </details>
-      )}
-      <ol className="lf-week-days">{left.map(row)}</ol>
-      {next.length > 0 && (
-        <>
-          <p className="px-1 pt-1 text-[0.8125rem] font-semibold text-muted">Next week starts</p>
-          <ol className="lf-week-days">{next.map(row)}</ol>
-        </>
-      )}
-    </div>
+    <li>
+      <Link
+        href={href}
+        scroll={false}
+        className={cn("lf-week-day", isToday && "lf-week-today", day < today && "lf-week-past")}
+        aria-label={`${formatDateStr(day, "EEEE, MMMM d")}: ${count ? `${count} thing${count === 1 ? "" : "s"}` : "free"}`}
+        aria-current={isToday ? "date" : undefined}
+      >
+        <span className="lf-week-name">
+          <span className="text-[1rem] font-semibold">{isToday ? "Today" : formatDateStr(day, "EEE")}</span>
+          <span className="text-[0.75rem] text-muted">{formatDateStr(day, "MMM d")}</span>
+        </span>
+        <span className="lf-week-things">
+          {holiday && (
+            <span className="lf-week-thing" data-testid="holiday">
+              <PixelIcon name="gift" className="h-4 w-4 shrink-0" />
+              <span className="truncate">{holiday}</span>
+            </span>
+          )}
+          {count === 0 && <span className="text-[0.875rem] text-muted">Free</span>}
+          {shown.map((i) => (
+            <span key={i.key} className={cn("lf-week-thing", i.done && "lf-week-done")}>
+              <PixelIcon name={thingIcon(i)} className="h-4 w-4 shrink-0" />
+              <span className="truncate">{thingName(i)}</span>
+              <span className="shrink-0 text-muted">{thingTime(i, tz)}</span>
+            </span>
+          ))}
+          {shown.length < items.length && <span className="pl-6 text-[0.8125rem] text-muted">and {items.length - shown.length} more</span>}
+        </span>
+      </Link>
+    </li>
   );
 }

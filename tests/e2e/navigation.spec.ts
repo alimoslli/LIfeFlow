@@ -51,21 +51,19 @@ test("four tabs, and every section is one tap from its tab", async ({ page }) =>
   }
 });
 
-test("calendar moves between months and opens a day", async ({ page }) => {
+test("calendar moves between weeks and opens a day", async ({ page }) => {
   await signUp(page, "Cal Tester");
   await page.goto("/calendar");
-  const heading = page.getByRole("heading", { level: 1 });
-  const thisMonth = await heading.textContent();
-  await page.getByRole("link", { name: "Next month" }).click();
-  await expect(heading).not.toHaveText(thisMonth!);
-  // another week opens with a tap; a day in it opens its sheet
-  await page.getByTestId("small-week").last().click();
-  await expect(page.getByTestId("open-week")).toBeVisible();
-  await page.getByTestId("open-week").getByRole("link").first().click();
+  const weeks = page.getByTestId("weeks");
+  const start = Number(await weeks.getAttribute("data-at"));
+  await page.getByRole("button", { name: "On to Next week" }).click();
+  await expect(weeks).toHaveAttribute("data-at", String(start + 1));
+  await page.getByRole("region", { name: "Next week" }).getByRole("link").first().click();
   await expect(page.getByRole("region", { name: "Selected day" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Jump to today" }).click();
-  await expect(heading).toHaveText(thisMonth!);
+  await expect(page.getByRole("region", { name: "Selected day" })).toHaveCount(0);
+  await page.getByRole("button", { name: "This week" }).click();
+  await expect(weeks).toHaveAttribute("data-at", String(start));
 });
 
 test("appearance can be set to light or dark and is remembered", async ({ page }) => {

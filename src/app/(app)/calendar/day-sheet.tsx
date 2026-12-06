@@ -49,7 +49,7 @@ export function DaySheet({
   return (
     <Sheet open onClose={() => router.replace(closeHref, { scroll: false })} label={`${weekday}, ${date}`}>
       <section aria-label="Selected day" className="flex flex-col gap-4 px-6 pt-2 pb-6">
-        <h2 tabIndex={-1} autoFocus className="flex items-baseline gap-2 outline-none">
+        <h2 tabIndex={-1} autoFocus className="lf-sheet-title flex items-baseline gap-2">
           <span className="font-display text-[1.75rem] leading-tight font-medium">{weekday}</span>
           <span className="text-sm text-muted">{date}</span>
         </h2>
