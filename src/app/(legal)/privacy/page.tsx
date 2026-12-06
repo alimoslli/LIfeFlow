@@ -83,9 +83,10 @@ export default function PrivacyPolicy() {
           or a copy of your mailbox. Calendar events you sync are stored so they appear in your plan.
         </li>
         <li>
-          <strong>Apple Health:</strong> if you set up the LifeFlow shortcut on your iPhone, it sends the health measurements you choose (for example steps,
-          sleep, active energy, heart rate and weight) to your LifeFlow account. Health data is sensitive, and we treat it that way: it is used only to show you
-          your own health information and to answer your own questions about it.
+          <strong>Apple Health:</strong> we read Apple Health data only if you connect it, for example by setting up the LifeFlow shortcut on your iPhone, and
+          only the health measurements you choose (for example steps, sleep, active energy, heart rate and weight). It is stored in your LifeFlow account on our
+          servers, not in iCloud, and it is deleted with your account. Health data is sensitive, and we treat it that way: it is used only to show you your own
+          health information and to answer your own questions about it, and it is never used for advertising or marketing and never sold.
         </li>
       </ul>
 
@@ -115,7 +116,8 @@ export default function PrivacyPolicy() {
       </ul>
       <p>
         We do not sell or rent personal information, use it for targeted advertising, or use your content, health data or Google data to train artificial
-        intelligence models. We only use your information in other ways with your consent.
+        intelligence models. We never use Apple Health data for advertising or marketing, and we never sell it or give it to advertisers, data brokers or
+        information resellers. We only use your information in other ways with your consent.
       </p>
 
       <h2 id="ai">3. Your skyling (the AI)</h2>
@@ -129,6 +131,13 @@ export default function PrivacyPolicy() {
         generate the response. OpenAI processes this under its API terms. Under those terms, OpenAI does not use data sent through its API to train its models
         by default, and it may retain data for a limited period to detect abuse. We send requests with OpenAI&apos;s response storage turned off, and your
         conversation history is stored in your LifeFlow account, not with OpenAI.
+      </p>
+      <p>
+        Your Apple Health data is sent to OpenAI only when your skyling needs it to answer you: when you ask about your health, sleep, steps or exercise, or
+        tell your skyling you are tired, stressed or overwhelmed and it looks at your health numbers to help. Then the measurements it needs for that answer
+        (for example the last few days of steps, sleep, active energy, exercise, resting heart rate, weight, distance and mindful minutes) are sent to write the
+        reply. They are not sent at any other time, such as in the background, in notifications or in the insights shown on your sky, and they are not used for
+        advertising or marketing, not sold, and not used to train any model.
       </p>
       <p>
         The skyling only changes your data through defined actions, shows you what it changed, and asks for your confirmation before deleting things or sending
