@@ -66,3 +66,15 @@ LifeFlow ships today as an installable web app (PWA). It has a service worker, o
 - An Apple Developer account ($99/year) and a Google Play developer account ($25 once).
 - An APNs key (.p8) and a Firebase project for FCM. These go in Vercel env vars, never in the repo.
 - A Mac with Xcode to build and submit the iOS app (or a cloud Mac CI such as Xcode Cloud or Codemagic).
+
+## Native push, server side (branch ios/push-server)
+
+Built: table `native_push_devices` (migration 0094; token sealed at rest, user-owned, RLS forced, emptied by the under-13 lock, removed with the account, not exported), `src/server/integrations/apns.ts` (APNs over HTTP/2, .p8 token auth, signed token cached 50 minutes), `src/server/services/native-push.ts`, and `/api/push/native`. Phones are sent to inside `sendOnce` (services/push.ts), so every push that goes to browsers goes to phones with the same words, link, quiet hours, mutes, limits and Money-lock lock-screen text. No second set of rules. Android (FCM) is not built; `platform` accepts only `ios`.
+
+Env vars (Vercel; unset = native push is off, nothing errors): `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY` (the .p8 text; `\n` for line breaks is fine), `APNS_BUNDLE_ID` (default `com.skylingsapp.app`). VAPID keys stay optional when only APNs is set.
+
+What the app must call (same-origin, with the session cookie):
+- After sign-in and on every launch: `POST /api/push/native` with `{ "token": "<APNs device token, hex>", "platform": "ios", "environment": "sandbox" | "production" }` (sandbox for Xcode debug builds, production for TestFlight and the store). 200 ok; 401 not signed in; 409 this token is still linked to another account (call DELETE as that account first, which sign-out must do); 429 too many calls (30 an hour).
+- Before the session ends on sign-out: `DELETE /api/push/native` with `{ "token", "platform": "ios" }`.
+- A push carries `url` (a path such as `/tasks/123`) next to `aps`; on tap, open that path inside the app. Only open paths starting with `/`.
+- Apple removes a token with 410 or BadDeviceToken; the server then deletes that row, and the next launch registers again.

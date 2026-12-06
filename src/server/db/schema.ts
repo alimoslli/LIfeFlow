@@ -1458,6 +1458,26 @@ export const pushSubscriptions = pgTable(
   (t) => [uniqueIndex("push_subs_endpoint_uq").on(t.endpoint), index("push_subs_user_idx").on(t.userId), ownerPolicy()],
 );
 
+/**
+ * A native phone that can be sent to (the iPhone app, later Android). The token is sealed at rest like a memory (it is a
+ * way to reach a phone); `tokenHash` (sha-256 of the token) is how a token is found and kept unique. Never logged.
+ * Not exported (a device's address, like push_subscriptions); swept on account deletion (cascade) and the under-13 lock.
+ */
+export const nativePushDevices = pgTable(
+  "native_push_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userRef(),
+    platform: text("platform").notNull(),
+    environment: text("environment").notNull(),
+    token: sealedText("token").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: createdAt(),
+    lastSeenAt: tstz("last_seen_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("native_push_token_uq").on(t.platform, t.tokenHash), index("native_push_user_idx").on(t.userId), ownerPolicy()],
+);
+
 /** One row per notification sent, so a reminder or alert is never sent twice. */
 export const notificationLog = pgTable(
   "notification_log",

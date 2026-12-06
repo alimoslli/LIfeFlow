@@ -589,6 +589,13 @@
       "when": 1801200000000,
       "tag": "0093_budget_carry",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1801300000000,
+      "tag": "0094_native_push",
+      "breakpoints": true
     }
   ]
 }
