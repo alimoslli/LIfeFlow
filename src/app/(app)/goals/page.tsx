@@ -98,6 +98,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
           goalId={d.money.find((g) => g.milestoneToCelebrate)!.id}
           name={d.money.find((g) => g.milestoneToCelebrate)!.name}
           percent={d.money.find((g) => g.milestoneToCelebrate)!.milestoneToCelebrate!}
+          shown={d.money.find((g) => g.milestoneToCelebrate)!.percent}
         />
       )}
       <header className="animate-rise flex items-end justify-between gap-3">
