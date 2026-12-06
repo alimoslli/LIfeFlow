@@ -6,5 +6,6 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NativeAuthPlugin())
         bridge?.registerPluginInstance(NativePushPlugin())
+        bridge?.registerPluginInstance(NativeHealthPlugin())
     }
 }

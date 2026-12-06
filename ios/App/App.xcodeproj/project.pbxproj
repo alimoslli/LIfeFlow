@@ -19,10 +19,12 @@
 		8985B6E86A5A29FBAA62D59D /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A8EC249497F9DA2250C478 /* MainViewController.swift */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
 		E2DBD10753D3FCF853948D25 /* NativePushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AEBAAE9E76E080E7CFD656 /* NativePushPlugin.swift */; };
+		F5A1D8C47CD5FD14825F5077 /* NativeHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DDB19DF293C862657A72CC0 /* NativeHealthPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		4DDB19DF293C862657A72CC0 /* NativeHealthPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeHealthPlugin.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -95,6 +97,7 @@
 				ACD7739CC5D9A2313E1561C7 /* NativeAuthPlugin.swift */,
 				74A8EC249497F9DA2250C478 /* MainViewController.swift */,
 				84AEBAAE9E76E080E7CFD656 /* NativePushPlugin.swift */,
+				4DDB19DF293C862657A72CC0 /* NativeHealthPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -226,6 +229,7 @@
 				61FF6EDD2FF3214585897D23 /* NativeAuthPlugin.swift in Sources */,
 				8985B6E86A5A29FBAA62D59D /* MainViewController.swift in Sources */,
 				E2DBD10753D3FCF853948D25 /* NativePushPlugin.swift in Sources */,
+				F5A1D8C47CD5FD14825F5077 /* NativeHealthPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

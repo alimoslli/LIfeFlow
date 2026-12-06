@@ -24,7 +24,7 @@ ent = group.files.find { |f| f.path == "App.entitlements" } || group.new_file("A
 priv = group.files.find { |f| f.path == "PrivacyInfo.xcprivacy" } || group.new_file("PrivacyInfo.xcprivacy")
 app.resources_build_phase.add_file_reference(priv, true) unless app.resources_build_phase.files_references.include?(priv)
 
-%w[NativeAuthPlugin.swift NativePushPlugin.swift MainViewController.swift].each do |name|
+%w[NativeAuthPlugin.swift NativePushPlugin.swift NativeHealthPlugin.swift MainViewController.swift].each do |name|
   ref = group.files.find { |f| f.path == name } || group.new_file(name)
   app.source_build_phase.add_file_reference(ref, true) unless app.source_build_phase.files_references.include?(ref)
 end
@@ -32,7 +32,8 @@ end
 # Capabilities live in the entitlements file; the script owns these keys (Release builds are re-signed with "production" by Xcode's distribution profile).
 ent_path = File.join(root, "ios/App/App/App.entitlements")
 ent = Xcodeproj::Plist.read_from_path(ent_path)
-ent["aps-environment"] ||= "development" # Push Notifications, for the push branch
+ent["aps-environment"] ||= "development" # Push Notifications
+ent["com.apple.developer.healthkit"] = true # Apple Health, read only (NativeHealthPlugin.swift); no clinical records, so no access list
 Xcodeproj::Plist.write_to_path(ent, ent_path)
 
 project.save

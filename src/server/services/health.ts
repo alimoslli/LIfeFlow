@@ -82,6 +82,27 @@ export async function createHealthToken({ tx, userId }: UserScope, name: string)
   return { id: row.id, token };
 }
 
+/** The name of the key the iPhone app makes for itself (one at a time per person). */
+export const APP_HEALTH_KEY_NAME = "Skylings app";
+
+/**
+ * The iPhone app's own key: a new key for the app, with any earlier one of its own revoked first (so connecting again never runs into
+ * the limit of 5, and a key from a phone that was reset stops working). Keys the person made for a Shortcut are never touched. The raw key
+ * is returned once to the signed-in web view, which passes it to the app over the bridge; it is never stored or logged here.
+ */
+export async function createAppHealthToken(scope: UserScope) {
+  await revokeAppHealthTokens(scope);
+  return createHealthToken(scope, APP_HEALTH_KEY_NAME);
+}
+
+/** Revokes the app's own key (Disconnect, sign-out). Nothing else the person made is touched. */
+export async function revokeAppHealthTokens({ tx, userId }: UserScope) {
+  await tx
+    .update(healthTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(healthTokens.userId, userId), eq(healthTokens.name, APP_HEALTH_KEY_NAME), isNull(healthTokens.revokedAt)));
+}
+
 export async function listHealthTokens({ tx, userId }: UserScope) {
   return tx
     .select({ id: healthTokens.id, name: healthTokens.name, createdAt: healthTokens.createdAt, lastUsedAt: healthTokens.lastUsedAt })

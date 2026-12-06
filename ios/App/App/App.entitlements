@@ -11,5 +11,7 @@
 		<string>applinks:lifeflowweb.com</string>
 		<string>webcredentials:lifeflowweb.com</string>
 	</array>
+	<key>com.apple.developer.healthkit</key>
+	<true/>
 </dict>
 </plist>
