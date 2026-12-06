@@ -7,6 +7,7 @@ require "xcodeproj"
 root = File.expand_path("../..", __dir__)
 ids = File.read(File.join(root, "src/lib/ios-app.ts"))
 bundle = ids[/IOS_BUNDLE_ID\s*=\s*"([^"]+)"/, 1] or abort "IOS_BUNDLE_ID not found"
+team = ids[/IOS_TEAM_ID\s*=\s*"([A-Z0-9]{10})"/, 1] or abort "IOS_TEAM_ID not found"
 group_id = "group.#{bundle}" # IOS_APP_GROUP
 widget_bundle = "#{bundle}.widget" # IOS_WIDGET_BUNDLE_ID
 
@@ -18,6 +19,7 @@ app.build_configurations.each do |c|
   c.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = bundle
   c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"
   c.build_settings["TARGETED_DEVICE_FAMILY"] = "1" # iPhone only for now
+  c.build_settings["DEVELOPMENT_TEAM"] = team
   c.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = "17.4" # the sign-in sheet's https return (ASWebAuthenticationSession .https) needs 17.4
 end
 project.build_configurations.each { |c| c.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = "17.4" }
@@ -67,6 +69,7 @@ widget.build_configurations.each do |c|
   s["ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"] = "AccentColor"
   s["LD_RUNPATH_SEARCH_PATHS"] = ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
   s["CODE_SIGN_STYLE"] = "Automatic"
+  s["DEVELOPMENT_TEAM"] = team
 end
 
 # the app carries the widget inside it
