@@ -12,3 +12,8 @@ export const IOS_RETURN_PATH = "/app-return";
 export const IOS_ASSOCIATED_HOSTS = ["skylingsapp.com", "lifeflowweb.com"] as const;
 /** Where a bank's OAuth sign-in returns (set PLAID_REDIRECT_URI to this on the live host and register it in Plaid's dashboard). */
 export const IOS_PLAID_REDIRECT_PATH = "/plaid-oauth";
+
+/** The App Group the app and its home-screen widget share (the app writes the widget's one line there; the widget holds no credential). */
+export const IOS_APP_GROUP = `group.${IOS_BUNDLE_ID}`;
+/** The widget extension's own bundle id (it must start with the app's). */
+export const IOS_WIDGET_BUNDLE_ID = `${IOS_BUNDLE_ID}.widget`;

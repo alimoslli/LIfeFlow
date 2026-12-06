@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1735264FBF5F8F7F6CFC8957 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF83AE820D07C11FF36A7DE6 /* Foundation.framework */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -16,14 +17,46 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		535B9F933E08E6E456D8953B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C30C96C08A737F3E82C17611 /* PrivacyInfo.xcprivacy */; };
 		61FF6EDD2FF3214585897D23 /* NativeAuthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACD7739CC5D9A2313E1561C7 /* NativeAuthPlugin.swift */; };
+		7A697E0B403CC466404B4D92 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B9D5356B53AE5F5A4F544FF7 /* PrivacyInfo.xcprivacy */; };
 		8985B6E86A5A29FBAA62D59D /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A8EC249497F9DA2250C478 /* MainViewController.swift */; };
+		8C94BA3E6678E7CD44EC1669 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 613347B2D022E6E83071AEE2 /* Assets.xcassets */; };
+		8CE90D4A9760E5192A136602 /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA932F84033983A050D315D7 /* WidgetShared.swift */; };
+		92D3E29ACE66391DE7F9772F /* SkylingsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E830E99E934F06DF0D7B26 /* SkylingsWidget.swift */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
+		A8703D8F68C5E2B1BCD7CCF1 /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA932F84033983A050D315D7 /* WidgetShared.swift */; };
+		D544B5261FD82EF41220247E /* SkylingsWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B2855DA95F6E38002849B4C4 /* SkylingsWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E2DBD10753D3FCF853948D25 /* NativePushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AEBAAE9E76E080E7CFD656 /* NativePushPlugin.swift */; };
+		F27A8A49E501E12BC871FE38 /* NativeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D2904354660E317BB8A6D8 /* NativeWidgetPlugin.swift */; };
 		F5A1D8C47CD5FD14825F5077 /* NativeHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DDB19DF293C862657A72CC0 /* NativeHealthPlugin.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		5D12246BC9638AF16630993F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D4AAC433DCDE659B2D331821;
+			remoteInfo = SkylingsWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A667BCED0C534B35C46AD8DD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D544B5261FD82EF41220247E /* SkylingsWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		34E830E99E934F06DF0D7B26 /* SkylingsWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SkylingsWidget.swift; sourceTree = "<group>"; };
 		4DDB19DF293C862657A72CC0 /* NativeHealthPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeHealthPlugin.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -33,17 +66,33 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		613347B2D022E6E83071AEE2 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		74A8EC249497F9DA2250C478 /* MainViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		84AEBAAE9E76E080E7CFD656 /* NativePushPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativePushPlugin.swift; sourceTree = "<group>"; };
+		8BAC471C255A15A5B8FDA51D /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A47370B5A38E6DB9BAD2C65E /* SkylingsWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = SkylingsWidget.entitlements; sourceTree = "<group>"; };
 		ACD7739CC5D9A2313E1561C7 /* NativeAuthPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeAuthPlugin.swift; sourceTree = "<group>"; };
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
+		AF83AE820D07C11FF36A7DE6 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		B0D2904354660E317BB8A6D8 /* NativeWidgetPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeWidgetPlugin.swift; sourceTree = "<group>"; };
+		B2855DA95F6E38002849B4C4 /* SkylingsWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SkylingsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B9D5356B53AE5F5A4F544FF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C30C96C08A737F3E82C17611 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C48A3427B33E93A93694FA96 /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		FA932F84033983A050D315D7 /* WidgetShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetShared.swift; sourceTree = "<group>"; };
 		FC68EB0AF532CFC21C3344DD /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		3FF12B9AC260544BC8ABA9F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1735264FBF5F8F7F6CFC8957 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -59,6 +108,7 @@
 			isa = PBXGroup;
 			children = (
 				AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */,
+				D754B52DBBF00E44F122AECA /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -70,6 +120,8 @@
 				504EC3051FED79650016851F /* Products */,
 				7F8756D8B27F46E3366F6CEA /* Pods */,
 				27E2DDA53C4D2A4D1A88CE4A /* Frameworks */,
+				699E5A24FE69CB0808EC0545 /* SkylingsWidget */,
+				844923B39CCC1A46B97579F8 /* Shared */,
 			);
 			sourceTree = "<group>";
 		};
@@ -77,6 +129,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				B2855DA95F6E38002849B4C4 /* SkylingsWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -98,8 +151,22 @@
 				74A8EC249497F9DA2250C478 /* MainViewController.swift */,
 				84AEBAAE9E76E080E7CFD656 /* NativePushPlugin.swift */,
 				4DDB19DF293C862657A72CC0 /* NativeHealthPlugin.swift */,
+				B0D2904354660E317BB8A6D8 /* NativeWidgetPlugin.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		699E5A24FE69CB0808EC0545 /* SkylingsWidget */ = {
+			isa = PBXGroup;
+			children = (
+				34E830E99E934F06DF0D7B26 /* SkylingsWidget.swift */,
+				8BAC471C255A15A5B8FDA51D /* Info.plist */,
+				A47370B5A38E6DB9BAD2C65E /* SkylingsWidget.entitlements */,
+				B9D5356B53AE5F5A4F544FF7 /* PrivacyInfo.xcprivacy */,
+				613347B2D022E6E83071AEE2 /* Assets.xcassets */,
+			);
+			name = SkylingsWidget;
+			path = SkylingsWidget;
 			sourceTree = "<group>";
 		};
 		7F8756D8B27F46E3366F6CEA /* Pods */ = {
@@ -109,6 +176,23 @@
 				AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */,
 			);
 			name = Pods;
+			sourceTree = "<group>";
+		};
+		844923B39CCC1A46B97579F8 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				FA932F84033983A050D315D7 /* WidgetShared.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		D754B52DBBF00E44F122AECA /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				AF83AE820D07C11FF36A7DE6 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -123,15 +207,34 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				9592DBEFFC6D2A0C8D5DEB22 /* [CP] Embed Pods Frameworks */,
+				A667BCED0C534B35C46AD8DD /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D1E482E8B87F2764486A079A /* PBXTargetDependency */,
 			);
 			name = App;
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		D4AAC433DCDE659B2D331821 /* SkylingsWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EBA676E28B52B59FDA38B7C8 /* Build configuration list for PBXNativeTarget "SkylingsWidget" */;
+			buildPhases = (
+				96383CFD690B18516EF2A0D6 /* Sources */,
+				3FF12B9AC260544BC8ABA9F2 /* Frameworks */,
+				ACF1D7F69DED0AD8410545A1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SkylingsWidget;
+			productName = SkylingsWidget;
+			productReference = B2855DA95F6E38002849B4C4 /* SkylingsWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -163,6 +266,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				D4AAC433DCDE659B2D331821 /* SkylingsWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -179,6 +283,15 @@
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				535B9F933E08E6E456D8953B /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ACF1D7F69DED0AD8410545A1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8C94BA3E6678E7CD44EC1669 /* Assets.xcassets in Resources */,
+				7A697E0B403CC466404B4D92 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -230,10 +343,30 @@
 				8985B6E86A5A29FBAA62D59D /* MainViewController.swift in Sources */,
 				E2DBD10753D3FCF853948D25 /* NativePushPlugin.swift in Sources */,
 				F5A1D8C47CD5FD14825F5077 /* NativeHealthPlugin.swift in Sources */,
+				F27A8A49E501E12BC871FE38 /* NativeWidgetPlugin.swift in Sources */,
+				A8703D8F68C5E2B1BCD7CCF1 /* WidgetShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		96383CFD690B18516EF2A0D6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				92D3E29ACE66391DE7F9772F /* SkylingsWidget.swift in Sources */,
+				8CE90D4A9760E5192A136602 /* WidgetShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D1E482E8B87F2764486A079A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = SkylingsWidget;
+			target = D4AAC433DCDE659B2D331821 /* SkylingsWidget */;
+			targetProxy = 5D12246BC9638AF16630993F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -255,6 +388,28 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		1EE8CA84FF7C38346E2FAA91 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = SkylingsWidget/SkylingsWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SkylingsWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.skylingsapp.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -403,6 +558,29 @@
 			};
 			name = Release;
 		};
+		D2B07733F0EEF2ED09D17B7B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = SkylingsWidget/SkylingsWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SkylingsWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.skylingsapp.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -420,6 +598,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EBA676E28B52B59FDA38B7C8 /* Build configuration list for PBXNativeTarget "SkylingsWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D2B07733F0EEF2ED09D17B7B /* Release */,
+				1EE8CA84FF7C38346E2FAA91 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

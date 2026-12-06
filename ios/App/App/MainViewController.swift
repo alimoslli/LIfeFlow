@@ -7,5 +7,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(NativeAuthPlugin())
         bridge?.registerPluginInstance(NativePushPlugin())
         bridge?.registerPluginInstance(NativeHealthPlugin())
+        bridge?.registerPluginInstance(NativeWidgetPlugin())
     }
 }

@@ -7,6 +7,8 @@ require "xcodeproj"
 root = File.expand_path("../..", __dir__)
 ids = File.read(File.join(root, "src/lib/ios-app.ts"))
 bundle = ids[/IOS_BUNDLE_ID\s*=\s*"([^"]+)"/, 1] or abort "IOS_BUNDLE_ID not found"
+group_id = "group.#{bundle}" # IOS_APP_GROUP
+widget_bundle = "#{bundle}.widget" # IOS_WIDGET_BUNDLE_ID
 
 project = Xcodeproj::Project.open(File.join(root, "ios/App/App.xcodeproj"))
 app = project.targets.find { |t| t.name == "App" } or abort "target App not found"
@@ -24,17 +26,68 @@ ent = group.files.find { |f| f.path == "App.entitlements" } || group.new_file("A
 priv = group.files.find { |f| f.path == "PrivacyInfo.xcprivacy" } || group.new_file("PrivacyInfo.xcprivacy")
 app.resources_build_phase.add_file_reference(priv, true) unless app.resources_build_phase.files_references.include?(priv)
 
-%w[NativeAuthPlugin.swift NativePushPlugin.swift NativeHealthPlugin.swift MainViewController.swift].each do |name|
+%w[NativeAuthPlugin.swift NativePushPlugin.swift NativeHealthPlugin.swift NativeWidgetPlugin.swift MainViewController.swift].each do |name|
   ref = group.files.find { |f| f.path == name } || group.new_file(name)
   app.source_build_phase.add_file_reference(ref, true) unless app.source_build_phase.files_references.include?(ref)
+end
+
+
+# --- the home-screen widget (WidgetKit extension "SkylingsWidget") ---------------------------------------------------------------
+widget = project.targets.find { |t| t.name == "SkylingsWidget" } || project.new_target(:app_extension, "SkylingsWidget", :ios, "17.4")
+wgroup = project.main_group["SkylingsWidget"] || project.main_group.new_group("SkylingsWidget", "SkylingsWidget")
+shared = project.main_group["Shared"] || project.main_group.new_group("Shared", "Shared")
+file = lambda do |g, name|
+  g.files.find { |f| f.path == name } || g.new_file(name)
+end
+widget_swift = file.call(wgroup, "SkylingsWidget.swift")
+file.call(wgroup, "Info.plist")
+file.call(wgroup, "SkylingsWidget.entitlements")
+widget_priv = file.call(wgroup, "PrivacyInfo.xcprivacy")
+assets = wgroup.files.find { |f| f.path == "Assets.xcassets" } || wgroup.new_file("Assets.xcassets")
+widget_shared = file.call(shared, "WidgetShared.swift")
+widget.add_file_references([widget_swift, widget_shared]) unless widget.source_build_phase.files_references.include?(widget_swift)
+widget.resources_build_phase.add_file_reference(assets, true) unless widget.resources_build_phase.files_references.include?(assets)
+widget.resources_build_phase.add_file_reference(widget_priv, true) unless widget.resources_build_phase.files_references.include?(widget_priv)
+app.source_build_phase.add_file_reference(widget_shared, true) unless app.source_build_phase.files_references.include?(widget_shared)
+
+app_cfg = app.build_configurations.first.build_settings
+widget.build_configurations.each do |c|
+  s = c.build_settings
+  s["PRODUCT_BUNDLE_IDENTIFIER"] = widget_bundle
+  s["PRODUCT_NAME"] = "$(TARGET_NAME)"
+  s["INFOPLIST_FILE"] = "SkylingsWidget/Info.plist"
+  s["GENERATE_INFOPLIST_FILE"] = "NO"
+  s["CODE_SIGN_ENTITLEMENTS"] = "SkylingsWidget/SkylingsWidget.entitlements"
+  s["SWIFT_VERSION"] = "5.0"
+  s["TARGETED_DEVICE_FAMILY"] = "1"
+  s["IPHONEOS_DEPLOYMENT_TARGET"] = "17.4"
+  s["MARKETING_VERSION"] = app_cfg["MARKETING_VERSION"] || "1.0"
+  s["CURRENT_PROJECT_VERSION"] = app_cfg["CURRENT_PROJECT_VERSION"] || "1"
+  s["SKIP_INSTALL"] = "YES"
+  s["ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"] = "AccentColor"
+  s["LD_RUNPATH_SEARCH_PATHS"] = ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+  s["CODE_SIGN_STYLE"] = "Automatic"
+end
+
+# the app carries the widget inside it
+app.add_dependency(widget) unless app.dependencies.any? { |d| d.target == widget }
+embed = app.copy_files_build_phases.find { |p| p.name == "Embed Foundation Extensions" }
+unless embed
+  embed = app.new_copy_files_build_phase("Embed Foundation Extensions")
+  embed.symbol_dst_subfolder_spec = :plug_ins
+end
+unless embed.files_references.include?(widget.product_reference)
+  bf = embed.add_file_reference(widget.product_reference, true)
+  bf.settings = { "ATTRIBUTES" => ["RemoveHeadersOnCopy"] }
 end
 
 # Capabilities live in the entitlements file; the script owns these keys (Release builds are re-signed with "production" by Xcode's distribution profile).
 ent_path = File.join(root, "ios/App/App/App.entitlements")
 ent = Xcodeproj::Plist.read_from_path(ent_path)
 ent["aps-environment"] ||= "development" # Push Notifications
+ent["com.apple.security.application-groups"] = [group_id] # shared with the widget (WidgetShared.swift)
 ent["com.apple.developer.healthkit"] = true # Apple Health, read only (NativeHealthPlugin.swift); no clinical records, so no access list
 Xcodeproj::Plist.write_to_path(ent, ent_path)
 
 project.save
-puts "App target: #{bundle}"
+puts "App target: #{bundle}, widget: #{widget_bundle}, group: #{group_id}"

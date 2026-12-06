@@ -77,6 +77,14 @@ export function pickNextUp(all: NextUpItem[], now: Date, tz: string): NextUp | n
   return live ? { item: live, state: "now", due: false, also: null, dues: [] } : null;
 }
 
+/** The moment the line `nextUpText` says stops being true: a coming thing starts, a deadline falls due, or what is on ends. */
+export function nextUpValidUntil(n: NextUp, tz: string): Date {
+  const i = n.item;
+  if (n.due) return dueBy(i, tz);
+  if (n.state === "now") return i.endsAt ?? i.startsAt;
+  return i.startsAt;
+}
+
 const time = (d: Date, tz: string) => formatIn(d, tz, "h:mm a");
 
 /** The day words for an instant: "", "tonight", "tomorrow" (only ever within the next 24 hours). */
