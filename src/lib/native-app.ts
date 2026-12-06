@@ -8,7 +8,7 @@ type CapacitorGlobal = { isNativePlatform?: () => boolean; isPluginAvailable?: (
 const cap = (): CapacitorGlobal | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor);
 
 export const isNativeApp = () => !!cap()?.isNativePlatform?.();
-const plugin = (name: string) =>
+export const nativePlugin = (name: string) =>
   cap()?.isPluginAvailable?.(name) ? (cap()?.registerPlugin?.(name) as Record<string, (...a: unknown[]) => Promise<unknown>>) : undefined;
 
 const VERIFIER_KEY = "lf-app-verifier";
@@ -24,7 +24,7 @@ const knownHost = (h: string) => (IOS_ASSOCIATED_HOSTS as readonly string[]).inc
  * https://<this site>/app-return?code=..., which only this app's session receives; nothing travels over a custom URL scheme.
  */
 export async function startGoogleInSheet(path: string) {
-  const auth = plugin("NativeAuth");
+  const auth = nativePlugin("NativeAuth");
   if (!auth || !knownHost(window.location.hostname)) return void (window.location.href = "/login?error=google-failed");
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
@@ -68,7 +68,7 @@ export async function finishSheetSignIn(code: string) {
 
 /** Universal links (the bank's return to /plaid-oauth) open inside this web view. */
 export function listenForAppUrls(): () => void {
-  const app = plugin("App");
+  const app = nativePlugin("App");
   if (!isNativeApp() || !app?.addListener) return () => {};
   const handle = (e: { url?: string }) => {
     try {

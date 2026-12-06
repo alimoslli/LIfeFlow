@@ -14,6 +14,22 @@ Set by the owner on 2026-11-05. Every Claude Code session on this repo reads thi
 | **Market researcher** | Finds what people need from online research, reviews of similar apps and our surveys, and proposes what to build and what to avoid. | `.claude/agents/market-researcher.md`, `docs/research/` |
 | **LifeFlow HQ** (`/admin/hq`, set up 2026-11-06; the company since ADR 0026) | The owner's office and the company: the owner (CEO), one **COO** (its own chat, "LF COO", the only one that reports to the owner, one brief per round) and seven departments: Engineering (LF Main), Product & Design (LF V3), Research & Insights (LF V3 — Agents), Marketing & Growth (LF Marketing), AI Lab (GPU rent work), Quality & Security and Customer Success (both work inside the COO's rounds). Missions, the approval inbox, briefs, delegated decisions and the weekly summary live there; chats report in through `scripts/hq.ts`. | `docs/hq/company.md`, ADR 0024 to 0026 |
 
+## Three chats, and who runs on what (owner, 2026-12-06)
+The owner's words: the COO stays "on Fable high ... just orchestrating" LF App Store and LF Main; "they do the work on cheaper models than Fable", and the COO makes sure "all their work is up to our standards and even better".
+
+- **The COO (Fable, high)** orchestrates and advises. It sets the order of work, answers the two chats' questions, reviews everything before it reaches main, and brings the owner decisions. It doesn't build.
+- **LF Main and LF App Store (Opus)** lead their work and do the hard parts themselves: design judgement, anything touching sign-in, money, health or data.
+- **Their builders (Sonnet)** do the routine building, through the `engineer`, `qa-security` and `product-designer` agents. Use a cheaper model still for lookups and searches. Never start a Fable agent; if a problem seems to need one, ask the COO.
+- **Never more than 2 or 3 builders at once across a chat**, and no paid AI runs for the app without the owner's yes and a cost.
+
+**The review gate (every change, no exceptions):**
+1. The chat that built it runs the merge routine (`docs/handover/2026-12-06-app-build.md`, "How to work") and sends the COO the branch, the test numbers and real screenshots, saying plainly what is unproven.
+2. The COO reads the diff's risky parts itself, compares the screenshots with the approved picture, and has `qa-security` review anything on money, security or data, or anything it doubts.
+3. Findings go back to the builder. The COO merges only when they're fixed, then checks that the change is live.
+4. Anything that needs the owner (a new look without an approved picture, a submission, a price, a legal question) is held and goes to him as one decision, through the COO.
+
+**Messages:** the two chats report to the COO with `send_message` (and an HQ record when their key is tied). The owner can talk to any chat directly; a chat tells the COO in one line what he decided there, so the plan stays true.
+
 ## Fresh made-up data in every picture (owner, 2026-11-07)
 Prototypes and demo screens never reuse the same made-up day. These are retired: the 2 to 9 shift, BIO 101, gym at 6:15, "$10 short", Ali's Wednesday. Use the owner's example day when one is given. Otherwise make each day genuinely different and realistic (hours, spending, people), and vary every day in a week view.
 

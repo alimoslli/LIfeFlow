@@ -1,6 +1,6 @@
 import { assistantProfile, nameAtStart } from "@/lib/assistant";
 import { addDaysStr, formatIn, todayIn } from "@/lib/dates";
-import { lifeAreas } from "@/lib/life";
+import { lifeSlotFor } from "@/server/services/life-slot";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { series } from "@/server/db/series";
 import { unreadCount } from "@/server/services/proactive/engine";
@@ -28,12 +28,12 @@ export async function everythingDoors(now = new Date()): Promise<EverythingDoors
   return withCurrentUser(async (s, u) => {
     const tz = u.timezone;
     const today = todayIn(tz);
-    const areas = lifeAreas(u.preferences?.lifeStage);
+    const slot = await lifeSlotFor(s, u.preferences?.lifeStage);
     const name = assistantProfile(u.preferences, tz).name;
     const [todos, unread, shifts] = await series(
       () => openDueCount(s, tz, now),
       () => unreadCount(s),
-      () => (areas.work ? listShifts(s, tz, today, addDaysStr(today, 14)) : Promise.resolve([])),
+      () => listShifts(s, tz, today, addDaysStr(today, 14)),
     );
     const next = shifts.find((x) => x.status === "scheduled" && x.startsAt.getTime() > now.getTime());
     const doors: Door[] = [
@@ -41,10 +41,11 @@ export async function everythingDoors(now = new Date()): Promise<EverythingDoors
       { href: "/tasks", icon: "todo", label: "To-dos", detail: todos ? `${todos} open` : "Nothing open" },
       { href: "/goals", icon: "goal", label: "Goals", detail: "What you're aiming for, and what's done" },
       { href: "/habits", icon: "health", label: "Health", detail: "Sleep, steps and active days" },
-      // with no classes, Work is a tab of its own (tabsFor), so it isn't a door here too
-      ...(areas.work && areas.school
+      // whichever life place isn't in the dock stays here, so both are always reachable (owner, 2026-12-06)
+      ...(slot !== "work"
         ? [{ href: "/work", icon: "shift", label: "Work", detail: next ? nextShiftLine(next.startsAt, tz, today) : "Shifts and paid hours" } satisfies Door]
         : []),
+      ...(slot !== "school" ? [{ href: "/school", icon: "school", label: "School", detail: "Classes, what's due, notes" } satisfies Door] : []),
       { href: "/jarvis/says", icon: "bell", label: "Updates", detail: unread ? `${unread} new` : `What ${name} noticed` },
       { href: "/jarvis/profile", icon: "skyling", label: nameAtStart(name), detail: `What ${name} knows about you` },
       { href: "/settings", icon: "cog", label: "Settings", detail: "You, the look, what's connected" },

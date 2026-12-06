@@ -44,7 +44,7 @@ test("a chat lasts while the app is open; New chat starts another; reopening the
   await expect(again.getByText("You said: second thing")).toHaveCount(0);
   await expect(again.getByText("You said: first thing")).toHaveCount(0);
   await expect.poll(() => hasChatCookie(context)).toBe(false);
-  await again.getByRole("button", { name: "Past conversations" }).click();
+  await again.getByRole("button", { name: "Earlier chats" }).click();
   const list = again.getByRole("dialog", { name: "Past conversations" }).getByRole("link");
   await expect(list).toHaveCount(2);
 

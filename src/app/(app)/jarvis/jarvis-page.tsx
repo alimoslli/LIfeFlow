@@ -1,10 +1,8 @@
-import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { SettingsGear } from "@/components/settings/settings-sheet";
-import { AssistantName } from "@/components/assistant-name";
 import Link from "next/link";
-import { MySkyling } from "@/components/skylings/sprite";
-import { SectionNav } from "@/components/shell/section-nav";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { QuickAddButton } from "@/components/shell/quick-add";
+import { PlaceTabs } from "@/components/shell/place-tabs";
+import { AppBar } from "@/components/shell/mobile-chrome";
 import { ActionButton } from "@/components/action-form";
 import { ChatHost } from "@/components/jarvis/chat-host";
 import { NewChatButton } from "@/components/jarvis/new-chat-button";
@@ -18,6 +16,9 @@ import { env } from "@/server/env";
 import { deleteConversationAction } from "./actions";
 import { HistorySheet } from "./history-sheet";
 import { ChatViewport } from "@/components/jarvis/chat-viewport";
+
+const QUIET =
+  "flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text";
 
 type Conv = { id: string; title: string; lastMessageAt: Date };
 
@@ -80,29 +81,23 @@ export function JarvisPage({
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* One light row: earlier chats, the skyling's name, settings and its profile. One chat keeps going, so no new chat. */}
-        <header className="flex items-center gap-0.5 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:px-4">
-          <span className="lg:hidden">
-            <HistorySheet items={items} activeId={activeId} />
-          </span>
-          <p className="min-w-0 flex-1 truncate px-1 text-center text-[0.9375rem] font-semibold lg:text-left">
-            <AssistantName start />
-          </p>
-          <NewChatButton className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text" />
-          <SettingsGear className="flex h-11 w-11 items-center justify-center rounded-full text-text-2 transition-colors hover:bg-surface-2 hover:text-text">
-            <PixelIcon name="cog" className="h-6 w-6" />
-          </SettingsGear>
-          <Link href="/jarvis/profile" aria-label="Skyling profile" className="lf-hop flex h-11 w-11 items-center justify-center">
-            <span className="lf-chip-night h-9 w-9 overflow-hidden rounded-[0.75rem]">
-              <MySkyling still className="h-8 w-8 translate-y-[3px]" />
+        {/* The same top bar and horizon tabs as every other page (owner, 2026-12-06, "one way to move"). Earlier chats and New chat are
+            two quiet words inside Chat. */}
+        <AppBar flush />
+        <div className="flex items-start px-5 md:px-6">
+          <PlaceTabs className="mr-0! min-w-0 flex-1" />
+          {/* Earlier chats, Capture and New chat: quiet buttons at the tabs' end, with their words from a small tablet up; on a phone they are
+              their pictures, so the chat keeps its room. Capture stays until the add control is redesigned. */}
+          <div className="flex shrink-0 items-center">
+            <span className="lg:hidden">
+              <HistorySheet items={items} activeId={activeId} />
             </span>
-          </Link>
-        </header>
-        <SectionNav inline>
-          <QuickAddButton className="lf-sb lf-sb-app lf-sb-sm shrink-0">
-            <PixelIcon name="edit" className="h-4 w-4" /> Capture
-          </QuickAddButton>
-        </SectionNav>
+            <QuickAddButton className={QUIET}>
+              <PixelIcon name="edit" className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Capture</span>
+            </QuickAddButton>
+            <NewChatButton className={QUIET} />
+          </div>
+        </div>
         <div className="min-h-0 flex-1">
           <ChatHost
             key={activeId ?? "new"}

@@ -6,20 +6,18 @@ import { Toaster } from "@/components/ui/toaster";
 import { createContext, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { setTourAction } from "@/app/(onboarding)/welcome/actions";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { openSettings, SettingsSheet } from "@/components/settings/settings-sheet";
+import { SettingsSheet } from "@/components/settings/settings-sheet";
 import { EverythingSheet, openEverything } from "./everything-sheet";
 import { cn } from "@/lib/utils";
 import { isChatPage } from "@/lib/app-routes";
 import { holdWindow } from "@/lib/chat-session";
 import { ASK_EVENT, handOff, type AskDetail } from "@/lib/ask-handoff";
-import { assistantLabel, nameAtStart, UNNAMED_ASSISTANT } from "@/lib/assistant";
+import { assistantLabel, UNNAMED_ASSISTANT } from "@/lib/assistant";
 import { isActive, tabsFor } from "./nav-items";
-import { LifeAreasContext } from "./life-areas";
-import type { LifeAreas } from "@/lib/life";
-
-const ALL_AREAS: LifeAreas = { school: true, work: true };
-import { SectionNav } from "./section-nav";
-import { KeyboardWatcher, MobileAppBar, PullToRefresh } from "./mobile-chrome";
+import { LifeSlotContext } from "./life-areas";
+import type { LifeSlot } from "@/lib/life";
+import { PlaceTabs } from "./place-tabs";
+import { AppBar, KeyboardWatcher, PullToRefresh } from "./mobile-chrome";
 import { CommandPalette } from "./command-palette";
 import { QuickAdd } from "./quick-add";
 import { PwaClient } from "../pwa/pwa-client";
@@ -35,6 +33,9 @@ import { SkyScene } from "@/components/sky/sky-scene";
 import { CompanionGlyph } from "@/components/sky/companion-glyph";
 import { useSkyling } from "@/components/skylings/use-skyling";
 import { companionOf, type CompanionKey, ownsNight } from "@/lib/companions";
+
+/** The top bar's search button asks the shell to open the palette. */
+export const OPEN_PALETTE = "lf-open-palette";
 
 type ShellCtx = {
   openJarvis: (prompt?: string, opts?: { send?: boolean }) => void;
@@ -69,14 +70,14 @@ export function AppShell({
   aiConsent = false,
   moneyLock = false,
   unread = 0,
-  areas = ALL_AREAS,
+  slot = "school",
   renderedAt,
   children,
 }: {
   /** The server's time for this page, so "Changes with the sky" wakes up as the server drew it (use-skyling). */
   renderedAt?: number;
-  /** Which parts of the app the user sees (from "What fills your week"). */
-  areas?: LifeAreas;
+  /** Which life place the dock shows: School, Work or none (lib/life `lifeSlot`, decided on the server from real records). */
+  slot?: LifeSlot;
   /** New Jarvis messages: a dot on the Jarvis tab. */
   unread?: number;
   /** The skyling's name: the one they gave it, or its own (lib/assistant `assistantProfile`). */
@@ -97,7 +98,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const tabs = tabsFor(areas);
+  const tabs = tabsFor(slot);
   const router = useRouter();
   // this window is one of the app's open windows (a new window joins the open chat, lib/chat-session.ts)
   useEffect(() => {
@@ -132,6 +133,12 @@ export function AppShell({
   useSlidingIndicator(rail, pathname, "y");
   useSlidingIndicator(bar, pathname, "x");
   const [palette, setPalette] = useState(false);
+  // the top bar's search button (it lives on the chat page too, outside this component) asks for the palette
+  useEffect(() => {
+    const open = () => setPalette(true);
+    window.addEventListener(OPEN_PALETTE, open);
+    return () => window.removeEventListener(OPEN_PALETTE, open);
+  }, []);
   // Talking to the skyling happens in one chat (owner, 2026-11-10: no side panel). On the chat page a question goes into
   // the open conversation; anywhere else it opens the chat page with it, sent only when the app itself asked to send.
   const openJarvis = useCallback(
@@ -170,13 +177,9 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [router]);
 
-  // The chat is full-screen; Updates, Profile and Memory are normal pages.
+  // The chat is full-screen and draws the same top bar and tabs itself (jarvis-page.tsx); Updates, Profile and Memory are normal pages.
   const onJarvisPage = isChatPage(pathname);
-  // The skyling's other pages (Updates, Ideas, Profile) keep the chat's own header and pill row,
-  // so moving between them never swaps the whole interface (UX review).
   const assistantPage = !onJarvisPage && (pathname.startsWith("/jarvis") || pathname.startsWith("/inbox"));
-  const settingsActive = pathname.startsWith("/settings");
-  // The skyling's bar sits on the dock everywhere except where the page has its own (Today, the chat).
 
   // "Changes with the sky": whoever's moment it is, looked at again every minute
   const skyling = useSkyling(companion, user.timezone ?? "UTC", renderedAt);
@@ -184,7 +187,7 @@ export function AppShell({
   if (!assistantNamed && skyling) assistantName = companionOf(skyling).name;
   return (
     <Ctx.Provider value={{ openJarvis, assistantName, firstName: user.name.split(" ")[0], aiConsent, tz: user.timezone ?? "UTC", companion, skyling }}>
-      <LifeAreasContext.Provider value={areas}>
+      <LifeSlotContext.Provider value={slot}>
         <div className="lf-glass">
           <TiltLayer />
           <SkyScene tz={user.timezone ?? "UTC"} />
@@ -239,33 +242,20 @@ export function AppShell({
               <main
                 className={cn(
                   "mx-auto w-full flex-1",
-                  onJarvisPage
-                    ? "max-w-none"
-                    : assistantPage
-                      ? "max-w-3xl pb-48 md:pb-16"
-                      : "lf-main-pad max-w-5xl px-5 sm:px-8 md:max-w-6xl md:px-6 md:pt-5 md:pb-28",
+                  onJarvisPage ? "max-w-none" : "lf-main-pad max-w-5xl px-5 sm:px-8 md:max-w-6xl md:px-6 md:pt-5 md:pb-28",
                 )}
               >
-                {!onJarvisPage && !assistantPage && !settingUp && <MobileAppBar demo={user.accountKind === "demo"} onSearch={() => setPalette(true)} />}
-                {!onJarvisPage && !assistantPage && !settingUp && (
-                  <TopBar demo={user.accountKind === "demo"} settingsActive={settingsActive} onToday={pathname === "/"} />
-                )}
+                {!onJarvisPage && !settingUp && <AppBar />}
                 {onJarvisPage ? (
                   <PageMotion>{children}</PageMotion>
-                ) : assistantPage ? (
-                  <>
-                    <AssistantHeader name={nameAtStart(assistantName)} skyling={skyling} />
-                    <SectionNav inline />
-                    <div className="px-4 pt-4 md:px-6">
-                      <PageMotion>{children}</PageMotion>
-                    </div>
-                  </>
                 ) : (
                   // The page sits right on the sky, on a laptop too (owner, 2026-11-09: no more boxes); cards only where
-                  // there's something to tap.
+                  // there's something to tap. A place's sections are the horizon tabs right under the bar.
                   <div className="md:pt-2">
-                    {!settingUp && <SectionNav />}
-                    <PageMotion>{children}</PageMotion>
+                    {!settingUp && <PlaceTabs className={cn("mb-3", assistantPage && "mx-auto max-w-3xl")} />}
+                    <div className={assistantPage ? "mx-auto max-w-3xl" : undefined}>
+                      <PageMotion>{children}</PageMotion>
+                    </div>
                   </div>
                 )}
               </main>
@@ -340,48 +330,8 @@ export function AppShell({
         </Suspense>
         <KeyboardWatcher />
         <CommandPalette open={palette} onClose={() => setPalette(false)} onAsk={(q) => openJarvis(q, { send: !!q })} />
-      </LifeAreasContext.Provider>
+      </LifeSlotContext.Provider>
     </Ctx.Provider>
-  );
-}
-
-/**
- * Laptops only: the ask field (⌘J) and Settings, on the sky. Today has its own ask bar, so there it's just Settings
- * (owner, 2026-11-09: no greeting, no second ask bar).
- */
-function TopBar({ demo, settingsActive, onToday }: { demo: boolean; settingsActive: boolean; onToday: boolean }) {
-  const { openJarvis, assistantName, skyling } = useShell();
-  return (
-    <div className="mb-3 hidden items-center gap-3 md:flex">
-      {onToday ? (
-        <span className="flex-1" />
-      ) : (
-        <button
-          type="button"
-          onClick={() => openJarvis()}
-          className="mx-auto flex h-11 w-full max-w-md items-center gap-2.5 rounded-full bg-surface px-4 text-sm text-muted shadow-soft transition-colors hover:text-text"
-        >
-          <CompanionGlyph companion={skyling} night={ownsNight(skyling)} className="lf-pixel h-6 w-6" />
-          Ask {assistantName} anything…
-          <kbd className="ml-auto rounded-md bg-surface-3 px-1.5 py-0.5 font-sans text-[0.6875rem] text-text-2">⌘J</kbd>
-        </button>
-      )}
-      {demo && <span className="shrink-0 rounded-full bg-warning-soft px-3 py-1.5 text-xs text-warning">Sample data</span>}
-      <Link
-        href="/settings"
-        data-tour="settings"
-        aria-label="Settings"
-        title="Settings"
-        onClick={openSettings}
-        aria-current={settingsActive ? "page" : undefined}
-        className={cn(
-          "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface shadow-soft hover:bg-surface-2",
-          settingsActive ? "text-accent" : "text-text-2",
-        )}
-      >
-        <PixelIcon name="cog" className="h-6 w-6" />
-      </Link>
-    </div>
   );
 }
 
@@ -413,30 +363,6 @@ function useSlidingIndicator(ref: React.RefObject<HTMLElement | null>, pathname:
     const icon = active.querySelector("[data-icon]");
     if (icon) gsap.fromTo(icon, { scale: 0.86 }, { scale: 1, duration: 0.4, ease: "back.out(2.2)" });
   }, [pathname, ref, axis]);
-}
-
-/** @deprecated Use BrandMark for new surfaces. Kept as the compatibility mark for existing LifeFlow pages. */
-/** The same top row the chat uses (title in the middle, Settings and the skyling's profile on the right). */
-function AssistantHeader({ name, skyling }: { name: string; skyling: CompanionKey | null }) {
-  return (
-    <header className="flex items-center gap-0.5 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:px-4">
-      <span className="h-11 w-11 shrink-0 lg:hidden" aria-hidden />
-      <p className="min-w-0 flex-1 truncate px-1 text-center text-[0.9375rem] font-semibold lg:text-left">{name}</p>
-      <Link
-        href="/settings"
-        aria-label="Settings"
-        onClick={openSettings}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-text-2 transition-colors hover:bg-surface-2 hover:text-text"
-      >
-        <PixelIcon name="cog" className="h-6 w-6" />
-      </Link>
-      <Link href="/jarvis/profile" aria-label="Skyling profile" className="lf-hop flex h-11 w-11 items-center justify-center">
-        <span className="lf-chip-night h-9 w-9 overflow-hidden rounded-[0.75rem]">
-          <CompanionGlyph companion={skyling} night={ownsNight(skyling)} className="lf-pixel h-8 w-8 translate-y-[3px]" />
-        </span>
-      </Link>
-    </header>
-  );
 }
 
 export function Mark({ className }: { className?: string }) {

@@ -1,11 +1,13 @@
 import { aiAllowed } from "@/lib/ai-consent";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
+import { lifeSlot } from "@/lib/life";
 import { assistantProfile } from "@/lib/assistant";
-import { lifeAreas } from "@/lib/life";
 import { headers } from "next/headers";
 import { requireUser, waitingNow } from "@/server/auth/current-user";
 import { withUser } from "@/server/db/with-user";
+import { lifeSlotFor } from "@/server/services/life-slot";
+import { series } from "@/server/db/series";
 import { unreadCount } from "@/server/services/proactive/engine";
 import { activeAnnouncement } from "@/server/services/announcements";
 import { getDb } from "@/server/db/client";
@@ -27,7 +29,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (path && path !== "/") redirect("/");
   }
   // two reads on their own connections (neither is inside the other's transaction): asked together, not one after the other
-  const [unread, announcement] = await Promise.all([withUser(user.id, (s) => unreadCount(s)).catch(() => 0), activeAnnouncement(getDb())]);
+  // the dock's life place is read from their own records (School, Work or none), with the saved life stage as the fallback
+  const [mine, announcement] = await Promise.all([
+    withUser(user.id, async (s) => {
+      const [unread, slot] = await series(
+        () => unreadCount(s),
+        () => lifeSlotFor(s, user.preferences?.lifeStage),
+      );
+      return { unread, slot };
+    }).catch(() => ({ unread: 0, slot: lifeSlot({ school: false, work: false }, user.preferences?.lifeStage) })),
+    activeAnnouncement(getDb()),
+  ]);
   const renderedAt = currentInstant().getTime();
   return (
     <AppShell
@@ -39,8 +51,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       companion={user.preferences?.companion}
       aiConsent={aiAllowed(user.preferences)}
       moneyLock={user.preferences?.moneyLock?.enabled === true}
-      unread={unread}
-      areas={lifeAreas(user.preferences?.lifeStage)}
+      unread={mine.unread}
+      slot={mine.slot}
       renderedAt={renderedAt}
     >
       {announcement && <AnnouncementBanner a={announcement} />}

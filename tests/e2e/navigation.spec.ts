@@ -1,25 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { signUp } from "./helpers";
 
-test("four tabs, and every section is one tap from its tab", async ({ page }) => {
+test("every section is one tap from its place, as horizon tabs", async ({ page }) => {
   await signUp(page, "Nav Tester");
+  await page.goto("/");
+  // a person with nothing yet has four places: Today, the skyling, Money and More (the rail shows the links, More is its button)
+  expect(await page.getByRole("navigation", { name: "Main" }).first().getByRole("link").count()).toBe(3);
   const groups = [
-    [
-      "/plan",
-      "Today sections",
-      [
-        ["To-dos", /\/tasks/],
-        ["Goals", /\/goals$/],
-        ["Health", /\/habits/],
-        ["Work", /\/work/],
-        ["Calendar", /\/plan$/],
-      ],
-    ],
     [
       "/money",
       "Money sections",
       [
         ["Activity", /\/finances\/transactions/],
+        ["Bills", /\/finances\/bills/],
         ["Accounts", /\/finances\/accounts/],
         ["Overview", /\/money$/],
       ],
@@ -29,6 +22,7 @@ test("four tabs, and every section is one tap from its tab", async ({ page }) =>
       "Skyling sections",
       [
         ["Profile", /\/jarvis\/profile/],
+        ["Chat", /\/jarvis$/],
         ["Updates", /\/jarvis\/says/],
       ],
     ],
@@ -36,19 +30,26 @@ test("four tabs, and every section is one tap from its tab", async ({ page }) =>
       "/school",
       "School sections",
       [
+        ["Due", /\/school#due/],
         ["Notes", /\/notes/],
-        ["Classes", /\/school/],
+        ["Classes", /\/school$/],
       ],
     ],
   ] as const;
   for (const [start, nav, items] of groups) {
     await page.goto(start);
     for (const [label, url] of items) {
-      await page.getByRole("navigation", { name: nav }).getByRole("link", { name: label }).click();
+      const tabs = page.getByRole("navigation", { name: nav });
+      await expect(tabs).toHaveClass(/lf-horizon/);
+      await tabs.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await expect(page.getByRole("navigation", { name: nav }).getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     }
   }
+  // the pill rows are gone: no pill-shaped section links anywhere, and Today's other pages are doors in More with a way back
+  await page.goto("/plan");
+  await expect(page.getByRole("navigation", { name: "Today sections" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
 });
 
 test("calendar moves between months and opens a day", async ({ page }) => {
