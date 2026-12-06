@@ -32,7 +32,7 @@ Open **Terminal** (Spotlight: press Cmd+Space, type Terminal, press Return). Pas
 
 Later builds: open Terminal, run `cd ~/LIfeFlow && git pull && npm ci && npx cap sync ios`, then build in Xcode.
 
-In Xcode, first sign in once: Xcode menu, Settings, Accounts, +, Apple ID. Then plug your iPhone in with a cable, unlock it, tap Trust, and turn on Developer Mode (iPhone Settings, Privacy & Security, Developer Mode, restart). There are two targets, **App** and **SkylingsWidget**. Our team (`3PMK69C5D6`, `IOS_TEAM_ID` in `src/lib/ios-app.ts`) is already filled into both, with automatic signing, once `ios/team-id` is merged; until then pick the team on both under Signing & Capabilities. If Xcode shows a red signing error naming a capability (HealthKit, App Groups, Push), that capability isn't ticked on the App ID at developer.apple.com: tick it, then press "Try Again" in Xcode.
+In Xcode, first sign in once: Xcode menu, Settings, Accounts, +, Apple ID. Then plug your iPhone in with a cable, unlock it, tap Trust, and turn on Developer Mode (iPhone Settings, Privacy & Security, Developer Mode, restart). There are two targets, **App** and **SkylingsWidget**. Our team (`3PMK69C5D6`, `IOS_TEAM_ID` in `src/lib/ios-app.ts`) is already filled into both, with automatic signing, so there is no team to pick. If Xcode shows a red signing error naming a capability (HealthKit, App Groups, Push), that capability isn't ticked on the App ID at developer.apple.com: tick it, then press "Try Again" in Xcode.
 
 ## Each TestFlight build
 

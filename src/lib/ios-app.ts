@@ -5,6 +5,8 @@
  */
 export const IOS_BUNDLE_ID = "com.skylingsapp.app";
 export const IOS_APP_NAME = "Skylings";
+/** The Apple Developer team that signs the app and its widget (not a secret; developer.apple.com, Membership). Filled into both targets so automatic signing needs no team pick. */
+export const IOS_TEAM_ID = "3PMK69C5D6";
 /** Where the system browser sheet ends Google's sign-in: an https universal link only this app can receive (never a custom scheme, which any app can claim). */
 export const IOS_RETURN_PATH = "/app-return";
 
