@@ -103,7 +103,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 (No price, trial or "AI" lead, per the rules. The Apple Health and widget lines stay only if they pass the device checklist.)
 
 **Category:** Productivity (primary), Education (secondary).
-**URLs:** privacy `https://lifeflowweb.com/privacy` (200). Support URL: **missing**, because `/support` sends people to sign-in (see section 6). Marketing: `https://lifeflowweb.com`.
+**URLs:** privacy `https://lifeflowweb.com/privacy` (200). Support URL: `https://lifeflowweb.com/support` (public, 200 since 2026-12-06; `skylingsapp.com/support` after the rename). Marketing: `https://lifeflowweb.com`.
 **Copyright:** "2026 LifeFlow" (the LLC's legal name replaces it once formed).
 
 **Age rating answers (draft):** no violence, sexual content, profanity, drugs, gambling or horror: all "None". Unrestricted web access: **No** (the app opens only our own site and the bank/sign-in pages). User-generated content shared with others: No. Medical/treatment information: No (the skyling never diagnoses). Expected result: 4+. Our own Terms say 13 and older, enforced in the app (birthday at setup, under-13 lock).
@@ -114,7 +114,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 
 ## 6. What the app still needs before review (missions for the COO; no code changed here)
 
-1. **A public support page.** Apple requires a Support URL with a way to reach us; `/support` redirects to sign-in today. Needs a small public page (`support@skylingsapp.com`, account deletion steps, the privacy link). Product's page, so it goes through the COO.
+1. **Done 2026-12-06:** public support page live at `/support`. (Was: Apple requires a Support URL with a way to reach us; `/support` redirects to sign-in today. Needs a small public page (`support@skylingsapp.com`, account deletion steps, the privacy link).)
 2. **The privacy page** must name the app and add the Apple Health lines and the health-to-AI sentence (rule 5.1.3; held change on `ios/native-health-widget`'s notes). It says "LifeFlow" 60 times today; best done with the rename job.
 3. **`ios/ExportOptions.plist`** is referenced in `docs/ios-build.md` but doesn't exist. Not needed for the Organizer route (the one we'll use); I'll add it through the gate only if the command-line route is ever wanted.
 4. **iOS compile check on main.** The workflow ran only on `ios/*` branches; a manual run on main passed on 2026-12-06 ([run](https://github.com/alimoslli/LIfeFlow/actions/runs/47696738971)). `ios/ci-on-main` adds `ios-main.yml` so main is checked whenever the native app changes (through the COO's gate).
