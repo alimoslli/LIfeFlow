@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseEffort } from "@/server/jarvis/effort";
 import { ALL_TOOLS, toolSpecs, toolSpecsFor } from "@/server/jarvis/registry";
 import { routeSkills, SKILLS } from "@/server/jarvis/skills";
-import { GROUP_TOOLS, groupOf, MONEY_RESULT_TOOLS, TOOL_GROUPS } from "@/server/jarvis/tool-groups";
+import { GROUP_TOOLS, groupOf, loadToolsTool, MONEY_RESULT_TOOLS, TOOL_GROUPS } from "@/server/jarvis/tool-groups";
 import { selectToolGroups } from "@/server/jarvis/tool-select";
 import type { ChatItem } from "@/server/jarvis/providers/types";
 
@@ -64,7 +64,57 @@ describe("picking tool groups for a request", () => {
 
   it("sends everything when a file or photo is attached", () => {
     const history: ChatItem[] = [{ type: "user", text: "here", files: [{ filename: "syllabus.pdf", mimeType: "application/pdf", base64: "JVBERi0=" }] }];
-    expect(pick("here", { history })).toEqual([...TOOL_GROUPS]);
+    expect(pick("here", { history })).toEqual(TOOL_GROUPS.filter((g) => g !== "health"));
+  });
+});
+
+// owner, 2026-12-06: Apple Health data reaches the model only when the person's own message asks about their health
+describe("health tools only when asked", () => {
+  const photo: ChatItem[] = [{ type: "user", text: "look", images: [{ mimeType: "image/png", base64: "iVBORw0KGgo=" }] }];
+  const ctx = (userText: string) => ({ userText }) as unknown as Parameters<typeof loadToolsTool.execute>[1];
+
+  it("tired, overwhelmed and burnout messages never add the health tools", () => {
+    for (const q of ["I'm so tired", "I feel overwhelmed with everything", "I'm exhausted and can't focus", "I think I'm burning out", "I can't cope"]) {
+      expect(pick(q), q).not.toContain("health");
+      expect(pick(q, { module: "home" }), q).not.toContain("health");
+    }
+  });
+
+  it("the wellbeing skill lists no health tool", () => {
+    expect(SKILLS.find((s) => s.name === "wellbeing-check-in")!.tools).not.toContain("get_health_summary");
+  });
+
+  it("a photo or file brings every group except health", () => {
+    expect(pick("what is this?", { history: photo })).not.toContain("health");
+    expect(pick("what is this?", { history: photo })).toContain("money");
+  });
+
+  it("a photo with a health question still gets health", () => {
+    expect(pick("what does this say about my sleep?", { history: photo })).toContain("health");
+  });
+
+  it("an earlier health turn or loaded group does not carry over", () => {
+    const history: ChatItem[] = [
+      { type: "user", text: "how did I sleep?" },
+      { type: "tool_call", callId: "c1", name: "get_health_summary", arguments: "{}" },
+      { type: "tool_result", callId: "c1", output: "{}" },
+      { type: "tool_call", callId: "c2", name: "load_tools", arguments: '{"groups":["health"]}' },
+      { type: "tool_result", callId: "c2", output: "{}" },
+      { type: "user", text: "I'm so tired" },
+    ];
+    expect(pick("I'm so tired", { history })).not.toContain("health");
+  });
+
+  it("load_tools refuses the health group unless the message asks, and loads it when it does", async () => {
+    await expect(loadToolsTool.execute({ groups: ["health"] }, ctx("I'm so tired"))).rejects.toThrow(/only when the person asks/);
+    await expect(loadToolsTool.execute({ groups: ["school", "health"] }, ctx(""))).rejects.toThrow(/only when the person asks/);
+    expect(await loadToolsTool.execute({ groups: ["school"] }, ctx("I'm so tired"))).toMatchObject({ loaded: ["school"] });
+    expect(await loadToolsTool.execute({ groups: ["health"] }, ctx("how did I sleep this week?"))).toMatchObject({ loaded: ["health"] });
+  });
+
+  it("a direct health question gets the health tools", () => {
+    for (const q of ["how did I sleep this week?", "how many steps today?", "log my workout", "show my health", "what's my heart rate"])
+      expect(pick(q), q).toContain("health");
   });
 });
 

@@ -2089,10 +2089,9 @@ export const SKILLS: SkillFile[] = [
     "tools": [
       "get_agenda",
       "list_tasks",
-      "update_task",
-      "get_health_summary"
+      "update_task"
     ],
-    "body": "## Steps\n1. Acknowledge briefly and kindly.\n2. Look at the load (agenda, to-dos) and offer to lighten today: move non-urgent items.\n3. Suggest one small, doable thing.\n4. If there are signs of crisis, give crisis resources (988 in the US) and encourage reaching out to someone.\n\n## Quality rules\n- Not therapy or medical advice.\n- Never minimize; keep it short and warm.\n\n## Example\nUser: I'm so overwhelmed\nAssistant: That's a lot. Today has 6 to-dos; 3 can wait until Thursday. Want me to move them and keep just the lab report?",
+    "body": "## Steps\n1. Acknowledge briefly and kindly.\n2. Look at the load (agenda, to-dos) and offer to lighten today: move non-urgent items.\n3. Suggest one small, doable thing: a short break, rest, a walk, or talking to someone they trust. Never read their health numbers here; only if they ask about their health themselves.\n4. If there are signs of crisis, give crisis resources (988 in the US) and encourage reaching out to someone.\n\n## Quality rules\n- Not therapy or medical advice.\n- Never minimize; keep it short and warm.\n\n## Example\nUser: I'm so overwhelmed\nAssistant: That's a lot. Today has 6 to-dos; 3 can wait until Thursday. Want me to move them and keep just the lab report?",
     "evals": [
       {
         "prompt": "I'm so stressed",

@@ -1,3 +1,4 @@
+import { asksAboutHealth, HEALTH_WORDS } from "./health-ask";
 import type { JarvisModule } from "../db/schema";
 import type { ChatItem } from "./providers/types";
 import type { SkillFile } from "./skills";
@@ -6,7 +7,10 @@ import { groupOf, TOOL_GROUPS, type ToolGroup } from "./tool-groups";
 /**
  * Which tool groups a request needs: the page it came from, the skills it routed to, words in the message,
  * and whatever this chat used recently (so "ok, book it" still has the calendar). Core is always on.
- * Attachments get everything: reading a syllabus or a receipt can touch any area.
+ * Attachments get everything except health: reading a syllabus or a receipt can touch any area.
+ *
+ * Health is different (owner, 2026-12-06): Apple Health data reaches the model only when the person's own message for this
+ * turn asks about it (`asksAboutHealth`). A skill, a page, an attachment, an earlier turn or `load_tools` never adds it.
  */
 
 const MODULE_GROUPS: Partial<Record<JarvisModule, ToolGroup[]>> = {
@@ -38,7 +42,7 @@ const WORDS: [ToolGroup, RegExp][] = [
   ["work", /\bwork(ing|ed)?\b|\bshifts?\b|\bjobs?\b|\bboss\b|hours (do|am) i|paycheck|pay rate|hourly|overtime|manager|clock(ed)? (in|out)|\btips\b|employer/],
   ["notes", /\bnotes?\b|wrote down|\bjot/],
   ["email", /e-?mail|gmail|inbox|\bmail\b|google calendar/],
-  ["health", /\bsleep|\bsteps\b|workout|exercise|health|heart rate|\bweight\b|calories|\bgym\b/],
+  ["health", HEALTH_WORDS],
   [
     "habits",
     /\bhabits?\b|streak|daily routine|\bgoals?\b|run a|read \d+|books?\b|marathon|\b5k\b|milestone|achiev|accomplish|graduat|proud|promot|\bhired\b|got (a|the|my) job|first (job|car|apartment|time)|moved (out|to)|dean'?s list|my (life|past)/,
@@ -61,7 +65,8 @@ const EDIT =
 
 export function selectToolGroups(i: { text: string; module?: string | null; skills: SkillFile[]; history: ChatItem[] }): ToolGroup[] {
   const last = [...i.history].reverse().find((h) => h.type === "user");
-  if (last?.type === "user" && (last.images?.length || last.files?.length)) return [...TOOL_GROUPS];
+  const asked = asksAboutHealth(i.text);
+  if (last?.type === "user" && (last.images?.length || last.files?.length)) return TOOL_GROUPS.filter((g) => g !== "health" || asked);
 
   const want = new Set<ToolGroup>(["core"]);
   for (const g of MODULE_GROUPS[i.module as JarvisModule] ?? []) want.add(g);
@@ -81,6 +86,8 @@ export function selectToolGroups(i: { text: string; module?: string | null; skil
       } catch {}
     }
   }
+  // health only when this message asks (a skill, a loaded group or an earlier turn never brings it)
+  if (!asked) want.delete("health");
   // A plain "hi" or "what can you do" still gets the schedule, the most common next question.
   if (want.size === 1) want.add("calendar");
   return TOOL_GROUPS.filter((g) => want.has(g));

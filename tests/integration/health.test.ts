@@ -69,8 +69,10 @@ describe("Apple Health ingest", () => {
   it("lets the skyling read the summary through get_health_summary", async () => {
     const { user, run } = await makeUser();
     const tool = getTool("get_health_summary")!;
-    const ctx = { userId: user.id, tz: TZ, today: "2026-10-28", now: NOW, conversationId: "", userText: "", memorySuggestions: false, run };
+    const ctx = { userId: user.id, tz: TZ, today: "2026-10-28", now: NOW, conversationId: "", userText: "how did I sleep?", memorySuggestions: false, run };
     expect(await tool.execute({ days: 7 }, ctx)).toMatchObject({ connected: false });
+    // a message that doesn't ask about health never reads it, whatever the model calls
+    await expect(tool.execute({ days: 7 }, { ...ctx, userText: "I'm so tired" })).rejects.toThrow(/didn't ask about their health/);
     await run((s) => ingestHealth(s, { metrics: { steps: 12000 } }, TZ, NOW));
     const out = (await tool.execute({ days: 7 }, ctx)) as { connected: boolean; metrics: { metric: string; latest: { value: number } }[] };
     expect(out.connected).toBe(true);

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { ServiceError } from "../services/errors";
+import { asksAboutHealth } from "./health-ask";
 import { defineTool } from "./tool";
 
 /**
@@ -217,7 +219,10 @@ export const loadToolsTool = defineTool({
       .max(loadable.length),
   }),
   mutates: false,
-  async execute({ groups }) {
+  async execute({ groups }, ctx) {
+    // Health data is loaded only when the person's own message for this turn asks about it (owner, 2026-12-06).
+    if (groups.includes("health") && !asksAboutHealth(ctx.userText))
+      throw new ServiceError("Health tools load only when the person asks about their health in their own message. Answer without them.", "forbidden");
     return { loaded: groups, tools: groups.flatMap((g) => GROUP_TOOLS[g]) };
   },
 });
