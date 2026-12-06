@@ -24,7 +24,7 @@ ent = group.files.find { |f| f.path == "App.entitlements" } || group.new_file("A
 priv = group.files.find { |f| f.path == "PrivacyInfo.xcprivacy" } || group.new_file("PrivacyInfo.xcprivacy")
 app.resources_build_phase.add_file_reference(priv, true) unless app.resources_build_phase.files_references.include?(priv)
 
-%w[NativeAuthPlugin.swift MainViewController.swift].each do |name|
+%w[NativeAuthPlugin.swift NativePushPlugin.swift MainViewController.swift].each do |name|
   ref = group.files.find { |f| f.path == name } || group.new_file(name)
   app.source_build_phase.add_file_reference(ref, true) unless app.source_build_phase.files_references.include?(ref)
 end
