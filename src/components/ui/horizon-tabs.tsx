@@ -13,7 +13,7 @@ export function HorizonTabs({
   className,
 }: {
   label: string;
-  items: { key: string; href: string; label: ReactNode; aria?: string }[];
+  items: { key: string; href: string; label: ReactNode }[];
   active: string;
   className?: string;
 }) {
@@ -28,7 +28,7 @@ export function HorizonTabs({
   return (
     <nav ref={nav} aria-label={label} className={className ? `lf-horizon ${className}` : "lf-horizon"}>
       {items.map((i) => (
-        <Link key={i.key} href={i.href} prefetch={false} aria-current={active === i.key ? "page" : undefined} aria-label={i.aria}>
+        <Link key={i.key} href={i.href} prefetch={false} aria-current={active === i.key ? "page" : undefined}>
           {i.label}
         </Link>
       ))}

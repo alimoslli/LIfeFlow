@@ -259,40 +259,43 @@ export function NotesSkeleton() {
   );
 }
 
-/** To-dos: the title, (on a laptop) the add bar, the four tabs, then the groups of to-dos; a phone's add bar sits under the list. */
+/** To-dos: the day tabs, then the day's sky (its heading, three stars with their names), the horizon and the add line. */
 export function TasksSkeleton() {
   return (
-    <Frame label="Loading to-dos" className="flex flex-col">
-      <div className="mb-6 flex h-12 items-end">
-        <Block className="h-10 w-32 rounded-xl" />
-      </div>
-      <Block className="mb-6 h-12 rounded-full max-md:hidden" />
-      <div className="mb-6">
-        <Tabs words={["w-12", "w-12", "w-16", "w-12"]} />
-      </div>
-      <div className="flex flex-col gap-6">
-        <div className="-mt-3 h-4 md:hidden">
-          <Bar className="h-3 w-64 max-w-full" />
+    <Frame label="Loading to-dos" className="mx-auto flex max-w-[640px] flex-col lg:max-w-[720px]">
+      <Tabs words={["w-14", "w-10", "w-10", "w-10", "w-10", "w-10", "w-10", "w-12"]} />
+      <div className="mt-2 flex h-[18rem] flex-col gap-3 pt-3">
+        <Bar className="h-8 w-52" />
+        <Bar className="h-4 w-28" />
+        <div className="mt-4 flex justify-around">
+          <Bar className="h-12 w-12 rounded-full" />
+          <Bar className="mt-3 h-12 w-12 rounded-full" />
+          <Bar className="h-12 w-12 rounded-full" />
         </div>
-        <Group n={1} h="h-[69px]" label="w-20" />
-        <Group n={2} h="h-[69px]" label="w-28" />
-        <Group n={3} h="h-[69px]" label="w-24" />
       </div>
-      <Block className="mt-4 h-14 rounded-3xl md:hidden" />
+      <div className="mt-2 flex h-11 items-center">
+        <Bar className="h-4 w-56" />
+      </div>
     </Frame>
   );
 }
 
-/** Goals: date and title with "Goal" on the right, Aiming for / Done, the closest goal's card, then the goals and the habits. */
+/** Goals: Aiming for / Done beside the add button, the closest goal's climb, then the other goals as short lines. */
 export function GoalsSkeleton() {
   return (
-    <Frame label="Loading Goals" className="mx-auto flex max-w-[640px] flex-col gap-6 lg:max-w-[720px]">
-      <Head button="w-24" title="w-36" />
+    <Frame label="Loading Goals" className="mx-auto flex max-w-[640px] flex-col lg:max-w-[720px]">
       <Tabs words={["w-20", "w-12"]} />
-      <Block className={`h-48 ${HERO}`} />
-      <Group n={2} h="h-[68px]" label="w-24" head="h-[26px]" />
-      <Group n={1} h="h-[60px]" label="w-24" head="h-[26px]" />
-      <Block className="h-[167px] rounded-3xl md:h-[142px]" />
+      <div className="mt-2 flex h-[236px] flex-col gap-2 pt-3">
+        <Bar className="h-3 w-16" />
+        <Bar className="h-8 w-48" />
+      </div>
+      <div className="mt-3 flex h-11 items-center">
+        <Bar className="h-4 w-60" />
+      </div>
+      <div className="mt-6 flex flex-col gap-5">
+        <Bar className="h-5 w-full" />
+        <Bar className="h-5 w-full" />
+      </div>
     </Frame>
   );
 }

@@ -62,7 +62,7 @@ export function GoalClimb({ goal, height }: { goal: ClimbGoal; height: number })
         <span className="gl-ray" style={{ left: `${me.at.x * 100}%`, top: me.at.y - 45 }} aria-hidden data-testid="goal-ray">
           <MySkyling className="h-12 w-12" />
         </span>
-        <button type="button" onClick={sheet.show} className="gl-name" aria-label={`Details: ${goal.name}`}>
+        <button type="button" onClick={sheet.show} className="gl-name">
           <span className="gl-eyebrow">Closest</span>
           <span className="gl-big">{goal.name}</span>
         </button>
@@ -86,7 +86,7 @@ export function GoalLine({ goal, tight }: { goal: ClimbGoal; tight?: boolean }) 
   const share = goal.share;
   return (
     <li data-testid="goal-line" data-open={sheet.open} className={tight ? "gl-line gl-tight" : "gl-line"}>
-      <button type="button" onClick={sheet.show} className="gl-line-btn" aria-label={`Details: ${goal.name}`}>
+      <button type="button" onClick={sheet.show} className="gl-line-btn">
         <span className="gl-line-head">
           <b>{goal.name}</b>
           <span>{goal.aside}</span>

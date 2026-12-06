@@ -153,7 +153,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             {n > 0 && <span className="ml-[5px] font-normal text-text-2">{n}</span>}
           </>
         ),
-        aria: `${i === 0 ? "Today" : formatDateStr(d, "EEEE")}, ${n} to go`,
       };
     }),
     ...(laterCount > 0 || tab === "later"
@@ -166,11 +165,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                 Later<span className="ml-[5px] font-normal text-text-2">{laterCount || ""}</span>
               </>
             ),
-            aria: `Later, ${laterCount} to go`,
           },
         ]
       : []),
-    { key: "done", href: "/tasks?view=done", label: <>Done</>, aria: "Done" },
+    { key: "done", href: "/tasks?view=done", label: <>Done</> },
   ];
 
   const addDay = tab === "done" || tab === "later" ? null : tab;

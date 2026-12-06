@@ -149,7 +149,7 @@ export function TodoDay({
                 style={{ left: `${slot.left * 100}%`, width: `${slot.width * 100}%`, top: slot.top, height: CARD_H } as CSSProperties}
               >
                 <StarButton it={it} on={on} popped={popped === it.key} onTick={(rect) => tick(it, i, rect)} />
-                <button type="button" onClick={() => setOpen(it.key)} className="td-name" aria-label={`Details: ${it.title}`}>
+                <button type="button" onClick={() => setOpen(it.key)} className="td-name">
                   <b className={cn(on && "td-struck")}>{it.title}</b>
                   <span>{it.detail}</span>
                 </button>
@@ -186,7 +186,7 @@ export function TodoDay({
                       <PixelIcon name={on ? "todo" : "box"} className={cn("h-6 w-6", !on && "lf-box")} />
                     </span>
                   </button>
-                  <button type="button" onClick={() => setOpen(it.key)} className="td-line-name" aria-label={`Details: ${it.title}`}>
+                  <button type="button" onClick={() => setOpen(it.key)} className="td-line-name">
                     <b className={cn(on && "td-struck")}>{it.title}</b>
                     <span>{it.detail}</span>
                   </button>

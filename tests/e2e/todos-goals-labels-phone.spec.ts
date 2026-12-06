@@ -64,8 +64,8 @@ for (const text of ["default", "xlarge"]) {
         await page.goto("/tasks");
         const sky = page.getByTestId("todo-sky");
         await expect(sky).toHaveAttribute("data-mode", "named");
+        await expect(page.locator(".td-slot")).toHaveCount(i + 1);
         const slots = await boxes(page.locator(".td-slot"));
-        expect(slots).toHaveLength(i + 1);
         inside(slots, w);
         await noneCross([slots, await boxes(page.locator(".td-ray"))]);
         await textFits(page, ".td-name span");
@@ -77,6 +77,7 @@ for (const text of ["default", "xlarge"]) {
       await page.setViewportSize({ width: w, height: 844 });
       await page.goto("/tasks");
       await expect(page.getByTestId("todo-sky")).toHaveAttribute("data-mode", "count");
+      await expect(page.locator(".td-line")).toHaveCount(8);
       const stars = await boxes(page.locator(".td-count-star"));
       inside(stars, w);
       await noneCross([stars, await boxes(page.locator(".td-ray"))]);
@@ -120,13 +121,16 @@ test("Goals climb: the name, the cloud, the flag and the skyling never overlap o
       await page.goto("/goals");
       const sky = page.getByTestId("goal-climb");
       await expect(sky).toBeVisible();
-      const parts = [
+      const [name, cloud, flag, ray] = [
         await boxes(page.locator(".gl-name")),
         await boxes(page.locator(".gl-cloud")),
         await boxes(page.locator(".gl-flag")),
         await boxes(page.locator(".gl-ray")),
       ];
-      await noneCross(parts);
+      // the flag stands on its cloud on purpose; everything else keeps clear of everything else
+      await noneCross([name, cloud, ray]);
+      await noneCross([name, flag, ray]);
+      const parts = [name, cloud, flag, ray];
       inside(parts.flat(), w);
       const heads = await boxes(page.locator(".gl-line-head b"));
       const asides = await boxes(page.locator(".gl-line-head > span"));

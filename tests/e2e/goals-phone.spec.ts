@@ -44,7 +44,7 @@ test("Goals: the closest goal on top, Aiming for and Done in one page, both add 
   await shot(page, "goals-aiming");
 
   // a goal opens its full card one tap deeper, and the skyling stands on its path while it is open
-  const line = aiming.getByRole("button", { name: /^Details: Run a 5K/ });
+  const line = aiming.getByRole("button", { name: /^Run a 5K/ });
   await line.click();
   await expect(page.getByRole("dialog", { name: "Run a 5K" }).getByText("Edit")).toBeVisible();
   await expect(page.getByTestId("goal-line-ray")).toBeVisible();

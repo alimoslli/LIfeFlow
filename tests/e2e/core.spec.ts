@@ -11,7 +11,7 @@ test("sign up, reach the day clock, and manage a task end to end", async ({ page
   await page.getByRole("button", { name: "Add to-do" }).click();
   await expect(page.getByRole("status").filter({ hasText: 'Added "Renew parking permit"' })).toBeVisible();
   // the add line on Today gives it today, so it is one of today's stars
-  await expect(page.getByRole("button", { name: /Details: Renew parking permit/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Renew parking permit/ })).toBeVisible();
 
   // It's ticked off on To-dos (one tap from Today).
   await page.getByRole("checkbox", { name: 'Mark "Renew parking permit" done' }).click();
@@ -19,7 +19,7 @@ test("sign up, reach the day clock, and manage a task end to end", async ({ page
     .poll(async () => (await queryAsUser<{ status: string }>(email, "select status from tasks where title = 'Renew parking permit'"))[0]?.status)
     .toBe("done");
   await page.goto("/tasks?view=done");
-  await expect(page.getByRole("button", { name: /Details: Renew parking permit/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Renew parking permit/ })).toBeVisible();
 });
 
 test("a failed save keeps what was typed and explains the problem in plain words", async ({ page }) => {
@@ -83,7 +83,7 @@ test("Jarvis saves assignments and tasks that then appear in School and Tasks", 
   await page.goto("/school?view=upcoming");
   await expect(page.getByTestId("assignment-row").filter({ hasText: "Chapter 4 quiz" })).toBeVisible();
   await expect(page.getByText("Essay")).toHaveCount(0);
-  await page.goto("/tasks");
+  await page.goto("/tasks?view=later");
   await expect(page.getByText("Study for PSY quiz")).toBeVisible();
 
   // The conversation persists across reloads.
@@ -97,7 +97,7 @@ test("destructive Jarvis actions wait for explicit confirmation", async ({ page 
   await page.goto("/tasks");
   await page.getByLabel("To-do title").fill("Old reminder");
   await page.getByRole("button", { name: "Add to-do" }).click();
-  await expect(page.getByRole("button", { name: /Details: Old reminder/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Old reminder/ })).toBeVisible();
   const rows = await queryAsUser<{ id: string }>(email, "select id from tasks where title = 'Old reminder'");
 
   await page.goto("/jarvis");
@@ -116,7 +116,7 @@ test("users cannot see each other's data", async ({ browser }) => {
   await a.goto("/tasks");
   await a.getByLabel("To-do title").fill("Avery's private task");
   await a.getByRole("button", { name: "Add to-do" }).click();
-  await expect(a.getByRole("button", { name: /Details: Avery's private task/ })).toBeVisible();
+  await expect(a.getByRole("button", { name: /^Avery's private task/ })).toBeVisible();
   await a.goto("/jarvis");
   await askJarvis(a, "hello there");
   await expect(a).toHaveURL(/\/jarvis$/);

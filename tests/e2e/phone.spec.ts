@@ -26,7 +26,7 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   await sheet.getByLabel("What do you need to do?").fill("Call the bank");
   await sheet.getByRole("button", { name: "Add to-do" }).click();
   await page.goto("/tasks?view=later");
-  await expect(page.getByRole("button", { name: /Details: Call the bank/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Call the bank/ })).toBeVisible();
 
   // Tapping a star ticks it.
   await page.getByRole("checkbox", { name: 'Mark "Buy lab goggles" done' }).click();
@@ -35,16 +35,16 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
     .toBe("done");
 
   // Its sheet deletes, and Undo brings it back.
-  await page.getByRole("button", { name: /Details: Call the bank/ }).click();
-  await page.getByRole("dialog", { name: "Call the bank" }).getByRole("button", { name: "Delete Call the bank" }).click();
+  await page.getByRole("button", { name: /^Call the bank/ }).click();
+  await page.getByRole("dialog", { name: "Call the bank" }).getByRole("button", { name: "Delete" }).click();
   const toast = page.getByRole("status").filter({ hasText: "moved to trash" });
   await expect(toast).toBeVisible();
   await expect.poll(async () => (await queryAsUser(email, "select 1 from tasks where title = 'Call the bank'")).length).toBe(0);
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: /Details: Call the bank/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Call the bank/ })).toBeVisible();
 
   // The sheet leads to the to-do's own page with a back button and full-width fields.
-  await page.getByRole("button", { name: /Details: Call the bank/ }).click();
+  await page.getByRole("button", { name: /^Call the bank/ }).click();
   await page.getByRole("dialog", { name: "Call the bank" }).getByRole("link", { name: "All details" }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
@@ -60,7 +60,7 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   expect(row.priority).toBe("high");
   expect(row.due_at).not.toBeNull();
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(page).toHaveURL(/\/tasks(\?view=later)?$/);
 });
 
 test("phone shell: tab bar never covers content, tap targets are 44px, search finds records", async ({ page }) => {
