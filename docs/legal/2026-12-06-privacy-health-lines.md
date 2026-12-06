@@ -82,12 +82,14 @@ Health data reaches the model only through the `get_health_summary` tool; `tests
 
 > Apple Health: your skyling reads Apple Health data only if you connect it, for example with the shortcut on your iPhone, and only the health measurements you choose (for example steps, sleep, active energy, heart rate and weight). It is stored on our servers, not in iCloud, and it is deleted with your account. It is used to show you your own health information and to help you, and it is never used for advertising or marketing and never sold. You can disconnect at any time.
 
-### Section 3, Apple Health paragraph (before: none; the earlier draft is in "After" of 2)
+### Section 3, Apple Health paragraph (before: none)
 
-> Your skyling looks at your Apple Health data when it needs it to help you, for example when you say you are tired or ask about your sleep. It is sent to our AI provider, OpenAI, only to write that answer, and only the measurements that answer needs (for example recent steps, sleep, active energy, exercise, resting heart rate, weight, distance and mindful minutes). It is not used for advertising or marketing, not sold, and not used to train any model, and you can disconnect Apple Health at any time.
+Built on the agreed sentence (docs/store/app-store.md section 8), word for word, then extras:
 
-### The two cards (wording only)
+> When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer. They are never used for advertising, never sold, and never used to train any model. For example, it may look at your steps or sleep when you say you are tired or ask about your sleep. That AI service is OpenAI, and only the measurements that answer needs are sent (for example recent steps, sleep, active energy, exercise, resting heart rate, weight, distance and mindful minutes). Apple Health is read only if you connect it, it is not stored in iCloud, and you can disconnect it at any time.
 
-> Connect Apple Health card (iPhone app): "Skylings reads your steps, sleep, active energy, exercise, distance, resting heart rate, weight and mindful minutes. You choose which in the next step. Read only if you connect it. Your skyling looks at it when it helps you, like when you say you are tired, and sends it to our AI provider only to write that answer. Never used for ads or sold, never in iCloud, and you can disconnect any time."
+### The two cards (wording only; the agreed sentence word for word, plus a short extra)
+
+> Connect Apple Health card (iPhone app): "Skylings reads your steps, sleep, active energy, exercise, distance, resting heart rate, weight and mindful minutes. You choose which in the next step. Read only if you connect it. When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer. They are never used for advertising, never sold, and never used to train any model. Not stored in iCloud, and you can disconnect any time."
 >
-> Settings > Integrations > Apple Health card: "A daily Shortcut on your iPhone sends the numbers you pick. Your skyling looks at them when it helps you, like when you say you are tired, and sends them to our AI provider only to write that answer. Never used for ads or sold, never in iCloud, and you can disconnect any time (revoke the key)."
+> Settings > Integrations > Apple Health card: "A daily Shortcut on your iPhone sends the numbers you pick. When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer. They are never used for advertising, never sold, and never used to train any model. Not stored in iCloud, and you can disconnect any time (revoke the key)."

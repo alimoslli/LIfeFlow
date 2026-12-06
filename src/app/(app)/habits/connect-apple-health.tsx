@@ -48,7 +48,7 @@ export function ConnectAppleHealth() {
         <p className="mt-0.5 text-sm text-text-2">
           {state.connected
             ? "Your steps, sleep and the rest fill in when you open Skylings. Nothing is written back to Health."
-            : "Skylings reads your steps, sleep, active energy, exercise, distance, resting heart rate, weight and mindful minutes. You choose which in the next step. Read only if you connect it. Your skyling looks at it when it helps you, like when you say you are tired, and sends it to our AI provider only to write that answer. Never used for ads or sold, never in iCloud, and you can disconnect any time."}
+            : "Skylings reads your steps, sleep, active energy, exercise, distance, resting heart rate, weight and mindful minutes. You choose which in the next step. Read only if you connect it. When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer. They are never used for advertising, never sold, and never used to train any model. Not stored in iCloud, and you can disconnect any time."}
         </p>
         <div className="mt-3">
           {state.connected ? (

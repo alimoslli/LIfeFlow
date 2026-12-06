@@ -133,10 +133,11 @@ export default function PrivacyPolicy() {
         conversation history is stored in your LifeFlow account, not with OpenAI.
       </p>
       <p>
-        Your skyling looks at your Apple Health data when it needs it to help you, for example when you say you are tired or ask about your sleep. It is sent to
-        our AI provider, OpenAI, only to write that answer, and only the measurements that answer needs (for example recent steps, sleep, active energy,
-        exercise, resting heart rate, weight, distance and mindful minutes). It is not used for advertising or marketing, not sold, and not used to train any
-        model, and you can disconnect Apple Health at any time.
+        When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer.
+        They are never used for advertising, never sold, and never used to train any model. For example, it may look at your steps or sleep when you say you are
+        tired or ask about your sleep. That AI service is OpenAI, and only the measurements that answer needs are sent (for example recent steps, sleep, active
+        energy, exercise, resting heart rate, weight, distance and mindful minutes). Apple Health is read only if you connect it, it is not stored in iCloud,
+        and you can disconnect it at any time.
       </p>
       <p>
         The skyling only changes your data through defined actions, shows you what it changed, and asks for your confirmation before deleting things or sending
