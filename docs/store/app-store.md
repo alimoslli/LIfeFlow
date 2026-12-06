@@ -54,7 +54,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 | 2 | App ID `com.skylingsapp.app` with capabilities | Registered; ticks to confirm with the owner | Needed: App Groups, Associated Domains, HealthKit, Push Notifications, Sign In with Apple; optional Time Sensitive, App Attest, Declared Age Range, Data Protection |
 | 3 | Widget App ID `com.skylingsapp.app.widget` (App Groups) | Registered | Confirm the group is attached (Configure) on both IDs |
 | 4 | App Group `group.com.skylingsapp.app` on both IDs | To confirm | Owner clicks Configure on each ID |
-| 5 | `APPLE_TEAM_ID` on Vercel, AASA live | Set; waits for the next production deploy | 2026-12-06: `lifeflowweb.com/.well-known/apple-app-site-association` answers **404** (expected until deploy). Done when it is 200 `application/json` |
+| 5 | `APPLE_TEAM_ID` on Vercel, AASA live | Done on lifeflowweb.com | 2026-12-06 after the deploy: `lifeflowweb.com/.well-known/apple-app-site-association` answers 200 `application/json`. skylingsapp.com still redirects until its DNS move (part of the rename) |
 | 6 | App Store Connect record | Blocked on the name only | Create with the working name now (section 2) |
 | 7 | Build 1 on TestFlight | Not started | Owner's Mac, `docs/ios-build.md` |
 | 8 | APNs key (.p8) | Not started | Owner makes it at developer.apple.com › Keys; it reaches Vercel only through the secure credential form, never chat. Settings: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_BUNDLE_ID` |
