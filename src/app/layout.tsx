@@ -1,5 +1,6 @@
 import { liveBuild } from "@/lib/app-version";
 import { ErrorReporter } from "@/components/error-reporter";
+import { NativeAppBridge } from "@/components/native-app-bridge";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { TEXT_COOKIE, THEME_COOKIE, parseTextSize, parseTheme } from "@/lib/theme";
@@ -85,6 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: VISIT_SCRIPT }} />
         {!landing && <Splash />}
         <ErrorReporter />
+        <NativeAppBridge />
         {children}
       </body>
     </html>

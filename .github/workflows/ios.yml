@@ -1,0 +1,55 @@
+name: ios
+
+# Compiles the iPhone app for the simulator, unsigned, on every push to an ios/* branch, so a Mac isn't needed to know it builds.
+# Signing and TestFlight upload are the owner's (docs/ios-build.md).
+on:
+  push:
+    branches: ["ios/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      CAP_SERVER_URL: https://lifeflowweb.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Xcode
+        run: |
+          ls /Applications | grep -i '^Xcode' || true
+          latest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
+          xcodebuild -version
+      - name: Project settings are in step with the code
+        run: ruby ios/scripts/configure.rb || (gem install xcodeproj --no-document && ruby ios/scripts/configure.rb) && git diff --exit-code ios/App/App.xcodeproj
+      - name: Sync Capacitor and install pods
+        run: npx cap sync ios
+      - name: Build for the simulator (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            | tee build.log | tail -40
+      - name: Privacy manifest and entitlements are in the built app
+        run: |
+          app=$(find ~/Library/Developer/Xcode/DerivedData -name 'App.app' -path '*Debug-iphonesimulator*' | head -1)
+          ls "$app"
+          test -f "$app/PrivacyInfo.xcprivacy"

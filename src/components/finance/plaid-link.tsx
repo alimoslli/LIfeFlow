@@ -76,6 +76,7 @@ export function useLink(reconnect?: string, chooseAccounts?: boolean) {
             });
             try {
               sessionStorage.removeItem(TOKEN_KEY);
+              localStorage.removeItem(TOKEN_KEY);
             } catch {}
             router.refresh();
           } catch (e) {
@@ -101,6 +102,7 @@ export function useLink(reconnect?: string, chooseAccounts?: boolean) {
       const { linkToken } = await post<{ linkToken: string }>("/api/integrations/plaid/link-token", reconnect ? { reconnect, chooseAccounts } : {});
       try {
         sessionStorage.setItem(TOKEN_KEY, linkToken);
+        localStorage.setItem(TOKEN_KEY, linkToken); // the app can be closed while the bank sign-in runs in Safari
       } catch {}
       await run(linkToken);
     } catch (e) {
@@ -160,7 +162,7 @@ export function PlaidOAuthResume() {
   useEffect(() => {
     let token: string | null = null;
     try {
-      token = sessionStorage.getItem(TOKEN_KEY);
+      token = sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY);
     } catch {}
     const resume = token ? run(token, window.location.href) : Promise.reject(new Error("no token"));
     resume.catch(() => setMissing(true));
