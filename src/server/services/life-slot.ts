@@ -14,6 +14,6 @@ export async function lifeSlotFor(scope: UserScope, stage: UserPreferences["life
         or exists (select 1 from calendar_events where user_id = ${scope.userId} and kind = 'class')) as school,
       (exists (select 1 from employers where user_id = ${scope.userId} and archived_at is null)
         or exists (select 1 from work_shifts where user_id = ${scope.userId})) as work`);
-  const r = (rows as unknown as { school: boolean; work: boolean }[])[0] ?? { school: false, work: false };
+  const r = rows.rows[0] ?? { school: false, work: false };
   return lifeSlot({ school: !!r.school, work: !!r.work }, stage);
 }
