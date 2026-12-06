@@ -38,7 +38,8 @@ export function AppleHealthCard({ keys, lastReceived, url }: { keys: Key[]; last
         <Badge tone={lastReceived ? "success" : "neutral"}>{lastReceived ? "Receiving data" : keys.length ? "Waiting for data" : "Not set up"}</Badge>
       </div>
       <p className="mt-3 text-sm text-text-2">
-        A daily Shortcut on your iPhone sends the numbers you pick.
+        A daily Shortcut on your iPhone sends the numbers you pick. Your skyling looks at them when it helps you, like when you say you are tired, and sends
+        them to our AI provider only to write that answer. Never used for ads or sold, never in iCloud, and you can disconnect any time (revoke the key).
         {lastReceived && <> Last data received {lastReceived}.</>}
       </p>
 

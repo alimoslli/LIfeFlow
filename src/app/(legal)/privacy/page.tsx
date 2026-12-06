@@ -83,10 +83,10 @@ export default function PrivacyPolicy() {
           or a copy of your mailbox. Calendar events you sync are stored so they appear in your plan.
         </li>
         <li>
-          <strong>Apple Health:</strong> we read Apple Health data only if you connect it, for example by setting up the LifeFlow shortcut on your iPhone, and
-          only the health measurements you choose (for example steps, sleep, active energy, heart rate and weight). It is stored in your LifeFlow account on our
-          servers, not in iCloud, and it is deleted with your account. Health data is sensitive, and we treat it that way: it is used only to show you your own
-          health information and to answer your own questions about it, and it is never used for advertising or marketing and never sold.
+          <strong>Apple Health:</strong> your skyling reads Apple Health data only if you connect it, for example with the shortcut on your iPhone, and only the
+          health measurements you choose (for example steps, sleep, active energy, heart rate and weight). It is stored on our servers, not in iCloud, and it is
+          deleted with your account. It is used to show you your own health information and to help you, and it is never used for advertising or marketing and
+          never sold. You can disconnect at any time.
         </li>
       </ul>
 
@@ -133,11 +133,10 @@ export default function PrivacyPolicy() {
         conversation history is stored in your LifeFlow account, not with OpenAI.
       </p>
       <p>
-        Your Apple Health data is sent to OpenAI only when your skyling needs it to answer you: when you ask about your health, sleep, steps or exercise, or
-        tell your skyling you are tired, stressed or overwhelmed and it looks at your health numbers to help. Then the measurements it needs for that answer
-        (for example the last few days of steps, sleep, active energy, exercise, resting heart rate, weight, distance and mindful minutes) are sent to write the
-        reply. They are not sent at any other time, such as in the background, in notifications or in the insights shown on your sky, and they are not used for
-        advertising or marketing, not sold, and not used to train any model.
+        Your skyling looks at your Apple Health data when it needs it to help you, for example when you say you are tired or ask about your sleep. It is sent to
+        our AI provider, OpenAI, only to write that answer, and only the measurements that answer needs (for example recent steps, sleep, active energy,
+        exercise, resting heart rate, weight, distance and mindful minutes). It is not used for advertising or marketing, not sold, and not used to train any
+        model, and you can disconnect Apple Health at any time.
       </p>
       <p>
         The skyling only changes your data through defined actions, shows you what it changed, and asks for your confirmation before deleting things or sending
