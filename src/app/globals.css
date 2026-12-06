@@ -1365,6 +1365,14 @@ input[type="checkbox"].lf-switch:focus-visible {
 .lf-ask input:focus-visible {
   outline: none;
 }
+/* The search box (shell/command-palette.tsx): the field is the whole top row of its own dialog, so the row shows focus with its
+   line, never the browser's blue box around the words (owner, 2026-12-06: "that blue box next to the search bar"). */
+.lf-palette-field input:focus-visible {
+  outline: none;
+}
+.lf-palette-field:focus-within {
+  border-bottom-color: var(--ring);
+}
 /* A new visit (lib/chat-session.ts): the chat from before is hidden until the chat has let it go, so it never flashes. */
 html[data-lf-new-visit] [data-chat-log] {
   visibility: hidden;

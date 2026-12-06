@@ -123,7 +123,7 @@ export function CommandPalette({ open, onClose, onAsk }: { open: boolean; onClos
       aria-label="Search and commands"
       className="m-auto mt-[max(env(safe-area-inset-top),8vh)] w-[min(620px,calc(100vw-1.5rem))] rounded-[24px] bg-bg p-0 text-text shadow-2xl backdrop:bg-black/30 backdrop:backdrop-blur-[2px]"
     >
-      <div className="flex items-center gap-2 border-b border-border px-4">
+      <div className="lf-palette-field flex items-center gap-2 border-b border-border px-4">
         <PixelIcon name="find" className="h-4 w-4 shrink-0 text-muted" />
         <input
           ref={input}
