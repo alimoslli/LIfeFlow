@@ -75,7 +75,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 | 8 | APNs key (.p8) | Not started | Owner makes it at developer.apple.com › Keys; it reaches Vercel only through the secure credential form, never chat. Settings: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_BUNDLE_ID` |
 | 9 | Rule 4.2 (more than a website) | Waits on build 2 | Push + Apple Health + widget |
 | 10 | App Privacy answers = `PrivacyInfo.xcprivacy` | Draft in `docs/ios-build.md` | Add the health-to-AI disclosure (below) on the privacy page and in review notes |
-| 11 | Rule 5.1.3 (health data) | Wording ready, page held | The sentence in `docs/native-app-plan.md` on `ios/native-health-widget` ("When you ask your skyling about your health numbers ... are never sent when you haven't asked.") goes on the privacy page; the page edit is a held change |
+| 11 | Rule 5.1.3 (health data) | Wording agreed (section 8, owner 2026-12-06); legal read before submission | The sentence in `docs/native-app-plan.md` on `ios/native-health-widget` ("When you ask your skyling about your health numbers ... are never sent when you haven't asked.") goes on the privacy page; the page edit is a held change |
 | 12 | Rule 5.1.1(ix) (finance/health apps "should be submitted by a legal entity") | **Open risk** | The LLC isn't formed; the account is an individual's. Legal read before the first submission; options: form the LLC and move the account to an organization first, or submit as an individual and accept the risk |
 | 13 | Sign in with Apple offered beside Google | Built | ADR 0011 |
 | 14 | Account deletion inside the app | Built | Settings › Privacy & data |
@@ -108,7 +108,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 
 **Age rating answers (draft):** no violence, sexual content, profanity, drugs, gambling or horror: all "None". Unrestricted web access: **No** (the app opens only our own site and the bank/sign-in pages). User-generated content shared with others: No. Medical/treatment information: No (the skyling never diagnoses). Expected result: 4+. Our own Terms say 13 and older, enforced in the app (birthday at setup, under-13 lock).
 
-**Review notes (draft):** "Skylings plans a student's week: classes, shifts, due dates and money. Demo account: [email] / [password] (pre-filled with demo data, bank in Plaid sandbox). The microphone is used only when you start a voice chat with your skyling; the camera and photos only when you choose a picture of a schedule or receipt. Apple Health is read-only and only after the person connects it. Subscriptions are not sold in this version." The demo login is made by `scripts/seed-demo.ts`; the password goes into App Store Connect only, never into this file.
+**Review notes (draft):** "Skylings plans a student's week: classes, shifts, due dates and money. Demo account: [email] / [password] (pre-filled with demo data, bank in Plaid sandbox). The microphone is used only when you start a voice chat with your skyling; the camera and photos only when you choose a picture of a schedule or receipt. Apple Health is read-only and only after the person connects it; when the skyling needs those health numbers to help, it looks them up and sends them to the AI service that powers it only to write that answer (never for advertising or training). Subscriptions are not sold in this version." The demo login is made by `scripts/seed-demo.ts`; the password goes into App Store Connect only, never into this file.
 
 **Screenshots:** 6.9" iPhone (1320 × 2868), 3 to 10. Taken from the real app on the demo account once the device checklist passes, so they show push, Health and the widget. Planned frames: Today's sky, the week as a line, asking the skyling, Money's Available now, School, the widget.
 
@@ -123,3 +123,19 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 
 - **Fastest:** the iPhone app runs on Apple silicon Macs as "Designed for iPhone" with no extra build; App Store Connect › Pricing and Availability › "iPhone and iPad Apps on Apple Silicon Macs". **Recommend turning it off for the first review**, so a Mac-only problem can't hold up the iPhone approval, then turning it on once accepted and tested on his Mac.
 - **The real Mac version** the owner wants (widgets, the live skyling) is a Mac build on the same listing. Two routes, decided later: Mac Catalyst from this Xcode project (same bundle, same listing, widgets work), or the existing `desktop/` build (separate app, separate listing unless set up for universal purchase). Recommendation: Catalyst, after iPhone acceptance.
+
+## 8. Apple Health: one wording everywhere (owner's decision, 2026-12-06)
+
+What happens: the skyling looks up the person's connected Health numbers when it needs them to help (not only on a direct health question), through the `get_health_summary` tool only (never the prompt), and they go to the AI provider only to write that answer.
+
+**The core sentence** (privacy page, Connect Apple Health card, review notes; LF Main ships the page and the card):
+> When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer. They are never used for advertising, never sold, and never used to train any model.
+
+**Purpose string** (`NSHealthShareUsageDescription`, `ios/App/App/Info.plist`; branch `ios/health-wording`, through the gate):
+> Skylings reads your steps, sleep, active energy, exercise minutes, walking and running distance, resting heart rate, weight and mindful minutes from Apple Health, only after you tap Connect Apple Health. They show on your Health page, and when your skyling needs them to help you, it sends them to the AI service that powers it, only to write that answer. They are never used for advertising, and Skylings never writes to Health.
+
+**App Privacy answer (App Store Connect):** Health and Fitness: Health, Fitness. Collected: Yes. Linked to the user: Yes. Used for tracking: No. Purpose: App Functionality only. (Apple's form has no separate "sent to a service provider" box; a processor acting for us counts as our own use. The privacy page and the review notes carry the AI sentence.) Same in `PrivacyInfo.xcprivacy`, unchanged.
+
+**Review notes** carry the core sentence (section 5).
+
+**Before submission:** a legal read on rule 5.1.3 (health data to a third-party AI provider: is "only to answer you, never for advertising or training" within 5.1.3(i)'s "improving health management"?), next to the 5.1.1(ix) read. Checklist items 11 and 12.
