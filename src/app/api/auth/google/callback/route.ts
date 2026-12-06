@@ -12,6 +12,7 @@ import {
   parseGoogleState,
   verifyGoogleIdToken,
 } from "@/server/auth/google-signin";
+import { finishAppOAuth } from "@/server/auth/app-connect";
 import { finishOAuth } from "@/server/auth/oauth-finish";
 import { getDb } from "@/server/db/client";
 import { rateLimit } from "@/server/rate-limit";
@@ -44,6 +45,7 @@ export async function GET(req: Request) {
     const idToken = await exchangeGoogleSignInCode(cfg, q("code"), state.verifier);
     const { name, ...claims } = await verifyGoogleIdToken(idToken, cfg, state.nonce);
     const outcome = await completeGoogleSignIn(db, claims, { mode: state.mode, tz: state.tz, userId: ch.userId, invite: state.invite }, name);
+    if (state.app) return finishAppOAuth(outcome, { challenge: state.app, origin: url.origin, ip });
     return finishOAuth(outcome, { provider: "google", next: state.next, origin: url.origin, ip });
   } catch (e) {
     console.warn("google sign-in refused:", e instanceof GoogleSignInError ? e.message : e instanceof Error ? e.name : "unknown");

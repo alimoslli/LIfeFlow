@@ -1,4 +1,5 @@
 "use client";
+import { clearResumeToken } from "@/lib/plaid-resume";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Share } from "lucide-react";
@@ -248,6 +249,7 @@ async function clearSavedPages() {
  * Changes still waiting are sent first when there is a connection.
  */
 export async function clearOfflineData() {
+  clearResumeToken(sessionStorage, localStorage); // a bank sign-in token never outlives the person
   try {
     const sub = await (await navigator.serviceWorker?.getRegistration("/"))?.pushManager?.getSubscription();
     if (sub) {

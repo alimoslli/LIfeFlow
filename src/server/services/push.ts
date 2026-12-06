@@ -1,8 +1,9 @@
 import { and, eq, gt, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { formatIn } from "@/lib/dates";
-import { notificationLog, pushSubscriptions, tasks, type UserPreferences } from "../db/schema";
+import { nativePushDevices, notificationLog, pushSubscriptions, tasks, type UserPreferences } from "../db/schema";
 import type { UserScope } from "../db/with-user";
+import { countNativeDevices, listNativeDevices, nativeSender } from "./native-push";
 
 /**
  * Web Push: the to-do reminders the user set, plus Jarvis's important messages (services/proactive).
@@ -65,7 +66,10 @@ export type Sender = (sub: { endpoint: string; p256dh: string; auth: string }, m
 /** Real sender (web-push). Tests pass their own. */
 export async function webPushSender(): Promise<Sender | null> {
   const cfg = pushConfig();
-  if (!cfg) return null;
+  if (!cfg) {
+    // Only native push (APNs) is set up: the run still goes ahead, and a web subscription simply isn't sent to.
+    return nativeSender() ? async () => ({ ok: false, gone: false }) : null;
+  }
   const webpush = (await import("web-push")).default;
   webpush.setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
   return async (sub, msg) => {
@@ -79,7 +83,12 @@ export async function webPushSender(): Promise<Sender | null> {
   };
 }
 
-/** Sends once per key to every device the user enabled. Returns true if anything was delivered. */
+/** Whether this person has any device to send to: a browser or a native phone. */
+export async function hasDevices(scope: UserScope) {
+  return (await listSubscriptions(scope)).length > 0 || (await countNativeDevices(scope)) > 0;
+}
+
+/** Sends once per key to every device the user enabled (browsers and native phones, the same words). Returns true if anything was delivered. */
 export async function sendOnce(scope: UserScope, key: string, msg: PushMessage, send: Sender) {
   const [logged] = await scope.tx
     .insert(notificationLog)
@@ -97,13 +106,28 @@ export async function sendOnce(scope: UserScope, key: string, msg: PushMessage, 
       await scope.tx.update(pushSubscriptions).set({ lastSuccessAt: new Date() }).where(eq(pushSubscriptions.id, s.id));
     }
   }
+  // Native phones get the very same message, so every rule the caller applied (quiet hours, mutes, limits, the Money lock's
+  // lock-screen words, the link) already holds. A token Apple says is gone is removed; nothing about a device is logged.
+  const native = nativeSender();
+  if (native) {
+    for (const d of await listNativeDevices(scope)) {
+      let r: { ok: boolean; gone: boolean };
+      try {
+        r = await native({ token: d.token, environment: d.environment }, { title: msg.title, body: msg.body, url: msg.url, tag: msg.tag });
+      } catch {
+        r = { ok: false, gone: false };
+      }
+      if (r.gone) await scope.tx.delete(nativePushDevices).where(eq(nativePushDevices.id, d.id));
+      if (r.ok) delivered = true;
+    }
+  }
   return delivered;
 }
 
 /** Sends the to-do reminders the user set. Safe to run every few minutes. */
 export async function runNotifications(scope: UserScope, tz: string, prefs: UserPreferences | undefined, send: Sender, now = new Date()) {
   const p = notificationPrefs(prefs);
-  if (!(await listSubscriptions(scope)).length) return { sent: 0 };
+  if (!(await hasDevices(scope))) return { sent: 0 };
   let sent = 0;
 
   if (p.reminders) {
