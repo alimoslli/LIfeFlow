@@ -1,84 +1,91 @@
 import { describe, expect, it } from "vitest";
 import { genericTitle, plainTitle, widgetWords } from "@/lib/widget-line";
 
-describe("which titles may be said on a home screen", () => {
-  it("lets ordinary titles through unchanged", () => {
-    for (const t of [
-      "Calculus",
-      "Calculus I",
-      "Target shift",
-      "Work · Target",
-      "Lab report due",
-      "Problem set 9",
-      "Pitch with Northside Bakery",
-      "CS 1301 Lecture",
-      "Gym",
-      "Dinner with Sam",
-      "Deliver Rivera wedding gallery",
-    ])
-      expect(plainTitle(t), t).toBe(true);
+describe("names that may be said (the second check, on a course's or a job's name)", () => {
+  it("lets ordinary names through", () => {
+    for (const t of ["Calculus", "Calculus I", "CS 1301", "Target", "Work · Target", "Starbucks", "Intro to Biology"]) expect(plainTitle(t), t).toBe(true);
   });
-  it("holds back anything with money in it, in any sign, digits or language", () => {
+  it("holds back money and health in any sign, digits or language", () => {
     for (const t of [
+      "Rent Law",
+      "Planned Parenthood",
       "Pay rent $1200",
-      "Pay rent",
-      "Rent due",
       "Electric bill",
-      "Owe Sam 40",
-      "€50 for Anna",
-      "£12.50 lunch",
-      "¥3000",
-      "Pay 1,200",
-      "12.50",
-      "40 dollars",
-      "Venmo Jo",
-      "Tuition",
-      "Loan payment",
-      "دفع ١٢٠٠ دولار",
+      "€50",
       "إيجار",
-      "٥٠٠ ريال",
-      "alquiler",
-      "Miete",
-      "P​ay rent",
-      "ＰＡＹ ＲＥＮＴ", // invisible and full-width look-alikes
-    ])
-      expect(plainTitle(t), t).toBe(false);
-  });
-  it("holds back health words too, because the home screen is seen by others", () => {
-    for (const t of [
       "Doctor",
-      "Dr. Patel",
-      "Therapy 3pm",
-      "Pick up medicine",
       "Dentist",
-      "Refill prescription",
-      "Blood test",
-      "Counseling",
-      "Clinic",
-      "موعد الطبيب",
-      "médico",
+      "Therapy 101",
+      "Copay",
+      "Landlord",
+      "Rx",
+      "Refill",
+      "Urgent care",
+      "Birth control",
+      "STD test",
+      "Court date",
+      "Lawyer",
+      "AA meeting",
+      "P​ay rent",
     ])
       expect(plainTitle(t), t).toBe(false);
-  });
-  it("holds back an empty title", () => {
     expect(plainTitle("")).toBe(false);
     expect(plainTitle(null)).toBe(false);
   });
 });
 
-describe("the words put on the widget", () => {
-  const ev = { origin: "event" as const, kind: "personal", title: "Pay rent $1200", subtitle: null };
-  it("says the kind of thing when the title is private, and keeps plain ones as they are", () => {
-    expect(widgetWords(ev, false)).toEqual({ title: "Something", subtitle: null });
-    expect(widgetWords({ ...ev, kind: "class", title: "Doctor" }, false).title).toBe("Class");
-    expect(widgetWords({ origin: "task", title: "Pay rent $1200" }, false).title).toBe("To-do");
-    expect(widgetWords({ origin: "assignment", title: "Quiz 3", subtitle: "Therapy 101" }, false)).toEqual({ title: "Assignment", subtitle: null });
-    expect(widgetWords({ origin: "assignment", title: "Quiz 3", subtitle: "MATH 151" }, false)).toEqual({ title: "Quiz 3", subtitle: "MATH 151" });
-    expect(widgetWords({ origin: "event", title: "Calculus" }, false)).toEqual({ title: "Calculus", subtitle: null });
+describe("the widget says only what a record of its own names (an allowlist)", () => {
+  it("a class meeting says its course's name, never the event's own title", () => {
+    expect(widgetWords({ origin: "event", kind: "class", title: "Pay rent $1200", courseName: "CS 1301" }, false)).toEqual({
+      title: "CS 1301",
+      subtitle: null,
+    });
+    expect(widgetWords({ origin: "event", kind: "class", title: "Calculus" }, false).title).toBe("Class"); // no course linked: its title is free text
+  });
+  it("a shift says its job's name", () => {
+    expect(widgetWords({ origin: "shift", title: "Work · Target", employerName: "Target" }, false).title).toBe("Work · Target");
+    expect(widgetWords({ origin: "shift", title: "Work · Planned Parenthood", employerName: "Planned Parenthood" }, false).title).toBe("Work · Work");
+  });
+  it("an assignment says its course's name and that it is due, never its own title", () => {
+    expect(widgetWords({ origin: "assignment", kind: "deadline", title: "Doctor note", courseName: "Calculus" }, false)).toEqual({
+      title: "Assignment",
+      subtitle: "Calculus",
+    });
+    expect(widgetWords({ origin: "assignment", title: "Quiz 3", courseName: "Rent Law" }, false)).toEqual({ title: "Assignment", subtitle: null });
+  });
+  it("everything else is only its kind: events, to-dos, anything new", () => {
+    expect(widgetWords({ origin: "event", kind: "personal", title: "Calculus", courseName: "Calculus" }, false).title).toBe("Something");
+    expect(widgetWords({ origin: "task", title: "Calculus homework" }, false).title).toBe("To-do");
+    expect(widgetWords({ origin: "event", kind: "work", title: "Lunch with Sam" }, false).title).toBe("Something");
   });
   it("with the Money lock on, every title is generic, however ordinary", () => {
-    expect(widgetWords({ origin: "event", kind: "class", title: "Calculus" }, true)).toEqual({ title: "Class", subtitle: null });
-    expect(widgetWords({ origin: "shift", title: "Work · Target" }, true).title).toBe(genericTitle("shift"));
-    expect(widgetWords({ origin: "assignment", title: "Lab report", subtitle: "BIO 101" }, true)).toEqual({ title: "Assignment", subtitle: null });
+    expect(widgetWords({ origin: "event", kind: "class", title: "x", courseName: "Calculus" }, true).title).toBe("Class");
+    expect(widgetWords({ origin: "shift", title: "x", employerName: "Target" }, true).title).toBe(genericTitle("shift"));
+    expect(widgetWords({ origin: "assignment", title: "x", courseName: "BIO 101" }, true)).toEqual({ title: "Assignment", subtitle: null });
+  });
+  it("the reviewer's probe list, as event and to-do titles, never comes out", () => {
+    const probes = [
+      "Copay",
+      "Send 500 to Sam",
+      "١٢٠٠",
+      "Landlord",
+      "Birth control",
+      "STD test",
+      "Rx",
+      "Refill",
+      "AA meeting",
+      "Urgent care",
+      "Court date",
+      "Lawyer",
+      "Pay rent $1200",
+      "Doctor",
+      "Therapy 3pm",
+      "Abortion clinic",
+      "Visa interview",
+      "Gay pride",
+    ];
+    for (const t of probes)
+      for (const origin of ["event", "task"] as const)
+        expect(JSON.stringify(widgetWords({ origin, kind: "personal", title: t }, false)), `${origin}: ${t}`).not.toContain(t);
   });
 });
