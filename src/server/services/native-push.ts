@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apnsSender, DEVICE_TOKEN, type NativeSender } from "../integrations/apns";
 import { nativePushDevices } from "../db/schema";
+import { revokeAppHealthTokens } from "./health";
 import { withUser, type UserScope } from "../db/with-user";
 import type { Database } from "../db/client";
 
@@ -72,9 +73,20 @@ export async function removeNativeDevice(scope: UserScope, input: { token: strin
     );
 }
 
-/** Every phone of this person stops getting their notifications: used when all their sessions end (reset, sign out everywhere, suspension). */
+/**
+ * What the iPhone app holds for this account stops working when all their sessions end (reset, sign out everywhere, suspension, the
+ * under-13 lock): every phone stops getting their notifications, and the app's own Apple Health key is revoked, so a phone that is
+ * still signed in nowhere can't keep sending health data into the account. Keys the person made by hand are not touched.
+ */
 export async function removeAllNativeDevices(db: Database, userId: string) {
-  await withUser(userId, (s) => s.tx.delete(nativePushDevices).where(eq(nativePushDevices.userId, userId)), db);
+  await withUser(
+    userId,
+    async (s) => {
+      await s.tx.delete(nativePushDevices).where(eq(nativePushDevices.userId, userId));
+      await revokeAppHealthTokens(s);
+    },
+    db,
+  );
 }
 
 export const listNativeDevices = (scope: UserScope) => scope.tx.select().from(nativePushDevices).where(eq(nativePushDevices.userId, scope.userId));

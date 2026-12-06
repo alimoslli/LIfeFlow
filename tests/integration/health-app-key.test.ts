@@ -5,6 +5,7 @@ import { closeDb, getDb } from "@/server/db/client";
 import { auditEvents, healthTokens, rateLimitBuckets } from "@/server/db/schema";
 import { withUser } from "@/server/db/with-user";
 import { createHealthToken, resolveHealthToken } from "@/server/services/health";
+import { removeAllNativeDevices } from "@/server/services/native-push";
 import { makeUser } from "../helpers";
 
 const h = vi.hoisted(() => ({ user: null as SessionUser | null }));
@@ -113,5 +114,61 @@ describe("the iPhone app's Apple Health key", () => {
     asUser(user);
     for (let i = 0; i < 10; i++) expect((await call("POST")).status).toBe(200);
     expect((await call("POST")).status).toBe(429);
+  });
+});
+
+describe("keys made by hand and the app's own key do not get in each other's way", () => {
+  it("a person with 5 keys of their own still connects the app (its key is not one of the 5), and still can't make a 6th by hand", async () => {
+    const { user } = await makeUser();
+    for (let i = 0; i < 5; i++) await withUser(user.id, (s) => createHealthToken(s, `Shortcut ${i}`));
+    asUser(user);
+    const res = await call("POST");
+    expect(res.status).toBe(200);
+    await expect(withUser(user.id, (s) => createHealthToken(s, "One more"))).rejects.toThrow(/5 active keys/);
+    const rows = await active(user.id);
+    expect(rows.filter((r) => !r.revokedAt)).toHaveLength(6);
+  });
+
+  it("the name the app uses is kept for the app, whatever the case or spacing", async () => {
+    const { user } = await makeUser();
+    for (const name of ["Skylings app", "skylings app", "  SKYLINGS   APP ", "Skylings\u00a0app"])
+      await expect(
+        withUser(user.id, (s) => createHealthToken(s, name)),
+        name,
+      ).rejects.toThrow(/name the app uses/);
+    await expect(withUser(user.id, (s) => createHealthToken(s, "Skylings app 2"))).resolves.toBeTruthy();
+    const mine = await withUser(user.id, (s) => createHealthToken(s, "My Shortcut"));
+    asUser(user);
+    await call("POST");
+    await call("DELETE");
+    expect(await resolveHealthToken(getDb(), mine.token)).not.toBeNull();
+  });
+
+  it("says the refusal in plain words", async () => {
+    const { user } = await makeUser();
+    await expect(withUser(user.id, (s) => createHealthToken(s, "skylings app"))).rejects.toMatchObject({
+      message: expect.stringContaining("Pick another name"),
+    });
+  });
+});
+
+describe("when the sessions end the app's key ends too", () => {
+  it("a password reset, sign out everywhere or suspension (removeAllNativeDevices) revokes the app's key and leaves the person's own", async () => {
+    const { user } = await makeUser();
+    const mine = await withUser(user.id, (s) => createHealthToken(s, "My Shortcut"));
+    asUser(user);
+    const { key } = (await (await call("POST")).json()) as { key: string };
+    expect((await send(key)).status).toBe(200);
+    await removeAllNativeDevices(getDb(), user.id);
+    expect((await send(key)).status).toBe(401);
+    expect(await resolveHealthToken(getDb(), mine.token)).not.toBeNull();
+  });
+
+  it("a revoke is never refused because connecting was tried often: it has its own limit", async () => {
+    const { user } = await makeUser();
+    asUser(user);
+    for (let i = 0; i < 10; i++) expect((await call("POST")).status).toBe(200);
+    expect((await call("POST")).status).toBe(429);
+    expect((await call("DELETE")).status).toBe(200);
   });
 });

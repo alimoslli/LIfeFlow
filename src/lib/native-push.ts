@@ -5,12 +5,12 @@
  * web push is never used. Nothing here throws; outside the app every function does nothing.
  */
 import { isNativeApp, nativePlugin } from "@/lib/native-app";
+import { nativeFlags, setPending, setPushOff } from "@/lib/native-flags";
 
 type Call = (opts?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 type Plugin = Record<string, Call> & { addListener?: (name: string, fn: (e: Record<string, unknown>) => void) => Promise<{ remove?: () => void }> };
 
 let posted = "";
-const OFF_KEY = "lf-native-push-off";
 const DEVICE_TOKEN = /^[0-9a-f]{64,200}$/;
 
 const plug = () => (isNativeApp() ? (nativePlugin("NativePush") as Plugin | undefined) : undefined);
@@ -45,7 +45,7 @@ export async function nativePushState(): Promise<NativePushState> {
     if (!p) return "off";
     const s = await p.status();
     if (s.permission === "denied") return "denied";
-    if (s.permission === "granted" && !localStorage.getItem(OFF_KEY)) return "on";
+    if (s.permission === "granted" && !(await nativeFlags()).pushOff) return "on";
     return "off";
   } catch {
     return "off";
@@ -75,7 +75,8 @@ export async function turnOnNativePush(): Promise<{ ok: true } | { ok: false; st
     if (!p) return { ok: false, error: "Notifications aren't available on this device." };
     const r = await p.requestPermission();
     if (r.permission !== "granted") return { ok: false, state: r.permission === "denied" ? "denied" : "off" };
-    localStorage.removeItem(OFF_KEY);
+    await setPushOff(false);
+    await setPending("push", false);
     await p.register();
     const t = await tokenWithin(p, 8000);
     if (!t) return { ok: false, error: "Couldn't turn notifications on. Try again in a moment." };
@@ -87,14 +88,25 @@ export async function turnOnNativePush(): Promise<{ ok: true } | { ok: false; st
   }
 }
 
-async function removeToken(p: Plugin) {
-  const s = await p.status();
-  if (typeof s.token === "string" && DEVICE_TOKEN.test(s.token))
-    await fetch("/api/push/native", {
+/**
+ * Takes this phone's token off the server. The token is asked of the phone first (it isn't kept in memory between launches), and the
+ * removal counts as done only when the server says so: otherwise the mark "still to remove" stays, in the phone's own storage, and the
+ * next open tries again. Returns true when the server confirmed.
+ */
+async function removeToken(p: Plugin): Promise<boolean> {
+  try {
+    await p.register(); // makes the phone give its token again
+    const t = await tokenWithin(p, 5000);
+    if (!t) return false;
+    const res = await fetch("/api/push/native", {
       method: "DELETE",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: s.token, platform: "ios" }),
-    }).catch(() => undefined);
+      body: JSON.stringify({ token: t.token, platform: "ios" }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /** "Turn off here": this phone stops getting this account's notifications, and is not signed up again on the next launch. */
@@ -102,9 +114,11 @@ export async function turnOffNativePush() {
   try {
     const p = plug();
     if (!p) return;
-    localStorage.setItem(OFF_KEY, "1");
     posted = "";
-    await removeToken(p);
+    await setPushOff(true); // in the phone's own storage: the web page's can be cleared
+    if ((await p.status()).permission === "prompt") return; // never asked, so nothing was ever registered
+    await setPending("push", true);
+    if (await removeToken(p)) await setPending("push", false);
   } catch {}
 }
 
@@ -115,22 +129,30 @@ export async function removeNativePush() {
 
 /**
  * On every launch of the app: if notifications are allowed (and not turned off here), register again, because the phone's token can
- * change; each token the phone reports goes to the server. Asks for nothing; the permission question is only ever the calm ask's.
+ * change; each token the phone reports goes to the server. If they were turned off and the server never confirmed the removal, it is
+ * tried again first. Asks for nothing; the permission question is only ever the calm ask's.
  */
 export function syncNativePush(): () => void {
   const p = plug();
   if (!p?.addListener) return () => {};
+  let off = true;
   const send = async (e: Record<string, unknown>) => {
     const token = e.token;
-    if (typeof token !== "string" || !DEVICE_TOKEN.test(token) || localStorage.getItem(OFF_KEY) || posted === token) return;
+    if (off || typeof token !== "string" || !DEVICE_TOKEN.test(token) || posted === token) return;
     const res = await post(token, e.environment === "production" ? "production" : "sandbox").catch(() => null);
     if (res?.ok) posted = token;
   };
   const sub = p.addListener("token", (e) => void send(e));
   void (async () => {
     try {
+      const flags = await nativeFlags();
+      off = flags.pushOff;
       const s = await p.status();
-      if (s.permission === "granted" && !localStorage.getItem(OFF_KEY)) await p.register();
+      if (off) {
+        if (flags.pending.push && s.permission === "granted" && (await removeToken(p))) await setPending("push", false);
+        return;
+      }
+      if (s.permission === "granted") await p.register();
     } catch {}
   })();
   return () => void sub.then((s) => s?.remove?.());

@@ -29,15 +29,13 @@ public class NativeHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     static let perRequest = 31
     static let minGap: TimeInterval = 600
 
-    private let keychainService = "com.skylingsapp.app.health"
-    private let keychainAccount = "ingest-key"
     private let defaults = UserDefaults.standard
     private let store = HKHealthStore()
 
     // MARK: bridge
 
     @objc func status(_ call: CAPPluginCall) {
-        call.resolve(["available": HKHealthStore.isHealthDataAvailable(), "connected": readKey() != nil && origin() != nil])
+        call.resolve(["available": HKHealthStore.isHealthDataAvailable(), "connected": HealthStore.readKey() != nil && HealthStore.url() != nil])
     }
 
     /// The system's own Health question (what is read is listed there). Resolves when the person has answered it.
@@ -60,7 +58,7 @@ public class NativeHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Bad request")
             return
         }
-        guard saveKey(key) else { call.reject("Couldn't keep the key"); return }
+        guard HealthStore.saveKey(key) else { call.reject("Couldn't keep the key"); return }
         defaults.set(host, forKey: "health.host")
         defaults.removeObject(forKey: "health.lastSyncDay")
         defaults.removeObject(forKey: "health.lastSyncAt")
@@ -68,51 +66,21 @@ public class NativeHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func sync(_ call: CAPPluginCall) {
+        // The site may move to a new address one day: the web view's current origin (only one of our own two hosts, over https) replaces the stored host.
+        if HealthStore.readKey() != nil, let raw = call.getString("origin"), let url = URL(string: raw), url.scheme == "https", let host = url.host, NativeHealthPlugin.hosts.contains(host) {
+            defaults.set(host, forKey: "health.host")
+        }
         Task { call.resolve(await runSync(force: false)) }
     }
 
     @objc func disconnect(_ call: CAPPluginCall) {
-        forget()
+        HealthStore.wipe()
         call.resolve()
     }
 
-    // MARK: key and place
+    // MARK: key and place (HealthStore, below)
 
-    static func looksLikeKey(_ k: String) -> Bool {
-        k.range(of: "^lfh_[A-Za-z0-9_-]{32}$", options: .regularExpression) != nil
-    }
-
-    private func origin() -> URL? {
-        guard let host = defaults.string(forKey: "health.host"), NativeHealthPlugin.hosts.contains(host) else { return nil }
-        return URL(string: "https://\(host)/api/apple-health/ingest")
-    }
-
-    private var keyQuery: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: keychainService, kSecAttrAccount as String: keychainAccount]
-    }
-
-    private func saveKey(_ key: String) -> Bool {
-        SecItemDelete(keyQuery as CFDictionary)
-        var q = keyQuery
-        q[kSecValueData as String] = Data(key.utf8)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
-    }
-
-    private func readKey() -> String? {
-        var q = keyQuery
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, let k = String(data: d, encoding: .utf8),
-              NativeHealthPlugin.looksLikeKey(k) else { return nil }
-        return k
-    }
-
-    private func forget() {
-        SecItemDelete(keyQuery as CFDictionary)
-        for k in ["health.host", "health.lastSyncDay", "health.lastSyncAt"] { defaults.removeObject(forKey: k) }
-    }
+    static func looksLikeKey(_ k: String) -> Bool { HealthStore.looksLikeKey(k) }
 
     // MARK: what is read (the server's ingest accepts exactly these)
 
@@ -207,7 +175,7 @@ public class NativeHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     // MARK: sync
 
     private func runSync(force: Bool) async -> [String: Any] {
-        guard HKHealthStore.isHealthDataAvailable(), let key = readKey(), let url = origin() else { return ["sent": 0, "connected": false] }
+        guard HKHealthStore.isHealthDataAvailable(), let key = HealthStore.readKey(), let url = HealthStore.url() else { return ["sent": 0, "connected": false] }
         let now = Date()
         if !force, let at = defaults.object(forKey: "health.lastSyncAt") as? Date, now.timeIntervalSince(at) < NativeHealthPlugin.minGap {
             return ["sent": 0, "connected": true, "skipped": true]
@@ -251,7 +219,7 @@ public class NativeHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             switch await post(["days": chunk], key: key, url: url) {
             case .ok: sent += chunk.count
             case .keyGone:
-                forget() // the key was revoked (disconnected elsewhere, or the account ended): stop
+                HealthStore.wipe() // the key was revoked (disconnected elsewhere, or the account ended): stop
                 return ["sent": sent, "connected": false]
             case .later: return ["sent": sent, "connected": true] // rate limited or offline: the next open tries again
             }
@@ -272,11 +240,57 @@ public class NativeHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = data
         let session = URLSession(configuration: .ephemeral) // no cookies, no cache, nothing kept
-        guard let (_, response) = try? await session.data(for: req), let http = response as? HTTPURLResponse else { return .later }
+        // A redirect is never followed (the key would go along in the Authorization header): it counts as "try later", never as "key gone".
+        guard let (_, response) = try? await session.data(for: req, delegate: NoRedirect()), let http = response as? HTTPURLResponse else { return .later }
         switch http.statusCode {
         case 200: return .ok
-        case 401: return .keyGone
-        default: return .later
+        case 401: return .keyGone // a real 401 from our own host: the key was revoked
+        default: return .later // 3xx, 429, 5xx, anything else
         }
+    }
+}
+
+/// Refuses every redirect, so the person's key is never sent to an address the app didn't choose.
+final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+/// Where the Apple Health key and its address live: the Keychain (this device, after first unlock) and the app's own defaults. Static, so
+/// the account plugin can forget it all when the signed-in account changes.
+enum HealthStore {
+    private static let service = "com.skylingsapp.app.health"
+    private static let account = "ingest-key"
+    private static var query: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account] }
+
+    static func looksLikeKey(_ k: String) -> Bool { k.range(of: "^lfh_[A-Za-z0-9_-]{32}$", options: .regularExpression) != nil }
+
+    static func url() -> URL? {
+        guard let host = UserDefaults.standard.string(forKey: "health.host"), NativeHealthPlugin.hosts.contains(host) else { return nil }
+        return URL(string: "https://\(host)/api/apple-health/ingest")
+    }
+
+    static func saveKey(_ key: String) -> Bool {
+        SecItemDelete(query as CFDictionary)
+        var q = query
+        q[kSecValueData as String] = Data(key.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func readKey() -> String? {
+        var q = query
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, let k = String(data: d, encoding: .utf8), looksLikeKey(k) else { return nil }
+        return k
+    }
+
+    /// The key, its address and the sync marks: gone.
+    static func wipe() {
+        SecItemDelete(query as CFDictionary)
+        for k in ["health.host", "health.lastSyncDay", "health.lastSyncAt"] { UserDefaults.standard.removeObject(forKey: k) }
     }
 }

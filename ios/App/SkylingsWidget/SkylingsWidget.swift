@@ -26,7 +26,7 @@ struct NextProvider: TimelineProvider {
         // The moments the picture changes honestly: when the named thing has started, and when the line turns old.
         var moments: [Date] = []
         if let until = next?.validUntil { moments.append(until) }
-        if let asOf = next?.asOf { moments.append(asOf.addingTimeInterval(NextView.staleAfter)) }
+        if let asOf = next?.asOf { moments.append(contentsOf: [asOf.addingTimeInterval(NextView.staleAfter), asOf.addingTimeInterval(NextView.expiresAfter)]) }
         for m in moments.sorted() where m > now { entries.append(NextEntry(date: m, next: next)) }
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(30 * 60))))
     }
@@ -34,6 +34,8 @@ struct NextProvider: TimelineProvider {
 
 struct NextView: View {
     static let staleAfter: TimeInterval = 90 * 60
+    /// A line older than a day is never shown: the thing may have been deleted or the account locked on another device.
+    static let expiresAfter: TimeInterval = 24 * 60 * 60
     @Environment(\.widgetFamily) private var family
     let entry: NextEntry
 
@@ -53,6 +55,7 @@ struct NextView: View {
     private var words: (head: String, line: String, foot: String?) {
         guard let n = entry.next else { return ("Skylings", "Open Skylings to see what's next.", nil) }
         let time = DateFormatter.localizedString(from: n.asOf, dateStyle: .none, timeStyle: .short)
+        if entry.date.timeIntervalSince(n.asOf) > NextView.expiresAfter { return ("Skylings", "Open Skylings to see what's next.", nil) }
         if let until = n.validUntil, entry.date >= until { return ("Skylings", "Open Skylings to see what's next.", "Last checked \(time)") }
         let head: String
         switch n.state {

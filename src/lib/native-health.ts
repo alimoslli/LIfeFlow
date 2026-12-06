@@ -8,6 +8,7 @@
  * text), and the plugin keeps it only in the Keychain and never gives it back. Outside the app everything here does nothing.
  */
 import { isNativeApp, nativePlugin } from "@/lib/native-app";
+import { nativeFlags, setPending } from "@/lib/native-flags";
 
 type Call = (opts?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 type Plugin = Record<string, Call>;
@@ -31,14 +32,24 @@ export async function appleHealthState(): Promise<AppleHealthState> {
 export const looksLikeHealthKey = (k: unknown): k is string => typeof k === "string" && /^lfh_[A-Za-z0-9_-]{32}$/.test(k);
 
 export async function connectAppleHealth(): Promise<{ ok: true; days: number } | { ok: false; error: string }> {
+  const fail = { ok: false as const, error: "Couldn't connect Apple Health. Try again in a moment." };
   try {
     const p = plug();
     if (!p) return { ok: false, error: "Apple Health is only in the iPhone app." };
-    await p.requestAccess(); // the system's own question, listing what is read
+    // the key first: if the server says no (a sentence it wrote), the person hasn't been asked Health's question for nothing
     const res = await fetch("/api/apple-health/app-key", { method: "POST" });
-    if (!res.ok) return { ok: false, error: "Couldn't connect Apple Health. Try again in a moment." };
+    if (!res.ok) {
+      const said = res.status === 409 ? ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error : null;
+      return typeof said === "string" && said.length < 200 ? { ok: false, error: said } : fail;
+    }
     const body = (await res.json().catch(() => null)) as { key?: unknown } | null;
-    if (!looksLikeHealthKey(body?.key)) return { ok: false, error: "Couldn't connect Apple Health. Try again in a moment." };
+    if (!looksLikeHealthKey(body?.key)) return fail;
+    try {
+      await p.requestAccess(); // the system's own question, listing what is read
+    } catch {
+      await fetch("/api/apple-health/app-key", { method: "DELETE" }).catch(() => undefined); // the key made for nothing
+      return { ok: false, error: "Couldn't ask Apple Health. Try again in a moment." };
+    }
     const r = await p.connect({ key: body.key, origin: window.location.origin });
     return { ok: true, days: typeof r.sent === "number" ? r.sent : 0 };
   } catch {
@@ -46,21 +57,32 @@ export async function connectAppleHealth(): Promise<{ ok: true; days: number } |
   }
 }
 
-/** Stops sending, forgets the key on the phone and revokes it on the server. Safe to call when not connected. */
+/**
+ * Stops sending, forgets the key on the phone and revokes it on the server. If the server doesn't confirm (offline, rate limited) the
+ * removal stays owed in the phone's own storage and is tried again on the next open. Safe to call when not connected.
+ */
 export async function disconnectAppleHealth() {
   try {
     const p = plug();
     if (!p) return;
     await p.disconnect();
-    await fetch("/api/apple-health/app-key", { method: "DELETE" }).catch(() => undefined);
+    await setPending("health", true);
+    await revokeOwedHealthKey();
   } catch {}
+}
+
+/** The server's side of a disconnect, until it says it is done. */
+export async function revokeOwedHealthKey() {
+  const res = await fetch("/api/apple-health/app-key", { method: "DELETE" }).catch(() => null);
+  if (res?.ok) await setPending("health", false);
 }
 
 /** On opening the app and coming back to it: sends what is new (the plugin waits 10 minutes between sends and does nothing when not connected). */
 export function syncAppleHealthWhenOpen(): () => void {
   const p = plug();
   if (!p) return () => {};
-  const run = () => void p.sync().catch(() => undefined);
+  const run = () => void p.sync({ origin: window.location.origin }).catch(() => undefined); // the origin keeps the stored address current
+  void nativeFlags().then((f) => (f.pending.health ? revokeOwedHealthKey() : undefined));
   run();
   const onVisible = () => document.visibilityState === "visible" && run();
   document.addEventListener("visibilitychange", onVisible);

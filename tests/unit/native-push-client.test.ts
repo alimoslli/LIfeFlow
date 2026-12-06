@@ -45,4 +45,12 @@ describe("the phone's push wiring", () => {
     expect(swift.match(/requestAuthorization/g)?.length).toBe(1);
     expect(read("ios/App/App/AppDelegate.swift")).not.toContain("requestAuthorization");
   });
+  it("keeps the account binding and the owed removals in the phone's own storage, and forgets on a different account", () => {
+    const swift = read("ios/App/App/NativeAccountPlugin.swift");
+    expect(read("ios/App/App/MainViewController.swift")).toContain("NativeAccountPlugin()");
+    expect(read("ios/App/App.xcodeproj/project.pbxproj")).toContain("NativeAccountPlugin.swift in Sources");
+    expect(swift).toContain("if prev != next");
+    for (const forgets of ["HealthStore.wipe()", "SkylingsShared.clear()", "pushOffKey"]) expect(swift).toContain(forgets);
+    expect(swift).not.toMatch(/localStorage|email/i);
+  });
 });

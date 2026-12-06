@@ -20,7 +20,7 @@ describe("the Apple Health handoff", () => {
     expect(web).not.toMatch(/localStorage|sessionStorage|document\.cookie/);
     expect(web).not.toMatch(/\?key=|key=\$\{/);
     expect(swift).not.toMatch(/\bprint\(|NSLog|os_log|Logger\(/);
-    expect(swift).not.toMatch(/call\.resolve\([^)]*[Kk]ey[^)]*\)/); // the key is never given back to the page
+    expect(swift).not.toMatch(/call\.resolve\(\[[^\]]*(readKey\(\)(?! != nil)|\bkey\b)[^\]]*\]\)/); // the key itself is never given back to the page
     expect(swift).toContain("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly");
     expect(swift).toContain("URLSession(configuration: .ephemeral)");
   });

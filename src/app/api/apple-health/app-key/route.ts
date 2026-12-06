@@ -3,6 +3,7 @@ import { getSessionUser } from "@/server/auth/current-user";
 import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/server/http";
 import { audit } from "@/server/services/audit";
+import { ServiceError } from "@/server/services/errors";
 import { createAppHealthToken, revokeAppHealthTokens } from "@/server/services/health";
 
 export const dynamic = "force-dynamic";
@@ -27,17 +28,18 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ key: token }, { headers: NO_STORE });
   } catch (e) {
-    return errorResponse(e);
+    // a plain sentence the card shows, never a bare 500
+    return errorResponse(e instanceof ServiceError ? new HttpError(409, e.message) : e);
   }
 }
 
-/** Disconnect or sign-out in the app: the app's key stops working. */
+/** Disconnect or sign-out in the app: the app's key stops working. Its own limit, so a revoke is never refused because connecting was tried often. */
 export async function DELETE(req: Request) {
   try {
     assertSameOrigin(req);
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
-    await enforceRateLimit(`health-app-key:${user.id}`, 10, 3600);
+    await enforceRateLimit(`health-app-key-revoke:${user.id}`, 60, 3600);
     await withUser(user.id, async (s) => {
       await revokeAppHealthTokens(s);
       await audit(s, "user", "health.app_key_revoked");

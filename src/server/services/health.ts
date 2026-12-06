@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { addDaysStr, DATE_RE, todayIn, type DateStr } from "@/lib/dates";
 import type { Database } from "../db/client";
@@ -67,23 +67,32 @@ const TOKEN_RE = /^lfh_[A-Za-z0-9_-]{32}$/;
 /** True only for a value shaped like a real key, so made-up values are refused before anything is looked up or counted. */
 export const isHealthKeyFormat = (raw: string) => TOKEN_RE.test(raw);
 
-/** Creates a personal key for the Shortcut. The raw key is returned once and never stored. */
-export async function createHealthToken({ tx, userId }: UserScope, name: string) {
-  const active = await tx
-    .select({ id: healthTokens.id })
-    .from(healthTokens)
-    .where(and(eq(healthTokens.userId, userId), isNull(healthTokens.revokedAt)));
-  if (active.length >= 5) throw new ServiceError("You already have 5 active keys. Revoke one first.");
+/** The name the iPhone app's own key goes by (one at a time per person); a key made by hand may not take it. */
+export const APP_HEALTH_KEY_NAME = "Skylings app";
+const sameName = (a: string, b: string) => a.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase() === b.toLowerCase();
+export const isReservedKeyName = (name: string) => sameName(name, APP_HEALTH_KEY_NAME);
+
+/**
+ * Creates a personal key for the Shortcut. The raw key is returned once and never stored. At most 5 keys made by hand; the app's own key
+ * is not one of them (it is made through `createAppHealthToken`), and its name is kept for the app so a revoke by that name can never
+ * reach a key the person made.
+ */
+export async function createHealthToken({ tx, userId }: UserScope, name: string, opts: { app?: boolean } = {}) {
+  if (!opts.app && isReservedKeyName(name)) throw new ServiceError(`"${APP_HEALTH_KEY_NAME}" is the name the app uses for its own key. Pick another name.`);
+  if (!opts.app) {
+    const active = await tx
+      .select({ id: healthTokens.id })
+      .from(healthTokens)
+      .where(and(eq(healthTokens.userId, userId), isNull(healthTokens.revokedAt), ne(healthTokens.name, APP_HEALTH_KEY_NAME)));
+    if (active.length >= 5) throw new ServiceError("You already have 5 active keys. Revoke one first.");
+  }
   const token = TOKEN_PREFIX + randomBytes(24).toString("base64url");
   const [row] = await tx
     .insert(healthTokens)
-    .values({ userId, name: name.trim().slice(0, 60) || "iPhone", tokenHash: sha256(token) })
+    .values({ userId, name: opts.app ? APP_HEALTH_KEY_NAME : name.trim().slice(0, 60) || "iPhone", tokenHash: sha256(token) })
     .returning({ id: healthTokens.id });
   return { id: row.id, token };
 }
-
-/** The name of the key the iPhone app makes for itself (one at a time per person). */
-export const APP_HEALTH_KEY_NAME = "Skylings app";
 
 /**
  * The iPhone app's own key: a new key for the app, with any earlier one of its own revoked first (so connecting again never runs into
@@ -92,7 +101,7 @@ export const APP_HEALTH_KEY_NAME = "Skylings app";
  */
 export async function createAppHealthToken(scope: UserScope) {
   await revokeAppHealthTokens(scope);
-  return createHealthToken(scope, APP_HEALTH_KEY_NAME);
+  return createHealthToken(scope, APP_HEALTH_KEY_NAME, { app: true });
 }
 
 /** Revokes the app's own key (Disconnect, sign-out). Nothing else the person made is touched. */

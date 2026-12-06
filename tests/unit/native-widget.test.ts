@@ -54,5 +54,6 @@ describe("the widget target", () => {
     expect(widget).toContain("as of ");
     expect(widget).toContain("Open Skylings to see what's next.");
     expect(widget).toContain("entry.date >= until");
+    expect(widget).toContain("expiresAfter: TimeInterval = 24 * 60 * 60"); // a line older than a day is never shown
   });
 });

@@ -1,0 +1,48 @@
+/**
+ * Starts the iPhone app's native services for the account that is really signed in. On every open the web view asks who it is signed in as
+ * (/api/native/account: a short hash of the user id, or nobody) and tells the app; when that is not the account the app holds Apple Health,
+ * the widget line and the notification choice for, the app forgets them (NativeAccountPlugin.swift) and nothing is started for a signed-out
+ * phone. If the answer can't be had (offline, a server error) nothing is changed this time. Outside the app it does nothing.
+ */
+import { isNativeApp, nativePlugin } from "@/lib/native-app";
+import { syncAppleHealthWhenOpen } from "@/lib/native-health";
+import { syncNativePush } from "@/lib/native-push";
+import { syncWidgetWhenOpen } from "@/lib/native-widget";
+
+const ACCOUNT = /^[0-9a-f]{16,64}$/;
+
+/** The signed-in account's hash, null when nobody is signed in, undefined when it can't be told. */
+export async function currentAccount(): Promise<string | null | undefined> {
+  try {
+    const res = await fetch("/api/native/account", { cache: "no-store" });
+    if (res.status === 401) return null;
+    if (!res.ok) return undefined;
+    const body = (await res.json().catch(() => null)) as { account?: unknown } | null;
+    if (body?.account === null) return null;
+    return typeof body?.account === "string" && ACCOUNT.test(body.account) ? body.account : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function startNativeServices(): () => void {
+  if (!isNativeApp()) return () => {};
+  let dead = false;
+  let stops: (() => void)[] = [];
+  void (async () => {
+    const account = await currentAccount();
+    if (dead || account === undefined) return;
+    const plugin = nativePlugin("NativeAccount") as Record<string, (o?: Record<string, unknown>) => Promise<unknown>> | undefined;
+    try {
+      await plugin?.bind(account ? { account } : {});
+    } catch {
+      return; // can't tell the app: start nothing it might then send for the wrong account
+    }
+    if (dead || !account) return;
+    stops = [syncNativePush(), syncAppleHealthWhenOpen(), syncWidgetWhenOpen()];
+  })();
+  return () => {
+    dead = true;
+    stops.forEach((s) => s());
+  };
+}

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		1735264FBF5F8F7F6CFC8957 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF83AE820D07C11FF36A7DE6 /* Foundation.framework */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		48499E6E6A795840CCD523EE /* NativeAccountPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E86799DFAF2D57CA950DD1BC /* NativeAccountPlugin.swift */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
@@ -80,6 +81,7 @@
 		B9D5356B53AE5F5A4F544FF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C30C96C08A737F3E82C17611 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C48A3427B33E93A93694FA96 /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		E86799DFAF2D57CA950DD1BC /* NativeAccountPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeAccountPlugin.swift; sourceTree = "<group>"; };
 		FA932F84033983A050D315D7 /* WidgetShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetShared.swift; sourceTree = "<group>"; };
 		FC68EB0AF532CFC21C3344DD /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -152,6 +154,7 @@
 				84AEBAAE9E76E080E7CFD656 /* NativePushPlugin.swift */,
 				4DDB19DF293C862657A72CC0 /* NativeHealthPlugin.swift */,
 				B0D2904354660E317BB8A6D8 /* NativeWidgetPlugin.swift */,
+				E86799DFAF2D57CA950DD1BC /* NativeAccountPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -345,6 +348,7 @@
 				F5A1D8C47CD5FD14825F5077 /* NativeHealthPlugin.swift in Sources */,
 				F27A8A49E501E12BC871FE38 /* NativeWidgetPlugin.swift in Sources */,
 				A8703D8F68C5E2B1BCD7CCF1 /* WidgetShared.swift in Sources */,
+				48499E6E6A795840CCD523EE /* NativeAccountPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
