@@ -1,4 +1,7 @@
 "use client";
+import { disconnectAppleHealth } from "@/lib/native-health";
+import { clearWidget } from "@/lib/native-widget";
+import { removeNativePush } from "@/lib/native-push";
 import { clearResumeToken } from "@/lib/plaid-resume";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -249,6 +252,10 @@ async function clearSavedPages() {
  * Changes still waiting are sent first when there is a connection.
  */
 export async function clearOfflineData() {
+  // inside the iPhone app: this phone leaves this account (notifications, Apple Health key) before the session ends
+  await removeNativePush();
+  await disconnectAppleHealth();
+  await clearWidget();
   clearResumeToken(sessionStorage, localStorage); // a bank sign-in token never outlives the person
   try {
     const sub = await (await navigator.serviceWorker?.getRegistration("/"))?.pushManager?.getSubscription();
