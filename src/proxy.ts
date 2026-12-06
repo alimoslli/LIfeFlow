@@ -16,6 +16,7 @@ const PUBLIC = [
   "/app-return",
   "/.well-known/apple-app-site-association",
   "/privacy",
+  "/support",
   "/about",
   "/integrity",
   "/api/sms/inbound",
