@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { climbCurve, curvePath, END_X, MAX_SHARE, shareOf, standAt, START_X } from "@/lib/goal-climb";
+
+const curve = climbCurve(236);
+
+describe("where the skyling stands on the way to a flag", () => {
+  it("stands at the start for nothing done, inside the screen's left edge", () => {
+    const s = standAt(curve, 0);
+    expect(s.t).toBe(0);
+    expect(s.at.x).toBeCloseTo(START_X, 5);
+    // a 48 px skyling centred there fits at 375 wide
+    expect(s.at.x * 375 - 24).toBeGreaterThanOrEqual(0);
+  });
+  it("moves a little for a tiny share", () => {
+    const a = standAt(curve, 0);
+    const b = standAt(curve, 0.02);
+    expect(b.at.x).toBeGreaterThan(a.at.x);
+    expect(b.t).toBeGreaterThan(0);
+    expect(b.t).toBeLessThan(0.1);
+  });
+  it("goes further along for more done, and always higher or level as it climbs", () => {
+    let last = standAt(curve, 0);
+    for (const p of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const s = standAt(curve, p);
+      expect(s.t).toBeGreaterThan(last.t);
+      expect(s.at.x).toBeGreaterThan(last.at.x);
+      expect(s.at.y).toBeLessThanOrEqual(last.at.y + 0.001);
+      last = s;
+    }
+  });
+  it("stops short of the cloud when nearly done or done, and never past the end", () => {
+    const near = standAt(curve, 0.99);
+    const full = standAt(curve, 1);
+    const over = standAt(curve, 4);
+    expect(near.t).toBe(full.t);
+    expect(over.t).toBe(full.t);
+    expect(full.t).toBeLessThan(1);
+    expect(full.at.x).toBeLessThan(END_X);
+    // the cloud is 96 px wide centred on the end: its left edge at 375 wide is clear of the skyling's right edge
+    expect(full.at.x * 375 + 24).toBeLessThan(END_X * 375 + 48);
+    expect(MAX_SHARE).toBeLessThan(1);
+  });
+  it("treats a negative share as the start", () => {
+    expect(standAt(curve, -3).t).toBe(0);
+  });
+  it("draws gold and dots as paths that join where the skyling stands", () => {
+    const { t } = standAt(curve, 0.5);
+    expect(curvePath(curve, 0, t).startsWith("M")).toBe(true);
+    const gold = curvePath(curve, 0, t).split("L").pop();
+    const dots = curvePath(curve, t, 1).split("L")[0].replace("M", "");
+    expect(gold).toBe(dots);
+  });
+  it("ends at the cloud", () => {
+    const last = curvePath(curve, 0, 1).split("L").pop()!.split(" ");
+    expect(Number(last[0])).toBeCloseTo(END_X * 1000, 0);
+  });
+});
+
+describe("share done", () => {
+  it("is done over total, held between 0 and 1, and unknown without a number", () => {
+    expect(shareOf(4120, 6000)).toBeCloseTo(0.6867, 3);
+    expect(shareOf(0, 12)).toBe(0);
+    expect(shareOf(15, 12)).toBe(1);
+    expect(shareOf(null, 12)).toBeNull();
+    expect(shareOf(3, null)).toBeNull();
+    expect(shareOf(3, 0)).toBeNull();
+  });
+});
