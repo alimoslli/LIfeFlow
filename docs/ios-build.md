@@ -86,6 +86,7 @@ Nothing below has run on a real phone yet; the cloud check only proves the app c
 6. A voice chat asks for the microphone; a picture of a schedule asks for the camera or photos.
 7. Close the app fully and open it again: still signed in, Health still connected.
 8. Sign out: the widget empties and Health stops syncing for that phone.
+9. The top bar sits below the Dynamic Island and the clock, nothing hidden behind it; turn the phone sideways and nothing goes under the camera cut-out.
 
 ## What the app does not do yet
 
