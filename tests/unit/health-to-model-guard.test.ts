@@ -29,6 +29,21 @@ describe("Health data reaches the model only through get_health_summary", () => 
     expect(HEALTH_IMPORT.test(readFileSync(join(ROOT, ALLOWED), "utf8"))).toBe(true);
   });
 
+  // "never used to train any model" (owner, 2026-12-06): our own learned per-person models (ADR 0023) don't read Health
+  // data either. Today that is the planner; any service file named for learning is covered as it arrives.
+  it("no learned-model code reads Health data", () => {
+    const services = join(process.cwd(), "src/server/services");
+    const learned = files(services)
+      .map((f) => relative(services, f))
+      .filter((f) => f.startsWith("planner/") || /learn|routine|best-time|what-helps/i.test(f));
+    expect(learned.length).toBeGreaterThan(0);
+    const offenders = learned.filter((f) => {
+      const text = readFileSync(join(services, f), "utf8");
+      return HEALTH_IMPORT.test(text) || /healthSamples|health_samples/.test(text);
+    });
+    expect(offenders).toEqual([]);
+  });
+
   it("the pattern catches the usual shapes", () => {
     for (const line of [
       `import { healthSummary } from "@/server/services/health";`,

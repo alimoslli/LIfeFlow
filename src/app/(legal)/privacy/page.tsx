@@ -135,9 +135,9 @@ export default function PrivacyPolicy() {
       <p>
         When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer.
         They are never used for advertising, never sold, and never used to train any model. For example, it may look at your steps or sleep when you say you are
-        tired or ask about your sleep. That AI service is OpenAI, and only the measurements that answer needs are sent (for example recent steps, sleep, active
-        energy, exercise, resting heart rate, weight, distance and mindful minutes). Apple Health is read only if you connect it, it is not stored in iCloud,
-        and you can disconnect it at any time.
+        tired or ask about your sleep. That AI service is OpenAI. What is sent is a summary of your recent measurements: the latest value, the average and the
+        daily totals for the days in question (steps, sleep, active energy, exercise, resting heart rate, weight, distance and mindful minutes, and anything you
+        logged by hand). Apple Health is read only if you connect it, it is not stored in iCloud, and you can disconnect it at any time.
       </p>
       <p>
         The skyling only changes your data through defined actions, shows you what it changed, and asks for your confirmation before deleting things or sending
