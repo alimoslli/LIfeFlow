@@ -10,6 +10,8 @@ test("the support page opens signed out", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   await expect(page.getByRole("link", { name: "Terms of Use" })).toHaveAttribute("href", "/terms");
   await expect(page.getByText(/Tap .Delete my account.\./)).toBeVisible();
+  await expect(page.getByText("Tap the gear at the top of the app.")).toBeVisible();
+  await expect(page.getByText("Can't sign in? Write to us from the email address on your account and we'll delete it for you.")).toBeVisible();
   const text = (await page.locator("body").innerText()).toLowerCase();
   expect(text).not.toContain("assistant");
   expect(text).not.toContain("lifeflow");
