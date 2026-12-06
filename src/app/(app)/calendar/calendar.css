@@ -215,3 +215,70 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+/* PROPOSAL: the week view (week-view.tsx). One week fills the screen; weeks sit side by side and snap. */
+.lf-weeks {
+  display: flex;
+  margin-inline: -1.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.lf-weeks::-webkit-scrollbar {
+  display: none;
+}
+.lf-weeks-panel {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding-inline: 1.25rem;
+}
+.lf-week {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.lf-week-days {
+  display: flex;
+  flex-direction: column;
+}
+.lf-week-day {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.lf-week-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.lf-week-things {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+}
+.lf-week-thing {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+.lf-week-today {
+  border-radius: 0.875rem;
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--sun) 16%, transparent);
+}
+.lf-week-past {
+  opacity: 0.5;
+}
+.lf-week-done > span:nth-child(2) {
+  text-decoration: line-through;
+}

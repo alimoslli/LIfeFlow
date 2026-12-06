@@ -16,6 +16,7 @@ import { createEventAction } from "./actions";
 import { DaySheet, type SheetThing } from "./day-sheet";
 import { DropDay } from "./drag";
 import { MonthLook, type Look } from "./month-looks";
+import { WeekView, weekViewRange, type WeekMode } from "./week-view";
 import "./calendar.css";
 
 export const metadata: Metadata = { title: "Calendar" };
@@ -32,14 +33,16 @@ const MONTH_RE = /^\d{4}-\d{2}$/;
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; date?: string; week?: string; look?: string }> }) {
   const sp = await searchParams;
   const date = sp.date && isValidDateStr(sp.date) ? sp.date : null;
+  const weekMode = (["week", "next7"] as const).find((l) => l === sp.look) as WeekMode | undefined;
   const look = (["horizon", "columns", "weather"] as const).find((l) => l === sp.look) as Look | undefined;
   const weekAsked = sp.week && isValidDateStr(sp.week) ? sp.week : null;
   const d = await withCurrentUser(async (s, u) => {
     const tz = u.timezone;
     const today = todayIn(tz);
     const month = sp.month && MONTH_RE.test(sp.month) && isValidDateStr(`${sp.month}-01`) ? `${sp.month}-01` : monthStart(date ?? weekAsked ?? today);
-    const gridStart = weekStart(month);
-    const gridEnd = addDaysStr(weekStart(monthEnd(month)), 6);
+    const range = weekMode ? weekViewRange(weekMode, today) : null;
+    const gridStart = range ? range.from : weekStart(month);
+    const gridEnd = range ? range.to : addDaysStr(weekStart(monthEnd(month)), 6);
     const [items, courses] = await series(
       () => getAgenda(s, tz, gridStart, gridEnd),
       () => listCourses(s),
@@ -101,107 +104,117 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="lf-cal flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-[1.875rem] leading-[1.1] font-medium tracking-tight whitespace-nowrap sm:text-[2.5rem]">
-          {formatDateStr(month, "MMMM")} <span className="text-[0.6em] text-muted">{formatDateStr(month, "yyyy")}</span>
-        </h1>
-        <nav aria-label="Months" className="flex items-center">
-          <Link
-            href={href({ month: prev })}
-            scroll={false}
-            className="tap flex items-center justify-center text-muted hover:text-text"
-            aria-label="Previous month"
-          >
-            <PixelIcon name="back" className="h-4 w-4" />
-          </Link>
-          <Link href="/calendar" scroll={false} aria-label="Jump to today" className="flex min-h-11 items-center px-1 text-sm font-medium">
-            Today
-          </Link>
-          <Link href={href({ month: next })} scroll={false} className="tap flex items-center justify-center text-muted hover:text-text" aria-label="Next month">
-            <PixelIcon name="back" className="h-4 w-4 -scale-x-100" />
-          </Link>
-        </nav>
-      </header>
+      {weekMode && <WeekView mode={weekMode} today={today} tz={tz} byDay={byDay} now={now} dayHref={(day) => href({ look: weekMode, date: day })} />}
+      {!weekMode && (
+        <>
+          <header className="flex items-center justify-between gap-3">
+            <h1 className="font-display text-[1.875rem] leading-[1.1] font-medium tracking-tight whitespace-nowrap sm:text-[2.5rem]">
+              {formatDateStr(month, "MMMM")} <span className="text-[0.6em] text-muted">{formatDateStr(month, "yyyy")}</span>
+            </h1>
+            <nav aria-label="Months" className="flex items-center">
+              <Link
+                href={href({ month: prev })}
+                scroll={false}
+                className="tap flex items-center justify-center text-muted hover:text-text"
+                aria-label="Previous month"
+              >
+                <PixelIcon name="back" className="h-4 w-4" />
+              </Link>
+              <Link href="/calendar" scroll={false} aria-label="Jump to today" className="flex min-h-11 items-center px-1 text-sm font-medium">
+                Today
+              </Link>
+              <Link
+                href={href({ month: next })}
+                scroll={false}
+                className="tap flex items-center justify-center text-muted hover:text-text"
+                aria-label="Next month"
+              >
+                <PixelIcon name="back" className="h-4 w-4 -scale-x-100" />
+              </Link>
+            </nav>
+          </header>
 
-      {look ? (
-        <MonthLook look={look} weeks={weeks} byDay={byDay} today={today} ym={ym} tz={tz} href={(q) => href({ ...q, look } as Parameters<typeof href>[0])} />
-      ) : (
-        <section aria-label="Month" className="lf-cal-grid">
-          <div className="lf-cal-row lf-cal-head" aria-hidden>
-            {WEEKDAYS.map((w) => (
-              <span key={w}>{w[0]}</span>
-            ))}
-          </div>
-          {weeks.map((week, wi) => {
-            if (wi !== open)
-              return (
-                <Link
-                  key={week[0]}
-                  href={href({ month: ym, week: week[0] })}
-                  scroll={false}
-                  className="lf-cal-row lf-cal-week"
-                  aria-label={`Open the week of ${formatDateStr(week[0], "MMMM d")}`}
-                  data-testid="small-week"
-                >
-                  {week.map((day) => {
-                    const n = (byDay.get(day) ?? []).length;
-                    return (
-                      <span key={day} className={cn("lf-cal-cell", day.slice(0, 7) !== ym && "lf-cal-out", day < today && "lf-cal-past")} data-day={day}>
-                        <span className={cn("lf-cal-num", day === today && "lf-cal-today")}>{Number(day.slice(8))}</span>
-                        <span className="lf-cal-blocks" aria-hidden>
-                          {Array.from({ length: Math.min(n, SHOWN_A_DAY) }, (_, k) => (
-                            <i key={k} />
-                          ))}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </Link>
-              );
-            return (
-              <div key={week[0]} className="lf-cal-row lf-cal-open" data-testid="open-week">
-                {week.map((day) => {
-                  const items = byDay.get(day) ?? [];
-                  const holiday = holidays.get(day);
-                  return (
-                    <DropDay
-                      key={day}
-                      date={day}
-                      href={href({ month: ym, week: weekAsked ?? undefined, date: day })}
-                      aria-label={`${formatDateStr(day, "EEEE, MMMM d")}${holiday ? `, ${holiday}` : ""}: ${items.length} item${items.length === 1 ? "" : "s"}`}
-                      aria-current={day === date ? "date" : undefined}
-                      className={cn("lf-cal-cell", day.slice(0, 7) !== ym && "lf-cal-out", day < today && "lf-cal-past", day === date && "lf-cal-picked")}
-                    >
-                      <span className={cn("lf-cal-num", day === today && "lf-cal-today")}>{Number(day.slice(8))}</span>
-                      {holiday && (
-                        <span data-testid="holiday" className="lf-cal-thing" title={holiday}>
-                          <PixelIcon name="gift" className="h-4 w-4" />
-                          <span>Off</span>
-                        </span>
-                      )}
-                      {items.slice(0, SHOWN_A_DAY).map((i) => (
-                        <span key={i.key} className={cn("lf-cal-thing", i.done && "lf-cal-done")} title={i.title}>
-                          <PixelIcon name={thingIcon(i)} className="h-4 w-4" />
-                          <span>{thingWord(i)}</span>
-                        </span>
-                      ))}
-                      {items.length > SHOWN_A_DAY && <span className="lf-cal-more">+{items.length - SHOWN_A_DAY}</span>}
-                      {items.length === 0 && !holiday && day === today && <span className="lf-cal-free">free</span>}
-                    </DropDay>
-                  );
-                })}
+          {look ? (
+            <MonthLook look={look} weeks={weeks} byDay={byDay} today={today} ym={ym} tz={tz} href={(q) => href({ ...q, look } as Parameters<typeof href>[0])} />
+          ) : (
+            <section aria-label="Month" className="lf-cal-grid">
+              <div className="lf-cal-row lf-cal-head" aria-hidden>
+                {WEEKDAYS.map((w) => (
+                  <span key={w}>{w[0]}</span>
+                ))}
               </div>
-            );
-          })}
-        </section>
-      )}
+              {weeks.map((week, wi) => {
+                if (wi !== open)
+                  return (
+                    <Link
+                      key={week[0]}
+                      href={href({ month: ym, week: week[0] })}
+                      scroll={false}
+                      className="lf-cal-row lf-cal-week"
+                      aria-label={`Open the week of ${formatDateStr(week[0], "MMMM d")}`}
+                      data-testid="small-week"
+                    >
+                      {week.map((day) => {
+                        const n = (byDay.get(day) ?? []).length;
+                        return (
+                          <span key={day} className={cn("lf-cal-cell", day.slice(0, 7) !== ym && "lf-cal-out", day < today && "lf-cal-past")} data-day={day}>
+                            <span className={cn("lf-cal-num", day === today && "lf-cal-today")}>{Number(day.slice(8))}</span>
+                            <span className="lf-cal-blocks" aria-hidden>
+                              {Array.from({ length: Math.min(n, SHOWN_A_DAY) }, (_, k) => (
+                                <i key={k} />
+                              ))}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </Link>
+                  );
+                return (
+                  <div key={week[0]} className="lf-cal-row lf-cal-open" data-testid="open-week">
+                    {week.map((day) => {
+                      const items = byDay.get(day) ?? [];
+                      const holiday = holidays.get(day);
+                      return (
+                        <DropDay
+                          key={day}
+                          date={day}
+                          href={href({ month: ym, week: weekAsked ?? undefined, date: day })}
+                          aria-label={`${formatDateStr(day, "EEEE, MMMM d")}${holiday ? `, ${holiday}` : ""}: ${items.length} item${items.length === 1 ? "" : "s"}`}
+                          aria-current={day === date ? "date" : undefined}
+                          className={cn("lf-cal-cell", day.slice(0, 7) !== ym && "lf-cal-out", day < today && "lf-cal-past", day === date && "lf-cal-picked")}
+                        >
+                          <span className={cn("lf-cal-num", day === today && "lf-cal-today")}>{Number(day.slice(8))}</span>
+                          {holiday && (
+                            <span data-testid="holiday" className="lf-cal-thing" title={holiday}>
+                              <PixelIcon name="gift" className="h-4 w-4" />
+                              <span>Off</span>
+                            </span>
+                          )}
+                          {items.slice(0, SHOWN_A_DAY).map((i) => (
+                            <span key={i.key} className={cn("lf-cal-thing", i.done && "lf-cal-done")} title={i.title}>
+                              <PixelIcon name={thingIcon(i)} className="h-4 w-4" />
+                              <span>{thingWord(i)}</span>
+                            </span>
+                          ))}
+                          {items.length > SHOWN_A_DAY && <span className="lf-cal-more">+{items.length - SHOWN_A_DAY}</span>}
+                          {items.length === 0 && !holiday && day === today && <span className="lf-cal-free">free</span>}
+                        </DropDay>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </section>
+          )}
 
-      <div className="flex flex-col gap-1 px-1">
-        <p data-testid="week-line" className="text-[0.9375rem] leading-snug">
-          <strong className="font-semibold">{line.lead}</strong> {line.rest}
-        </p>
-        <p className="text-[0.8125rem] text-muted">Tap a week to open it. Tap a day for its details.</p>
-      </div>
+          <div className="flex flex-col gap-1 px-1">
+            <p data-testid="week-line" className="text-[0.9375rem] leading-snug">
+              <strong className="font-semibold">{line.lead}</strong> {line.rest}
+            </p>
+            <p className="text-[0.8125rem] text-muted">Tap a week to open it. Tap a day for its details.</p>
+          </div>
+        </>
+      )}
 
       {date && (
         <DaySheet
@@ -210,7 +223,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           holiday={holidays.get(date) ?? null}
           things={sheetThings}
           skyHref={firstLive ? stopHref(firstLive.key) : null}
-          closeHref={href({ month: ym, week: weeks[open][0] })}
+          closeHref={weekMode ? href({ look: weekMode }) : href({ month: ym, week: weeks[open][0] })}
           defaultDate={date}
           courses={d.courses}
           addAction={createEventAction}
