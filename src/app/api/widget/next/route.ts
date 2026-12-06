@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/server/auth/current-user";
+import { moneyLocked } from "@/server/auth/money-lock";
 import { withUser } from "@/server/db/with-user";
 import { enforceRateLimit, errorResponse, HttpError } from "@/server/http";
 import { widgetNext } from "@/server/services/widget-next";
@@ -16,7 +17,8 @@ export async function GET() {
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
     await enforceRateLimit(`widget-next:${user.id}`, 120, 3600);
-    const next = await withUser(user.id, (s) => widgetNext(s, user.timezone ?? "UTC"));
+    const moneyLock = await moneyLocked(user); // the Money lock on: the widget says only the kind and the time
+    const next = await withUser(user.id, (s) => widgetNext(s, user.timezone ?? "UTC", new Date(), { moneyLock }));
     return NextResponse.json(next, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return errorResponse(e);
