@@ -1,8 +1,12 @@
+import { createHash, randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import { adminFor } from "@/server/auth/admin";
+import { resetPassword } from "@/server/auth/password-reset";
+import { setSuspended, signOutEverywhere } from "@/server/services/admin";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/server/auth/sessions";
 import { closeDb, getDb } from "@/server/db/client";
-import { jarvisMessages, nativePushDevices, notificationLog, users } from "@/server/db/schema";
+import { jarvisMessages, nativePushDevices, notificationLog, passwordResets, sessions, users } from "@/server/db/schema";
 import { saveWelcomeProgress } from "@/server/services/onboarding";
 import { listNativeDevices, MAX_NATIVE_DEVICES, removeNativeDevice, saveNativeDevice, setNativeSenderForTests } from "@/server/services/native-push";
 import { pushImportant } from "@/server/services/proactive/engine";
@@ -73,25 +77,34 @@ describe("native device registration", () => {
     expect(await run(listNativeDevices)).toHaveLength(0);
   });
 
-  it("another account's token can't be claimed or removed", async () => {
+  it("a phone that presents its token takes it over from the earlier account; nobody else can remove it", async () => {
     const a = await makeUser();
     const b = await makeUser();
+    const c = await makeUser();
     asUser(a.user);
     expect((await call("POST", dev(3))).status).toBe(200);
-    asUser(b.user);
-    expect((await call("POST", dev(3))).status).toBe(409);
+    // C never presents the token, so C can't remove A's row (the delete needs the token, and finds nothing of C's)
+    asUser(c.user);
     expect((await call("DELETE", { token: tok(3), platform: "ios" })).status).toBe(200);
-    // still A's
     expect(await a.run(listNativeDevices)).toHaveLength(1);
-    expect(await b.run(listNativeDevices)).toHaveLength(0);
-    await b.run((s) => removeNativeDevice(s, { token: tok(3), platform: "ios" }));
-    expect(await a.run(listNativeDevices)).toHaveLength(1);
-    // once A signs this phone out, B can have it
-    asUser(a.user);
-    await call("DELETE", { token: tok(3), platform: "ios" });
+    // B signs in on the phone that was A's: no 409, the row is B's, A's is gone
     asUser(b.user);
-    expect((await call("POST", dev(3))).status).toBe(200);
-    expect(await b.run(listNativeDevices)).toHaveLength(1);
+    expect((await call("POST", dev(3, "production"))).status).toBe(200);
+    expect(await a.run(listNativeDevices)).toHaveLength(0);
+    expect(await b.run(listNativeDevices)).toMatchObject([{ token: tok(3), environment: "production" }]);
+    // A gets nothing further on that token; B does
+    const n = fakeNative();
+    setNativeSenderForTests(n.send);
+    await a.run((s) => sendOnce(s, "take:a", { title: "a", body: "b", url: "/" }, webOk));
+    expect(n.sent).toHaveLength(0);
+    await b.run((s) => sendOnce(s, "take:b", { title: "a", body: "b", url: "/" }, webOk));
+    expect(n.sent).toHaveLength(1);
+    // taking over opens nothing else: another phone of A's stays A's
+    await a.run((s) => saveNativeDevice(s, { token: tok(4), platform: "ios", environment: "production" }));
+    asUser(b.user);
+    await call("POST", dev(5));
+    expect(await a.run(listNativeDevices)).toHaveLength(1);
+    expect(await b.run(listNativeDevices)).toHaveLength(2);
   });
 
   it("is limited per person", async () => {
@@ -237,5 +250,36 @@ describe("sending to native phones through the one place notifications go", () =
     expect(m.url).toMatch(/^\/\?jarvis=/);
     // one send was logged
     expect(await run((s) => s.tx.select().from(notificationLog))).toHaveLength(1);
+  });
+});
+
+describe("when sessions end", () => {
+  it("signing out everywhere, suspending, a password reset and the under-13 lock leave no phone behind; sign out others keeps them", async () => {
+    const owner = await makeUser("Owner");
+    process.env.ADMIN_EMAILS = [process.env.ADMIN_EMAILS, owner.user.email].filter(Boolean).join(",");
+    await getDb().update(users).set({ totpEnabledAt: new Date() }).where(eq(users.id, owner.user.id));
+    const admin = (await adminFor(getDb(), owner.user.id))!;
+    const phone = async (n: number) => {
+      const u = await makeUser();
+      await u.run((s) => saveNativeDevice(s, { token: tok(n), platform: "ios", environment: "production" }));
+      return u;
+    };
+    const everywhere = await phone(80);
+    await signOutEverywhere(getDb(), admin, everywhere.user.id);
+    expect(await everywhere.run(listNativeDevices)).toHaveLength(0);
+    const suspended = await phone(81);
+    await setSuspended(getDb(), admin, suspended.user.id, true);
+    expect(await suspended.run(listNativeDevices)).toHaveLength(0);
+    const reset = await phone(82);
+    const token = randomBytes(32).toString("base64url");
+    await getDb()
+      .insert(passwordResets)
+      .values({ id: createHash("sha256").update(token).digest("hex"), userId: reset.user.id, expiresAt: new Date(Date.now() + 60_000) });
+    await resetPassword(getDb(), token, "a fresh long passphrase after reset 41");
+    expect(await reset.run(listNativeDevices)).toHaveLength(0);
+    // sign out others keeps this phone's row: the person's other sessions end, this one doesn't, and the code can't tell which phone it is
+    const keeps = await phone(83);
+    await getDb().delete(sessions).where(eq(sessions.userId, keeps.user.id));
+    expect(await keeps.run(listNativeDevices)).toHaveLength(1);
   });
 });

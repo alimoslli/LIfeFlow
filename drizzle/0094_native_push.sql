@@ -22,5 +22,10 @@ DO $$ BEGIN
  CREATE POLICY "owner_isolation" ON "native_push_devices" AS PERMISSIVE FOR ALL TO public USING (user_id = nullif(current_setting('app.user_id', true), '')::uuid) WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;--> statement-breakpoint
+-- A phone that presents its own token takes it over from an earlier account (that session ended without the app's DELETE).
+-- The one transaction that registers sets app.native_token_hash to the sha-256 of the token it was shown; this policy exposes only
+-- rows with exactly that hash. Without the setting it matches nothing, so no other row is ever reachable.
+DROP POLICY IF EXISTS "token_takeover" ON "native_push_devices";--> statement-breakpoint
+CREATE POLICY "token_takeover" ON "native_push_devices" AS PERMISSIVE FOR ALL TO public USING (token_hash = nullif(current_setting('app.native_token_hash', true), '')) WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '')::uuid);--> statement-breakpoint
 -- FORCE RLS (see 0001).
 ALTER TABLE "native_push_devices" FORCE ROW LEVEL SECURITY;

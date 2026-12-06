@@ -25,17 +25,10 @@ export async function POST(req: Request) {
     await enforceRateLimit(`push-native:${user.id}`, 30, 3600);
     const parsed = nativeDeviceSchema.safeParse(await bodyOf(req));
     if (!parsed.success) throw new HttpError(400, "Invalid device");
-    try {
-      await withUser(user.id, async (s) => {
-        await saveNativeDevice(s, parsed.data);
-        await audit(s, "user", "notifications.native_device_added");
-      });
-    } catch (e) {
-      // Row-level security refused it: this phone's token still belongs to another account (it was never signed out there).
-      const code = (e as { code?: string; cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
-      if (code === "42501") throw new HttpError(409, "This phone is linked to another LifeFlow account.");
-      throw e;
-    }
+    await withUser(user.id, async (s) => {
+      await saveNativeDevice(s, parsed.data);
+      await audit(s, "user", "notifications.native_device_added");
+    });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

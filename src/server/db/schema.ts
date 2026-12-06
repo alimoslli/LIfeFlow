@@ -1475,7 +1475,18 @@ export const nativePushDevices = pgTable(
     createdAt: createdAt(),
     lastSeenAt: tstz("last_seen_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("native_push_token_uq").on(t.platform, t.tokenHash), index("native_push_user_idx").on(t.userId), ownerPolicy()],
+  (t) => [
+    uniqueIndex("native_push_token_uq").on(t.platform, t.tokenHash),
+    index("native_push_user_idx").on(t.userId),
+    ownerPolicy(),
+    // see migration 0094: a phone showing its own token takes it over from an earlier account, and only that row
+    pgPolicy("token_takeover", {
+      as: "permissive",
+      for: "all",
+      using: sql`token_hash = nullif(current_setting('app.native_token_hash', true), '')`,
+      withCheck: sql`user_id = ${currentUserIdSql}`,
+    }),
+  ],
 );
 
 /** One row per notification sent, so a reminder or alert is never sent twice. */

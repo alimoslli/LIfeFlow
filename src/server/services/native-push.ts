@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apnsSender, DEVICE_TOKEN, type NativeSender } from "../integrations/apns";
 import { nativePushDevices } from "../db/schema";
-import type { UserScope } from "../db/with-user";
+import { withUser, type UserScope } from "../db/with-user";
+import type { Database } from "../db/client";
 
 /**
  * Native phones (the iPhone app) that can be sent the same notifications web push sends. Which devices a user has is
@@ -24,14 +25,21 @@ export const nativeDeviceSchema = z.object({
   environment: z.enum(["sandbox", "production"]),
 });
 
-/** Registering a token another account already holds is refused by row-level security (the caller maps 42501 to 409); it never moves. */
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function saveNativeDevice(scope: UserScope, input: z.input<typeof nativeDeviceSchema>) {
   const d = nativeDeviceSchema.parse(input);
+  const hash = hashOf(d.token);
+  // The phone holds the token, and only it can present it: showing it takes the phone over from whoever it was signed in as
+  // (a session that ended without the app's DELETE). The "token_takeover" policy (migration 0094) lets this one transaction see
+  // and delete rows with exactly this hash and nothing else; every other row stays behind the owner policy.
+  await scope.tx.execute(sql`select set_config('app.native_token_hash', ${hash}, true)`);
+  await scope.tx
+    .delete(nativePushDevices)
+    .where(and(eq(nativePushDevices.platform, d.platform), eq(nativePushDevices.tokenHash, hash), ne(nativePushDevices.userId, scope.userId)));
   await scope.tx
     .insert(nativePushDevices)
-    .values({ userId: scope.userId, platform: d.platform, environment: d.environment, token: d.token, tokenHash: hashOf(d.token) })
+    .values({ userId: scope.userId, platform: d.platform, environment: d.environment, token: d.token, tokenHash: hash })
     .onConflictDoUpdate({
       target: [nativePushDevices.platform, nativePushDevices.tokenHash],
       set: { environment: d.environment, token: d.token, lastSeenAt: new Date() },
@@ -62,6 +70,11 @@ export async function removeNativeDevice(scope: UserScope, input: { token: strin
     .where(
       and(eq(nativePushDevices.userId, scope.userId), eq(nativePushDevices.platform, parsed.platform), eq(nativePushDevices.tokenHash, hashOf(parsed.token))),
     );
+}
+
+/** Every phone of this person stops getting their notifications: used when all their sessions end (reset, sign out everywhere, suspension). */
+export async function removeAllNativeDevices(db: Database, userId: string) {
+  await withUser(userId, (s) => s.tx.delete(nativePushDevices).where(eq(nativePushDevices.userId, userId)), db);
 }
 
 export const listNativeDevices = (scope: UserScope) => scope.tx.select().from(nativePushDevices).where(eq(nativePushDevices.userId, scope.userId));
