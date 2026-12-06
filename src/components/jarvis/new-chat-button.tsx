@@ -20,7 +20,7 @@ export function NewChatButton({ className }: { className?: string }) {
       className={className}
     >
       <PixelIcon name="plus" className="h-4 w-4" />
-      <span>New chat</span>
+      <span className="sr-only sm:not-sr-only">New chat</span>
     </button>
   );
 }

@@ -51,7 +51,9 @@ test("a stop's card on the open line ends above the chat bar and the skyling on 
 
 test("a page with a way back frosts its top bar as soon as it scrolls, so its title never sits under the back button", async ({ page }) => {
   await signUp(page, "Nadia Bills");
-  await page.goto("/finances/bills");
+  // Bills is a section of Money now (no back button, so its bar stays clear until its big title has gone under it): the check is
+  // about a page that still has a way back
+  await page.goto("/settings/profile");
   const bar = page.locator("header.lf-appbar");
   await expect(bar).not.toHaveClass(/lf-appbar-scrolled/);
   await page.mouse.wheel(0, 20);

@@ -18,7 +18,7 @@ export function HistorySheet({ items, activeId }: { items: { id: string; title: 
         className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text"
       >
         <PixelIcon name="clock" className="h-4 w-4" />
-        <span>Earlier chats</span>
+        <span className="sr-only sm:not-sr-only">Earlier chats</span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Conversations" label="Past conversations">
         {items.length === 0 && <p className="px-2 py-4 text-sm text-muted">No conversations yet.</p>}

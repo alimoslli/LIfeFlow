@@ -1,12 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { whenIdle } from "@/lib/idle";
 import { isChatPage } from "@/lib/app-routes";
 import { cn } from "@/lib/utils";
 
-type Tab = { href: string; label: string; /** Exactly these paths (a page deeper than a tab gets the back button instead). */ on: string[] };
+type Tab = {
+  href: string;
+  label: string;
+  /** Lives on the same page as its neighbour, told apart by the address's #hash (School's Due). */ hash?: string;
+  /** Exactly these paths (a page deeper than a tab gets the back button instead). */ on: string[];
+};
 export type Place = "jarvis" | "money" | "school";
 
 /**
@@ -35,7 +40,7 @@ export const PLACES: Record<Place, { name: string; tabs: Tab[] }> = {
     name: "School",
     tabs: [
       { href: "/school", label: "Classes", on: ["/school"] },
-      { href: "/school/due", label: "Due", on: ["/school/due"] },
+      { href: "/school#due", label: "Due", on: ["/school"], hash: "#due" },
       { href: "/notes", label: "Notes", on: ["/notes"] },
     ],
   },
@@ -44,10 +49,11 @@ export const PLACES: Record<Place, { name: string; tabs: Tab[] }> = {
 const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p);
 
 /** The place a path is a section page of (not a page deeper than its tab), and which tab it is. */
-export function placeFor(pathname: string): { place: Place; tab: Tab } | null {
+export function placeFor(pathname: string, hash = ""): { place: Place; tab: Tab } | null {
   const path = norm(pathname);
   for (const place of Object.keys(PLACES) as Place[]) {
-    const tab = PLACES[place].tabs.find((t) => t.on.includes(path));
+    const here = PLACES[place].tabs.filter((t) => t.on.includes(path));
+    const tab = here.find((t) => t.hash && t.hash === hash) ?? here.find((t) => !t.hash);
     if (tab) return { place, tab };
   }
   return null;
@@ -78,7 +84,12 @@ export function useEdgeFade(ref: React.RefObject<HTMLElement | null>, deps: unkn
 export function PlaceTabs({ className }: { className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
-  const found = placeFor(pathname);
+  const hash = useSyncExternalStore(
+    (on) => (window.addEventListener("hashchange", on), () => window.removeEventListener("hashchange", on)),
+    () => window.location.hash,
+    () => "",
+  );
+  const found = placeFor(pathname, hash);
   const row = useRef<HTMLElement>(null);
   const active = useRef<HTMLAnchorElement>(null);
   useEdgeFade(row, [found?.place]);
@@ -87,7 +98,7 @@ export function PlaceTabs({ className }: { className?: string }) {
     const el = row.current;
     const on = active.current;
     if (el && on) el.scrollLeft = Math.max(0, on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2);
-  }, [pathname]);
+  }, [pathname, hash]);
   // Warm this place's other pages once the screen is idle, so the next tab opens instantly (never the chat: isChatPage).
   const place = found?.place;
   useEffect(() => {

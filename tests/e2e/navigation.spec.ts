@@ -30,7 +30,7 @@ test("every section is one tap from its place, as horizon tabs", async ({ page }
       "/school",
       "School sections",
       [
-        ["Due", /\/school\/due/],
+        ["Due", /\/school#due/],
         ["Notes", /\/notes/],
         ["Classes", /\/school$/],
       ],

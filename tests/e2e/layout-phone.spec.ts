@@ -13,7 +13,7 @@ const TABS: [string, string, string[]][] = [
   // Money: its sections are horizon tabs right under the top bar (Overview, Activity, Bills, Accounts); investments live under Accounts.
   ["Money", "/money", ["/finances/accounts", "/finances/transactions", "/finances/bills"]],
   // School: Classes, Due, Notes as horizon tabs
-  ["School", "/school", ["/school/due", "/notes"]],
+  ["School", "/school", ["/notes"]],
 ];
 
 test("393px: 2 taps, no duplicates, nothing clipped or covered", async ({ page }) => {
