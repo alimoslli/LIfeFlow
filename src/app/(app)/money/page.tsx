@@ -6,7 +6,6 @@ import { CashOutlook } from "@/components/finance/cash-outlook";
 import { CountUp } from "@/components/motion/count-up";
 import { addDaysStr, daysBetween, formatDateStr, formatIn, monthStart, todayIn } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
-import { cn } from "@/lib/utils";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { series } from "@/server/db/series";
 import { budgetWarnings, cashForecast } from "@/server/services/finance/forecast";
@@ -16,6 +15,7 @@ import { spendingSummary } from "@/server/services/finance/insights";
 import { spendingByCategory } from "@/server/services/finance/planning";
 import { PlaidLinkButton } from "@/components/finance/plaid-link";
 import { MySkyling } from "@/components/skylings/sprite";
+import { HorizonHead, PixelCloud } from "@/components/money/horizon";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { COINS, PixelArt, SkyWindow } from "@/components/skylings/sky-window";
 import { plaidConfig } from "@/server/integrations/plaid";
@@ -65,7 +65,7 @@ export default async function MoneyPage() {
             <PixelIcon name="money" className="h-8 w-8" />
             <p className="mt-3 max-w-[16rem] font-display text-[1.375rem] leading-snug font-medium">Connect a bank or add an account to see where you stand.</p>
             <p className="mt-2 max-w-[60%] text-sm text-white/80">Then you see what you have and what you spent.</p>
-            <SkylingOnCoins />
+            <SkylingOnCoins boxed />
           </div>
         </SkyWindow>
         <div className="mt-5 rounded-[1.75rem] bg-surface p-6 shadow-soft">
@@ -108,6 +108,10 @@ export default async function MoneyPage() {
   const maxCat = Math.max(1, ...shown.map((c) => c.cents));
   const lastShort = d.lastLabel.slice(0, 3);
   const asOf = o.balances.asOf ? formatIn(o.balances.asOf, d.tz, "MMM d, h:mm a") : null;
+  // a time alone when the balances are from today; with the day when they are older
+  const asOfShort = o.balances.asOf
+    ? formatIn(o.balances.asOf, d.tz, formatIn(o.balances.asOf, d.tz, "yyyy-MM-dd") === d.today ? "h:mm a" : "MMM d, h:mm a")
+    : null;
 
   const dollars = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
   const nextBill = [...d.forecast.bills].sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -135,14 +139,13 @@ export default async function MoneyPage() {
       : []),
   ];
   const alertRow = (a: (typeof alerts)[number], i: number) => (
-    <li key={i} className="flex gap-3 px-4 py-3.5">
-      <span className={cn("lf-chip-night mt-0.5 h-9 w-9 shrink-0 rounded-[0.75rem]", a.tone === "danger" && "text-dawn-glow")}>
-        <PixelIcon name="alert" className="h-4 w-4" />
-      </span>
+    <li key={i} className="ms-alert">
+      {/* a real storm cloud only for real trouble (a shortfall before a bill, a clash, a budget already over); a grey one for a heads-up */}
+      <PixelCloud weather={a.tone === "danger" ? "storm" : "heads-up"} index={i} />
       <div className="min-w-0 flex-1">
         <p className="text-[0.9375rem] leading-snug font-medium">{a.text}</p>
         {a.fix && <p className="mt-0.5 text-[0.8125rem] leading-snug text-text-2">{a.fix}</p>}
-        <Link href={a.href} prefetch={isChatPage(a.href) ? false : undefined} className="lf-sb-link -mb-2 text-[0.8125rem] font-semibold text-text">
+        <Link href={a.href} prefetch={isChatPage(a.href) ? false : undefined} className="ms-link">
           {a.label} <PixelIcon name="arrow" className="h-4 w-4" />
         </Link>
       </div>
@@ -151,58 +154,59 @@ export default async function MoneyPage() {
   return (
     // a laptop gets two columns (A-to-Z audit C2): what you have and what needs you on the left, the month ahead and
     // where it went on the right; a phone keeps one column in the same order
-    <div className="mx-auto flex max-w-[640px] flex-col gap-9 lg:grid lg:max-w-[1040px] lg:grid-cols-2 lg:items-start lg:gap-x-10">
-      <div className="contents lg:flex lg:flex-col lg:gap-9">
+    <div className="ms-page mx-auto flex max-w-[640px] flex-col lg:grid lg:max-w-[1040px] lg:grid-cols-2 lg:items-start lg:gap-x-12">
+      <div className="contents lg:flex lg:flex-col">
         <header className="animate-rise max-lg:order-[-3]">
-          <p className="text-sm text-muted">{formatDateStr(d.today, "EEEE, MMMM d")}</p>
+          <p className="ms-eyebrow">{formatDateStr(d.today, "EEEE, MMMM d")}</p>
           <h1 className="mt-1 font-display text-[2.5rem] leading-[1.1] font-medium tracking-tight">Money</h1>
-          <p className="mt-2 text-xs text-muted">
-            Balances as of {asOf ?? "unknown"}
-            {o.balances.hasDemoData ? " · Sample data" : ""}
-          </p>
         </header>
 
-        {/* Available now: money in checking and cash that can be spent today */}
-        <section className="animate-rise max-lg:order-[-3]" style={{ animationDelay: "60ms" }} aria-label="Available now">
-          <SkyWindow tz={d.tz} data-tilt className="rounded-[1.75rem]">
-            <div className="relative min-h-[12.5rem] px-6 pt-6 pb-5">
-              <p className="flex items-center gap-1.5 text-sm text-white/80">
-                <PixelIcon name="money" className="h-4 w-4" /> Available now
-              </p>
-              <p className="lf-sw-num tabular mt-1 font-display text-[3.375rem] leading-none font-medium tracking-tight">
-                <CountUp cents={o.balances.cashCents} />
-              </p>
-              <p className="mt-2 max-w-[62%] text-sm text-white/80">In checking and cash. Savings are under Accounts.</p>
-              <SkylingOnCoins />
-            </div>
+        {/* Available now stands on the page's own sky (owner's yes, 2026-12-06: no boxed window). The skyling on its coins
+            stands on the horizon; what the cards owe sits in the water under it. */}
+        <section className="animate-rise mt-6 max-lg:order-[-3]" style={{ animationDelay: "60ms" }} aria-label="Available now">
+          <div className="ms-top">
+            <span className="ms-top-glow" aria-hidden />
+            <p className="relative flex items-center gap-1.5 text-sm text-text-2">
+              <PixelIcon name="money" className="h-4 w-4" /> Available now
+            </p>
+            <p className="tabular relative mt-1.5 font-display text-[3.375rem] leading-none font-medium tracking-tight">
+              <CountUp cents={o.balances.cashCents} />
+            </p>
+            <p className="relative mt-2.5 max-w-[60%] text-[0.8125rem] text-text-2">
+              {`In checking and cash${asOf ? `, as of ${asOfShort}` : ""}`}
+              {o.balances.hasDemoData ? " · Sample data" : ""}
+            </p>
+            <SkylingOnCoins />
+          </div>
+          <div className="ms-water">
+            <span className="ms-line ms-bleed" aria-hidden />
             {o.balances.creditOwedCents > 0 && (
-              // Cards: what's owed, and what checking would hold after paying them off.
-              <Link
-                href="/finances/accounts"
-                className="lf-sw-glass flex min-h-11 items-center justify-between gap-3 border-t border-white/10 px-6 py-2.5 text-sm"
-              >
-                <span>
-                  Cards owed <span className="tabular font-medium">{whole(o.balances.creditOwedCents)}</span>
-                </span>
-                <span className="opacity-85">
-                  After paying: <span className="tabular font-medium">{whole(o.balances.cashCents - o.balances.creditOwedCents)}</span>
-                </span>
-              </Link>
+              <>
+                <span className="ms-water-glints" aria-hidden />
+                {/* Cards: what's owed, and what checking would hold after paying them off. */}
+                <Link href="/finances/accounts" className="ms-water-line">
+                  <span>
+                    Cards owed <b>{whole(o.balances.creditOwedCents)}</b>
+                  </span>
+                  <span>
+                    After paying <b>{whole(o.balances.cashCents - o.balances.creditOwedCents)}</b>
+                  </span>
+                </Link>
+              </>
             )}
-          </SkyWindow>
+          </div>
         </section>
 
-        {/* Money's other places as three plain rows, each with a line about how it stands (navigation concept A, owner
-            2026-11-10), in place of a row of pills */}
+        {/* Money's other places as plain lines with their live pixel icons, each with a line about how it stands */}
         <nav aria-label="Money places" className="animate-rise max-lg:order-[-3]" style={{ animationDelay: "90ms" }}>
-          <ul className="lf-tiles">
+          <ul>
             {places.map((p) => (
               <li key={p.href}>
-                <Link href={p.href} className="flex min-h-16 items-center gap-3.5 px-4 py-3 transition-transform active:scale-[0.98]">
-                  <PixelIcon name={p.icon} className="h-8 w-8" />
+                <Link href={p.href} className="ms-row">
+                  <PixelIcon name={p.icon} className="h-8 w-8 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[0.9375rem] font-semibold">{p.label}</span>
-                    <span className="block truncate text-[0.8125rem] text-muted">{p.detail}</span>
+                    <span className="ms-n">{p.label}</span>
+                    <span className="ms-d truncate">{p.detail}</span>
                   </span>
                 </Link>
               </li>
@@ -211,16 +215,16 @@ export default async function MoneyPage() {
         </nav>
 
         {alerts.length > 0 && (
-          <section className="animate-rise max-lg:order-[-2]" style={{ animationDelay: "140ms" }} aria-label="Heads up">
-            <h2 className="mb-3 font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Heads up</h2>
+          <section className="animate-rise mt-5 max-lg:order-[-2]" style={{ animationDelay: "140ms" }} aria-label="Heads up">
+            <HorizonHead title="Heads up" aside={alerts.length > 1 ? `1 of ${alerts.length}` : undefined} />
             {/* one thing at a time (the simple concept): the most serious in full, the others one tap away */}
-            <ul className="lf-tiles">{alerts.slice(0, 1).map(alertRow)}</ul>
+            <ul className="mt-5">{alerts.slice(0, 1).map(alertRow)}</ul>
             {alerts.length > 1 && (
-              <details className="mt-2">
-                <summary className="cursor-pointer px-1 text-sm font-medium text-text-2">
+              <details className="mt-1">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-text-2">
                   {alerts.length - 1} more {alerts.length === 2 ? "heads-up" : "heads-ups"}
                 </summary>
-                <ul className="lf-tiles mt-1">{alerts.slice(1).map(alertRow)}</ul>
+                <ul>{alerts.slice(1).map((a, i) => alertRow(a, i + 1))}</ul>
               </details>
             )}
           </section>
@@ -228,60 +232,55 @@ export default async function MoneyPage() {
       </div>
       {/* One tap deeper (owner, 2026-11-16, item 4 of the Today list): this month against last, the next 30 days and where
           it went. The first screen is Available now, Money's places and its heads-ups. */}
-      <details className="lf-month animate-rise lg:pt-[7.5rem]" style={{ animationDelay: "180ms" }} data-testid="money-month">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[1.25rem] bg-surface px-5 py-3 shadow-soft [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0">
-            <span className="block text-[0.9375rem] font-semibold">This month and the next 30 days</span>
-            <span className="block truncate text-[0.8125rem] text-muted">Spent and came in, bills ahead, where it went</span>
+      <details className="lf-month animate-rise mt-6 lg:mt-0 lg:pt-[7.5rem]" style={{ animationDelay: "180ms" }} data-testid="money-month">
+        <summary className="ms-row cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="ms-n">This month and the next 30 days</span>
+            <span className="ms-d">Spent and came in, bills ahead, where it went</span>
           </span>
-          <PixelIcon name="down" className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+          <PixelIcon name="down" className="h-4 w-4 shrink-0 text-text-2" aria-hidden />
         </summary>
-        <div className="mt-5 flex flex-col gap-9">
+        <div className="mt-2 flex flex-col">
           <section aria-label="Spent and came in">
-            <SkyWindow tz={d.tz} className="rounded-[1.75rem]">
-              <div className="lf-sw-glass grid grid-cols-2 divide-x divide-white/12">
-                <Stat
-                  label={
-                    <>
-                      <PixelIcon name="up" className="h-4 w-4" /> Spent
-                    </>
-                  }
-                  cents={m.netSpendingCents}
-                  sub={`${lastShort} ${whole(d.last.netSpendingCents)}`}
-                />
-                <Stat
-                  label={
-                    <>
-                      <PixelIcon name="down" className="h-4 w-4" /> Came in
-                    </>
-                  }
-                  cents={m.incomeCents}
-                  sub={`${lastShort} ${whole(d.last.incomeCents)}`}
-                />
-              </div>
-              <p className="lf-sw-glass border-t border-white/10 px-6 py-2.5 text-xs text-white/75">
-                Spent and came in cover {m.period.label} · {net >= 0 ? `${whole(net)} more came in than went out` : `${whole(-net)} more went out than came in`}
-              </p>
-            </SkyWindow>
+            <HorizonHead title="Spent and came in" aside={m.period.label} />
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <Stat
+                label={
+                  <>
+                    <PixelIcon name="up" className="h-4 w-4" /> Spent
+                  </>
+                }
+                cents={m.netSpendingCents}
+                sub={`${lastShort} ${whole(d.last.netSpendingCents)}`}
+              />
+              <Stat
+                label={
+                  <>
+                    <PixelIcon name="down" className="h-4 w-4" /> Came in
+                  </>
+                }
+                cents={m.incomeCents}
+                sub={`${lastShort} ${whole(d.last.incomeCents)}`}
+              />
+            </div>
+            <p className="mt-2 text-xs text-text-2">{net >= 0 ? `${whole(net)} more came in than went out` : `${whole(-net)} more went out than came in`}</p>
           </section>
 
           <section aria-label="Next 30 days">
             <Title href="/finances/bills">Next 30 days</Title>
-            <div data-tilt className="rounded-[1.75rem] bg-surface p-5 shadow-soft">
-              <CashOutlook
-                cashCents={forecast.startCents}
-                bills={forecast.bills}
-                dailySpendCents={forecast.typicalDailySpendCents}
-                outlook={forecast.outlook}
-                expectedPay={forecast.expectedPay}
-              />
-            </div>
+            <CashOutlook
+              cashCents={forecast.startCents}
+              bills={forecast.bills}
+              dailySpendCents={forecast.typicalDailySpendCents}
+              outlook={forecast.outlook}
+              expectedPay={forecast.expectedPay}
+            />
           </section>
 
           {shown.length > 0 && (
             <section aria-label="Where it went">
               <Title href="/finances/transactions">{early ? `Where it went in ${d.lastLabel}` : `Where it went, ${m.period.label}`}</Title>
-              <ul data-tilt className="flex flex-col gap-4 rounded-[1.75rem] bg-surface p-5 shadow-soft">
+              <ul className="flex flex-col gap-4">
                 {shown.map((c) => (
                   <li key={c.name}>
                     <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[0.9375rem]">
@@ -289,13 +288,13 @@ export default async function MoneyPage() {
                       <span className="tabular shrink-0">
                         {whole(c.cents)}
                         {c.id && limitById.has(c.id) ? (
-                          <span className="ml-1 text-muted" data-testid="limit-of">
+                          <span className="ml-1 text-text-2" data-testid="limit-of">
                             of {whole(limitById.get(c.id)!)}
                           </span>
                         ) : (
                           !early &&
                           lastByName.has(c.name) && (
-                            <span className="ml-1.5 text-xs text-muted">
+                            <span className="ml-1.5 text-xs text-text-2">
                               {lastShort} {whole(lastByName.get(c.name)!)}
                             </span>
                           )
@@ -318,20 +317,20 @@ export default async function MoneyPage() {
 
 function Stat({ label, cents, sub }: { label: React.ReactNode; cents: number; sub: string }) {
   return (
-    <div className="p-4">
-      <p className="flex items-center gap-1 text-xs opacity-90">{label}</p>
-      <p className="tabular mt-1 text-lg font-medium">
+    <div>
+      <p className="flex items-center gap-1 text-xs text-text-2">{label}</p>
+      <p className="tabular mt-1 text-xl font-medium">
         <CountUp cents={cents} />
       </p>
-      <p className="tabular mt-0.5 text-xs opacity-90">{sub}</p>
+      <p className="tabular mt-0.5 text-xs text-text-2">{sub}</p>
     </div>
   );
 }
 
 /** Their skyling, standing on a little stack of coins in the corner of the sky (tap it and it hops). */
-function SkylingOnCoins() {
+function SkylingOnCoins({ boxed = false }: { boxed?: boolean }) {
   return (
-    <div className="absolute right-5 bottom-0 flex flex-col items-center">
+    <div className={boxed ? "absolute right-5 bottom-0 flex flex-col items-center" : "ms-top-stand"}>
       <MySkyling className="relative z-10 -mb-1.5 h-16 w-16 cursor-pointer" />
       <PixelArt art={COINS} className="w-12" />
     </div>
@@ -340,9 +339,9 @@ function SkylingOnCoins() {
 
 function Title({ children, href }: { children: React.ReactNode; href: string }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
+    <div className="mt-7 mb-3 flex items-baseline justify-between gap-3">
       <h2 className="font-display text-[1.3125rem] leading-tight font-medium tracking-tight">{children}</h2>
-      <Link href={href} className="-my-3 flex min-h-11 shrink-0 items-center gap-1 text-sm text-muted hover:text-text">
+      <Link href={href} className="-my-3 flex min-h-11 shrink-0 items-center gap-1 text-sm text-text-2 hover:text-text">
         See all <PixelIcon name="arrow" className="h-4 w-4" />
       </Link>
     </div>

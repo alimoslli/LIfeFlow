@@ -8,6 +8,7 @@ import { emailConfig, sendEmail } from "../integrations/email";
 import { audit } from "../services/audit";
 import { signupSchema } from "../services/accounts";
 import { hashPassword } from "./password";
+import { removeAllNativeDevices } from "../services/native-push";
 import { deleteUserSessions } from "./sessions";
 import { revokeRememberedDevices } from "./remembered-devices";
 
@@ -84,6 +85,8 @@ export async function resetPassword(db: Database, token: string, password: strin
     // A sign-in left half done before the reset (its password step was the old password) can't be finished after it (F1).
     await tx.delete(loginChallenges).where(eq(loginChallenges.userId, r.userId));
   });
+  // every session ended: no phone keeps this account's notifications
+  await removeAllNativeDevices(db, r.userId);
   await withUser(r.userId, (s) => audit(s, "user", "auth.password_reset"), db);
   return r.userId;
 }

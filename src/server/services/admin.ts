@@ -27,6 +27,7 @@ import { plaidConfig } from "../integrations/plaid";
 import { smsConfig } from "../integrations/twilio";
 import { rateLimit } from "../rate-limit";
 import { DeletionBlockedError, revokeOutsideAccess, type CleanupDeps } from "./account-cleanup";
+import { removeAllNativeDevices } from "./native-push";
 import { acceptUsers, inLine, lockQueue, nextInLine, notAgeLocked } from "./waitlist";
 import { fingerprintAdminLogEmail, forgetFriend, verifyEmail } from "./referrals";
 
@@ -283,6 +284,8 @@ export async function signOutEverywhere(db: Database, actor: Admin, userId: stri
     await tx.delete(rememberedDevices).where(eq(rememberedDevices.userId, u.id));
     await log(tx, actor, "user.sign_out_everywhere", u);
   });
+  // every session is gone, so no phone keeps getting this account's notifications
+  await removeAllNativeDevices(db, userId);
 }
 
 export async function setSuspended(db: Database, actor: Admin, userId: string, suspend: boolean) {
@@ -299,6 +302,8 @@ export async function setSuspended(db: Database, actor: Admin, userId: string, s
     }
     await log(tx, actor, suspend ? "user.suspend" : "user.unsuspend", u);
   });
+  // a suspended account's phones stop getting its notifications (they register again after the person signs back in)
+  if (suspend) await removeAllNativeDevices(db, userId);
 }
 
 export async function setPlan(db: Database, actor: Admin, userId: string, plan: string) {

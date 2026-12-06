@@ -13,6 +13,7 @@ type UserTable = PgTable & { userId: PgColumn; id: PgColumn };
  */
 export const EXPORT_TABLES = {
   accounts: schema.financialAccounts,
+  nativePhones: schema.nativePushDevices,
   transactions: schema.transactions,
   categories: schema.categories,
   categoryRules: schema.categoryRules,
@@ -95,6 +96,8 @@ const OMIT_COLUMNS: Partial<Record<keyof typeof EXPORT_TABLES, string[]>> = {
   // The file itself stays out (it can be large); its name, type, size and date are exported.
   attachments: ["dataBase64", "sha256"],
   inboxSenders: ["codeHash"],
+  // The phone's push address stays out; which kind of phone and when it was added are exported.
+  nativePhones: ["token", "tokenHash"],
 };
 
 /** Rows read per query. All the batches of one export read one snapshot (`openSnapshot`). */

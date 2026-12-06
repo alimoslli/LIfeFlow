@@ -7,7 +7,7 @@ import type { UserScope } from "@/server/db/with-user";
 import { getAgenda, type AgendaItem } from "./calendar";
 import { awardStars } from "./sky-home";
 import { inQuietHours, jarvisSettings } from "./proactive/engine";
-import { listSubscriptions, notificationPrefs, sendOnce, type Sender } from "./push";
+import { hasDevices, notificationPrefs, sendOnce, type Sender } from "./push";
 
 /** A star to claim: what it was for, and when the skyling passed it. */
 export type Star = { key: string; title: string; kind: string; label: string; at: string };
@@ -70,7 +70,7 @@ export async function pushStars(scope: UserScope, tz: string, prefs: UserPrefere
   const s = jarvisSettings(prefs);
   // a skyling told to send nothing of its own (limit 0) sends no star notes either
   if (s.pushLimit <= 0 || s.mutedKinds.includes("star_ready") || inQuietHours(localTimeOf(now, tz), s.quietStart, s.quietEnd)) return 0;
-  if (!(await listSubscriptions(scope)).length) return 0;
+  if (!(await hasDevices(scope))) return 0;
   const claimed = new Date(prefs.starsClaimedAt);
   const from = new Date(Math.max(Number.isNaN(claimed.getTime()) ? 0 : claimed.getTime(), now.getTime() - JUST_ENDED_MS));
   const items = passedStars(await getAgenda(scope, tz, localDateOf(from, tz), localDateOf(now, tz), { now, include: ["event", "shift"] }), from, now);
