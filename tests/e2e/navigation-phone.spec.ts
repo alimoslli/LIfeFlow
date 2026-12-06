@@ -163,3 +163,62 @@ test("the back button shows only deeper than a dock place; the skyling's page ha
   await expect(page.getByRole("button", { name: "New chat" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skyling profile" })).toHaveCount(0);
 });
+
+// The top bar under a Dynamic Island (59 px), a notch (47 px) and in landscape: nothing sits in the inset, and the add control's slot
+// is left of search on adding pages only (owner, 2026-12-06). Playwright can't draw a notch, so the insets are the bar's own CSS
+// variables, which default to env(safe-area-inset-*).
+test("the top bar sits below the island or notch and inside the side insets; the add slot is left of search on adding pages", async ({ page }) => {
+  const email = await signUp(page, "Ines Inset");
+  await queryAsUser(email, "insert into courses (user_id, name) select id, 'BIO 110' from users where email = $1", [email]);
+  for (const [top, side] of [
+    [59, 0],
+    [47, 0],
+    [0, 0],
+    [0, 47],
+  ]) {
+    await page.setViewportSize(side ? { width: 852, height: 393 } : { width: 393, height: 852 });
+    for (const [path, slot] of [
+      ["/tasks", true],
+      ["/money", true],
+      ["/goals", true],
+      ["/finances/bills", true],
+      ["/", false],
+      ["/jarvis", false],
+      ["/school", false],
+    ] as const) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      await page.addStyleTag({ content: `:root{--lf-inset-top:${top}px;--lf-inset-left:${side}px;--lf-inset-right:${side}px}` });
+      const r = await page.evaluate(() => {
+        const rect = (sel: string) => {
+          const e = document.querySelector(sel);
+          const b = e?.getBoundingClientRect();
+          return b ? { l: b.left, r: b.right, t: b.top, b: b.bottom } : null;
+        };
+        return {
+          w: window.innerWidth,
+          back: rect("[data-app-bar] [data-back]"),
+          title: rect("[data-bar-title]"),
+          slot: rect("[data-add-slot]"),
+          search: rect("[data-app-bar] button[aria-label='Search and ask']"),
+          gear: rect("[data-app-bar] a[aria-label='Settings']"),
+        };
+      });
+      expect(!!r.slot, `${path}: add slot`).toBe(slot);
+      expect(r.search && r.gear, `${path}: search and settings`).toBeTruthy();
+      for (const [name, b] of Object.entries({ back: r.back, title: r.title, slot: r.slot, search: r.search, gear: r.gear })) {
+        if (!b) continue;
+        // below the inset, in the bar's own 48 px row (centred there, not in bar-plus-inset), inside the side insets
+        expect(b.t, `${path} ${name} top`).toBeGreaterThanOrEqual(top - 0.5);
+        expect(b.b, `${path} ${name} bottom`).toBeLessThanOrEqual(top + 48.5);
+        expect(b.l, `${path} ${name} left`).toBeGreaterThanOrEqual(side - 0.5);
+        expect(b.r, `${path} ${name} right`).toBeLessThanOrEqual(r.w - side + 0.5);
+      }
+      if (r.slot) {
+        expect(Math.abs(r.slot.b - r.slot.t - 44)).toBeLessThan(1);
+        expect(r.slot.r, `${path}: slot is immediately left of search`).toBeLessThanOrEqual(r.search!.l + 0.5);
+        expect(r.search!.l - r.slot.r).toBeLessThan(4);
+      }
+    }
+  }
+});

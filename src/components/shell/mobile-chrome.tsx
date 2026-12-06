@@ -12,6 +12,7 @@ import type { LifeSlot } from "@/lib/life";
 import { CompanionGlyph } from "@/components/sky/companion-glyph";
 import { OPEN_PALETTE, useShell } from "./app-shell";
 import { useLifeSlot } from "./life-areas";
+import { AddSlot, addKindFor } from "./add-slot";
 import { haptic } from "@/lib/haptics";
 
 /**
@@ -80,7 +81,9 @@ function titleWithName(title: string, name: string) {
  * only on a page deeper than a dock place, the page's name, search and settings, in the same places everywhere. The name shows
  * once the page's own title has scrolled away, or at once when there is a way back. The demo account's "Sample data" mark is not
  * here (people never see it). On a laptop the ask field sits between the name's place and the icons, except on Today, which has
- * its own bar.
+ * its own bar. The top safe area (notch, Dynamic Island) pads the bar from above and the left and right ones keep its buttons clear
+ * of a landscape notch (`--lf-inset-*` default to the real insets; the e2e check overrides them). The add control's place is
+ * `AddSlot`, left of search, on adding pages only.
  */
 export function AppBar({ flush = false }: { /** Inside a column that has no side padding of its own (the chat page). */ flush?: boolean }) {
   const pathname = usePathname();
@@ -90,6 +93,7 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
   const info = routeInfo(pathname, slot);
   const [scrolled, setScrolled] = useState(false);
   const hasBack = !!info.back;
+  const add = addKindFor(pathname);
   useEffect(() => {
     // A page with a way back shows its small title from the start, so its bar is frosted as soon as the page moves: left
     // clear for the first 44 px, the page's big title slid under the back button and its own small title (the test user,
@@ -104,7 +108,7 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
     <header
       data-app-bar
       className={cn(
-        "lf-appbar sticky top-0 z-30 mb-1 flex items-center gap-1 px-2 pt-[env(safe-area-inset-top)] transition-[background,box-shadow] duration-200 md:px-4",
+        "lf-appbar sticky top-0 z-30 mb-1 flex items-center gap-1 pt-[var(--lf-inset-top)] pr-[max(0.5rem,var(--lf-inset-right))] pl-[max(0.5rem,var(--lf-inset-left))] transition-[background,box-shadow] duration-200 md:px-4",
         !flush && "-mx-5 sm:-mx-8 md:-mx-6",
         scrolled && "lf-appbar-scrolled",
       )}

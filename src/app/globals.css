@@ -1014,6 +1014,10 @@ html[data-lf-moment="goldie"] .lf-splash-birds {
 
 /* ------------------------------------------------------------------ phone app feel */
 :root {
+  /* The device's safe areas as the top bar reads them (a test sets these to draw a notch or an island). */
+  --lf-inset-top: env(safe-area-inset-top, 0px);
+  --lf-inset-left: env(safe-area-inset-left, 0px);
+  --lf-inset-right: env(safe-area-inset-right, 0px);
   /* Room for the floating tab bar (≈62px) plus its gap and the home-indicator safe area. */
   --tabbar-space: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.875rem + 1.75rem);
   --kb: 0px;
