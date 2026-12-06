@@ -108,7 +108,7 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
     <header
       data-app-bar
       className={cn(
-        "lf-appbar sticky top-0 z-30 mb-1 flex items-center gap-1 pt-[var(--lf-inset-top)] pr-[max(0.5rem,var(--lf-inset-right))] pl-[max(0.5rem,var(--lf-inset-left))] transition-[background,box-shadow] duration-200 md:px-4",
+        "lf-appbar sticky top-0 z-30 mb-1 flex items-center gap-1 pt-[var(--lf-inset-top)] pr-[max(0.5rem,var(--lf-inset-right))] pl-[max(0.5rem,var(--lf-inset-left))] transition-[background,box-shadow] duration-200 md:pr-[max(1rem,var(--lf-inset-right))] md:pl-[max(1rem,var(--lf-inset-left))]",
         !flush && "-mx-5 sm:-mx-8 md:-mx-6",
         scrolled && "lf-appbar-scrolled",
       )}
@@ -156,6 +156,7 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
         </button>
       )}
       <div className="ml-auto flex items-center">
+        {add && <AddSlot kind={add} />}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}

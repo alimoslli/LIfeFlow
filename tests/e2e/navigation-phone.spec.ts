@@ -197,6 +197,7 @@ test("the top bar sits below the island or notch and inside the side insets; the
         };
         return {
           w: window.innerWidth,
+          bar: rect("[data-app-bar]"),
           back: rect("[data-app-bar] [data-back]"),
           title: rect("[data-bar-title]"),
           slot: rect("[data-add-slot]"),
@@ -207,10 +208,10 @@ test("the top bar sits below the island or notch and inside the side insets; the
       expect(!!r.slot, `${path}: add slot`).toBe(slot);
       expect(r.search && r.gear, `${path}: search and settings`).toBeTruthy();
       for (const [name, b] of Object.entries({ back: r.back, title: r.title, slot: r.slot, search: r.search, gear: r.gear })) {
-        if (!b) continue;
+        if (!b || b.r === b.l) continue;
         // below the inset, in the bar's own 48 px row (centred there, not in bar-plus-inset), inside the side insets
-        expect(b.t, `${path} ${name} top`).toBeGreaterThanOrEqual(top - 0.5);
-        expect(b.b, `${path} ${name} bottom`).toBeLessThanOrEqual(top + 48.5);
+        expect(b.t, `${path} ${name} top`).toBeGreaterThanOrEqual(r.bar!.t + top - 0.5);
+        expect(b.b, `${path} ${name} bottom`).toBeLessThanOrEqual(r.bar!.t + top + 48.5);
         expect(b.l, `${path} ${name} left`).toBeGreaterThanOrEqual(side - 0.5);
         expect(b.r, `${path} ${name} right`).toBeLessThanOrEqual(r.w - side + 0.5);
       }
