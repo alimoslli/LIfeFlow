@@ -282,6 +282,10 @@ export type AgendaItem = {
   location?: string | null;
   /** A one-off hand-in the person ticked done (calendar_events.done_at). */
   done?: boolean;
+  /** The linked course's own name (from the courses table, never free text typed on the item): a class meeting's or an assignment's. */
+  courseName?: string | null;
+  /** The job's own name (from the employers table) on a work shift. */
+  employerName?: string | null;
 };
 
 export async function listEventsInRange(scope: UserScope, tz: string, from: string, to: string) {
@@ -349,6 +353,7 @@ export async function getAgenda(
         repeats: !!e.recurrence,
         sources: e.sources,
         location: e.location,
+        courseName: e.courseName ?? null,
         ...(e.doneAt && { done: true }),
       });
     }
@@ -372,6 +377,7 @@ export async function getAgenda(
         subtitle: s.breakMinutes ? `${s.breakMinutes} min break` : null,
         href: "/work",
         blocksTime: true,
+        employerName: s.employer.name,
       });
     }
   }
@@ -394,6 +400,7 @@ export async function getAgenda(
         subtitle: courseLabel(a.course) ?? a.course.name,
         href: `/school/courses/${a.course.id}`,
         blocksTime: false,
+        courseName: a.course.name,
         ...(a.source === "email" ? { sources: ["email"] } : {}),
       });
     }

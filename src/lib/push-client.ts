@@ -2,6 +2,9 @@
  * Push notifications on this device, shared by Settings › Notifications and the calm ask (components/jarvis/notify-ask.tsx).
  * Browser only. Never throws from `pushState`; `turnOnPush` returns a plain-words error instead of throwing.
  */
+import { isNativeApp } from "@/lib/native-app";
+import { nativePushAvailable, nativePushState, turnOnNativePush } from "@/lib/native-push";
+
 export type PushState = "unavailable" | "unsupported" | "needs-install" | "denied" | "off" | "on";
 
 export const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -56,6 +59,8 @@ async function publicKey(): Promise<string | null> {
 
 /** Where this device stands. `unavailable`: the server can't send any yet. */
 export async function pushState(): Promise<PushState> {
+  // inside the iPhone app the phone's own notifications are used, never the browser's (lib/native-push.ts)
+  if (isNativeApp()) return nativePushAvailable() ? await nativePushState() : "unsupported";
   try {
     if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window))
       return isIOS() && !standalone() ? "needs-install" : "unsupported";
@@ -79,6 +84,7 @@ async function saveOnServer(sub: PushSubscription) {
 
 /** Asks the browser, subscribes and saves it. A browser that was linked to another account gets a fresh subscription. */
 export async function turnOnPush(): Promise<{ ok: true } | { ok: false; state?: PushState; error?: string }> {
+  if (isNativeApp()) return turnOnNativePush();
   try {
     const key = await publicKey();
     if (!key) return { ok: false, error: "Notifications aren't available yet." };
