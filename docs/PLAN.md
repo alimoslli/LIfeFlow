@@ -335,7 +335,7 @@ Last: done 2026-11-10 evening ([the walk and the numbers](audits/2026-11-10-prod
 - Plaid end to end;
 - the Vercel setup.
 
-**Price** (owner, 11-05): $9.99 a month, or $5.99 for students. Free while testing.
+**Price** (owner, 12-06, replacing $9.99 and $5.99): $13.99 a month, or $8.99 for students. Free while testing.
 
 **Done (2026-11-26):** the five skyling policy decisions are on main (`src/server/jarvis/prompt.ts`, `tests/unit/skyling-policy.test.ts`). **Waiting on the owner:** the autonomy default for new users (A = keep off, which is what's built).
 
@@ -395,6 +395,7 @@ Still open:
 
 ## 12. Change log
 Newest first. One line per real change, by the chat that made it.
+- 2026-12-06, LF COO (owner: "plans are officially 8.99 for students and, let's say, 13.99 for non-students"): the price is $13.99 a month, students $8.99, replacing $9.99 and $5.99. Nothing in the app shows a price yet; the rules file, this plan and the vision are updated. Also this week: the Money row ("$212 of $300", owner's yes) at fe5d1f58, the Goals milestone star fix at 88ed48a2, bars and tilt at 8ced1473.
 - 2026-12-05, LF Main (owner's "yes for all" through the COO; QA's money review fixed): budgets through the skyling shipped to main at [7145b4e9](https://github.com/alimoslli/LIfeFlow/commit/7145b4e9). Standing monthly limits by a sentence (`set_budget`, `remove_budget`, `budget_status`, skill `spending-limits`), the `budgetLimits` heads-up with a this-month-only move that "Do it" re-checks, migration `0093_budget_carry`, `PROMPT_VERSION` 2026-12-04.2. The Money row waits for the owner's yes.
 - 2026-12-03, LF Main (owner's yes through the COO): "Plan my week" built on `claude/plan-my-week`, off by default, held for review. `services/planner/` (HiGHS, 0.7 s cold for a 15-item week, proven optimal; beats today's first-free-slot rule on 20 made-up student weeks with fewer late starts), the `plan_my_week` and `book_week_plan` tools, the `week-plan` skill, `PROMPT_VERSION` 2026-12-03.4. ADR 0038.
 - 2026-12-03, LF HQ (owner's direct ask through LF Managing Agents, during the HQ pause): HQ on WhatsApp, shipped to main switched off. His WhatsApp message to the "LifeFlow HQ" number becomes his message in the room (or one head's line with "@name") and wakes that chat; heads' answers to it go back to his WhatsApp only, inside the 24-hour window. Twilio-signed, his number only, 60 an hour, never a model call. Set-up: `docs/hq/whatsapp-setup.md`.

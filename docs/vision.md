@@ -382,7 +382,7 @@ Still open:
 
 Decided by the owner (2026-11-05, research round 2):
 
-5. **Price:** $9.99 a month; students $5.99 a month. No free first term.
+5. **Price:** $13.99 a month; students $8.99 a month (owner, 2026-12-06; it was $9.99 and $5.99). A free trial and a student offer are planned; no dates or amounts until he sets them.
 6. **Yes, build:** money on its way (aid refunds, stipends, paychecks shown as expected, dotted, never counted); the student week check (time and sleep, 14 days ahead, a plan for the week that won't fit).
 7. **No to "ask before the schedule drops".** Instead, **usual work days**: everyone who works while in school has an availability sheet. Dev asks once when the person usually works (or learns it from past shifts) and always has an idea of their work week before the schedule is posted, shown as expected work and never counted as pay. Example, the owner: works Friday to Monday, classes Tuesday and Thursday, Wednesday off, with extra things added on top. Shifts are the one thing a person may still type in; we keep finding ways to connect them (schedule emails in Gmail or Outlook, schedule apps).
 8. **Yes to school accounts with no admin needed,** and people can add school and bank accounts by hand when their bank isn't on Plaid or their school isn't Canvas or Teams (Teams is coming).
