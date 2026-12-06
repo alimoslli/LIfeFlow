@@ -8,10 +8,10 @@
 const REF_W = 390;
 /** The skyling can reach the end of the path; the cloud with the flag starts just past it, so it never stands on the number. */
 export const MAX_SHARE = 1;
-/** Where the cloud starts, past the path's end: the skyling is 48 px wide, so half of it plus a little air. */
-export const CLOUD_GAP = 28;
+/** Where the cloud starts, past the path's end, in rem so it grows with the text size as the skyling does: half its 3 rem plus a little air. */
+export const CLOUD_GAP_REM = 1.75;
 /** Where the path ends, as a share of the width. The 96 px cloud starts CLOUD_GAP past it and still fits at a 375 px phone. */
-export const END_X = 0.65;
+export const END_X = 0.6;
 export const START_X = 0.1;
 
 export type Pt = { x: number; y: number };

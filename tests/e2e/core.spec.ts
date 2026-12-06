@@ -83,7 +83,7 @@ test("Jarvis saves assignments and tasks that then appear in School and Tasks", 
   await page.goto("/school?view=upcoming");
   await expect(page.getByTestId("assignment-row").filter({ hasText: "Chapter 4 quiz" })).toBeVisible();
   await expect(page.getByText("Essay")).toHaveCount(0);
-  await page.goto("/tasks?view=later");
+  await page.goto(`/tasks?day=${due}`);
   await expect(page.getByText("Study for PSY quiz")).toBeVisible();
 
   // The conversation persists across reloads.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { climbCurve, CLOUD_GAP, curvePath, END_X, MAX_SHARE, shareOf, standAt, START_X } from "@/lib/goal-climb";
+import { climbCurve, CLOUD_GAP_REM, curvePath, END_X, MAX_SHARE, shareOf, standAt, START_X } from "@/lib/goal-climb";
 
 const curve = climbCurve(236);
 
@@ -36,10 +36,13 @@ describe("where the skyling stands on the way to a flag", () => {
     expect(over.t).toBe(full.t);
     expect(full.t).toBeCloseTo(1, 3);
     expect(full.at.x).toBeCloseTo(END_X, 3);
-    for (const width of [375, 390, 430, 640]) {
-      // a 48 px skyling centred on the end, and the 96 px cloud that starts CLOUD_GAP past it, both inside the sky
-      expect(full.at.x * width + 24 + 4).toBeLessThanOrEqual(END_X * width + CLOUD_GAP);
-      expect(END_X * width + CLOUD_GAP + 96).toBeLessThanOrEqual(width);
+    // at default and Extra large text (the rem is 16 and 20 px): a 3 rem skyling centred on the end, and the 96 px cloud that
+    // starts CLOUD_GAP_REM past it, both inside the sky
+    for (const rem of [16, 20]) {
+      for (const width of [375, 390, 430, 640]) {
+        expect(full.at.x * width + 1.5 * rem + 4).toBeLessThanOrEqual(END_X * width + CLOUD_GAP_REM * rem);
+        expect(END_X * width + CLOUD_GAP_REM * rem + 96).toBeLessThanOrEqual(width);
+      }
     }
     expect(MAX_SHARE).toBe(1);
   });

@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { weatherCloudStyle } from "@/components/skylings/cloud-tile";
 import { MySkyling } from "@/components/skylings/sprite";
 import { Sheet } from "@/components/ui/sheet";
-import { climbCurve, CLOUD_GAP, curvePath, END_X, standAt } from "@/lib/goal-climb";
+import { climbCurve, CLOUD_GAP_REM, curvePath, END_X, standAt } from "@/lib/goal-climb";
 import "./goals.css";
 
 /** One goal as the page draws it: plain data from the person's own record, and its details already rendered for the sheet. */
@@ -29,13 +29,6 @@ const CLOUD_VARS = { "--cloud-day": cloud["--cloud-day"], "--cloud-night": cloud
 
 function useSheet() {
   const [open, setOpen] = useState(false);
-  // a saved form inside closes the sheet, as the other sheets do
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener("lf:saved", close);
-    return () => window.removeEventListener("lf:saved", close);
-  }, [open]);
   return { open, show: () => setOpen(true), hide: () => setOpen(false) };
 }
 
@@ -55,11 +48,11 @@ export function GoalClimb({ goal, height }: { goal: ClimbGoal; height: number })
           <path d={curvePath(curve, me.t, 1)} className="gl-dots" vectorEffect="non-scaling-stroke" />
           <path d={curvePath(curve, 0, me.t)} className="gl-gold" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="gl-cloud" style={{ ...CLOUD_VARS, left: `calc(${END_X * 100}% + ${CLOUD_GAP}px)`, top: curve[2].y - 24 }} aria-hidden>
+        <span className="gl-cloud" style={{ ...CLOUD_VARS, left: `calc(${END_X * 100}% + ${CLOUD_GAP_REM}rem)`, top: curve[2].y - 24 }} aria-hidden>
           <span>{goal.flagWord}</span>
         </span>
-        <PixelIcon name="flag" className="gl-flag" style={{ left: `calc(${END_X * 100}% + ${CLOUD_GAP + 52}px)`, top: curve[2].y - 50 }} />
-        <span className="gl-ray" style={{ left: `${me.at.x * 100}%`, top: me.at.y - 45 }} aria-hidden data-testid="goal-ray">
+        <PixelIcon name="flag" className="gl-flag" style={{ left: `calc(${END_X * 100}% + ${CLOUD_GAP_REM}rem + 52px)`, top: curve[2].y - 50 }} />
+        <span className="gl-ray" style={{ left: `${me.at.x * 100}%`, top: `calc(${me.at.y}px - 2.8rem)` }} aria-hidden data-testid="goal-ray">
           <MySkyling className="h-12 w-12" />
         </span>
         <button type="button" onClick={sheet.show} className="gl-name">

@@ -134,7 +134,7 @@ export function TodoDay({
         {n === 0 && empty && <p className="td-sub">{empty}</p>}
       </div>
 
-      <div className="td-field" style={{ "--td-stars": `${starsH}px`, "--td-ray": heavy ? "48px" : "72px" } as CSSProperties}>
+      <div className="td-field" style={{ "--td-stars": `${starsH / 16}rem`, "--td-ray": heavy ? "3rem" : "4.5rem" } as CSSProperties}>
         <span className="td-glow" aria-hidden />
         {named &&
           order.map(({ it, i }, k) => {
@@ -146,7 +146,7 @@ export function TodoDay({
                 data-source={it.source}
                 data-done={on}
                 className="td-slot"
-                style={{ left: `${slot.left * 100}%`, width: `${slot.width * 100}%`, top: slot.top, height: CARD_H } as CSSProperties}
+                style={{ left: `${slot.left * 100}%`, width: `${slot.width * 100}%`, top: `${slot.top / 16}rem`, height: `${CARD_H / 16}rem` } as CSSProperties}
               >
                 <StarButton it={it} on={on} popped={popped === it.key} onTick={(rect) => tick(it, i, rect)} />
                 <button type="button" onClick={() => setOpen(it.key)} className="td-name">
@@ -158,7 +158,7 @@ export function TodoDay({
           })}
         {heavy &&
           cl!.stars.map((s, k) => (
-            <span key={k} className="td-count-star" style={{ left: `${s.left * 100}%`, top: s.top }} aria-hidden>
+            <span key={k} className="td-count-star" style={{ left: `${s.left * 100}%`, top: `${s.top / 16}rem` }} aria-hidden>
               {k < lit ? <LitStar /> : <DimPixel name="star" className="h-7 w-7" />}
             </span>
           ))}

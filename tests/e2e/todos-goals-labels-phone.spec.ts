@@ -81,8 +81,8 @@ for (const text of ["default", "xlarge"]) {
       const stars = await boxes(page.locator(".td-count-star"));
       inside(stars, w);
       await noneCross([stars, await boxes(page.locator(".td-ray"))]);
+      await expect(page.locator(".td-line")).toHaveCount(8);
       const lines = await boxes(page.locator(".td-line"));
-      expect(lines.length).toBe(8);
       inside(lines, w);
       await noneCross([lines]);
       await textFits(page, ".td-line-name b");
