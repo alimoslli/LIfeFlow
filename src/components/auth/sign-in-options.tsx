@@ -1,4 +1,5 @@
 "use client";
+import { isNativeApp, startGoogleInSheet } from "@/lib/native-app";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Fingerprint, Loader2 } from "lucide-react";
@@ -125,7 +126,9 @@ export function SignInOptions({
           href="/api/auth/google/start"
           onClick={(e) => {
             e.preventDefault();
-            window.location.href = startHref("google");
+            // Google blocks embedded web views: inside the iPhone app it opens in the system browser sheet and comes back by a one-time code.
+            if (isNativeApp()) void startGoogleInSheet(startHref("google"));
+            else window.location.href = startHref("google");
           }}
           className="flex h-[3.25rem] items-center justify-center gap-2.5 rounded-[1.125rem] border border-[#747775] bg-white text-[0.9375rem] font-medium text-[#1f1f1f] shadow-soft active:scale-[0.98]"
         >

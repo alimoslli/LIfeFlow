@@ -13,6 +13,8 @@ const PUBLIC = [
   "/forgot-password",
   "/reset-password",
   "/api/auth",
+  "/app-return",
+  "/.well-known/apple-app-site-association",
   "/privacy",
   "/about",
   "/integrity",

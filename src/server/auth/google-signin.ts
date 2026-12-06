@@ -5,6 +5,7 @@ import { isValidTimeZone } from "../services/accounts";
 import type { Database } from "../db/client";
 import { googleConfig } from "../integrations/google";
 import { saveChallenge } from "./challenges";
+import { isCodeChallenge } from "./app-connect";
 import { validInviteCode } from "../services/invites";
 import { completeOAuthSignIn, identityFor, unlinkIdentity, type OAuthClaims } from "./oauth";
 
@@ -39,13 +40,15 @@ const stateSchema = z.object({
   tz: z.string().max(64),
   next: z.string().max(200),
   invite: z.string().max(32).nullish(),
+  /** The iPhone app's PKCE challenge: the sign-in ends with a one-time code for the app, never a session in this browser (app-connect.ts). */
+  app: z.string().nullish(),
 });
 export const parseGoogleState = (raw: string) => stateSchema.parse(JSON.parse(raw));
 
 export async function startGoogleSignIn(
   db: Database,
   cfg: GoogleSignInConfig,
-  opts: { mode: "signin" | "link"; tz?: string; next?: string; userId?: string | null; invite?: string | null },
+  opts: { mode: "signin" | "link"; tz?: string; next?: string; userId?: string | null; invite?: string | null; appChallenge?: string | null },
 ) {
   const nonce = randomBytes(16).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
@@ -53,7 +56,15 @@ export async function startGoogleSignIn(
   const { token, expiresAt } = await saveChallenge(
     db,
     "google",
-    JSON.stringify({ nonce, verifier, mode: opts.mode, tz, next: opts.next ?? "/", invite: opts.mode === "signin" ? validInviteCode(opts.invite) : null }),
+    JSON.stringify({
+      nonce,
+      verifier,
+      mode: opts.mode,
+      tz,
+      next: opts.next ?? "/",
+      invite: opts.mode === "signin" ? validInviteCode(opts.invite) : null,
+      app: opts.mode === "signin" && isCodeChallenge(opts.appChallenge) ? opts.appChallenge : null,
+    }),
     opts.userId ?? null,
     10 * 60_000,
   );

@@ -1,0 +1,9 @@
+import UIKit
+import Capacitor
+
+/// Capacitor's own view controller plus the app's local plugins (add new ones here).
+class MainViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(NativeAuthPlugin())
+    }
+}

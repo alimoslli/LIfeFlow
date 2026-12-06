@@ -21,3 +21,4 @@ docs/situations/eval/
 docs/design/**/*.html
 scripts/dev/clock-artifact/shell.html
 desktop/node_modules
+ios/

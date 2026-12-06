@@ -26,6 +26,7 @@ export async function GET(req: Request) {
     next: safeNext(url.searchParams.get("next")),
     userId: user?.id ?? null,
     invite: url.searchParams.get("invite"),
+    appChallenge: url.searchParams.get("cc"),
   });
   // Google returns with a top-level GET redirect, so SameSite=Lax is enough.
   (await cookies()).set(GOOGLE_STATE_COOKIE, r.token, {

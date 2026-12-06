@@ -1,4 +1,5 @@
 "use client";
+import { clearResumeToken, readResumeToken, saveResumeToken } from "@/lib/plaid-resume";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAppBusy } from "@/lib/app-busy";
@@ -22,7 +23,6 @@ declare global {
 }
 
 const SCRIPT = "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
-const TOKEN_KEY = "lf-plaid-link-token";
 
 function loadPlaid(): Promise<PlaidGlobal> {
   if (window.Plaid) return Promise.resolve(window.Plaid);
@@ -75,7 +75,7 @@ export function useLink(reconnect?: string, chooseAccounts?: boolean) {
                 : `${connectedLabel}. ${r.note ?? ""}`,
             });
             try {
-              sessionStorage.removeItem(TOKEN_KEY);
+              clearResumeToken(sessionStorage, localStorage);
             } catch {}
             router.refresh();
           } catch (e) {
@@ -100,7 +100,8 @@ export function useLink(reconnect?: string, chooseAccounts?: boolean) {
     try {
       const { linkToken } = await post<{ linkToken: string }>("/api/integrations/plaid/link-token", reconnect ? { reconnect, chooseAccounts } : {});
       try {
-        sessionStorage.setItem(TOKEN_KEY, linkToken);
+        saveResumeToken(linkToken, sessionStorage);
+        saveResumeToken(linkToken, localStorage); // the app can be closed while the bank sign-in runs in Safari
       } catch {}
       await run(linkToken);
     } catch (e) {
@@ -160,7 +161,7 @@ export function PlaidOAuthResume() {
   useEffect(() => {
     let token: string | null = null;
     try {
-      token = sessionStorage.getItem(TOKEN_KEY);
+      token = readResumeToken(sessionStorage) ?? readResumeToken(localStorage);
     } catch {}
     const resume = token ? run(token, window.location.href) : Promise.reject(new Error("no token"));
     resume.catch(() => setMissing(true));
