@@ -85,7 +85,7 @@ export function JarvisPage({
             two quiet words inside Chat. */}
         <AppBar flush />
         <div className="flex items-start px-5 md:px-6">
-          <PlaceTabs className="min-w-0 flex-1" />
+          <PlaceTabs className="mr-0! min-w-0 flex-1" />
           {/* Earlier chats, Capture and New chat: quiet buttons at the tabs' end, with their words from a small tablet up; on a phone they are
               their pictures, so the chat keeps its room. Capture stays until the add control is redesigned. */}
           <div className="flex shrink-0 items-center">
