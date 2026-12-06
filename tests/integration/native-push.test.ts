@@ -6,7 +6,7 @@ import { setSuspended, signOutEverywhere } from "@/server/services/admin";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/server/auth/sessions";
 import { closeDb, getDb } from "@/server/db/client";
-import { jarvisMessages, nativePushDevices, notificationLog, passwordResets, sessions, users } from "@/server/db/schema";
+import { jarvisMessages, nativePushDevices, notificationLog, passwordResets, rateLimitBuckets, sessions, users } from "@/server/db/schema";
 import { saveWelcomeProgress } from "@/server/services/onboarding";
 import { listNativeDevices, MAX_NATIVE_DEVICES, removeNativeDevice, saveNativeDevice, setNativeSenderForTests } from "@/server/services/native-push";
 import { pushImportant } from "@/server/services/proactive/engine";
@@ -16,7 +16,7 @@ import { createTask } from "@/server/services/tasks";
 import { makeUser, TZ } from "../helpers";
 
 const h = vi.hoisted(() => ({ user: null as SessionUser | null }));
-vi.mock("@/server/auth/current-user", () => ({ getSessionUser: async () => h.user }));
+vi.mock("@/server/auth/current-user", () => ({ getSessionUser: async () => h.user, ipFromHeaders: (hd: Headers) => hd.get("x-real-ip") ?? "203.0.113.5" }));
 const route = await import("@/app/api/push/native/route");
 
 afterAll(closeDb);
@@ -52,7 +52,6 @@ describe("native device registration", () => {
   it("needs a session, and refuses bad bodies and big bodies", async () => {
     asUser(null);
     expect((await call("POST", dev(1))).status).toBe(401);
-    expect((await call("DELETE", dev(1))).status).toBe(401);
     const { user } = await makeUser();
     asUser(user);
     expect((await call("POST", "not json")).status).toBe(400);
@@ -83,9 +82,9 @@ describe("native device registration", () => {
     const c = await makeUser();
     asUser(a.user);
     expect((await call("POST", dev(3))).status).toBe(200);
-    // C never presents the token, so C can't remove A's row (the delete needs the token, and finds nothing of C's)
+    // C presents some other token: A's row is untouched, and the answer is the same as for a real one
     asUser(c.user);
-    expect((await call("DELETE", { token: tok(3), platform: "ios" })).status).toBe(200);
+    expect((await call("DELETE", { token: tok(99), platform: "ios" })).status).toBe(200);
     expect(await a.run(listNativeDevices)).toHaveLength(1);
     // B signs in on the phone that was A's: no 409, the row is B's, A's is gone
     asUser(b.user);
@@ -281,5 +280,73 @@ describe("when sessions end", () => {
     const keeps = await phone(83);
     await getDb().delete(sessions).where(eq(sessions.userId, keeps.user.id));
     expect(await keeps.run(listNativeDevices)).toHaveLength(1);
+  });
+});
+
+describe("a phone leaves its account on the token alone", () => {
+  const anon = (token: string, ip = "198.51.100.7") =>
+    route.DELETE(
+      new Request("http://localhost/api/push/native", {
+        method: "DELETE",
+        headers: { "content-type": "application/json", "x-real-ip": ip },
+        body: JSON.stringify({ token, platform: "ios" }),
+      }),
+    );
+  const bucket = (ip: string) =>
+    getDb()
+      .delete(rateLimitBuckets)
+      .where(eq(rateLimitBuckets.key, `push-native-anon:${ip}`));
+
+  it("with no session and the right token, the row is gone (A's session expired)", async () => {
+    const a = await makeUser();
+    asUser(a.user);
+    expect((await call("POST", dev(60))).status).toBe(200);
+    expect(await a.run(listNativeDevices)).toHaveLength(1);
+    asUser(null);
+    expect((await anon(tok(60))).status).toBe(200);
+    expect(await a.run(listNativeDevices)).toHaveLength(0);
+  });
+
+  it("with another account signed in, the right token still removes it", async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    asUser(a.user);
+    await call("POST", dev(61));
+    asUser(b.user);
+    expect((await call("DELETE", { token: tok(61), platform: "ios" })).status).toBe(200);
+    expect(await a.run(listNativeDevices)).toHaveLength(0);
+  });
+
+  it("a wrong or garbage token removes nothing, and the answer is the same", async () => {
+    const a = await makeUser();
+    asUser(a.user);
+    await call("POST", dev(62));
+    asUser(null);
+    const right = await (await anon(tok(63))).text(); // well-formed, not registered
+    expect(await (await anon(tok(62).replace(/.$/, "0"))).text()).toBe(right);
+    expect((await anon(tok(62), "198.51.100.8")).status).toBe(200); // the real one, so we know the setup works...
+    expect(await a.run(listNativeDevices)).toHaveLength(0); // ...and it was the only one that did anything
+    for (const bad of ["../x", "", "zz".repeat(40), "A".repeat(64)]) {
+      const r = await anon(bad, "198.51.100.9");
+      expect([200, 400]).toContain(r.status); // malformed is refused the same way for everyone
+    }
+  });
+
+  it("the other person's row is not touched by a different token", async () => {
+    const a = await makeUser();
+    asUser(a.user);
+    await call("POST", dev(64));
+    asUser(null);
+    await anon(tok(65));
+    expect(await a.run(listNativeDevices)).toHaveLength(1);
+  });
+
+  it("is limited per network when there is no session", async () => {
+    asUser(null);
+    const ip = "198.51.100.77";
+    await bucket(ip);
+    for (let i = 0; i < 60; i++) expect((await anon(tok(70), ip)).status).toBe(200);
+    expect((await anon(tok(70), ip)).status).toBe(429);
+    await bucket(ip);
   });
 });

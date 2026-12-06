@@ -42,7 +42,7 @@ describe("the iPhone project keeps one bundle id", () => {
     const pbx = read("ios/App/App.xcodeproj/project.pbxproj");
     const ids = [...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
     expect(ids.length).toBeGreaterThan(0);
-    for (const id of ids) expect(id).toBe(IOS_BUNDLE_ID);
+    for (const id of ids) expect([IOS_BUNDLE_ID, `${IOS_BUNDLE_ID}.widget`]).toContain(id); // the app, and the widget inside it
     expect(read("ios/App/App/Info.plist")).toContain("<string>Skylings</string>");
     const ent = read("ios/App/App/App.entitlements");
     for (const h of IOS_ASSOCIATED_HOSTS) {

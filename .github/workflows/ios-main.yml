@@ -1,0 +1,24 @@
+name: ios (main)
+
+# The same simulator compile as ios.yml, on main, only when the native app or what it is built from changes
+# (the shell merged into main on 2026-12-06 and ios.yml alone never ran there). Kept separate so a push to an
+# ios/* branch still always runs ios.yml, whatever files it touches.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "capacitor.config.ts"
+      - "src/lib/ios-app.ts"
+      - "src/lib/native-*.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ios.yml"
+      - ".github/workflows/ios-main.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    uses: ./.github/workflows/ios.yml

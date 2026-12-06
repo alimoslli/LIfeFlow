@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/server/auth/current-user";
+import { getSessionUser, ipFromHeaders } from "@/server/auth/current-user";
+import { getDb } from "@/server/db/client";
 import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError, readLimitedBody } from "@/server/http";
 import { audit } from "@/server/services/audit";
-import { nativeDeviceSchema, removeNativeDevice, saveNativeDevice } from "@/server/services/native-push";
+import { nativeDeviceSchema, removeNativeDeviceByToken, saveNativeDevice } from "@/server/services/native-push";
 
 export const dynamic = "force-dynamic";
 
@@ -35,16 +36,19 @@ export async function POST(req: Request) {
   }
 }
 
-/** The app calls this on sign-out, before the session ends: this phone stops getting this account's notifications. */
+/**
+ * This phone leaves whoever it was registered to: on sign-out, "turn off here", and when the page finds the phone was last used by
+ * another account (a session that expired). The token in the body is the proof, so it works without a session, and the answer is the
+ * same whether or not a row existed. Limited per person when signed in, and per network when not.
+ */
 export async function DELETE(req: Request) {
   try {
     assertSameOrigin(req);
     const user = await getSessionUser();
-    if (!user) throw new HttpError(401, "Not signed in");
-    await enforceRateLimit(`push-native:${user.id}`, 30, 3600);
+    await enforceRateLimit(user ? `push-native:${user.id}` : `push-native-anon:${ipFromHeaders(req.headers)}`, user ? 30 : 60, 3600);
     const parsed = nativeDeviceSchema.pick({ token: true, platform: true }).safeParse(await bodyOf(req));
     if (!parsed.success) throw new HttpError(400, "Invalid device");
-    await withUser(user.id, (s) => removeNativeDevice(s, parsed.data));
+    await removeNativeDeviceByToken(getDb(), parsed.data);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

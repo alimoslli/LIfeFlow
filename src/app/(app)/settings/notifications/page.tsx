@@ -8,6 +8,7 @@ import { assistantProfile, nameAtStart } from "@/lib/assistant";
 import { formatIn } from "@/lib/dates";
 import { pushSummary } from "@/lib/jarvis-voice";
 import { withCurrentUser } from "@/server/auth/current-user";
+import { apnsConfig } from "@/server/integrations/apns";
 import { jarvisSettings } from "@/server/services/proactive/engine";
 import { listSubscriptions, notificationPrefs, pushConfig } from "@/server/services/push";
 import { removeDeviceAction, saveNotificationPrefsAction } from "../actions";
@@ -28,7 +29,7 @@ export default async function NotificationSettings() {
       notificationPrefs(u.preferences).stars,
     ),
   }));
-  const available = !!pushConfig();
+  const available = !!pushConfig() || !!apnsConfig(); // the phone app is sent to through Apple, the browser through VAPID
   return (
     <div className="flex flex-col gap-5">
       <SettingsHeader title="Notifications" />
