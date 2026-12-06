@@ -5,11 +5,12 @@ import { z } from "zod";
  * Server-only configuration. Import from server code only; the `server-only`
  * import makes the build fail if a client component pulls this in.
  */
-const optionalNumber = z.coerce
-  .number()
-  .nonnegative()
-  .optional()
-  .or(z.literal("").transform(() => undefined));
+/**
+ * An optional number setting. Blank (empty or only spaces) means "not set", never 0: `z.coerce` turns "" into 0, so a
+ * blank AI_GLOBAL_* used to be a $0 ceiling that paused the skyling for everyone, and a blank JARVIS_PRICE_* a free price
+ * (COO, 2026-12-06). "0" is still a real zero.
+ */
+export const optionalNumber = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.coerce.number().nonnegative().optional());
 
 const schema = z.object({
   DATABASE_URL: z.string().url(),
