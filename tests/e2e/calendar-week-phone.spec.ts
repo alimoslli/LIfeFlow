@@ -38,7 +38,7 @@ test("a week reads in plain words, sums itself up, and a day opens as a sheet", 
   await expect(tue).toContainText("Advisor meeting");
   await expect(tue).toContainText("3:30 PM");
   await expect(week.getByRole("link", { name: /^Wednesday, March 10: free$/ })).toContainText("Free");
-  await expect(week.getByTestId("week-line")).toHaveText("Week of Mar 8: 2 classes, 1 quiz and 1 other plan. Tuesday is the full day.");
+  await expect(week.getByTestId("week-line")).toHaveText("2 classes, 1 quiz and 1 other plan. Tuesday is the full day.");
 
   // the day's sheet: each thing with its place and time, and the way to see it on the sky
   await tue.click();
@@ -78,8 +78,8 @@ test("this week leads with today, folds the days gone, and moves to the next", a
   await expect(week.getByText("Next week starts")).toHaveCount(dow >= 6 ? 1 : 0);
 
   // the arrow moves one week (a swipe does the same); "This week" comes back
-  await page.getByRole("button", { name: "On to Next week" }).click();
+  await page.getByRole("button", { name: "On to Next week", exact: true }).click();
   await expect(page.getByRole("region", { name: "Next week" })).toBeInViewport();
-  await page.getByRole("button", { name: "This week" }).click();
+  await page.getByRole("button", { name: "This week", exact: true }).click();
   await expect(week).toBeInViewport();
 });
