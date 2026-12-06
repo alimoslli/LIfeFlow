@@ -75,7 +75,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 | 8 | APNs key (.p8) | Not started | Owner makes it at developer.apple.com › Keys; it reaches Vercel only through the secure credential form, never chat. Settings: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_BUNDLE_ID` |
 | 9 | Rule 4.2 (more than a website) | Waits on build 2 | Push + Apple Health + widget |
 | 10 | App Privacy answers = `PrivacyInfo.xcprivacy` | Draft in `docs/ios-build.md` | Add the health-to-AI disclosure (below) on the privacy page and in review notes |
-| 11 | Rule 5.1.3 (health data) | Wording agreed (section 8, owner 2026-12-06); legal read before submission | The sentence in `docs/native-app-plan.md` on `ios/native-health-widget` ("When you ask your skyling about your health numbers ... are never sent when you haven't asked.") goes on the privacy page; the page edit is a held change |
+| 11 | Rule 5.1.3 (health data) | Wording agreed (owner, 2026-12-06); legal read before submission | One wording in section 8: privacy page and Health card (LF Main), purpose string (`ios/health-wording`), review notes, App Privacy answer |
 | 12 | Rule 5.1.1(ix) (finance/health apps "should be submitted by a legal entity") | **Open risk** | The LLC isn't formed; the account is an individual's. Legal read before the first submission; options: form the LLC and move the account to an organization first, or submit as an individual and accept the risk |
 | 13 | Sign in with Apple offered beside Google | Built | ADR 0011 |
 | 14 | Account deletion inside the app | Built | Settings › Privacy & data |
