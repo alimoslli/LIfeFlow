@@ -27,6 +27,21 @@ Keywords field for A (99 characters, no word repeated from the name or subtitle)
 
 Why A: "student planner" is the phrase both high school and college students type, it leaves "school" free for the keywords field (so "school planner" is still found), and the subtitle fills all 30 characters with three searched words ("class schedule", "budget") plus "shifts", which says what no other planner says. Marketing never leads with "AI", so it is left out on purpose.
 
+**The record exists as "Skylings Ai"** (owner, 2026-12-06; iOS 1.0, Prepare for Submission). That is the working name until he decides; it can change any time before the first submission. If "AI" stays, write it **"AI"**, never "Ai" (Apple shows the name exactly as typed, and "Ai" reads as a typo).
+
+**"AI" in the name against "Student Planner": for the owner to decide before submission.**
+
+| | "Skylings AI" (or "Skylings: AI Planner") | "Skylings: Student Planner" |
+|---|---|---|
+| Search it gains | "AI" is now a common search word and appears in many top listings' metadata (MobileAction 2026 ASO report); "AI planner" and "AI study planner" are searched. With "Planner" beside it, the listing is found for "AI planner" as well | "student planner" and "school planner" are the phrases the ranking student apps all use; "planner" alone scores about 72 to 75 popularity with 3,500 to 8,800 competing apps (AppGoblin snapshots) |
+| What it says | Says how it works, not who it's for or what it does; "Skylings AI" alone matches no planner search | Says who it's for and what it is in two words |
+| Our rules | **Conflicts** with the product rule "Marketing never leads with AI" (CLAUDE.md, Product rules) and the north star "not another AI assistant" (ADR 0033). The store name is our most visible piece of marketing | Fits the rules |
+| Crowding | Crowded with AI chat and AI planner apps, where we would look like one more of them | Crowded too, but no other student planner names shifts or money |
+
+**My recommendation:** keep AI out of the name and subtitle. If he wants the search, put `ai` in the keywords field instead (it costs 3 of 100 characters, for example in place of `tracker`). Apple's search still finds the app for "AI planner", nothing on the listing leads with AI, and our rule holds. Whatever he decides, check it in his free Search Ads keyword tool first ("AI planner", "student planner", "school planner").
+
+Sources added: [MobileAction 2026 ASO report](https://www.mobileaction.co/report/2026-aso-report/executive-summary/), [AppGoblin, School Planner AI](https://appgoblin.info/apps/1550832786/keywords).
+
 **Don't wait on this for TestFlight.** The App Store Connect record can be created now under a working name (A) and renamed any time before the first review submission. TestFlight does not show the store name to internal testers.
 
 Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/keywords), [AppGoblin, School Planner Class Schedule](https://appgoblin.info/apps/1603039692/keywords/discovery), [My Study Life on the App Store](https://apps.apple.com/us/app/-/id910639339), [School Planner & Timetable](https://apps.apple.com/us/app/id6474174333), [myHomework](https://apps.apple.com/app/myhomework/id303490844), [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
@@ -34,7 +49,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 ## 2. App Store Connect "New App" form
 
 - Platforms: **iOS** only (Mac comes later on the same listing).
-- Name: working name `Skylings: Student Planner` (renameable before the first submission).
+- Name: created by the owner as `Skylings Ai`, a working name (write it "AI" if it stays; renameable before the first submission).
 - Primary language: **English (U.S.)**.
 - Bundle ID: **Skylings - com.skylingsapp.app** (not the widget's ID).
 - SKU: `skylings-ios`.
@@ -55,7 +70,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 | 3 | Widget App ID `com.skylingsapp.app.widget` (App Groups) | Registered | Confirm the group is attached (Configure) on both IDs |
 | 4 | App Group `group.com.skylingsapp.app` on both IDs | To confirm | Owner clicks Configure on each ID |
 | 5 | `APPLE_TEAM_ID` on Vercel, AASA live | Done on lifeflowweb.com | 2026-12-06 after the deploy: `lifeflowweb.com/.well-known/apple-app-site-association` answers 200 `application/json`. skylingsapp.com still redirects until its DNS move (part of the rename) |
-| 6 | App Store Connect record | Blocked on the name only | Create with the working name now (section 2) |
+| 6 | App Store Connect record | Done (working name) | Created 2026-12-06 as "Skylings Ai", iOS 1.0, Prepare for Submission; final name is the owner's call before submission |
 | 7 | Build 1 on TestFlight | Not started | Owner's Mac, `docs/ios-build.md` |
 | 8 | APNs key (.p8) | Not started | Owner makes it at developer.apple.com › Keys; it reaches Vercel only through the secure credential form, never chat. Settings: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_BUNDLE_ID` |
 | 9 | Rule 4.2 (more than a website) | Waits on build 2 | Push + Apple Health + widget |
