@@ -10,10 +10,10 @@ const TABS: [string, string, string[]][] = [
   // Today is the day clock and the timeline, which hold calendar, to-dos, goals and milestones; Health and Work are doors in
   // the "More" sheet with everything else (owner 2026-11-10: Today is one screen, nothing under it to scroll to).
   ["Today", "/", []],
-  // Money: three plain rows (Activity, Bills and subscriptions, Accounts and savings); investments live under Accounts.
+  // Money: its sections are horizon tabs right under the top bar (Overview, Activity, Bills, Accounts); investments live under Accounts.
   ["Money", "/money", ["/finances/accounts", "/finances/transactions", "/finances/bills"]],
-  // Due is a side of School now ("Classes | Due" on the page, owner's page map 2026-11-10)
-  ["School", "/school", ["/notes"]],
+  // School: Classes, Due, Notes as horizon tabs
+  ["School", "/school", ["/school/due", "/notes"]],
 ];
 
 test("393px: 2 taps, no duplicates, nothing clipped or covered", async ({ page }) => {
@@ -91,24 +91,26 @@ test("393px: 2 taps, no duplicates, nothing clipped or covered", async ({ page }
     if (!settingsLinks.includes(m)) problems.push(`${m} not reachable from the gear in one tap`);
   pages.push("/settings", "/settings/jarvis", "/jarvis/memory", "/settings/integrations");
 
-  // Each pill href belongs to one group only (no duplicated features in the sub-tabs).
-  const pillOwners = new Map<string, string>();
-  for (const [label, landing] of [["Today", "/plan"] as const, ...TABS.slice(1)]) {
+  // Each tab href belongs to one place only (no duplicated features in the sections), and every row is the horizon tabs, never pills.
+  const tabOwners = new Map<string, string>();
+  for (const [label, landing] of TABS.slice(1)) {
     await page.goto(landing);
-    for (const href of await page.locator('nav[aria-label$="sections"] a').evaluateAll((as) => as.map((a) => a.getAttribute("href")!)))
-      if (pillOwners.has(href) && pillOwners.get(href) !== label) problems.push(`pill ${href} in ${pillOwners.get(href)} and ${label}`);
-      else pillOwners.set(href, label);
+    const row = page.locator('nav[aria-label$="sections"]');
+    if (!(await row.evaluate((el) => el.classList.contains("lf-horizon")))) problems.push(`${label}'s sections are not the horizon tabs`);
+    for (const href of await row.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")!)))
+      if (tabOwners.has(href) && tabOwners.get(href) !== label) problems.push(`tab ${href} in ${tabOwners.get(href)} and ${label}`);
+      else tabOwners.set(href, label);
   }
 
-  // Every page: no sideways overflow, pills not clipped, tab bar and Jarvis button don't cover the last content.
+  // Every page: no sideways overflow, tabs not clipped, tab bar and Jarvis button don't cover the last content.
   for (const path of [...new Set(pages)]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const r = await page.evaluate(async () => {
       const out: string[] = [];
       if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push("horizontal overflow");
-      for (const pill of document.querySelectorAll<HTMLElement>('nav[aria-label$="sections"] a, nav[aria-label$="sections"] button'))
-        if (pill.scrollWidth > pill.clientWidth + 1 || pill.scrollHeight > pill.clientHeight + 1) out.push(`pill clipped: ${pill.textContent}`);
+      for (const tab of document.querySelectorAll<HTMLElement>('nav[aria-label$="sections"] a, nav[aria-label$="sections"] button'))
+        if (tab.scrollWidth > tab.clientWidth + 1 || tab.scrollHeight > tab.clientHeight + 1) out.push(`tab clipped: ${tab.textContent}`);
       window.scrollTo(0, document.documentElement.scrollHeight);
       await new Promise((res) => setTimeout(res, 300));
       const bar = document.querySelector<HTMLElement>(".lf-tabbar")!.getBoundingClientRect();
@@ -138,7 +140,7 @@ test("393px: 2 taps, no duplicates, nothing clipped or covered", async ({ page }
           (e) =>
             getComputedStyle(e).visibility !== "hidden" &&
             !e.closest("[class*='fixed']") &&
-            !e.closest("dialog, [aria-hidden=true], .lf-sectionnav, header") &&
+            !e.closest("dialog, [aria-hidden=true], .lf-horizon, header") &&
             !(e.closest("details:not([open])") && !e.closest("summary")),
         )
         .map((e) => ({ e, b: visible(e) }))
@@ -153,7 +155,7 @@ test("393px: 2 taps, no duplicates, nothing clipped or covered", async ({ page }
     });
     for (const x of r) problems.push(`${path}: ${x}`);
   }
-  // Jarvis page: floating button hidden there (the page is Jarvis), capture works.
+  // Jarvis page: capture works from the chat's own row (until the add control is redesigned).
   await page.goto("/jarvis");
   await page.getByRole("button", { name: "Capture" }).click();
   await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
+import { QuickAddButton } from "@/components/shell/quick-add";
 import { PlaceTabs } from "@/components/shell/place-tabs";
 import { AppBar } from "@/components/shell/mobile-chrome";
 import { ActionButton } from "@/components/action-form";
@@ -85,6 +87,10 @@ export function JarvisPage({
             <span className="lg:hidden">
               <HistorySheet items={items} activeId={activeId} />
             </span>
+            {/* Capture stays here until the add control is redesigned (it was a pill beside the tabs) */}
+            <QuickAddButton className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text">
+              <PixelIcon name="edit" className="h-4 w-4" /> Capture
+            </QuickAddButton>
             <NewChatButton className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text" />
           </div>
         </div>

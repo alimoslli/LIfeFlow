@@ -15,7 +15,6 @@ export function HistorySheet({ items, activeId }: { items: { id: string; title: 
     <>
       <button
         onClick={() => setOpen(true)}
-        aria-label="Past conversations"
         className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text"
       >
         <PixelIcon name="clock" className="h-4 w-4" />
