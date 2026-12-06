@@ -117,7 +117,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 1. **A public support page.** Apple requires a Support URL with a way to reach us; `/support` redirects to sign-in today. Needs a small public page (`support@skylingsapp.com`, account deletion steps, the privacy link). Product's page, so it goes through the COO.
 2. **The privacy page** must name the app and add the Apple Health lines and the health-to-AI sentence (rule 5.1.3; held change on `ios/native-health-widget`'s notes). It says "LifeFlow" 60 times today; best done with the rename job.
 3. **`ios/ExportOptions.plist`** is referenced in `docs/ios-build.md` but doesn't exist. Not needed for the Organizer route (the one we'll use); I'll add it through the gate only if the command-line route is ever wanted.
-4. **iOS compile check on main.** The workflow runs only on `ios/*` branches, so main hadn't been checked since the shell merged; I started a manual run on main (2026-12-06). Suggest adding `main` paths under `ios/**` to its triggers (workflow change, through the gate).
+4. **iOS compile check on main.** The workflow ran only on `ios/*` branches; a manual run on main passed on 2026-12-06 ([run](https://github.com/alimoslli/LIfeFlow/actions/runs/47696738971)). `ios/ci-on-main` adds `ios-main.yml` so main is checked whenever the native app changes (through the COO's gate).
 
 ## 7. The Mac
 
