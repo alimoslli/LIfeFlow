@@ -1,5 +1,5 @@
 import type { CapacitorConfig } from "@capacitor/cli";
-import { IOS_BUNDLE_ID } from "./src/lib/ios-app";
+import { IOS_APP_NAME, IOS_ASSOCIATED_HOSTS, IOS_BUNDLE_ID } from "./src/lib/ios-app";
 
 /**
  * The App Store app (docs/native-app-plan.md): a native shell that loads the live site,
@@ -11,12 +11,12 @@ const host = new URL(url).host;
 
 const config: CapacitorConfig = {
   appId: IOS_BUNDLE_ID,
-  appName: "LifeFlow",
+  appName: IOS_APP_NAME,
   webDir: "public",
   backgroundColor: "#f4f2ec",
   /** Lets the site know it runs inside the App Store app (purchases there must go through Apple). */
   appendUserAgent: "LifeFlowApp",
-  server: { url, allowNavigation: [host, "cdn.plaid.com", "appleid.apple.com", "checkout.stripe.com", "billing.stripe.com"] },
+  server: { url, allowNavigation: [host, ...IOS_ASSOCIATED_HOSTS, "cdn.plaid.com", "appleid.apple.com", "checkout.stripe.com", "billing.stripe.com"] },
   ios: { contentInset: "never", scheme: "LifeFlow" },
 };
 

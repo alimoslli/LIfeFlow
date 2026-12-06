@@ -4,7 +4,7 @@ import config from "../../capacitor.config";
 import { aasa } from "@/server/auth/aasa";
 import { GET } from "@/app/.well-known/apple-app-site-association/route";
 import { codeFromAppUrl } from "@/lib/native-app";
-import { IOS_ASSOCIATED_HOST, IOS_BUNDLE_ID } from "@/lib/ios-app";
+import { IOS_ASSOCIATED_HOSTS, IOS_URL_SCHEME, IOS_BUNDLE_ID } from "@/lib/ios-app";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -43,10 +43,15 @@ describe("the iPhone project keeps one bundle id", () => {
     const ids = [...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
     expect(ids.length).toBeGreaterThan(0);
     for (const id of ids) expect(id).toBe(IOS_BUNDLE_ID);
-    expect(read("ios/App/App/Info.plist")).toContain(`<string>${IOS_BUNDLE_ID}</string>`);
+    expect(read("ios/App/App/Info.plist")).toContain("<string>Skylings</string>");
     const ent = read("ios/App/App/App.entitlements");
-    expect(ent).toContain(`applinks:${IOS_ASSOCIATED_HOST}`);
-    expect(ent).toContain(`webcredentials:${IOS_ASSOCIATED_HOST}`);
+    for (const h of IOS_ASSOCIATED_HOSTS) {
+      expect(ent).toContain(`applinks:${h}`);
+      expect(ent).toContain(`webcredentials:${h}`);
+      expect(config.server?.allowNavigation).toContain(h);
+    }
+    expect(config.appName).toBe("Skylings");
+    expect(read("ios/App/App/Info.plist")).toContain(`<string>${IOS_URL_SCHEME}</string>`);
   });
 
   it("declares no tracking and the microphone and camera reasons", () => {
@@ -57,9 +62,9 @@ describe("the iPhone project keeps one bundle id", () => {
 
   it("takes a sign-in code only from the app's own address", () => {
     const code = "a".repeat(43);
-    expect(codeFromAppUrl(`${IOS_BUNDLE_ID}://auth?code=${code}`)).toBe(code);
+    expect(codeFromAppUrl(`${IOS_URL_SCHEME}://auth?code=${code}`)).toBe(code);
     expect(codeFromAppUrl(`other://auth?code=${code}`)).toBeNull();
-    expect(codeFromAppUrl(`${IOS_BUNDLE_ID}://other?code=${code}`)).toBeNull();
-    expect(codeFromAppUrl(`${IOS_BUNDLE_ID}://auth?code=short`)).toBeNull();
+    expect(codeFromAppUrl(`${IOS_URL_SCHEME}://other?code=${code}`)).toBeNull();
+    expect(codeFromAppUrl(`${IOS_URL_SCHEME}://auth?code=short`)).toBeNull();
   });
 });

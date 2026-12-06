@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>LifeFlow</string>
+        <string>Skylings</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,11 +23,11 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>LifeFlow uses the microphone when you talk to your skyling by voice. Nothing is recorded unless you start a voice chat.</string>
+	<string>Skylings uses the microphone when you talk to your skyling by voice. Nothing is recorded unless you start a voice chat.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>LifeFlow uses the camera when you take a picture of a schedule, a receipt or a document for your skyling to read.</string>
+	<string>Skylings uses the camera when you take a picture of a schedule, a receipt or a document for your skyling to read.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>LifeFlow reads a photo only when you choose one to share with your skyling, such as a screenshot of a schedule.</string>
+	<string>Skylings reads a photo only when you choose one to share with your skyling, such as a screenshot of a schedule.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -35,7 +35,7 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.lifeflowweb.app</string>
+				<string>skylings</string>
 			</array>
 		</dict>
 	</array>
