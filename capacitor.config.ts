@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
   backgroundColor: "#f4f2ec",
   /** Lets the site know it runs inside the App Store app (purchases there must go through Apple). */
   appendUserAgent: "LifeFlowApp",
-  server: { url, allowNavigation: [host, ...IOS_ASSOCIATED_HOSTS, "cdn.plaid.com", "appleid.apple.com", "checkout.stripe.com", "billing.stripe.com"] },
+  server: { url, allowNavigation: [host, ...IOS_ASSOCIATED_HOSTS, "cdn.plaid.com", "appleid.apple.com"] },
   ios: { contentInset: "never", scheme: "LifeFlow" },
 };
 

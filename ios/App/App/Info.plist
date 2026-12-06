@@ -28,17 +28,6 @@
 	<string>Skylings uses the camera when you take a picture of a schedule, a receipt or a document for your skyling to read.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Skylings reads a photo only when you choose one to share with your skyling, such as a screenshot of a schedule.</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>skylings</string>
-			</array>
-		</dict>
-	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

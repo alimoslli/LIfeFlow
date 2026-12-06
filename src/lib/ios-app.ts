@@ -5,8 +5,8 @@
  */
 export const IOS_BUNDLE_ID = "com.skylingsapp.app";
 export const IOS_APP_NAME = "Skylings";
-/** Brings the system browser's sign-in back into the app (`skylings://auth?code=...`). */
-export const IOS_URL_SCHEME = "skylings";
+/** Where the system browser sheet ends Google's sign-in: an https universal link only this app can receive (never a custom scheme, which any app can claim). */
+export const IOS_RETURN_PATH = "/app-return";
 
 /** The sites the app's universal links and passkeys cover: the new home first, and the current one until the move is done. */
 export const IOS_ASSOCIATED_HOSTS = ["skylingsapp.com", "lifeflowweb.com"] as const;

@@ -21,8 +21,8 @@ jobs:
     env:
       CAP_SERVER_URL: https://lifeflowweb.com
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -34,7 +34,7 @@ jobs:
           if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
           xcodebuild -version
       - name: Project settings are in step with the code
-        run: ruby ios/scripts/configure.rb || (gem install xcodeproj --no-document && ruby ios/scripts/configure.rb) && git diff --exit-code ios/App/App.xcodeproj
+        run: gem install xcodeproj -v 1.28.1 --no-document && ruby ios/scripts/configure.rb && git diff --exit-code ios/App
       - name: Sync Capacitor and install pods
         run: npx cap sync ios
       - name: Build for the simulator (no signing)

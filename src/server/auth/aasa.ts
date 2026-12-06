@@ -1,4 +1,4 @@
-import { IOS_BUNDLE_ID, IOS_PLAID_REDIRECT_PATH } from "@/lib/ios-app";
+import { IOS_BUNDLE_ID, IOS_PLAID_REDIRECT_PATH, IOS_RETURN_PATH } from "@/lib/ios-app";
 
 /**
  * apple-app-site-association: which app may open this site's links (applinks) and use its passkeys (webcredentials).
@@ -14,7 +14,7 @@ export function aasa(env: Record<string, string | undefined> = process.env) {
         {
           appIDs: [appID],
           // only what must open the app: the bank's return and the sign-in hand-off; every other link stays in the browser
-          components: [{ "/": `${IOS_PLAID_REDIRECT_PATH}*`, comment: "Plaid bank sign-in returns to the app" }, { "/": "/app-return*" }],
+          components: [{ "/": `${IOS_PLAID_REDIRECT_PATH}*`, comment: "Plaid bank sign-in returns to the app" }, { "/": `${IOS_RETURN_PATH}*` }],
         },
       ],
     },

@@ -4,7 +4,7 @@ import { getDb, type Database } from "../db/client";
 import { saveChallenge, takeChallenge } from "./challenges";
 import { createSession } from "./sessions";
 import { skipsSecondStep, type OAuthOutcome } from "./oauth";
-import { IOS_URL_SCHEME } from "@/lib/ios-app";
+import { IOS_RETURN_PATH } from "@/lib/ios-app";
 
 /**
  * Sign in with Google for the iPhone app. Google refuses to run inside an app's embedded web view, so the app opens the system
@@ -12,6 +12,7 @@ import { IOS_URL_SCHEME } from "@/lib/ios-app";
  * the app makes a PKCE verifier and sends only its challenge; the sheet finishes Google's sign-in (state, nonce, PKCE, id token,
  * every account rule unchanged) and ends not with a session but a one-time code (only its hash stored in auth_challenges,
  * 5 minutes, single use, bound to the user and to the app's challenge); the app trades code + verifier for its own session.
+ * The code goes back to the app only over https, through ASWebAuthenticationSession's own callback for this site (a custom URL scheme can be claimed by any other app, so it is never used).
  * Nothing starts a session before this, and a second step Google doesn't skip is never skipped here: those accounts use the site.
  */
 export const APP_CODE_TTL_MS = 5 * 60_000;
@@ -42,9 +43,8 @@ export async function exchangeAppCode(db: Database, code: unknown, verifier: unk
   return { userId: ch.userId, token: s.token, expiresAt: s.expiresAt };
 }
 
-/** Where the system browser sheet ends: a page that hands the code to the app (custom scheme, with the universal-link host as a tap target). */
-export const appReturnUrl = (params: Record<string, string>) => `/app-return?${new URLSearchParams(params).toString()}`;
-export const appSchemeUrl = (code: string) => `${IOS_URL_SCHEME}://auth?code=${encodeURIComponent(code)}`;
+/** Where the system browser sheet ends: an https address on this site (the app's session intercepts it; no custom scheme, which any app could claim). */
+export const appReturnUrl = (params: Record<string, string>) => `${IOS_RETURN_PATH}?${new URLSearchParams(params).toString()}`;
 
 /** The app's version of finishOAuth: a code instead of a session. Accounts needing the site (linking, a second step of ours) are sent back there. */
 export async function finishAppOAuth(outcome: OAuthOutcome, o: { challenge: string; origin: string; ip: string }, db?: Database) {

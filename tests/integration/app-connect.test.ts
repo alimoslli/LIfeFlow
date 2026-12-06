@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { exchangeAppCode, mintAppCode } from "@/server/auth/app-connect";
+import { exchangeAppCode, finishAppOAuth, mintAppCode } from "@/server/auth/app-connect";
 import { sessionSkippedSecondStep, validateSession } from "@/server/auth/sessions";
 import { closeDb, getDb } from "@/server/db/client";
 import { authChallenges } from "@/server/db/schema";
@@ -44,5 +44,23 @@ describe("sign-in for the iPhone app", () => {
     await expect(mintAppCode(db(), user.id, "short", false)).rejects.toThrow();
     expect(await exchangeAppCode(db(), 42, verifier)).toBeNull();
     expect(await exchangeAppCode(db(), "x", "short")).toBeNull();
+  });
+
+  it("returns only over https on the request's own site, never a custom scheme, and refuses what needs the site", async () => {
+    const { user } = await makeUser("App person three");
+    const { verifier, challenge } = pair();
+    const o = { challenge, origin: "https://skylingsapp.com", ip: "1.2.3.4" };
+    const made = await finishAppOAuth({ kind: "created", userId: user.id }, o);
+    const loc = new URL(made.headers.get("location")!);
+    expect(loc.origin + loc.pathname).toBe("https://skylingsapp.com/app-return");
+    const code = loc.searchParams.get("code")!;
+    expect((await exchangeAppCode(db(), code, verifier))?.userId).toBe(user.id);
+    for (const outcome of [
+      { kind: "linked", userId: user.id } as const,
+      { kind: "link-required", email: "a@b.co", pendingToken: "t", expiresAt: new Date() } as const,
+    ]) {
+      const r = await finishAppOAuth(outcome, o);
+      expect(r.headers.get("location")).toMatch(/^https:\/\/skylingsapp\.com\/app-return\?error=link$/);
+    }
   });
 });
