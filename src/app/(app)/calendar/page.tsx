@@ -33,7 +33,7 @@ const MONTH_RE = /^\d{4}-\d{2}$/;
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; date?: string; week?: string; look?: string }> }) {
   const sp = await searchParams;
   const date = sp.date && isValidDateStr(sp.date) ? sp.date : null;
-  const weekMode = (["week", "next7"] as const).find((l) => l === sp.look) as WeekMode | undefined;
+  const weekMode = (["week", "next7", "fold"] as const).find((l) => l === sp.look) as WeekMode | undefined;
   const look = (["horizon", "columns", "weather"] as const).find((l) => l === sp.look) as Look | undefined;
   const weekAsked = sp.week && isValidDateStr(sp.week) ? sp.week : null;
   const d = await withCurrentUser(async (s, u) => {
