@@ -1,0 +1,355 @@
+/* Goals as a climb (owner's yes, 2026-12-06, picture 4). No box, no gloss: a path on the page's own sky, a horizon line and the
+   water under it, like Money. The page sets .ms-page for the words' colours. */
+.gl-sky {
+  position: relative;
+  margin-top: 0.5rem;
+}
+@media (max-width: 639px) {
+  .gl-sky {
+    margin-inline: -1.25rem;
+  }
+}
+.gl-field {
+  position: relative;
+  height: var(--gl-h);
+}
+.gl-glow {
+  position: absolute;
+  bottom: 0;
+  width: 13.75rem;
+  height: 6.25rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: radial-gradient(
+    50% 100% at 50% 100%,
+    rgb(255 206 140 / var(--gl-glow, 0.55)),
+    rgb(255 206 140 / calc(var(--gl-glow, 0.55) * 0.3)) 55%,
+    transparent
+  );
+}
+:root[data-theme="dark"] .gl-sky {
+  --gl-glow: 0.06;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gl-sky {
+    --gl-glow: 0.06;
+  }
+}
+.gl-path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.gl-gold,
+.gl-dots {
+  fill: none;
+  stroke-linecap: round;
+}
+.gl-gold {
+  stroke: var(--sun);
+  stroke-width: 6px;
+}
+.gl-dots {
+  stroke: color-mix(in oklab, var(--text) 45%, transparent);
+  stroke-width: 4px;
+  stroke-dasharray: 0.1 10;
+}
+/* the flag's cloud: the live pixel cloud at 2x, centred on the path's end, with the target word on it */
+.gl-cloud {
+  position: absolute;
+  width: 96px;
+  height: 42px;
+  transform: translateX(-50%);
+  background-image: var(--cloud-day);
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+:root[data-theme="dark"] .gl-cloud {
+  background-image: var(--cloud-night);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gl-cloud {
+    background-image: var(--cloud-night);
+  }
+}
+.gl-cloud > span {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 20px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #13213d;
+}
+.gl-flag {
+  position: absolute;
+  width: 2rem;
+  height: 2rem;
+  pointer-events: none;
+}
+.gl-ray {
+  position: absolute;
+  width: 3rem;
+  height: 3rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* the name stands top left, never under the path: its width stops before the cloud */
+.gl-name {
+  position: absolute;
+  left: 1.25rem;
+  top: 0.625rem;
+  display: block;
+  max-width: min(12.5rem, 52%);
+  min-height: 44px;
+  text-align: left;
+  border-radius: 0.5rem;
+}
+@media (min-width: 640px) {
+  .gl-name {
+    left: 0;
+  }
+}
+.gl-eyebrow {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.gl-big {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 0.3125rem;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.625rem;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.gl-horizon {
+  height: 2px;
+  background: color-mix(in oklab, var(--text) 22%, transparent);
+}
+.gl-water {
+  position: relative;
+  padding: 0.625rem 1.25rem 0.5rem;
+}
+.gl-water::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3.75rem;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ms-water) var(--ms-wa-soft), transparent), transparent);
+  pointer-events: none;
+}
+.gl-water > * {
+  position: relative;
+}
+@media (min-width: 640px) {
+  .gl-water {
+    padding-inline: 0;
+  }
+}
+.gl-words {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.gl-words b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gl-words span {
+  color: var(--text-2);
+}
+.gl-name:focus-visible,
+.gl-words:focus-visible,
+.gl-line-btn:focus-visible,
+.gl-sun:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* the other goals: a line of words and its own short path */
+.gl-line-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5625rem 0 0.4375rem;
+  text-align: left;
+  border-radius: 0.5rem;
+}
+.gl-tight .gl-line-btn {
+  padding: 0.25rem 0 0.1875rem;
+}
+.gl-line-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+.gl-line-head b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.gl-line-head span {
+  flex: none;
+  font-size: 0.8125rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+/* the track: dots for what is left, gold for what is done, the flag at the end. The skyling stands on it while its sheet is open. */
+.gl-track {
+  position: relative;
+  display: block;
+  height: 1.25rem;
+  margin-top: 0.3125rem;
+  margin-right: 1.375rem;
+}
+.gl-track-dots {
+  position: absolute;
+  inset: 0.5625rem 0 auto 0;
+  border-top: 3px dotted color-mix(in oklab, var(--text) 45%, transparent);
+}
+.gl-track-gold {
+  position: absolute;
+  left: 0;
+  top: 0.4375rem;
+  width: calc(var(--gl-share) * 100%);
+  height: 5px;
+  border-radius: 3px;
+  background: var(--sun);
+}
+.gl-ball {
+  position: absolute;
+  left: calc(var(--gl-share) * 100%);
+  top: 0.1875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-left: -0.4375rem;
+  border-radius: 50%;
+  background: #ffdc6e;
+  box-shadow: 0 0 0 2px #262320;
+}
+.gl-stand {
+  position: absolute;
+  left: calc(var(--gl-share) * 100%);
+  bottom: -0.1875rem;
+  width: 2rem;
+  height: 2rem;
+  transform: translateX(-50%);
+  transition: left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@starting-style {
+  .gl-stand {
+    left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gl-stand {
+    transition: none;
+  }
+}
+.gl-track-flag {
+  position: absolute;
+  right: -1.375rem;
+  top: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Done: a goal you reached is a risen sun, with its reflection in the water under it */
+.gl-suns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.gl-sun {
+  position: relative;
+  display: block;
+  min-height: 44px;
+  padding-top: 5.5rem;
+  text-align: center;
+}
+.gl-sun-art {
+  position: absolute;
+  left: 50%;
+  top: 0.25rem;
+  width: 4rem;
+  height: 4rem;
+  margin-left: -2rem;
+}
+.gl-sun-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3.5rem;
+  height: 2px;
+  background: color-mix(in oklab, var(--text) 22%, transparent);
+}
+.gl-sun-water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3.5625rem;
+  height: 3.25rem;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ms-water) var(--ms-wa-soft), transparent), transparent);
+}
+.gl-sun-mirror {
+  position: absolute;
+  left: 50%;
+  top: 3.6875rem;
+  width: 4rem;
+  height: 2rem;
+  margin-left: -2rem;
+  overflow: hidden;
+  opacity: 0.38;
+  -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 4px, transparent 4px 7px);
+  mask-image: repeating-linear-gradient(180deg, #000 0 4px, transparent 4px 7px);
+}
+.gl-sun-mirror > svg {
+  display: block;
+  width: 4rem;
+  height: 4rem;
+  transform: scaleY(-1);
+  margin-top: -0.75rem;
+}
+.gl-sun-words {
+  position: relative;
+  display: block;
+  margin-top: 0.5rem;
+  padding: 0 0.5rem 0.75rem;
+}
+.gl-sun-words b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.gl-sun-words span {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}

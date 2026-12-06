@@ -5,10 +5,11 @@ import { ActionButton, ActionForm } from "@/components/action-form";
 import { PixelIcon, pixel, type IconLike } from "@/components/pixel/pixel-icon";
 import { SubmitButton } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { Card, EmptyState } from "@/components/ui/surface";
+import { Card } from "@/components/ui/surface";
+import { GoalClimb, GoalLine, type ClimbGoal } from "@/components/goals/climb";
+import { HorizonHead } from "@/components/money/horizon";
 import { SegmentedNav } from "@/components/ui/segmented-nav";
-import { BOOKS, PixelArt, SkyWindow, STAR } from "@/components/skylings/sky-window";
-import { MySkyling, SkylingIcon } from "@/components/skylings/sprite";
+import { SkylingIcon } from "@/components/skylings/sprite";
 import { formatDateStr, todayIn } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -26,10 +27,10 @@ import { AskJarvisButton, CelebrateGoal } from "../money/money-client";
 import { checkHabitAction } from "../habits/actions";
 import { HabitsSection } from "../habits/habits-section";
 import { createMilestoneAction, deleteMilestoneAction, updateMilestoneAction } from "../milestones/actions";
-import { setPersonalGoalDoneAction, stepPersonalGoalAction } from "./actions";
-import { closestAim, squares } from "./closest";
+import { closestAim } from "./closest";
+import { shareOf } from "@/lib/goal-climb";
+import "@/components/goals/goals.css";
 import { AddSheet, GoalSheet } from "./goal-sheet";
-import { PURPOSE } from "./purpose";
 import { MoneyGoalCard, NewMoneyGoal } from "./money-goal-card";
 import { NewPersonalGoal, PersonalGoals } from "./personal-goals";
 
@@ -91,8 +92,46 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
   });
   const year = Number(d.today.slice(0, 4));
 
+  const add = done ? (
+    <AddSheet label="Milestone" title="Add a milestone">
+      <Card className="p-5">
+        <ActionForm action={createMilestoneAction} cheer={{ size: "big", label: "Milestone!" }} className="flex flex-col gap-3">
+          <Field label="What happened" htmlFor="ms-title">
+            <Input id="ms-title" name="title" required maxLength={200} placeholder="Graduated from high school" />
+          </Field>
+          <div className="flex gap-3">
+            <Field label="When" htmlFor="ms-when" className="flex-1">
+              <Input id="ms-when" name="when" maxLength={40} placeholder="2022 or May 2022" />
+            </Field>
+            <Field label="Kind" htmlFor="ms-cat" className="flex-1">
+              <Select id="ms-cat" name="category" defaultValue="personal">
+                {MILESTONE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {CATEGORY[c].label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <SubmitButton>Add milestone</SubmitButton>
+        </ActionForm>
+      </Card>
+      <AskJarvisButton prompt={TELL_STORY}>
+        <SkylingIcon className="h-5 w-5" /> Tell <AssistantName /> your story
+      </AskJarvisButton>
+    </AddSheet>
+  ) : (
+    <AddSheet label="Goal" title="Add a goal">
+      <NewPersonalGoal />
+      {!locked && <NewMoneyGoal accounts={d.accounts} />}
+      <AskJarvisButton prompt={PLAN_GOAL}>
+        <SkylingIcon className="h-5 w-5" /> Plan a goal with <AssistantName />
+      </AskJarvisButton>
+    </AddSheet>
+  );
+
   return (
-    <div className="mx-auto flex max-w-[640px] flex-col gap-6 lg:max-w-[720px]">
+    <div className="ms-page mx-auto max-w-[640px] lg:max-w-[720px]">
       {!done && d.money.find((g) => g.milestoneToCelebrate) && (
         <CelebrateGoal
           goalId={d.money.find((g) => g.milestoneToCelebrate)!.id}
@@ -101,51 +140,16 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
           shown={d.money.find((g) => g.milestoneToCelebrate)!.percent}
         />
       )}
-      <header className="animate-rise flex items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted">{formatDateStr(d.today, "EEEE, MMMM d")}</p>
-          <h1 className="mt-1 font-display text-[2.5rem] leading-[1.1] font-medium tracking-tight">Goals</h1>
+      <h1 className="sr-only font-display text-[2.375rem] leading-tight font-medium tracking-tight lg:not-sr-only lg:mb-2">Goals</h1>
+      {/* the add control is coming to the top bar (owner's pictures); until it ships the page keeps its own, quietly */}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <SegmentedNav label="Goals" items={VIEWS} active={done ? "done" : "aiming"} />
         </div>
-        {done ? (
-          <AddSheet label="Milestone" title="Add a milestone">
-            <Card className="p-5">
-              <ActionForm action={createMilestoneAction} cheer={{ size: "big", label: "Milestone!" }} className="flex flex-col gap-3">
-                <Field label="What happened" htmlFor="ms-title">
-                  <Input id="ms-title" name="title" required maxLength={200} placeholder="Graduated from high school" />
-                </Field>
-                <div className="flex gap-3">
-                  <Field label="When" htmlFor="ms-when" className="flex-1">
-                    <Input id="ms-when" name="when" maxLength={40} placeholder="2022 or May 2022" />
-                  </Field>
-                  <Field label="Kind" htmlFor="ms-cat" className="flex-1">
-                    <Select id="ms-cat" name="category" defaultValue="personal">
-                      {MILESTONE_CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
-                          {CATEGORY[c].label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                </div>
-                <SubmitButton>Add milestone</SubmitButton>
-              </ActionForm>
-            </Card>
-            <AskJarvisButton prompt={TELL_STORY}>
-              <SkylingIcon className="h-5 w-5" /> Tell <AssistantName /> your story
-            </AskJarvisButton>
-          </AddSheet>
-        ) : (
-          <AddSheet label="Goal" title="Add a goal">
-            <NewPersonalGoal />
-            {!locked && <NewMoneyGoal accounts={d.accounts} />}
-            <AskJarvisButton prompt={PLAN_GOAL}>
-              <SkylingIcon className="h-5 w-5" /> Plan a goal with <AssistantName />
-            </AskJarvisButton>
-          </AddSheet>
-        )}
-      </header>
-
-      <SegmentedNav label="Goals" items={VIEWS} active={done ? "done" : "aiming"} />
+        <div className="flex min-h-[3.25rem] items-center" data-testid="goals-add">
+          {add}
+        </div>
+      </div>
 
       {done ? <DoneView d={d} year={year} imported={imported} /> : <AimingView d={d} locked={locked} />}
     </div>
@@ -167,175 +171,112 @@ function AimingView({ d, locked }: { d: Data; locked: boolean }) {
   const openPersonal = d.personal.filter((g) => !g.doneAt);
   const activeMoney = d.money.filter((g) => g.status === "active");
 
-  const aims = [
-    ...openPersonal.map((g) => ({
-      key: g.id,
-      fraction: g.target != null ? Math.min(1, g.progress / g.target) : null,
-      date: g.targetDate,
-      title: g.title,
-      done: g.progress,
-      total: g.target,
-      line:
-        g.target != null
-          ? `${g.progress} done, ${Math.max(0, g.target - g.progress)} to go`
-          : g.targetDate
-            ? `By ${formatDateStr(g.targetDate, "MMMM d")}`
-            : "Not done yet",
-    })),
-    ...activeMoney.map((g) => ({
-      key: g.id,
-      fraction: g.percent / 100,
-      date: g.targetDate,
-      title: g.name,
-      done: g.percent,
-      total: 100,
-      line: `${whole(g.savedCents)} of ${whole(g.targetCents)} saved`,
-    })),
+  // every goal, as the page draws it: its real progress, its words, and its details for the sheet
+  const goals: (ClimbGoal & { fraction: number | null; date: string | null })[] = [
+    ...openPersonal.map((g) => {
+      const share = shareOf(g.progress, g.target);
+      const unit = g.unit ? ` ${g.unit}` : "";
+      return {
+        key: g.id,
+        name: g.title,
+        share,
+        fraction: share,
+        date: g.targetDate,
+        flagWord: g.target != null ? `${g.target}${unit}` : g.targetDate ? formatDateStr(g.targetDate, "MMM d") : "Goal",
+        said: g.target != null ? `${g.progress} of ${g.target}${unit}.` : g.targetDate ? `By ${formatDateStr(g.targetDate, "MMMM d")}.` : "Not done yet.",
+        left: g.target != null ? `${Math.max(0, g.target - g.progress)} to go.` : undefined,
+        aside: g.target != null ? `${g.progress} of ${g.target}${unit}` : g.targetDate ? `by ${formatDateStr(g.targetDate, "MMM d")}` : "not done yet",
+        sheet: <PersonalGoals goals={[g]} checkins={d.checkins} />,
+      };
+    }),
+    ...activeMoney.map((g) => {
+      const share = shareOf(g.savedCents, g.targetCents);
+      return {
+        key: g.id,
+        name: g.name,
+        share,
+        fraction: g.percent / 100,
+        date: g.targetDate,
+        flagWord: whole(g.targetCents),
+        said: `${whole(g.savedCents)} of ${whole(g.targetCents)} saved.`,
+        left: `${whole(Math.max(0, g.targetCents - g.savedCents))} to go.`,
+        aside: `${whole(g.savedCents)} of ${whole(g.targetCents)}`,
+        sheet: <MoneyGoalCard g={g} />,
+      };
+    }),
   ];
-  const closest = closestAim(aims);
-  const sq = closest && closest.total != null ? squares(closest.done, closest.total) : { filled: 0, count: 0 };
+  const closest = closestAim(goals.map((g) => ({ key: g.key, fraction: g.fraction, date: g.date })));
+  const lead = closest ? goals.find((g) => g.key === closest.key)! : null;
+  const others = goals.filter((g) => g !== lead);
+  // seven goals still fit one screen: the climb is shorter and each line is tighter
+  const tight = others.length > 3;
   const habits = d.habits.filter((h) => h.active);
 
   return (
     <>
-      <section className="animate-rise" aria-label="Closest goal">
-        <SkyWindow tz={d.tz} data-tilt className="rounded-[1.75rem]">
-          <div className="relative min-h-[12rem] px-6 pt-6 pb-6">
-            {closest && <p className="text-xs font-semibold tracking-[0.18em] text-white/80 uppercase">Closest</p>}
-            <p className={`lf-sw-num ${closest ? "mt-2" : ""} max-w-[62%] font-display text-[1.75rem] leading-tight font-medium break-words`}>
-              {closest ? closest.title : "What are you aiming for?"}
-            </p>
-            <p className="mt-1 max-w-[62%] text-sm text-white/80">{closest ? closest.line : "Add a goal with the button above."}</p>
-            {sq.count > 0 && (
-              <div className="mt-4 flex max-w-[62%] gap-1" role="img" aria-label={`${sq.filled} of ${sq.count}`}>
-                {Array.from({ length: sq.count }, (_, i) => (
-                  <span key={i} className={cn("h-2.5 min-w-0 flex-1 rounded-[2px]", i < sq.filled ? "bg-sun" : "bg-white/30")} />
-                ))}
+      {lead ? (
+        <GoalClimb goal={lead} height={tight ? 196 : 236} />
+      ) : (
+        <section aria-label="Closest goal" className="mt-6">
+          <p className="font-display text-[1.75rem] leading-tight font-medium">What are you aiming for?</p>
+          <p className="mt-2 text-[0.9375rem] text-text-2">Run a 5K, read 12 books, save for a trip. Add a goal and your skyling starts walking to it.</p>
+        </section>
+      )}
+
+      {(others.length > 0 || locked) && (
+        <section aria-label="Also on the way" className="animate-rise">
+          <HorizonHead title="Also on the way" aside={others.length > 0 ? others.length : undefined} />
+          {others.length > 0 && (
+            <ul className="mt-2">
+              {others.map((g) => (
+                <GoalLine key={g.key} goal={g} tight={tight} />
+              ))}
+            </ul>
+          )}
+          {locked && (
+            <div className="mt-2 flex min-h-14 items-center gap-3.5">
+              <PixelIcon name="lock" className="h-8 w-8" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[0.9375rem] font-semibold">Money goals</p>
+                <p className="text-[0.8125rem] text-text-2">Behind your Money lock</p>
               </div>
-            )}
-            <div className="absolute right-5 bottom-0 flex flex-col items-center">
-              <MySkyling className="relative z-10 -mb-1.5 h-16 w-16 cursor-pointer" />
-              <PixelArt art={BOOKS} className="w-12" />
+              <Link href="/money" className="lf-sb lf-sb-app lf-sb-xs">
+                Unlock
+              </Link>
             </div>
-          </div>
-        </SkyWindow>
-      </section>
+          )}
+          {goals.length > 0 && (
+            <p className="mt-3 text-[0.8125rem] leading-relaxed text-text-2">
+              Tap a goal and its skyling stands on it. Reach the flag and it becomes a sun on its cloud.
+            </p>
+          )}
+        </section>
+      )}
 
-      <section aria-label="Aiming for">
-        <h2 className="mb-3 font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Aiming for</h2>
-        {locked && (
-          <Link href="/money" className="mb-2 flex min-h-14 items-center gap-3 rounded-3xl bg-surface px-5 shadow-soft">
-            <PixelIcon name="lock" className="h-6 w-6" />
-            <span className="flex-1 text-[0.9375rem]">Money is locked. Unlock it to see money goals.</span>
-          </Link>
-        )}
-        {openPersonal.length === 0 && activeMoney.length === 0 ? (
-          <Card>
-            <EmptyState icon={<PixelIcon name="target" />} title="What are you working toward?">
-              Run a 5K, read 12 books, save for a trip. Tap + Goal to add one.
-            </EmptyState>
-          </Card>
-        ) : (
-          <ul className="lf-tiles">
-            {openPersonal.map((g) => {
-              const measured = g.target != null;
-              return (
-                <li key={g.id} className="flex items-center gap-1 pr-2">
-                  <GoalSheet
-                    title={g.title}
-                    className="flex min-h-16 flex-1 items-center gap-3.5 py-3 pl-4"
-                    trigger={
-                      <>
-                        <PixelIcon name="flag" className="h-8 w-8 shrink-0" />
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 block text-[0.9375rem] font-semibold break-words">{g.title}</span>
-                          <span className="block truncate text-[0.8125rem] text-muted">
-                            {measured
-                              ? `${g.progress} of ${g.target}${g.unit ? ` ${g.unit}` : ""}${g.targetDate ? ` · by ${formatDateStr(g.targetDate, "MMM d")}` : ""}`
-                              : g.targetDate
-                                ? `By ${formatDateStr(g.targetDate, "MMMM d")}`
-                                : "Not done yet"}
-                          </span>
-                        </span>
-                      </>
-                    }
-                  >
-                    <PersonalGoals goals={[g]} checkins={d.checkins} />
-                  </GoalSheet>
-                  {measured ? (
-                    <ActionButton
-                      action={stepPersonalGoalAction.bind(null, g.id, g.progress + 1)}
-                      title={`One more for "${g.title}"`}
-                      cheer={g.progress + 1 >= g.target! ? { size: "big", label: "Goal reached!" } : { size: "small" }}
-                      className="lf-sb lf-sb-app lf-sb-sm shrink-0"
-                    >
-                      +1
-                    </ActionButton>
-                  ) : (
-                    <ActionButton
-                      action={setPersonalGoalDoneAction.bind(null, g.id, true)}
-                      title={`Mark "${g.title}" done`}
-                      cheer={{ size: "big", label: "Goal reached!" }}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-border-strong text-transparent"
-                    >
-                      <PixelIcon name="check" className="h-5 w-5" />
-                    </ActionButton>
-                  )}
-                </li>
-              );
-            })}
-            {activeMoney.map((g) => {
-              const P = (PURPOSE[g.purpose] ?? PURPOSE.other).icon;
-              return (
-                <li key={g.id}>
-                  <GoalSheet
-                    title={g.name}
-                    className="flex min-h-16 w-full items-center gap-3.5 px-4 py-3"
-                    trigger={
-                      <>
-                        <P className="h-8 w-8 shrink-0" />
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 block text-[0.9375rem] font-semibold break-words">{g.name}</span>
-                          <span className="block truncate text-[0.8125rem] text-muted">
-                            {whole(g.savedCents)} of {whole(g.targetCents)} saved
-                          </span>
-                        </span>
-                      </>
-                    }
-                  >
-                    <MoneyGoalCard g={g} />
-                  </GoalSheet>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section aria-label="Habits">
-        <h2 className="mb-3 font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Every day</h2>
-        <ul className="lf-tiles lf-tiles-2">
+      <section aria-label="Habits" className="mb-4">
+        <HorizonHead title="Every day" aside={habits.length > 0 ? habits.length : undefined} />
+        <ul className="mt-1">
           {habits.map((h) => (
-            <li key={h.id} className="flex flex-col gap-1 p-3">
-              <div className="flex items-start justify-between">
-                <PixelIcon name="flame" className={cn("h-8 w-8", !h.current && "opacity-40 grayscale")} />
-                <ActionButton
-                  action={checkHabitAction.bind(null, h.id, !h.doneThisPeriod)}
-                  title={h.doneThisPeriod ? `Uncheck ${h.title}` : `Done: ${h.title}`}
-                  className={cn(
-                    "-mt-1 -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2",
-                    h.doneThisPeriod ? "border-accent bg-accent text-accent-text" : "border-border-strong text-transparent",
-                  )}
-                >
-                  <PixelIcon name="check" className="h-5 w-5" />
-                </ActionButton>
-              </div>
-              <p className="line-clamp-2 text-[0.9375rem] font-semibold break-words">{h.title}</p>
-              <p className="text-[0.8125rem] text-muted">{h.current > 0 ? `${h.current} ${STREAK_UNIT[h.cadence]} in a row` : "Start today"}</p>
+            <li key={h.id} className="ms-row">
+              <PixelIcon name="flame" className={cn("h-8 w-8", !h.current && "opacity-40 grayscale")} />
+              <span className="min-w-0 flex-1">
+                <span className="ms-n line-clamp-2 break-words">{h.title}</span>
+                <span className="ms-d">{h.current > 0 ? `${h.current} ${STREAK_UNIT[h.cadence]} in a row` : "Start today"}</span>
+              </span>
+              <ActionButton
+                action={checkHabitAction.bind(null, h.id, !h.doneThisPeriod)}
+                title={h.doneThisPeriod ? `Uncheck ${h.title}` : `Done: ${h.title}`}
+                className={cn(
+                  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2",
+                  h.doneThisPeriod ? "border-accent bg-accent text-accent-text" : "border-border-strong text-transparent",
+                )}
+              >
+                <PixelIcon name="check" className="h-5 w-5" />
+              </ActionButton>
             </li>
           ))}
-          <li className="basis-full">
-            <GoalSheet title="Habits" className="flex min-h-14 w-full items-center gap-3 px-4 py-3" trigger={<HabitsDoor empty={habits.length === 0} />}>
+          <li>
+            <GoalSheet title="Habits" className="ms-row w-full" trigger={<HabitsDoor empty={habits.length === 0} />}>
               <HabitsSection />
             </GoalSheet>
           </li>
@@ -384,31 +325,25 @@ function DoneView({ d, year, imported }: { d: Data; year: number; imported?: str
           .
         </p>
       )}
-      <section className="animate-rise" aria-label={`Done in ${year}`}>
-        <SkyWindow tz={d.tz} data-tilt className="rounded-[1.75rem]">
-          <div className="relative min-h-[10rem] px-6 pt-6 pb-5">
-            <p className="text-xs font-semibold tracking-[0.18em] text-white/80 uppercase">Done in {year}</p>
-            <p className="lf-sw-num tabular mt-2 font-display text-[3.375rem] leading-none font-medium">{thisYear}</p>
-            <div className="absolute right-5 bottom-0 flex flex-col items-center">
-              <MySkyling className="relative z-10 -mb-1.5 h-16 w-16 cursor-pointer" />
-              <PixelArt art={STAR} className="w-12" />
-            </div>
-          </div>
-        </SkyWindow>
+      <section className="animate-rise mt-6" aria-label={`Done in ${year}`}>
+        <p className="text-[0.9375rem] leading-snug">
+          <b className="tabular">{thisYear}</b> done in {year}. Every goal you reach rises here as a sun and shines on your skyling&apos;s cloud.
+        </p>
       </section>
 
       {d.items.length === 0 && (
-        <Card>
-          <EmptyState icon={<PixelIcon name="goal" />} title="Your story starts here">
-            Add the things you&apos;ve done: graduating, a first job, moving out, a race you finished. Every goal you reach lands here too. Tap + Milestone.
-          </EmptyState>
-        </Card>
+        <section className="mt-4" aria-label="Your story">
+          <p className="font-display text-[1.375rem] leading-snug font-medium">Your story starts here</p>
+          <p className="mt-1 text-[0.9375rem] text-text-2">
+            Add the things you&apos;ve done: graduating, a first job, moving out, a race you finished. Every goal you reach lands here too.
+          </p>
+        </section>
       )}
 
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <h2 className="mb-2 px-1 text-[0.9375rem] font-semibold text-muted">{g.label}</h2>
-          <ol className="lf-tiles">
+          <HorizonHead title={g.label} aside={g.items.length > 1 ? g.items.length : undefined} />
+          <ol className="gl-suns">
             {g.items.map((i) => {
               const C =
                 i.kind === "milestone" ? CATEGORY[i.category] : { label: "Goal reached", icon: i.kind === "money_goal" ? pixel("target") : pixel("goal") };
@@ -419,14 +354,18 @@ function DoneView({ d, year, imported }: { d: Data; year: number; imported?: str
                 <li key={`${i.kind}-${i.id}`}>
                   <GoalSheet
                     title={i.title}
-                    className="flex min-h-16 w-full items-center gap-3.5 px-4 py-3"
+                    className="gl-sun w-full"
                     trigger={
                       <>
-                        <C.icon className="h-8 w-8 shrink-0" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[0.9375rem] font-semibold break-words">{i.title}</span>
-                          <span className="block text-[0.8125rem] text-muted">{[day, C.label].filter(Boolean).join(" · ")}</span>
-                          {i.note && <span className="mt-0.5 block text-sm text-text-2">{i.note}</span>}
+                        <span className="gl-sun-water" aria-hidden />
+                        <span className="gl-sun-line" aria-hidden />
+                        <PixelIcon name="today" className="gl-sun-art" />
+                        <span className="gl-sun-mirror" aria-hidden>
+                          <PixelIcon name="today" />
+                        </span>
+                        <span className="gl-sun-words">
+                          <b>{i.title}</b>
+                          <span>{[day ?? (i.date && i.precision !== "day" ? whenLabel(i) : null), C.label].filter(Boolean).join(" · ")}</span>
                         </span>
                       </>
                     }
@@ -485,13 +424,11 @@ function DoneView({ d, year, imported }: { d: Data; year: number; imported?: str
         </section>
       ))}
 
-      <Link href="/jarvis/memory/import" className="flex min-h-14 items-center gap-3 rounded-3xl bg-surface px-5 py-4 shadow-soft">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-          <PixelIcon name="download" className="h-[18px] w-[18px]" />
-        </span>
+      <Link href="/jarvis/memory/import" className="ms-row mb-4">
+        <PixelIcon name="download" className="h-8 w-8" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[0.9375rem] font-medium">Import from ChatGPT or another AI</span>
-          <span className="block text-xs text-muted">Bring your story, milestones and goals in one paste.</span>
+          <span className="ms-n">Import from ChatGPT or another AI</span>
+          <span className="ms-d">Bring your story, milestones and goals in one paste.</span>
         </span>
       </Link>
     </>

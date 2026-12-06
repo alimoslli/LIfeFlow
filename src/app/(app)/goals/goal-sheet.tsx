@@ -31,7 +31,7 @@ export function AddSheet({ label, title, children }: { label: string; title: str
   }, [open]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="lf-sb lf-sb-sun shrink-0">
+      <button type="button" onClick={() => setOpen(true)} className="lf-sb lf-sb-app lf-sb-sm shrink-0">
         <PixelIcon name="plus" className="h-4 w-4" /> {label}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={title}>

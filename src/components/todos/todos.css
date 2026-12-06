@@ -1,0 +1,292 @@
+/* To-dos as a sky of stars (owner's yes, 2026-12-06, picture 3). No box, no gloss: words and stars stand on the page's own sky,
+   the horizon is a line and the water is a soft wash under it, like Money. The page sets .ms-page for the words' colours. */
+.td-sky {
+  --td-dim-ink: color-mix(in oklab, var(--text) 46%, transparent);
+  --td-dim-fill: color-mix(in oklab, var(--text) 8%, transparent);
+  position: relative;
+  margin-top: 0.5rem;
+}
+@media (max-width: 639px) {
+  .td-sky {
+    margin-inline: -1.25rem;
+  }
+}
+.td-head {
+  position: relative;
+  padding: 0.75rem 1.25rem 0;
+  min-height: 4.5rem;
+}
+.td-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.td-sub {
+  margin-top: 0.3125rem;
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+.td-field {
+  position: relative;
+  height: calc(var(--td-stars) + var(--td-ray) + 0.75rem);
+  margin-inline: 0;
+}
+@media (max-width: 639px) {
+  .td-field {
+    padding-inline: 0.75rem;
+  }
+}
+/* a named star: the star, its name on up to two lines, one line under it. The slot's size comes from the layout maths. */
+.td-slot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-inline: 0.5rem;
+}
+@media (max-width: 639px) {
+  .td-slot {
+    margin-left: 0;
+  }
+}
+.td-star {
+  position: relative;
+  display: flex;
+  height: 3.25rem;
+  width: 3.25rem;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  transition: transform 0.12s;
+}
+.td-star:active {
+  transform: scale(0.92);
+}
+.td-star:focus-visible,
+.td-box:focus-visible,
+.td-name:focus-visible,
+.td-line-name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* a lit star: warm and glowing (the glow is a soft disc behind it, never a gloss) */
+.td-lit {
+  position: relative;
+  display: flex;
+}
+.td-lit::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgb(255 220 120 / 0.7), transparent);
+  pointer-events: none;
+}
+.td-lit > svg {
+  position: relative;
+}
+.td-name {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.125rem 0;
+  border-radius: 0.5rem;
+  text-align: center;
+}
+.td-name b,
+.td-line-name b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.td-name span,
+.td-line-name span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.td-struck {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.td-count-star {
+  position: absolute;
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.td-glow {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11rem;
+  height: 6.5rem;
+  pointer-events: none;
+  background: radial-gradient(
+    60% 100% at 60% 100%,
+    rgb(255 206 140 / var(--td-glow, 0.5)),
+    rgb(255 206 140 / calc(var(--td-glow, 0.5) * 0.3)) 55%,
+    transparent
+  );
+}
+:root[data-theme="dark"] .td-sky {
+  --td-glow: 0.05;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .td-sky {
+    --td-glow: 0.05;
+  }
+}
+.td-ray {
+  position: absolute;
+  right: 0.75rem;
+  bottom: -2px;
+}
+.td-horizon {
+  position: relative;
+  height: 2px;
+  background: color-mix(in oklab, var(--text) 22%, transparent);
+}
+.td-water {
+  position: relative;
+  padding: 0.5rem 1.25rem 0;
+}
+.td-water::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4.5rem;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ms-water) var(--ms-wa-soft), transparent), transparent);
+  pointer-events: none;
+}
+.td-water > * {
+  position: relative;
+}
+@media (min-width: 640px) {
+  .td-water {
+    padding-inline: 0;
+  }
+  .td-head {
+    padding-inline: 0;
+  }
+}
+
+/* a heavy day: the names in two columns (three on a laptop), one line each; more than a dozen scroll inside their own box */
+.td-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 0.875rem;
+}
+@media (min-width: 1024px) {
+  .td-names {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+.td-names-scroll {
+  max-height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.td-line {
+  display: flex;
+  min-height: 3rem;
+  min-width: 0;
+  align-items: center;
+  gap: 0.125rem;
+}
+.td-line[data-done="true"] {
+  opacity: 0.7;
+}
+.td-box {
+  display: flex;
+  height: 2.75rem;
+  width: 2.25rem;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  border-radius: 0.5rem;
+}
+.td-line-name {
+  min-width: 0;
+  flex: 1;
+  min-height: 2.75rem;
+  padding: 0.125rem 0;
+  border-radius: 0.5rem;
+  text-align: left;
+}
+.td-line-name b {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: 1;
+}
+
+/* the details sheet: one quiet row each, no lines */
+.td-rows {
+  display: flex;
+  flex-direction: column;
+}
+.td-row {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+}
+.td-row dt {
+  width: 5.5rem;
+  flex: none;
+  color: var(--text-2);
+}
+.td-row dd {
+  min-width: 0;
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* the add line and the notes under the stars */
+.td-add {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+}
+.td-add input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  padding-block: 0.625rem;
+  font-size: 0.9375rem;
+}
+.td-add input::placeholder {
+  color: var(--text-2);
+}
+.td-add input:focus {
+  outline: none;
+}
+.td-add button {
+  display: flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+}
+.td-add:focus-within {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
