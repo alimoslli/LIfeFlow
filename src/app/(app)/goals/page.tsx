@@ -215,7 +215,7 @@ function AimingView({ d, locked }: { d: Data; locked: boolean }) {
   return (
     <>
       {lead ? (
-        <GoalClimb goal={lead} height={tight ? 196 : 236} />
+        <GoalClimb goal={lead} height={tight ? 176 : 236} />
       ) : (
         <section aria-label="Closest goal" className="mt-6">
           <p className="font-display text-[1.75rem] leading-tight font-medium">What are you aiming for?</p>
@@ -224,7 +224,7 @@ function AimingView({ d, locked }: { d: Data; locked: boolean }) {
       )}
 
       {(others.length > 0 || locked) && (
-        <section aria-label="Also on the way" className="animate-rise">
+        <section aria-label="Also on the way" className={cn("animate-rise", tight && "gl-tight-also")}>
           <HorizonHead title="Also on the way" aside={others.length > 0 ? others.length : undefined} />
           {others.length > 0 && (
             <ul className="mt-2">
@@ -295,23 +295,8 @@ function HabitsDoor({ empty }: { empty: boolean }) {
   );
 }
 
-function groupLabel(i: TimelineItem, year: number) {
-  if (!i.date) return "No date";
-  const [y, m] = i.date.split("-").map(Number);
-  if (i.precision === "year") return String(y);
-  const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
-  return y === year ? month : `${month} ${y}`;
-}
-
 function DoneView({ d, year, imported }: { d: Data; year: number; imported?: string }) {
   const thisYear = d.items.filter((i) => i.date?.startsWith(String(year))).length;
-  const groups: { label: string; items: TimelineItem[] }[] = [];
-  for (const i of d.items) {
-    const label = groupLabel(i, year);
-    const last = groups[groups.length - 1];
-    if (last && last.label === label) last.items.push(i);
-    else groups.push({ label, items: [i] });
-  }
   const [facts, ms, goals] = (imported ?? "").split(".").map(Number);
 
   return (
@@ -340,11 +325,10 @@ function DoneView({ d, year, imported }: { d: Data; year: number; imported?: str
         </section>
       )}
 
-      {groups.map((g) => (
-        <section key={g.label} aria-label={g.label}>
-          <HorizonHead title={g.label} aside={g.items.length > 1 ? g.items.length : undefined} />
+      {d.items.length > 0 && (
+        <section aria-label="Reached" className="mt-3">
           <ol className="gl-suns">
-            {g.items.map((i) => {
+            {d.items.map((i) => {
               const C =
                 i.kind === "milestone" ? CATEGORY[i.category] : { label: "Goal reached", icon: i.kind === "money_goal" ? pixel("target") : pixel("goal") };
               const day = i.date && i.precision === "day" ? formatDateStr(i.date, "MMM d") : null;
@@ -422,7 +406,7 @@ function DoneView({ d, year, imported }: { d: Data; year: number; imported?: str
             })}
           </ol>
         </section>
-      ))}
+      )}
 
       <Link href="/jarvis/memory/import" className="ms-row mb-4">
         <PixelIcon name="download" className="h-8 w-8" />

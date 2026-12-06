@@ -33,20 +33,23 @@ test("Goals: the closest goal on top, Aiming for and Done in one page, both add 
   );
 
   await page.goto("/goals");
-  // Aiming for: the hero names the closest goal, the tiles list the open ones
-  const hero = page.getByRole("region", { name: "Closest goal" });
-  await expect(hero).toContainText("Read 12 books");
-  await expect(hero).toContainText("7 done, 5 to go");
-  await expect(hero.getByRole("img", { name: "7 of 12" })).toBeVisible();
-  const aiming = page.getByRole("region", { name: "Aiming for" });
+  // Aiming for: the climb names the closest goal and says its real numbers; the others are short paths
+  const climb = page.getByRole("region", { name: "Closest goal" });
+  await expect(climb).toContainText("Read 12 books");
+  await expect(climb).toContainText("7 of 12 books.");
+  await expect(climb).toContainText("5 to go.");
+  await expect(climb.getByTestId("goal-ray")).toBeVisible();
+  const aiming = page.getByRole("region", { name: "Also on the way" });
   await expect(aiming).toContainText("Run a 5K");
-  await expect(aiming).toContainText("7 of 12 books");
   await shot(page, "goals-aiming");
 
-  // a goal opens its full card one tap deeper
-  await aiming.getByRole("button", { name: /^Run a 5K/ }).click();
+  // a goal opens its full card one tap deeper, and the skyling stands on its path while it is open
+  const line = aiming.getByRole("button", { name: /^Details: Run a 5K/ });
+  await line.click();
   await expect(page.getByRole("dialog", { name: "Run a 5K" }).getByText("Edit")).toBeVisible();
+  await expect(page.getByTestId("goal-line-ray")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByTestId("goal-line-ray")).toHaveCount(0);
 
   // + Goal opens the form; saving closes it and the goal appears
   await page.getByRole("button", { name: "Goal", exact: true }).click();
@@ -54,16 +57,17 @@ test("Goals: the closest goal on top, Aiming for and Done in one page, both add 
   await add.getByLabel("Goal", { exact: true }).fill("Save for Lisbon");
   await add.getByRole("button", { name: "Add goal" }).click();
   await expect(add).toBeHidden();
-  await expect(aiming).toContainText("Save for Lisbon");
+  await expect(page.getByRole("region", { name: "Also on the way" })).toContainText("Save for Lisbon");
 
   // the switch: Done lists milestones by month, with the count in the hero
   await page.getByRole("navigation", { name: "Goals" }).getByRole("link", { name: "Done" }).click();
   await expect(page).toHaveURL(/\/goals\?view=done$/);
   const thisYear = new Date().getFullYear();
-  await expect(page.getByRole("region", { name: `Done in ${thisYear}` })).toContainText("1");
-  const month = new Date().toLocaleDateString("en-US", { month: "long" });
-  await expect(page.getByRole("region", { name: month })).toContainText("Started at Cafe Luna");
-  await expect(page.getByRole("region", { name: "2022" })).toContainText("Graduated from Lincoln High");
+  await expect(page.getByRole("region", { name: `Done in ${thisYear}` })).toContainText("1 done in");
+  // each thing reached is a risen sun
+  const suns = page.getByRole("region", { name: "Reached" });
+  await expect(suns).toContainText("Started at Cafe Luna");
+  await expect(suns).toContainText("Graduated from Lincoln High");
   await shot(page, "goals-done");
 
   // + Milestone opens its form

@@ -62,7 +62,6 @@
   position: absolute;
   width: 96px;
   height: 42px;
-  transform: translateX(-50%);
   background-image: var(--cloud-day);
   background-size: 100% 100%;
   image-rendering: pixelated;
@@ -107,7 +106,7 @@
   left: 1.25rem;
   top: 0.625rem;
   display: block;
-  max-width: min(12.5rem, 52%);
+  max-width: min(12.5rem, 50%);
   min-height: 44px;
   text-align: left;
   border-radius: 0.5rem;
@@ -127,7 +126,7 @@
 }
 .gl-big {
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-top: 0.3125rem;
@@ -352,4 +351,12 @@
   display: block;
   font-size: 0.75rem;
   color: var(--text-2);
+}
+
+/* seven goals still fit one screen: the lines and their heading take a little less room */
+.gl-tight-also .ms-hz {
+  margin-top: 0.75rem;
+}
+.gl-water {
+  padding-bottom: 0.125rem;
 }

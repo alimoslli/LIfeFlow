@@ -6,10 +6,12 @@
 
 /** The curve is drawn on a phone's width and stretched to whatever the page has; positions are shares of the width. */
 const REF_W = 390;
-/** The skyling stops just short of the cloud so it never stands on the flag's number. */
-export const MAX_SHARE = 0.93;
-/** A cloud is 96 px wide (2x its tile), centred on the curve's end; this share keeps it inside the sky at 335 px and up. */
-export const END_X = 0.83;
+/** The skyling can reach the end of the path; the cloud with the flag starts just past it, so it never stands on the number. */
+export const MAX_SHARE = 1;
+/** Where the cloud starts, past the path's end: the skyling is 48 px wide, so half of it plus a little air. */
+export const CLOUD_GAP = 28;
+/** Where the path ends, as a share of the width. The 96 px cloud starts CLOUD_GAP past it and still fits at a 375 px phone. */
+export const END_X = 0.65;
 export const START_X = 0.1;
 
 export type Pt = { x: number; y: number };

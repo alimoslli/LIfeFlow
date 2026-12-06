@@ -23,6 +23,6 @@ test("a deleted to-do comes back from Privacy and your data; the old address lan
   await deleted.getByRole("button", { name: "Restore Call the dentist" }).click();
   await expect(deleted.getByText("Nothing here.")).toBeVisible();
 
-  await page.goto("/tasks");
+  await page.goto("/tasks?view=later");
   await expect(page.getByText("Call the dentist")).toBeVisible();
 });

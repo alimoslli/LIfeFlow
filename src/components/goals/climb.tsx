@@ -4,7 +4,7 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { weatherCloudStyle } from "@/components/skylings/cloud-tile";
 import { MySkyling } from "@/components/skylings/sprite";
 import { Sheet } from "@/components/ui/sheet";
-import { climbCurve, curvePath, END_X, standAt } from "@/lib/goal-climb";
+import { climbCurve, CLOUD_GAP, curvePath, END_X, standAt } from "@/lib/goal-climb";
 import "./goals.css";
 
 /** One goal as the page draws it: plain data from the person's own record, and its details already rendered for the sheet. */
@@ -47,24 +47,18 @@ export function GoalClimb({ goal, height }: { goal: ClimbGoal; height: number })
   const sheet = useSheet();
   const curve = climbCurve(height);
   const me = standAt(curve, goal.share ?? 0);
-  const water = 46;
   return (
-    <section
-      aria-label="Closest goal"
-      className="gl-sky"
-      style={{ "--gl-h": `${height}px`, "--gl-water": `${water}px` } as CSSProperties}
-      data-testid="goal-climb"
-    >
+    <section aria-label="Closest goal" className="gl-sky" style={{ "--gl-h": `${height}px` } as CSSProperties} data-testid="goal-climb">
       <div className="gl-field">
         <span className="gl-glow" aria-hidden style={{ left: `${me.at.x * 100}%` }} />
         <svg className="gl-path" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" aria-hidden>
           <path d={curvePath(curve, me.t, 1)} className="gl-dots" vectorEffect="non-scaling-stroke" />
           <path d={curvePath(curve, 0, me.t)} className="gl-gold" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="gl-cloud" style={{ ...CLOUD_VARS, left: `${END_X * 100}%`, top: curve[2].y - 8 }} aria-hidden>
+        <span className="gl-cloud" style={{ ...CLOUD_VARS, left: `calc(${END_X * 100}% + ${CLOUD_GAP}px)`, top: curve[2].y - 24 }} aria-hidden>
           <span>{goal.flagWord}</span>
         </span>
-        <PixelIcon name="flag" className="gl-flag" style={{ left: `calc(${END_X * 100}% + 6px)`, top: curve[2].y - 34 }} />
+        <PixelIcon name="flag" className="gl-flag" style={{ left: `calc(${END_X * 100}% + ${CLOUD_GAP + 52}px)`, top: curve[2].y - 50 }} />
         <span className="gl-ray" style={{ left: `${me.at.x * 100}%`, top: me.at.y - 45 }} aria-hidden data-testid="goal-ray">
           <MySkyling className="h-12 w-12" />
         </span>
@@ -74,7 +68,7 @@ export function GoalClimb({ goal, height }: { goal: ClimbGoal; height: number })
         </button>
       </div>
       <div className="gl-horizon" aria-hidden />
-      <div className="gl-water" style={{ minHeight: water }}>
+      <div className="gl-water">
         <button type="button" onClick={sheet.show} className="gl-words">
           <b>{goal.said}</b> {goal.left && <span>{goal.left}</span>}
         </button>

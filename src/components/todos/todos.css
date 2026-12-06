@@ -290,3 +290,10 @@
 .td-add:focus-within {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+
+/* on a laptop the stars keep a phone-like spread instead of stretching across the whole page */
+@media (min-width: 640px) {
+  .td-field {
+    max-width: 34rem;
+  }
+}

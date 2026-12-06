@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { climbCurve, curvePath, END_X, MAX_SHARE, shareOf, standAt, START_X } from "@/lib/goal-climb";
+import { climbCurve, CLOUD_GAP, curvePath, END_X, MAX_SHARE, shareOf, standAt, START_X } from "@/lib/goal-climb";
 
 const curve = climbCurve(236);
 
@@ -28,17 +28,20 @@ describe("where the skyling stands on the way to a flag", () => {
       last = s;
     }
   });
-  it("stops short of the cloud when nearly done or done, and never past the end", () => {
+  it("reaches the end of the path when done, never past it, and the cloud starts clear of the skyling", () => {
     const near = standAt(curve, 0.99);
     const full = standAt(curve, 1);
     const over = standAt(curve, 4);
-    expect(near.t).toBe(full.t);
+    expect(near.t).toBeLessThan(full.t);
     expect(over.t).toBe(full.t);
-    expect(full.t).toBeLessThan(1);
-    expect(full.at.x).toBeLessThan(END_X);
-    // the cloud is 96 px wide centred on the end: its left edge at 375 wide is clear of the skyling's right edge
-    expect(full.at.x * 375 + 24).toBeLessThan(END_X * 375 + 48);
-    expect(MAX_SHARE).toBeLessThan(1);
+    expect(full.t).toBeCloseTo(1, 3);
+    expect(full.at.x).toBeCloseTo(END_X, 3);
+    for (const width of [375, 390, 430, 640]) {
+      // a 48 px skyling centred on the end, and the 96 px cloud that starts CLOUD_GAP past it, both inside the sky
+      expect(full.at.x * width + 24 + 4).toBeLessThanOrEqual(END_X * width + CLOUD_GAP);
+      expect(END_X * width + CLOUD_GAP + 96).toBeLessThanOrEqual(width);
+    }
+    expect(MAX_SHARE).toBe(1);
   });
   it("treats a negative share as the start", () => {
     expect(standAt(curve, -3).t).toBe(0);

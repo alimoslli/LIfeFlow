@@ -178,7 +178,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   return (
     <div className="ms-page mx-auto max-w-[640px] lg:max-w-[720px]">
       <h1 className="sr-only font-display text-[2.375rem] leading-tight font-medium tracking-tight lg:not-sr-only lg:mb-2">To-dos</h1>
-      <HorizonTabs label="Days" items={tabs} active={tab} className="-mx-5 px-1.5 sm:mx-0 sm:px-0" />
+      <div className="-mx-5 sm:mx-0">
+        <HorizonTabs label="Days" items={tabs} active={tab} className="px-1.5 sm:px-0" />
+      </div>
 
       <TodoDay
         items={skyItems}
@@ -189,7 +191,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         {addDay && (
           <ActionForm action={createTaskAction} className="td-add-form">
             <input type="hidden" name="dueDate" value={addDay} />
-            <label className="td-add cursor-text">
+            <label className="td-add -ml-3 cursor-text">
               <button type="submit" aria-label="Add to-do" className="text-text-2 hover:text-text">
                 <PixelIcon name="plus" className="h-4 w-4" aria-hidden />
               </button>

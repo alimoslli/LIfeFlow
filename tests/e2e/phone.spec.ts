@@ -13,10 +13,10 @@ async function swipe(page: Page, selector: ReturnType<Page["locator"]>, dx: numb
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-test("to-dos on a phone: quick add, swipe to complete, swipe to delete with Undo, detail page", async ({ page }) => {
+test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet and page", async ({ page }) => {
   const email = await signUp(page, "Ivy Phone");
   await page.goto("/tasks");
-  // Quick add from the floating + (the top field is desktop only).
+  // Quick add from the dock's add control. A to-do with no date waits under Later.
   await openQuickAdd(page);
   const sheet = page.getByRole("dialog", { name: "Quick add" });
   await sheet.getByLabel("What do you need to do?").fill("Buy lab goggles");
@@ -25,25 +25,27 @@ test("to-dos on a phone: quick add, swipe to complete, swipe to delete with Undo
   await openQuickAdd(page);
   await sheet.getByLabel("What do you need to do?").fill("Call the bank");
   await sheet.getByRole("button", { name: "Add to-do" }).click();
-  await expect(page.getByRole("link", { name: /Call the bank/ })).toBeVisible();
+  await page.goto("/tasks?view=later");
+  await expect(page.getByRole("button", { name: /Details: Call the bank/ })).toBeVisible();
 
-  // Swipe right completes.
-  await swipe(page, page.getByRole("link", { name: /Buy lab goggles/ }), 160);
-  await expect(page.getByRole("status").filter({ hasText: "Done: Buy lab goggles" })).toBeVisible();
+  // Tapping a star ticks it.
+  await page.getByRole("checkbox", { name: 'Mark "Buy lab goggles" done' }).click();
   await expect
     .poll(async () => (await queryAsUser<{ status: string }>(email, "select status from tasks where title = 'Buy lab goggles'"))[0]?.status)
     .toBe("done");
 
-  // Swipe left deletes, and Undo brings it back.
-  await swipe(page, page.getByRole("link", { name: /Call the bank/ }), -160);
+  // Its sheet deletes, and Undo brings it back.
+  await page.getByRole("button", { name: /Details: Call the bank/ }).click();
+  await page.getByRole("dialog", { name: "Call the bank" }).getByRole("button", { name: "Delete Call the bank" }).click();
   const toast = page.getByRole("status").filter({ hasText: "moved to trash" });
   await expect(toast).toBeVisible();
   await expect.poll(async () => (await queryAsUser(email, "select 1 from tasks where title = 'Call the bank'")).length).toBe(0);
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("link", { name: /Call the bank/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Details: Call the bank/ })).toBeVisible();
 
-  // Tapping a to-do opens its own page with a back button and full-width fields.
-  await page.getByRole("link", { name: /Call the bank/ }).click();
+  // The sheet leads to the to-do's own page with a back button and full-width fields.
+  await page.getByRole("button", { name: /Details: Call the bank/ }).click();
+  await page.getByRole("dialog", { name: "Call the bank" }).getByRole("link", { name: "All details" }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   await page.getByRole("button", { name: "High" }).click();
@@ -71,7 +73,7 @@ test("phone shell: tab bar never covers content, tap targets are 44px, search fi
       .getByLabel("What do you need to do?")
       .fill(`Errand ${i + 1}`);
     await page.getByRole("dialog", { name: "Quick add" }).getByRole("button", { name: "Add to-do" }).click();
-    await expect(page.getByRole("link", { name: new RegExp(`Errand ${i + 1}`) })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: `Errand ${i + 1}` })).toBeVisible();
   }
   for (const path of ["/", "/tasks", "/plan", "/money", "/settings"]) {
     await page.goto(path);

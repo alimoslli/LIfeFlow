@@ -213,7 +213,7 @@ export function TodoDay({
             <div className="mt-4 flex items-center gap-3">
               <button
                 type="button"
-                className="lf-sb lf-sb-sun min-h-12 flex-1"
+                className="lf-sb lf-sb-sun min-h-12 flex-1 whitespace-nowrap"
                 onClick={(e) => {
                   tick(detailOf, detailIdx, e.currentTarget.getBoundingClientRect());
                   setOpen(null);
@@ -222,7 +222,12 @@ export function TodoDay({
                 <PixelIcon name="check" className="h-4 w-4" /> {checked(detailOf, detailIdx) ? "Not done after all" : "Done, light its star"}
               </button>
               {detailOf.remove && (
-                <ActionButton action={detailOf.remove} title={`Delete ${detailOf.title}`} className="lf-sb lf-sb-app min-h-12" onSuccess={() => setOpen(null)}>
+                <ActionButton
+                  action={detailOf.remove}
+                  title={`Delete ${detailOf.title}`}
+                  className="lf-sb lf-sb-app min-h-12 whitespace-nowrap"
+                  onSuccess={() => setOpen(null)}
+                >
                   <PixelIcon name="trash" className="h-4 w-4" /> Delete
                 </ActionButton>
               )}
