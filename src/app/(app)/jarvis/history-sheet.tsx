@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { History } from "lucide-react";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { cn } from "@/lib/utils";
 import { Sheet } from "@/components/ui/sheet";
 
@@ -15,10 +15,10 @@ export function HistorySheet({ items, activeId }: { items: { id: string; title: 
     <>
       <button
         onClick={() => setOpen(true)}
-        aria-label="Past conversations"
-        className="flex h-11 w-11 items-center justify-center rounded-full text-text-2 transition-colors hover:bg-surface-2 hover:text-text"
+        className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text"
       >
-        <History className="h-5 w-5" />
+        <PixelIcon name="clock" className="h-4 w-4" />
+        <span className="sr-only sm:not-sr-only">Earlier chats</span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Conversations" label="Past conversations">
         {items.length === 0 && <p className="px-2 py-4 text-sm text-muted">No conversations yet.</p>}

@@ -1014,6 +1014,10 @@ html[data-lf-moment="goldie"] .lf-splash-birds {
 
 /* ------------------------------------------------------------------ phone app feel */
 :root {
+  /* The device's safe areas as the top bar reads them (a test sets these to draw a notch or an island). */
+  --lf-inset-top: env(safe-area-inset-top, 0px);
+  --lf-inset-left: env(safe-area-inset-left, 0px);
+  --lf-inset-right: env(safe-area-inset-right, 0px);
   /* Room for the floating tab bar (≈62px) plus its gap and the home-indicator safe area. */
   --tabbar-space: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.875rem + 1.75rem);
   --kb: 0px;
@@ -1044,9 +1048,6 @@ label {
   .lf-main-pad {
     /* Room for the tab bar and the floating Jarvis button, so neither covers content. */
     padding-bottom: calc(var(--tabbar-space) + 80px);
-  }
-  .lf-sectionnav {
-    top: calc(env(safe-area-inset-top) + 48px);
   }
 }
 /* Edge-to-edge horizontal scrollers keep their first/last chip fully visible. */
@@ -1240,6 +1241,25 @@ input[type="checkbox"].lf-switch:focus-visible {
 }
 .lf-horizon::-webkit-scrollbar {
   display: none;
+}
+/* A row that scrolls sideways fades at the edge that has more behind it (place-tabs.tsx sets the data flags), so a word is
+   never just cut off. */
+.lf-horizon[data-fade-end] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}
+.lf-horizon[data-fade-start] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+}
+.lf-horizon[data-fade-start][data-fade-end] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+/* A place's tabs: the same spot and size on every page, the first word lined up with the page's own edge. */
+.lf-placetabs {
+  max-width: none;
+  margin-inline: -0.875rem;
 }
 .lf-horizon > a,
 .lf-horizon > button {

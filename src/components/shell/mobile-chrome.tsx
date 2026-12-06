@@ -1,5 +1,4 @@
 "use client";
-import { useAssistantName } from "@/components/assistant-name";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -8,9 +7,19 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { openSettings } from "@/components/settings/settings-sheet";
 import { cn } from "@/lib/utils";
 import { nameAtStart } from "@/lib/assistant";
+import { ownsNight } from "@/lib/companions";
+import type { LifeSlot } from "@/lib/life";
+import { CompanionGlyph } from "@/components/sky/companion-glyph";
+import { OPEN_PALETTE, useShell } from "./app-shell";
+import { useLifeSlot } from "./life-areas";
+import { AddSlot, addKindFor } from "./add-slot";
 import { haptic } from "@/lib/haptics";
 
-/** Compact titles and back targets for the phone app bar. Detail views get a back button. */
+/**
+ * Titles and back targets for the top bar. A back target is given only for a page deeper than a dock place or one of its
+ * section tabs (owner, 2026-12-06, "one way to move"): the places themselves (Today, the skyling, Money, the life place) and
+ * their tabs have none.
+ */
 const ROUTES: { test: RegExp; title: string; back?: string }[] = [
   { test: /^\/$/, title: "Today" },
   { test: /^\/plan$/, title: "Calendar", back: "/" },
@@ -21,23 +30,25 @@ const ROUTES: { test: RegExp; title: string; back?: string }[] = [
   { test: /^\/jarvis\/says/, title: "Updates" },
   { test: /^\/jarvis\/memory\/import/, title: "Import memory", back: "/jarvis/memory" },
   { test: /^\/jarvis\/memory/, title: "Memory", back: "/jarvis/profile" },
-  { test: /^\/jarvis\/ideas/, title: "Ideas" },
+  { test: /^\/jarvis\/ideas/, title: "Ideas", back: "/jarvis" },
   { test: /^\/jarvis\/profile/, title: "@assistant" },
+  { test: /^\/jarvis/, title: "@assistant" },
   { test: /^\/inbox/, title: "Updates" },
   { test: /^\/habits/, title: "Health", back: "/" },
   { test: /^\/school\/courses\/[^/]+$/, title: "Class", back: "/school" },
+  { test: /^\/school\/pack/, title: "Study pack", back: "/school" },
   { test: /^\/school\/due/, title: "Due" },
   { test: /^\/school/, title: "Classes" },
   { test: /^\/notes\/[^/]+$/, title: "Note", back: "/notes" },
   { test: /^\/notes/, title: "Notes" },
   { test: /^\/money/, title: "Money" },
-  { test: /^\/finances\/transactions/, title: "Activity", back: "/money" },
+  { test: /^\/finances\/transactions/, title: "Activity" },
   { test: /^\/finances\/budgets/, title: "Budget", back: "/money" },
-  { test: /^\/finances\/bills/, title: "Bills", back: "/money" },
-  { test: /^\/finances\/subscriptions/, title: "Subscriptions", back: "/money" },
+  { test: /^\/finances\/bills/, title: "Bills" },
+  { test: /^\/finances\/subscriptions/, title: "Subscriptions", back: "/finances/bills" },
   { test: /^\/goals/, title: "Goals", back: "/" },
   { test: /^\/milestones/, title: "Milestones", back: "/" },
-  { test: /^\/finances\/accounts/, title: "Accounts", back: "/money" },
+  { test: /^\/finances\/accounts/, title: "Accounts" },
   { test: /^\/finances\/rules/, title: "Category rules", back: "/finances/transactions" },
   { test: /^\/wealth/, title: "Investments", back: "/finances/accounts" },
   { test: /^\/settings$/, title: "Settings", back: "/" },
@@ -53,8 +64,10 @@ const ROUTES: { test: RegExp; title: string; back?: string }[] = [
   { test: /^\/settings/, title: "Settings", back: "/settings" },
 ];
 
-export function routeInfo(pathname: string): { title: string; back?: string } {
-  return ROUTES.find((r) => r.test.test(pathname)) ?? { title: "LifeFlow" };
+/** `slot`: Work is a dock place for someone with a job and no classes, so it has no way back; otherwise it is a door in More. */
+export function routeInfo(pathname: string, slot: LifeSlot = "school"): { title: string; back?: string } {
+  const found = ROUTES.find((r) => r.test.test(pathname)) ?? { title: "Skylings" };
+  return slot === "work" && /^\/work/.test(pathname) ? { title: found.title } : found;
 }
 
 /** "@assistant" in a title is the user's name for their assistant ("Your skyling" as the whole title until they choose one). */
@@ -64,18 +77,23 @@ function titleWithName(title: string, name: string) {
 }
 
 /**
- * Phones only: a sticky glass app bar. The page's own large title scrolls
- * away and the compact title fades in, like iOS. Detail views get a back
- * button; the gear opens Settings.
+ * The one top bar, on every page and at every width (owner, 2026-12-06, "one way to move"): the round pixel-arrow back button
+ * only on a page deeper than a dock place, the page's name, search and settings, in the same places everywhere. The name shows
+ * once the page's own title has scrolled away, or at once when there is a way back. The demo account's "Sample data" mark is not
+ * here (people never see it). On a laptop the ask field sits between the name's place and the icons, except on Today, which has
+ * its own bar. The top safe area (notch, Dynamic Island) pads the bar from above and the left and right ones keep its buttons clear
+ * of a landscape notch (`--lf-inset-*` default to the real insets; the e2e check overrides them). The add control's place is
+ * `AddSlot`, left of search, on adding pages only.
  */
-export function MobileAppBar({ demo, onSearch }: { demo: boolean; onSearch: () => void }) {
+export function AppBar({ flush = false }: { /** Inside a column that has no side padding of its own (the chat page). */ flush?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
-  const info = routeInfo(pathname);
-  const assistantName = useAssistantName();
+  const slot = useLifeSlot();
+  const { openJarvis, assistantName, skyling } = useShell();
+  const info = routeInfo(pathname, slot);
   const [scrolled, setScrolled] = useState(false);
-  const [demoHidden, setDemoHidden] = useState(true);
   const hasBack = !!info.back;
+  const add = addKindFor(pathname);
   useEffect(() => {
     // A page with a way back shows its small title from the start, so its bar is frosted as soon as the page moves: left
     // clear for the first 44 px, the page's big title slid under the back button and its own small title (the test user,
@@ -85,27 +103,22 @@ export function MobileAppBar({ demo, onSearch }: { demo: boolean; onSearch: () =
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, [pathname, hasBack]);
-  useEffect(() => {
-    let hidden = false;
-    try {
-      hidden = localStorage.getItem("lf-demo-pill") === "hidden";
-    } catch {}
-    const t = setTimeout(() => setDemoHidden(hidden), 0);
-    return () => clearTimeout(t);
-  }, []);
 
   return (
     <header
+      data-app-bar
       className={cn(
-        "lf-appbar sticky top-0 z-30 -mx-5 mb-2 flex items-center gap-1 px-2 pt-[env(safe-area-inset-top)] transition-[background,box-shadow] duration-200 sm:-mx-8 md:hidden",
+        "lf-appbar sticky top-0 z-30 mb-1 flex items-center gap-1 pt-[var(--lf-inset-top)] pr-[max(0.5rem,var(--lf-inset-right))] pl-[max(0.5rem,var(--lf-inset-left))] transition-[background,box-shadow] duration-200 md:pr-[max(1rem,var(--lf-inset-right))] md:pl-[max(1rem,var(--lf-inset-left))]",
+        !flush && "-mx-5 sm:-mx-8 md:-mx-6",
         scrolled && "lf-appbar-scrolled",
       )}
     >
-      {/* No sun in this corner on a phone: Today is in the dock, and a logo here only looked like a button (owner, 2026-11-11). */}
+      {/* No sun in this corner: Today is in the dock, and a logo here only looked like a button (owner, 2026-11-11). */}
       <div className="flex h-12 min-w-11 items-center">
         {info.back && (
           <button
             type="button"
+            data-back
             onClick={() => {
               document.documentElement.dataset.nav = "back";
               if (window.history.length > 1) router.back();
@@ -120,38 +133,36 @@ export function MobileAppBar({ demo, onSearch }: { demo: boolean; onSearch: () =
         )}
       </div>
       <p
+        data-bar-title
         className={cn(
-          "pointer-events-none absolute inset-x-24 bottom-0 flex h-12 items-center justify-center truncate text-[1rem] font-semibold transition-opacity duration-200",
+          "pointer-events-none absolute inset-x-24 bottom-0 flex h-12 items-center justify-center truncate text-[1rem] font-semibold transition-opacity duration-200 md:hidden",
           scrolled || info.back ? "opacity-100" : "opacity-0",
         )}
         aria-hidden={!scrolled && !info.back}
       >
         {titleWithName(info.title, assistantName)}
       </p>
+      {pathname === "/" ? (
+        <span className="flex-1" />
+      ) : (
+        <button
+          type="button"
+          onClick={() => openJarvis()}
+          className="mx-auto hidden h-11 w-full max-w-md items-center gap-2.5 rounded-full bg-surface px-4 text-sm text-muted shadow-soft transition-colors hover:text-text md:flex"
+        >
+          <CompanionGlyph companion={skyling} night={ownsNight(skyling)} className="lf-pixel h-6 w-6" />
+          Ask {assistantName} anything…
+          <kbd className="ml-auto rounded-md bg-surface-3 px-1.5 py-0.5 font-sans text-[0.6875rem] text-text-2">⌘J</kbd>
+        </button>
+      )}
       <div className="ml-auto flex items-center">
-        {/* With a title showing, the label shrinks to a dot so it never covers the title. */}
-        {demo && !demoHidden && (scrolled || info.back) && (
-          <span role="img" aria-label="Sample data" title="Sample data" className="mr-1 h-2.5 w-2.5 rounded-full bg-warning" />
-        )}
-        {demo && !demoHidden && !scrolled && !info.back && (
-          <span className="mr-1 flex items-center rounded-full bg-warning-soft pl-2.5 text-[0.6875rem] text-warning">
-            Sample data
-            <button
-              type="button"
-              aria-label="Hide the sample data label"
-              className="tap flex items-center justify-center"
-              onClick={() => {
-                setDemoHidden(true);
-                try {
-                  localStorage.setItem("lf-demo-pill", "hidden");
-                } catch {}
-              }}
-            >
-              <PixelIcon name="close" className="h-3.5 w-3.5" />
-            </button>
-          </span>
-        )}
-        <button type="button" onClick={onSearch} aria-label="Search and ask" className="tap flex items-center justify-center rounded-full text-text-2">
+        {add && <AddSlot kind={add} />}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}
+          aria-label="Search and ask"
+          className="tap flex items-center justify-center rounded-full text-text-2"
+        >
           <PixelIcon name="find" className="h-6 w-6" />
         </button>
         <Link

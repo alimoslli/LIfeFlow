@@ -88,14 +88,13 @@ test("reduced motion: never a splash, even when requested", async ({ page }) => 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("the app follows what fills your week: tabs and pills adapt", async ({ page }) => {
+test("the dock follows your records first, and what fills your week when there are none", async ({ page }) => {
   const email = await signUp(page, "Sam Ortiz", { onboarding: "stay" });
   await setupSkyling(page); // picking a skyling can wait
   await setupAbout(page, { name: "Sam", birthday: "2001-09-30", week: "Work" });
-  await setupFinish(page, email); // finishing needs one real thing on the sky
+  await setupFinish(page, email); // finishing needs one real thing on the sky (a class)
 
   const tab = (name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).filter({ visible: true });
-  const pill = (name: string) => page.getByRole("navigation", { name: "Today sections" }).getByRole("link", { name });
   const setWeek = async (choice: string) => {
     await page.goto("/settings/profile");
     await page.getByLabel("What fills your week").selectOption({ label: choice });
@@ -104,18 +103,29 @@ test("the app follows what fills your week: tabs and pills adapt", async ({ page
     await page.goto("/plan");
   };
 
+  // a real class decides: School, whatever the saved week says (and Work stays a door in More)
+  await page.goto("/plan");
+  await expect(tab("School")).toHaveCount(1);
+  await expect(tab("Work")).toHaveCount(0);
+
+  // with no records, the saved week decides
+  await queryAsUser(email, "delete from courses where user_id = (select id from users where email = $1)", [email]);
   await page.goto("/plan");
   await expect(tab("School")).toHaveCount(0);
-  await expect(pill("Work")).toBeVisible();
-
+  await expect(tab("Work")).toHaveCount(1);
   await setWeek("Classes");
-  await expect(tab("School")).not.toHaveCount(0);
-  await expect(pill("Work")).toHaveCount(0);
-
+  await expect(tab("School")).toHaveCount(1);
+  await expect(tab("Work")).toHaveCount(0);
   await setWeek("Neither");
   await expect(tab("School")).toHaveCount(0);
-  await expect(pill("Work")).toHaveCount(0);
+  await expect(tab("Work")).toHaveCount(0);
   await expect(tab("Money")).not.toHaveCount(0);
+
+  // a job and no classes: Work takes the place, with no way back from it (it is a place now)
+  await queryAsUser(email, "insert into employers (user_id, name) select id, 'Corner Cafe' from users where email = $1", [email]);
+  await page.goto("/plan");
+  await expect(tab("Work")).toHaveCount(1);
+  await expect(tab("School")).toHaveCount(0);
 });
 
 test("a finished account answering under 13 on Today is locked the same way (owner, 2026-11-10)", async ({ page }) => {

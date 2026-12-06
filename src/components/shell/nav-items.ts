@@ -1,10 +1,11 @@
 import { pixel, type IconLike } from "@/components/pixel/pixel-icon";
 import type { JarvisModule } from "@/server/db/schema";
+import type { LifeSlot } from "@/lib/life";
 
 /**
- * Four tabs (v3). Today is the day clock and its timeline, and the planning pages (calendar, to-dos, goals,
- * health, work) live under it as pills. Every other page lives under one tab (see section-nav.tsx). Settings is
- * the gear in the top bar.
+ * The places that are always in the dock. Today is the day clock; the planning pages (calendar, to-dos, goals, health, and
+ * Work when it isn't the dock's life place) are doors in More. Settings is the gear in the top bar. A place's sections are
+ * horizon tabs (place-tabs.tsx).
  */
 export const NAV = [
   {
@@ -17,23 +18,21 @@ export const NAV = [
   // The tab shows the user's name for their skyling (app-shell); "Skyling" until they choose one.
   { href: "/jarvis", label: "Skyling", icon: pixel("cloud"), module: "home", match: ["/jarvis", "/inbox"] },
   { href: "/money", label: "Money", icon: pixel("money"), module: "finances", match: ["/money", "/finances", "/wealth"] },
-  { href: "/school", label: "School", icon: pixel("school"), module: "school", match: ["/school", "/notes"] },
 ] as const satisfies readonly { href: string; label: string; icon: IconLike; module: JarvisModule; match: readonly string[] }[];
 
 export type NavItem = { href: string; label: string; icon: IconLike; module: JarvisModule; match: readonly string[] };
 
-/** Someone with no classes but a job gets Work where School would be (owner's reset, 2026-11-10). */
+const SCHOOL_TAB: NavItem = { href: "/school", label: "School", icon: pixel("school"), module: "school", match: ["/school", "/notes"] };
 const WORK_TAB: NavItem = { href: "/work", label: "Work", icon: pixel("shift"), module: "work", match: ["/work"] };
 
-/** The tabs this person sees: School for students, Work in its place for people with a job and no classes. */
-export function tabsFor(areas: { school: boolean; work: boolean }): NavItem[] {
-  const workTab = !areas.school && areas.work;
-  return NAV.flatMap((t): NavItem[] => {
-    if (t.module === "school") return areas.school ? [t] : workTab ? [WORK_TAB] : [];
-    // with its own tab, Work isn't part of Today any more
-    if (t.href === "/" && workTab) return [{ ...t, match: t.match.filter((m) => m !== "/work") }];
-    return [t];
-  });
+/**
+ * The dock's places (owner, 2026-12-06, "one way to move"): Today, the skyling, Money, then ONE life place, then More (which
+ * is the dock's own button, not a place). The life place is School, Work or none (`lifeSlot`, decided on the server from real
+ * records); what isn't in the dock is a door in More.
+ */
+export function tabsFor(slot: LifeSlot): NavItem[] {
+  const mine = slot === "school" ? [SCHOOL_TAB] : slot === "work" ? [WORK_TAB] : [];
+  return [...NAV, ...mine].map((t) => (t.href === "/" && slot === "work" ? { ...t, match: t.match.filter((m) => m !== "/work") } : t));
 }
 
 const MODULE_BY_PREFIX: [string, JarvisModule][] = [
