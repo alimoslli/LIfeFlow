@@ -40,7 +40,8 @@ Started 2026-11-08 at the owner's request: "make sure all is in writing and they
 | Chat | Department | Session | Branch | Owns these sections |
 |---|---|---|---|---|
 | **LF COO** | COO: rounds, briefs, this plan | `session_01Mhcz6DL7P1jhw4V8cnh4pE` | `claude/chief-of-staff` | 1, 6, 7, 10, 11 |
-| **LF Main** | Product, design and engineering: the app on main | `session_01Mhcz6Ao4XdmNh3eAPYd3QN` | `main` | 2, 3, 4, 9 |
+| **LF Main** | Product, design and engineering: the app on main (new session 2026-12-06, owner: one chat builds the app with the skills and connectors he added; handover `docs/handover/2026-12-06-app-build.md`; the earlier LF Main session `session_01Mhcz6Ao4XdmNh3eAPYd3QN` is retired) | `session_01Mhcz6Di8hy77poAASJm8u6` | `main` | 2, 3, 4 |
+| **LF App Store** | The stores: the native shell, builds, signing, TestFlight, listings, App Review, in-app purchase; iPhone, then the Mac and Google Play (owner, 2026-12-06; `.claude/agents/app-store.md`) | `session_01Mhcz6BcW5BYuxaoaUuQgsm` | `ios/*` | 9 |
 | **LF Managing Agents** | Managing agents, beside the COO (the owner kept it, 2026-11-09) | `session_01Mhcz6BYyF8TLLXwBiWcWyk` | `claude/nightly-audits` | none |
 | **LF Marketing** | Marketing & Growth | `session_01Mhcz6CyarVMRum5SxqLMqM` | `claude/lifeflow-ad-reel-higgsfield-s3r3v1` | 8 |
 | **LF HQ** | HQ: the admin area and the company's tools | `session_01Mhcz6BtYDPTHBytp9oyjLZ` | `claude/sharp-lovelace-8fr6z5` (kept equal to main) | 5 |
@@ -325,8 +326,10 @@ Last: done 2026-11-10 evening ([the walk and the numbers](audits/2026-11-10-prod
 
 **Waiting on the owner:** filming; any voice sample; spending credits.
 
-## 9. Launch: App Store, deploys and connections. Owner: LF Main (the owner does the account steps)
-**Where the details live:** `docs/go-live-checklist.md` and `docs/native-app-plan.md`.
+## 9. Launch: App Store, deploys and connections. Owner: LF App Store (the owner does the account steps)
+**Where the details live:** `docs/store/app-store.md` (listing, path to TestFlight, review checklist), `docs/ios-build.md`, `docs/go-live-checklist.md` and `docs/native-app-plan.md`.
+
+**App Store (2026-12-06):** Apple account active (Team ID `3PMK69C5D6`), both App IDs and the App Group registered. **Next:** the App Store Connect record under a working name, then TestFlight build 1 from main on the owner's Mac; build 2 after `ios/native-health-widget` merges. **Waiting on the owner:** the store name (proposal A, `Skylings: Student Planner` / `Class schedule, shifts, budget`), the APNs key, a legal read on rule 5.1.1(ix) (no LLC yet). Nothing is submitted for review before push, Health and the widget are in.
 
 **Status:** the web app is live. HQ has open desk tasks for:
 - Ship to the App Store;
@@ -395,6 +398,8 @@ Still open:
 
 ## 12. Change log
 Newest first. One line per real change, by the chat that made it.
+- 2026-12-06, LF App Store (new role, owner): took section 9. Wrote `docs/store/app-store.md` (store name proposal with sources, the New App form, the path to TestFlight, an 18-item review checklist; AASA still 404 until the next production deploy) and fixed `docs/ios-build.md` (the shell is on main; step-by-step Mac setup with Homebrew, Node 22 and CocoaPods).
+- 2026-12-06, LF COO (owner: "a new agent that's responsible for onboarding our app to the app store ... so that you don't have to work on different things", then "let's have a different chat be working on the app ... so that both of us don't get confused"): three chats, one job each. **LF Main** (new session) builds the app with the owner's new skills and connectors; **LF App Store** (new, role `.claude/agents/app-store.md`) owns the shell, builds, listings and App Review for iPhone, then Mac and Google Play; the **COO** coordinates, reviews and merges, and finishes its three branches in flight (`look/one-navigation`, `look/todos-goals`, `ios/native-health-widget`) before it stops building. Handover with the approved build order: `docs/handover/2026-12-06-app-build.md`; the approved pictures and the proposed widgets are in `docs/design/2026-12-06-simple-app/`. Also today: the Money look without boxes is live (61d91b6e); the Apple App IDs `com.skylingsapp.app` and `.widget` and the group `group.com.skylingsapp.app` are registered; `APPLE_TEAM_ID` is set on Vercel; the App Store name "Skylings" is taken, so the store name needs an addition (owner deciding, search-first).
 - 2026-12-06, LF COO (owner): the app will be called **Skylings** at `skylingsapp.com`; LifeFlow becomes the company ("Skylings by LifeFlow"). He has an Apple Developer account, so the iPhone app is the first priority: the shell (`ios/shell`) and native notifications (`ios/push-server`) are being built, with ID `com.skylingsapp.app`. A redesign round (pictures only) is with him: content on the sky instead of boxes, one way to add, a recap of time and money.
 - 2026-12-06, LF COO (owner: "plans are officially 8.99 for students and, let's say, 13.99 for non-students"): the price is $13.99 a month, students $8.99, replacing $9.99 and $5.99. Nothing in the app shows a price yet; the rules file, this plan and the vision are updated. Also this week: the Money row ("$212 of $300", owner's yes) at fe5d1f58, the Goals milestone star fix at 88ed48a2, bars and tilt at 8ced1473.
 - 2026-12-05, LF Main (owner's "yes for all" through the COO; QA's money review fixed): budgets through the skyling shipped to main at [7145b4e9](https://github.com/alimoslli/LIfeFlow/commit/7145b4e9). Standing monthly limits by a sentence (`set_budget`, `remove_budget`, `budget_status`, skill `spending-limits`), the `budgetLimits` heads-up with a this-month-only move that "Do it" re-checks, migration `0093_budget_carry`, `PROMPT_VERSION` 2026-12-04.2. The Money row waits for the owner's yes.

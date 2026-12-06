@@ -6,15 +6,31 @@ CI (`.github/workflows/ios.yml`) compiles the app for the simulator, unsigned, o
 
 ## One-time, on your MacBook
 
-Needs Xcode 26 (App Store), Node 22, CocoaPods (`brew install cocoapods`), Ruby gem `xcodeproj` only if you change targets.
+Needs Xcode 26 (App Store), Node 22 and CocoaPods. The Ruby gem `xcodeproj` is only for changing targets. The shell is on `main`, so there's no branch to switch to.
 
-```
-git clone https://github.com/alimoslli/LIfeFlow.git && cd LIfeFlow && git checkout ios/shell
-npm ci
-export CAP_SERVER_URL=https://lifeflowweb.com
-npx cap sync ios          # copies the config, runs pod install
-open ios/App/App.xcworkspace
-```
+Open **Terminal** (Spotlight: press Cmd+Space, type Terminal, press Return). Paste each block, press Return, and wait for it to finish before the next one.
+
+1. Install Homebrew, the Mac's installer for developer tools. It asks for your Mac password (nothing shows as you type, which is normal) and takes a few minutes:
+   ```
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile && eval "$(/opt/homebrew/bin/brew shellenv)"
+   ```
+2. Install Node 22 and CocoaPods:
+   ```
+   brew install node@22 cocoapods
+   echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zprofile && export PATH="/opt/homebrew/opt/node@22/bin:$PATH"
+   node -v      # should print v22.something
+   ```
+3. Get the code and open it in Xcode. GitHub may ask you to sign in, because the repository is private:
+   ```
+   cd ~ && git clone https://github.com/alimoslli/LIfeFlow.git && cd LIfeFlow
+   npm ci
+   export CAP_SERVER_URL=https://lifeflowweb.com
+   npx cap sync ios          # copies the config, runs pod install
+   open ios/App/App.xcworkspace
+   ```
+
+Later builds: open Terminal, run `cd ~/LIfeFlow && git pull && npm ci && npx cap sync ios`, then build in Xcode.
 
 In Xcode: select the App target, Signing & Capabilities, tick Automatically manage signing, pick your Team. The Associated Domains capability (applinks and webcredentials for skylingsapp.com and lifeflowweb.com) is already in `App.entitlements`; Xcode registers it with your App ID.
 
