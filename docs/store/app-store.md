@@ -57,9 +57,9 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 
 ## 3. Path to the owner's iPhone
 
-1. **TestFlight build 1, from main** (internal testing; Apple doesn't review internal builds): the shell, native Google sign-in, Apple sign-in and passkeys in the web view. Build on the owner's Mac per `docs/ios-build.md`, upload, add him as an internal tester.
-2. **TestFlight build 2**, after the COO merges `ios/native-health-widget`: push registration, Apple Health, the home-screen widget. Needs the APNs key (below) for pushes to arrive.
-3. **First review submission** only after build 2 and the legal read: rule 4.2 rejects a "repackaged website", so push plus Health plus the widget must be in.
+1. **TestFlight build 1, from main as it is** (internal testing; Apple doesn't review internal builds): the shell, native Google sign-in, Apple sign-in and passkeys, push registration, Apple Health and the widget (`ios/native-health-widget` merged at `dfa692e9`, 2026-12-06). Build on the owner's Mac per `docs/ios-build.md`, run the device checklist there, upload, add him as an internal tester. Pushes arrive only once the APNs key is on the server.
+2. **Fix round** from what the device checklist finds, then a new build.
+3. **First review submission** only after the device checklist passes, the support and privacy pages are live, and the legal read is done (rule 4.2 is met by push, Health and the widget).
 
 ## 4. Review checklist (with evidence)
 
@@ -100,7 +100,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 >
 > Your data stays yours: no ads, never sold, and you can delete your account in the app at any time.
 
-(No price, trial or "AI" lead, per the rules. Apple Health and the widget lines go in only once build 2 has them.)
+(No price, trial or "AI" lead, per the rules. The Apple Health and widget lines stay only if they pass the device checklist.)
 
 **Category:** Productivity (primary), Education (secondary).
 **URLs:** privacy `https://lifeflowweb.com/privacy` (200). Support URL: **missing**, because `/support` sends people to sign-in (see section 6). Marketing: `https://lifeflowweb.com`.
@@ -110,7 +110,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 
 **Review notes (draft):** "Skylings plans a student's week: classes, shifts, due dates and money. Demo account: [email] / [password] (pre-filled with demo data, bank in Plaid sandbox). The microphone is used only when you start a voice chat with your skyling; the camera and photos only when you choose a picture of a schedule or receipt. Apple Health is read-only and only after the person connects it. Subscriptions are not sold in this version." The demo login is made by `scripts/seed-demo.ts`; the password goes into App Store Connect only, never into this file.
 
-**Screenshots:** 6.9" iPhone (1320 × 2868), 3 to 10. Taken from the real app on the demo account in build 2, so they show push, Health and the widget. Planned frames: Today's sky, the week as a line, asking the skyling, Money's Available now, School, the widget.
+**Screenshots:** 6.9" iPhone (1320 × 2868), 3 to 10. Taken from the real app on the demo account once the device checklist passes, so they show push, Health and the widget. Planned frames: Today's sky, the week as a line, asking the skyling, Money's Available now, School, the widget.
 
 ## 6. What the app still needs before review (missions for the COO; no code changed here)
 

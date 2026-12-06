@@ -32,12 +32,12 @@ Open **Terminal** (Spotlight: press Cmd+Space, type Terminal, press Return). Pas
 
 Later builds: open Terminal, run `cd ~/LIfeFlow && git pull && npm ci && npx cap sync ios`, then build in Xcode.
 
-In Xcode: select the App target, Signing & Capabilities, tick Automatically manage signing, pick your Team. The Associated Domains capability (applinks and webcredentials for skylingsapp.com and lifeflowweb.com) is already in `App.entitlements`; Xcode registers it with your App ID.
+In Xcode, first sign in once: Xcode menu, Settings, Accounts, +, Apple ID. Then plug your iPhone in with a cable, unlock it, tap Trust, and turn on Developer Mode (iPhone Settings, Privacy & Security, Developer Mode, restart). There are two targets, **App** and **SkylingsWidget**. Our team (`3PMK69C5D6`, `IOS_TEAM_ID` in `src/lib/ios-app.ts`) is already filled into both, with automatic signing, once `ios/team-id` is merged; until then pick the team on both under Signing & Capabilities. If Xcode shows a red signing error naming a capability (HealthKit, App Groups, Push), that capability isn't ticked on the App ID at developer.apple.com: tick it, then press "Try Again" in Xcode.
 
 ## Each TestFlight build
 
-1. Raise the build number: App target, General, Build (or `cd ios/App && xcrun agvtool new-version -all <n>`).
-2. Run on your phone first: choose your iPhone at the top, press Run. Check: sign-in with email, Google (opens a sheet, returns to the app), Apple, a passkey, the microphone prompt in a voice chat.
+1. Raise the build number with `cd ios/App && xcrun agvtool new-version -all <n>` (this raises the app and the widget together; Apple refuses an upload whose widget has a different build number).
+2. Run on your phone first: choose your iPhone at the top, press Run, and go through the device checklist below.
 3. Product menu, Destination "Any iOS Device (arm64)", then Product, Archive.
 4. In the Organizer: Distribute App, App Store Connect, Upload. Wait for the email that processing finished, then add testers in TestFlight.
 
@@ -74,6 +74,19 @@ xcodebuild -exportArchive -archivePath build/Skylings.xcarchive -exportPath buil
 7. Internal testers (up to 100, no review), then external testers (needs Beta App Review).
 8. Pricing: Apple requires in-app purchase for subscriptions bought inside the app; the site's checkout is hidden in the shell (the `LifeFlowApp` user agent). Decide IAP before App Review.
 
-## What the shell does not do yet
+## Device checklist (first run on the owner's iPhone)
+
+Nothing below has run on a real phone yet; the cloud check only proves the app compiles. Tick each one on the first run and tell the App Store chat which failed.
+
+1. The app opens on the Skylings icon and loads the sign-in page (no white screen).
+2. Sign in with email and password. Then sign out and sign in with Google: a sheet opens and returns into the app signed in. Then Apple. Then a passkey (needs the link file, live since 2026-12-06).
+3. Notifications: the app asks once; say Allow. (No push can arrive until the APNs key is on the server; the registration itself should still succeed.)
+4. Apple Health: Health page, Connect Apple Health, the system's Health sheet lists the eight readings; allow them. Steps from today show up within a minute.
+5. The widget: long-press the home screen, +, find Skylings, add the small and the medium one. They show the next thing on your day; with the Money lock on, only the kind and the time.
+6. A voice chat asks for the microphone; a picture of a schedule asks for the camera or photos.
+7. Close the app fully and open it again: still signed in, Health still connected.
+8. Sign out: the widget empties and Health stops syncing for that phone.
+
+## What the app does not do yet
 
 Push, Apple Health and the home-screen widget are in (see `docs/native-app-plan.md`, last section; they need HealthKit, App Groups and Push ticked on the App IDs first). Apple rejects thin website wrappers (guideline 4.2); do not submit for review before at least push and one more native feature are in.
