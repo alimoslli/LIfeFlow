@@ -1,42 +1,57 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ActionButton } from "@/components/action-form";
-import { addDaysStr, daysBetween, formatDateStr, formatIn, isValidDateStr, localDateOf, monthEnd, monthStart, todayIn, weekStart } from "@/lib/dates";
+import { PixelIcon } from "@/components/pixel/pixel-icon";
+import { addDaysStr, formatDateStr, formatIn, isValidDateStr, localDateOf, monthEnd, monthStart, todayIn, weekStart } from "@/lib/dates";
+import { holidaysBetween, isDayOff } from "@/lib/holidays";
+import { monthWeeks, openWeekIndex, SHOWN_A_DAY, thingIcon, thingWord, weekLine } from "@/lib/calendar-month";
+import { titleFor } from "@/lib/day-clock";
+import { stopHref } from "@/lib/today-stop";
 import { cn } from "@/lib/utils";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { series } from "@/server/db/series";
 import { findConflicts, getAgenda, type AgendaItem } from "@/server/services/calendar";
+import { blocksFor } from "@/server/services/calendar-blocks";
 import { listCourses } from "@/server/services/school";
-import { createEventAction, deleteEventAction, skipOccurrenceAction } from "./actions";
-import { DragItem, DropDay } from "./drag";
-import { CalendarViewToggle } from "./view-toggle";
-import { EventDialog } from "./event-dialog";
-import { PixelIcon } from "@/components/pixel/pixel-icon";
-import { holidaysBetween, isDayOff } from "@/lib/holidays";
+import { createEventAction } from "./actions";
+import { DaySheet, type SheetThing } from "./day-sheet";
+import { DropDay } from "./drag";
+import { MonthLook, type Look } from "./month-looks";
+import "./calendar.css";
 
 export const metadata: Metadata = { title: "Calendar" };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTH_RE = /^\d{4}-\d{2}$/;
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; date?: string }> }) {
+/**
+ * The Calendar (owner's yes on the picture, 2026-12-06, v6-1): a real month grid with day numbers on the page's sky. The week
+ * you are in is open, each thing as its pixel icon and one short word in the day's order; the other weeks are small rows with
+ * one block per thing, and a tap opens one. A day's details come up as a sheet. No Week/Month tabs and no timeline on top;
+ * `/plan` shows this same page.
+ */
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; date?: string; week?: string; look?: string }> }) {
   const sp = await searchParams;
+  const date = sp.date && isValidDateStr(sp.date) ? sp.date : null;
+  const look = (["horizon", "columns", "weather"] as const).find((l) => l === sp.look) as Look | undefined;
+  const weekAsked = sp.week && isValidDateStr(sp.week) ? sp.week : null;
   const d = await withCurrentUser(async (s, u) => {
-    const today = todayIn(u.timezone);
-    const month =
-      sp.month && /^\d{4}-\d{2}$/.test(sp.month) && isValidDateStr(`${sp.month}-01`)
-        ? `${sp.month}-01`
-        : monthStart(sp.date && isValidDateStr(sp.date) ? sp.date : today);
-    const selected = sp.date && isValidDateStr(sp.date) ? sp.date : month === monthStart(today) ? today : month;
+    const tz = u.timezone;
+    const today = todayIn(tz);
+    const month = sp.month && MONTH_RE.test(sp.month) && isValidDateStr(`${sp.month}-01`) ? `${sp.month}-01` : monthStart(date ?? weekAsked ?? today);
     const gridStart = weekStart(month);
     const gridEnd = addDaysStr(weekStart(monthEnd(month)), 6);
     const [items, courses] = await series(
-      () => getAgenda(s, u.timezone, gridStart, gridEnd),
+      () => getAgenda(s, tz, gridStart, gridEnd),
       () => listCourses(s),
     );
-    return { items, courses, today, month, selected, gridStart, gridEnd, tz: u.timezone };
+    // only the chosen day's blocks are read for their editors (the sheet), never the whole month
+    const dayItems = date ? items.filter((i) => localDateOf(i.startsAt, tz) === date) : [];
+    const blocks = await blocksFor(s, tz, dayItems);
+    return { items, courses, blocks, dayItems, today, month, gridStart, gridEnd, tz };
   });
-  const { tz } = d;
+  const { tz, today, month } = d;
+  const now = new Date();
+
   const byDay = new Map<string, AgendaItem[]>();
   for (const i of d.items) {
     const day = localDateOf(i.startsAt, tz);
@@ -51,195 +66,156 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     const end = i.endsAt ? localDateOf(i.endsAt, tz) : addDaysStr(first, 1);
     for (let day = first, n = 0; n === 0 || (day < end && n <= 60); day = addDaysStr(day, 1), n++) holidays.delete(day);
   }
-  const days = Array.from({ length: daysBetween(d.gridStart, d.gridEnd) + 1 }, (_, n) => addDaysStr(d.gridStart, n));
-  const prev = monthStart(addDaysStr(d.month, -1)).slice(0, 7);
-  const next = monthStart(addDaysStr(monthEnd(d.month), 1)).slice(0, 7);
-  const href = (month: string, date?: string) => `/calendar?month=${month}${date ? `&date=${date}` : ""}`;
-  const dayItems = byDay.get(d.selected) ?? [];
-  const conflicts = findConflicts(dayItems);
-  const conflictKeys = new Set(conflicts.flatMap((c) => [c.a.key, c.b.key]));
+
+  const weeks = monthWeeks(month);
+  const open = openWeekIndex(weeks, today, { week: weekAsked, date });
+  const line = weekLine(weeks[open], byDay, today, now);
+  const ym = month.slice(0, 7);
+  const prev = monthStart(addDaysStr(month, -1)).slice(0, 7);
+  const next = monthStart(addDaysStr(monthEnd(month), 1)).slice(0, 7);
+  const href = (p: { month?: string; week?: string; date?: string; look?: string }) =>
+    `/calendar?${new URLSearchParams(Object.entries(p).filter((x): x is [string, string] => !!x[1]))}`;
+
+  // "1:00 PM", "4 to 9 PM", "1:00 to 2:15 PM" (the picture's day sheet)
+  const clock = (at: Date, ampm: boolean, short: boolean) => formatIn(at, tz, `${short ? "h" : "h:mm"}${ampm ? " a" : ""}`);
+  const timeOf = (i: AgendaItem) => {
+    if (i.allDay) return "All day";
+    if (!i.endsAt || !i.blocksTime) return clock(i.startsAt, true, false);
+    const short = formatIn(i.startsAt, tz, "mm") === "00" && formatIn(i.endsAt, tz, "mm") === "00";
+    const same = formatIn(i.startsAt, tz, "a") === formatIn(i.endsAt, tz, "a");
+    return `${clock(i.startsAt, !same, short)} to ${clock(i.endsAt, true, short)}`;
+  };
+  const conflictKeys = new Set(findConflicts(d.dayItems).flatMap((c) => [c.a.key, c.b.key]));
+  const sheetThings: SheetThing[] = d.dayItems.map((i) => ({
+    key: i.key,
+    icon: thingIcon(i),
+    // a shift reads "Work" with its place under it, like Today's cards
+    title: titleFor(i.title, i.origin).title,
+    subtitle: i.location || titleFor(i.title, i.origin).subtitle || i.subtitle,
+    time: timeOf(i),
+    block: d.blocks[i.key] ?? null,
+    done: !!i.done,
+    overlaps: conflictKeys.has(i.key),
+  }));
+  const firstLive = d.dayItems.find((i) => !i.done);
 
   return (
-    <div className="flex flex-col gap-6">
-      <CalendarViewToggle active="month" />
+    <div className="lf-cal flex flex-col gap-4">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-[2.125rem] leading-[1.1] font-medium tracking-tight sm:text-[2.5rem]">
-          {formatDateStr(d.month, "MMMM")} <span className="text-muted">{formatDateStr(d.month, "yyyy")}</span>
+        <h1 className="font-display text-[1.875rem] leading-[1.1] font-medium tracking-tight whitespace-nowrap sm:text-[2.5rem]">
+          {formatDateStr(month, "MMMM")} <span className="text-[0.6em] text-muted">{formatDateStr(month, "yyyy")}</span>
         </h1>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-full bg-surface shadow-soft">
-            <Link
-              href={href(prev)}
-              scroll={false}
-              className="tap flex items-center justify-center rounded-full text-muted hover:text-text"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Link>
-            <Link href="/calendar" scroll={false} aria-label="Jump to today" className="flex min-h-11 items-center px-2 text-sm font-medium">
-              Today
-            </Link>
-            <Link
-              href={href(next)}
-              scroll={false}
-              className="tap flex items-center justify-center rounded-full text-muted hover:text-text"
-              aria-label="Next month"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
+        <nav aria-label="Months" className="flex items-center">
+          <Link
+            href={href({ month: prev })}
+            scroll={false}
+            className="tap flex items-center justify-center text-muted hover:text-text"
+            aria-label="Previous month"
+          >
+            <PixelIcon name="back" className="h-4 w-4" />
+          </Link>
+          <Link href="/calendar" scroll={false} aria-label="Jump to today" className="flex min-h-11 items-center px-1 text-sm font-medium">
+            Today
+          </Link>
+          <Link href={href({ month: next })} scroll={false} className="tap flex items-center justify-center text-muted hover:text-text" aria-label="Next month">
+            <PixelIcon name="back" className="h-4 w-4 -scale-x-100" />
+          </Link>
+        </nav>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        {/* Month */}
-        <section aria-label="Month" className="rounded-3xl bg-surface p-2 shadow-soft sm:p-3">
-          <div className="grid grid-cols-7 pb-1">
+      {look ? (
+        <MonthLook look={look} weeks={weeks} byDay={byDay} today={today} ym={ym} tz={tz} href={(q) => href({ ...q, look } as Parameters<typeof href>[0])} />
+      ) : (
+        <section aria-label="Month" className="lf-cal-grid">
+          <div className="lf-cal-row lf-cal-head" aria-hidden>
             {WEEKDAYS.map((w) => (
-              <span key={w} className="py-2 text-center text-xs font-medium text-muted">
-                <span className="sm:hidden">{w[0]}</span>
-                <span className="hidden sm:inline">{w}</span>
-              </span>
+              <span key={w}>{w[0]}</span>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
-            {days.map((day) => {
-              const items = byDay.get(day) ?? [];
-              const inMonth = day.slice(0, 7) === d.month.slice(0, 7);
-              const isToday = day === d.today;
-              const isSelected = day === d.selected;
-              const holiday = holidays.get(day);
+          {weeks.map((week, wi) => {
+            if (wi !== open)
               return (
-                <DropDay
-                  key={day}
-                  date={day}
-                  href={href(d.month.slice(0, 7), day)}
-                  aria-label={`${formatDateStr(day, "EEEE, MMMM d")}${holiday ? `, ${holiday}` : ""}: ${items.length} item${items.length === 1 ? "" : "s"}`}
-                  aria-current={isSelected ? "date" : undefined}
-                  className={cn(
-                    "flex min-h-14 flex-col items-center gap-1 rounded-2xl py-1.5 transition-colors sm:min-h-24 sm:items-stretch sm:px-1.5",
-                    isSelected ? "bg-surface-2" : "hover:bg-surface-2/60",
-                    !inMonth && "opacity-40",
-                  )}
+                <Link
+                  key={week[0]}
+                  href={href({ month: ym, week: week[0] })}
+                  scroll={false}
+                  className="lf-cal-row lf-cal-week"
+                  aria-label={`Open the week of ${formatDateStr(week[0], "MMMM d")}`}
+                  data-testid="small-week"
                 >
-                  <span
-                    className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-full text-sm tabular sm:h-7 sm:w-7",
-                      isSelected ? "bg-hero font-semibold text-hero-text" : isToday ? "font-semibold text-accent ring-2 ring-accent" : "text-text",
-                    )}
-                  >
-                    {Number(day.slice(8))}
-                  </span>
-                  {holiday && (
-                    <span data-testid="holiday" className="hidden truncate px-1 text-[0.6875rem] leading-5 text-muted sm:block">
-                      🎉 {holiday}
-                    </span>
-                  )}
-                  {/* Phones: colored dots */}
-                  <span className="flex h-1.5 gap-0.5 sm:hidden">
-                    {items.slice(0, 3).map((i) => (
-                      <span key={i.key} className="h-1.5 w-1.5 rounded-full" style={{ background: i.color ?? "var(--accent)" }} />
-                    ))}
-                  </span>
-                  {/* Larger screens: the first few titles */}
-                  <span className="hidden flex-col gap-0.5 sm:flex">
-                    {items.slice(0, 3).map((i) => (
-                      <span
-                        key={i.key}
-                        className="flex items-center gap-1 truncate rounded-md px-1 text-[0.6875rem] leading-5"
-                        style={{ background: `color-mix(in srgb, ${i.color ?? "var(--accent)"} 14%, transparent)` }}
-                      >
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: i.color ?? "var(--accent)" }} />
-                        <span className="truncate text-text">{i.title}</span>
+                  {week.map((day) => {
+                    const n = (byDay.get(day) ?? []).length;
+                    return (
+                      <span key={day} className={cn("lf-cal-cell", day.slice(0, 7) !== ym && "lf-cal-out", day < today && "lf-cal-past")} data-day={day}>
+                        <span className={cn("lf-cal-num", day === today && "lf-cal-today")}>{Number(day.slice(8))}</span>
+                        <span className="lf-cal-blocks" aria-hidden>
+                          {Array.from({ length: Math.min(n, SHOWN_A_DAY) }, (_, k) => (
+                            <i key={k} />
+                          ))}
+                        </span>
                       </span>
-                    ))}
-                    {items.length > 3 && <span className="px-1 text-[0.6875rem] text-muted">+{items.length - 3} more</span>}
-                  </span>
-                </DropDay>
+                    );
+                  })}
+                </Link>
               );
-            })}
-          </div>
-        </section>
-
-        {/* Selected day */}
-        <section aria-label="Selected day" className="flex flex-col gap-3">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm text-muted">{d.selected === d.today ? "Today" : formatDateStr(d.selected, "EEEE")}</p>
-              <h2 className="font-display text-2xl font-medium">{formatDateStr(d.selected, "MMMM d")}</h2>
-              {holidays.get(d.selected) && (
-                <p data-testid="holiday-day" className="text-sm text-muted">
-                  {holidays.get(d.selected)}
-                </p>
-              )}
-            </div>
-            <EventDialog action={createEventAction} defaultDate={d.selected} courses={d.courses} />
-          </div>
-
-          {conflicts.length > 0 && (
-            <p className="flex items-start gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-sm text-warning">
-              <PixelIcon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                <strong className="font-medium">{conflicts[0].a.title}</strong> overlaps <strong className="font-medium">{conflicts[0].b.title}</strong>.
-              </span>
-            </p>
-          )}
-
-          {dayItems.length === 0 ? (
-            <p className="rounded-3xl bg-surface px-5 py-8 text-center text-[0.9375rem] text-muted shadow-soft">
-              {holidays.get(d.selected) ? "A holiday, nothing planned." : "Nothing planned."}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-1.5">
-              {dayItems.map((i) => (
-                <DragItem
-                  key={i.key}
-                  origin={i.origin}
-                  id={i.id}
-                  movable={i.origin !== "shift"}
-                  className="group flex items-center gap-4 rounded-2xl bg-surface px-4 py-3 shadow-soft"
-                >
-                  <span className="h-10 w-1 shrink-0 rounded-full" style={{ background: i.color ?? "var(--accent)" }} />
-                  <Link href={i.href} className="flex min-h-12 min-w-0 flex-1 flex-col justify-center">
-                    <p className="line-clamp-2 text-[0.9375rem]">
-                      {i.origin === "assignment" && <span className="text-muted">Due · </span>}
-                      {i.origin === "task" && <span className="text-muted">To do · </span>}
-                      {i.title}
-                    </p>
-                    <p className="truncate text-sm text-muted">
-                      {i.allDay
-                        ? "All day"
-                        : i.endsAt
-                          ? `${formatIn(i.startsAt, tz, formatIn(i.startsAt, tz, "a") === formatIn(i.endsAt, tz, "a") ? "h:mm" : "h:mm a")}–${formatIn(i.endsAt, tz, "h:mm a")}`
-                          : formatIn(i.startsAt, tz, "h:mm a")}
-                      {i.subtitle ? ` · ${i.subtitle}` : ""}
-                    </p>
-                  </Link>
-                  {conflictKeys.has(i.key) && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning">Overlaps</span>}
-                  {i.origin === "event" && i.repeats && (
-                    <ActionButton
-                      action={skipOccurrenceAction.bind(null, i.id, localDateOf(i.startsAt, d.tz))}
-                      title="Remove just this day"
-                      className="tap flex items-center justify-center rounded-full px-2 text-xs text-muted hover:text-danger"
+            return (
+              <div key={week[0]} className="lf-cal-row lf-cal-open" data-testid="open-week">
+                {week.map((day) => {
+                  const items = byDay.get(day) ?? [];
+                  const holiday = holidays.get(day);
+                  return (
+                    <DropDay
+                      key={day}
+                      date={day}
+                      href={href({ month: ym, week: weekAsked ?? undefined, date: day })}
+                      aria-label={`${formatDateStr(day, "EEEE, MMMM d")}${holiday ? `, ${holiday}` : ""}: ${items.length} item${items.length === 1 ? "" : "s"}`}
+                      aria-current={day === date ? "date" : undefined}
+                      className={cn("lf-cal-cell", day.slice(0, 7) !== ym && "lf-cal-out", day < today && "lf-cal-past", day === date && "lf-cal-picked")}
                     >
-                      This day
-                    </ActionButton>
-                  )}
-                  {i.origin === "event" && (
-                    <ActionButton
-                      action={deleteEventAction.bind(null, i.id)}
-                      title="Delete event"
-                      className="tap flex items-center justify-center rounded-full text-muted hover:text-danger"
-                    >
-                      <PixelIcon name="trash" className="h-4 w-4" />
-                    </ActionButton>
-                  )}
-                </DragItem>
-              ))}
-            </ul>
-          )}
+                      <span className={cn("lf-cal-num", day === today && "lf-cal-today")}>{Number(day.slice(8))}</span>
+                      {holiday && (
+                        <span data-testid="holiday" className="lf-cal-thing" title={holiday}>
+                          <PixelIcon name="gift" className="h-4 w-4" />
+                          <span>Off</span>
+                        </span>
+                      )}
+                      {items.slice(0, SHOWN_A_DAY).map((i) => (
+                        <span key={i.key} className={cn("lf-cal-thing", i.done && "lf-cal-done")} title={i.title}>
+                          <PixelIcon name={thingIcon(i)} className="h-4 w-4" />
+                          <span>{thingWord(i)}</span>
+                        </span>
+                      ))}
+                      {items.length > SHOWN_A_DAY && <span className="lf-cal-more">+{items.length - SHOWN_A_DAY}</span>}
+                      {items.length === 0 && !holiday && day === today && <span className="lf-cal-free">free</span>}
+                    </DropDay>
+                  );
+                })}
+              </div>
+            );
+          })}
         </section>
+      )}
+
+      <div className="flex flex-col gap-1 px-1">
+        <p data-testid="week-line" className="text-[0.9375rem] leading-snug">
+          <strong className="font-semibold">{line.lead}</strong> {line.rest}
+        </p>
+        <p className="text-[0.8125rem] text-muted">Tap a week to open it. Tap a day for its details.</p>
       </div>
+
+      {date && (
+        <DaySheet
+          weekday={date === today ? "Today" : formatDateStr(date, "EEEE")}
+          date={formatDateStr(date, "MMM d")}
+          holiday={holidays.get(date) ?? null}
+          things={sheetThings}
+          skyHref={firstLive ? stopHref(firstLive.key) : null}
+          closeHref={href({ month: ym, week: weeks[open][0] })}
+          defaultDate={date}
+          courses={d.courses}
+          addAction={createEventAction}
+        />
+      )}
     </div>
   );
 }

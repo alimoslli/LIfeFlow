@@ -58,8 +58,12 @@ test("calendar moves between months and opens a day", async ({ page }) => {
   const thisMonth = await heading.textContent();
   await page.getByRole("link", { name: "Next month" }).click();
   await expect(heading).not.toHaveText(thisMonth!);
-  await page.getByRole("link", { name: /15: 0 items/ }).click();
-  await expect(page.getByRole("region", { name: "Selected day" })).toContainText("15");
+  // another week opens with a tap; a day in it opens its sheet
+  await page.getByTestId("small-week").last().click();
+  await expect(page.getByTestId("open-week")).toBeVisible();
+  await page.getByTestId("open-week").getByRole("link").first().click();
+  await expect(page.getByRole("region", { name: "Selected day" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Jump to today" }).click();
   await expect(heading).toHaveText(thisMonth!);
 });
