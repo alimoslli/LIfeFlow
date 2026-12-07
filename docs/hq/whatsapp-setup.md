@@ -25,6 +25,7 @@ Owner, 2026-12-03 (through LF Managing Agents, "yes send it to LF HQ"): one What
 1. Get a **new business number** for HQ in Twilio (Phone Numbers, Buy a number). Not your personal number, and not the number app users text their skyling on: HQ refuses to switch on if it is either.
 2. In Twilio, open Messaging, then Senders, then WhatsApp senders, and register that number as a WhatsApp sender with the display name **LifeFlow HQ** (Meta approves the name; it can take a day).
 3. On that sender, set "Webhook URL for incoming messages" to `https://<your app address>/api/hq/whatsapp`, method POST. It must be exactly `APP_URL` followed by `/api/hq/whatsapp` (same `https`, same host, no slash at the end), because Twilio's signature covers it; if they differ, every message is dropped without a word.
+   **When `HQ_HOST` is set (the domain move), the address is the HQ host instead:** `https://<HQ_HOST>/api/hq/whatsapp` (for example `https://hq.skylingsapp.com/api/hq/whatsapp`), POST, no slash at the end and no query string. The app host answers 404 on `/api/hq`, and the signature is checked against the HQ address. Change the Twilio console's webhook URL together with setting `HQ_HOST`, in the same step; if either one is changed alone, every message is dropped silently, with no error anywhere.
 4. In Vercel, open Settings, then Environment Variables. For Production, add:
    - `HQ_WHATSAPP_FROM`: the HQ number, like +14045550199
    - `HQ_WHATSAPP_OWNER`: your own WhatsApp number, like +14045550134
