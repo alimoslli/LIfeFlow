@@ -84,6 +84,13 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 | 17 | Demo account + review notes (Plaid sandbox, microphone, Health) | Not started | Demo data only via `scripts/seed-demo.ts` |
 | 18 | The rename (domain, sign-in providers, email, passkeys) | One planned job, not piecemeal | App loads `CAP_SERVER_URL` = lifeflowweb.com until skylingsapp.com's DNS is set |
 
+**App Review readiness audit (COO, 2026-12-07, read-only, Apple's guidelines read that day).** Already passing: Sign in with Apple offered first, in-app deletion that revokes Apple tokens, nothing sold inside the app, AI behind an explicit Allow, the privacy manifest matching the drafted answers. Open:
+1. **5.1.1(ix), the most likely rejection** (row 12): bank and health apps "should be submitted by a legal entity". Owner's call, through the COO: form the LLC and convert to an Organization account, or submit as an individual and accept the risk.
+2. **4.2** (row 9): push, the widget and Health must be proven on a **TestFlight** build before submitting, not only on build 1 from Xcode.
+3. **2.1 review setup** (row 17): a demo account the reviewer can't delete (LF Main is adding the guard); review notes saying the demo bank is already linked through Plaid's sandbox, so no real bank is needed; **no domain flip while a review is open**.
+4. **3.1.1 trap** (row 15): keep Stripe unconfigured in production during review. With it on, the Pro checks steer to a hidden Plan page ("Upgrade in Settings › Plan").
+5. **Still to read before submission (LF App Store):** Apple's HealthKit page, the privacy manifest page and the in-app purchase page; nothing was checked on a phone. Note anything new here.
+
 ## 5. Listing drafts (owner's look before anything is typed into App Store Connect)
 
 **Promotional text (170):** Your classes, shifts, assignments and money on one sky. Your skyling notices what's coming and helps you sort it before it turns into a crunch.
