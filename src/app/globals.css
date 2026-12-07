@@ -1063,9 +1063,10 @@ label {
 .lf-hscroll > * {
   scroll-snap-align: start;
 }
-/* The phone app bar: clear at the top, frosted once content scrolls under it. */
+/* The phone app bar: clear at the top, solid once content scrolls under it, so nothing reads through it
+   (owner's rule: nothing lies over anything). */
 .lf-appbar-scrolled {
-  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  background: var(--bg);
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   backdrop-filter: blur(20px) saturate(1.4);
   box-shadow: 0 1px 0 color-mix(in oklab, var(--text) 8%, transparent);
@@ -1279,7 +1280,7 @@ input[type="checkbox"].lf-switch:focus-visible {
     transition: background 0.2s;
   }
   main:has(.lf-appbar-scrolled) .lf-placetabs {
-    background: color-mix(in oklab, var(--bg) 78%, transparent);
+    background: var(--bg);
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
     backdrop-filter: blur(20px) saturate(1.4);
     box-shadow: 0 1px 0 color-mix(in oklab, var(--text) 8%, transparent);
