@@ -281,6 +281,8 @@ export async function deleteLockedAccount(db: Database, userId: string, confirm:
 export async function deleteAccount(db: Database, userId: string, password: string, deps: CleanupDeps = {}) {
   const [user] = await db.select().from(users).where(eq(users.id, userId));
   if (!user) throw new AuthError("Account not found.");
+  // The demo account is shared (App Review signs in with it), so it can never be deleted: not from Settings, not from the lock screen.
+  if (user.accountKind === "demo") throw new AuthError("The demo account can't be deleted.");
   if (hasPassword(user.passwordHash) && !(await verifyPassword(password, user.passwordHash))) throw new AuthError("Password is incorrect.");
   // Close what lives outside our database first: a plan that can't be cancelled stops the deletion; bank and Google revocation are best effort. The stored tokens go with the rows.
   try {
