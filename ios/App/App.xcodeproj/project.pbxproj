@@ -28,6 +28,7 @@
 		82136413764957DDD335F79E /* LiveShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89794EBFE464AD6D4A3DD556 /* LiveShared.swift */; };
 		849463CBDD1FAEF29F0B7209 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29B98D7270BA9694DDF4B842 /* Intents.swift */; };
 		8985B6E86A5A29FBAA62D59D /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A8EC249497F9DA2250C478 /* MainViewController.swift */; };
+		8C54F9254B6414AD772D6856 /* PendingOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24B2DA2A7C744A0FE6BF501 /* PendingOpen.swift */; };
 		8C94BA3E6678E7CD44EC1669 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 613347B2D022E6E83071AEE2 /* Assets.xcassets */; };
 		8CE90D4A9760E5192A136602 /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA932F84033983A050D315D7 /* WidgetShared.swift */; };
 		8DA7EDCBBB1E951F10FE28A5 /* WidgetModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C30A15C57BDBC07351FE1A /* WidgetModels.swift */; };
@@ -105,6 +106,7 @@
 		B2855DA95F6E38002849B4C4 /* SkylingsWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SkylingsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B9D5356B53AE5F5A4F544FF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BB6AC247D10949E2E155B6CF /* NativeLivePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeLivePlugin.swift; sourceTree = "<group>"; };
+		C24B2DA2A7C744A0FE6BF501 /* PendingOpen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PendingOpen.swift; sourceTree = "<group>"; };
 		C30C96C08A737F3E82C17611 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C48A3427B33E93A93694FA96 /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		E86799DFAF2D57CA950DD1BC /* NativeAccountPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeAccountPlugin.swift; sourceTree = "<group>"; };
@@ -183,6 +185,7 @@
 				E86799DFAF2D57CA950DD1BC /* NativeAccountPlugin.swift */,
 				BB6AC247D10949E2E155B6CF /* NativeLivePlugin.swift */,
 				8A1C4FB538322FDB3A419631 /* FrameRenderer.swift */,
+				C24B2DA2A7C744A0FE6BF501 /* PendingOpen.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -392,6 +395,7 @@
 				F431FEEEE95DC766D71FDB85 /* WidgetAPI.swift in Sources */,
 				292AA426EDF25847A3288F9B /* LiveShared.swift in Sources */,
 				0A1D4FBB7C185DEFBE4A16CA /* FrameRenderer.swift in Sources */,
+				8C54F9254B6414AD772D6856 /* PendingOpen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
