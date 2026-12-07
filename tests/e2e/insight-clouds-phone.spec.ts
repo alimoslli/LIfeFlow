@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { queryAsUser, signUp } from "./helpers";
+import { middayZone, queryAsUser, setZone, signUp } from "./helpers";
 import { seedBusyStudent } from "./insight-seed";
 
 /**
@@ -98,19 +98,26 @@ test("the Money lock on: no money insight at all, only the rest of the week", as
   await shoot(page, "money-lock-on");
 });
 
-test("a new account with nothing: a couple of calm white tips, never an empty sky; a tap fills the bar", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await signUp(page, "Cleo Cloud");
-  await page.goto("/jarvis");
-  const buttons = row(page).getByRole("button");
-  await expect(buttons).toHaveCount(2);
-  for (const c of await row(page).locator(".lf-idea-cloud").all()) await expect(c).toHaveAttribute("data-weather", "tip");
-  await expect(row(page).locator(".lf-idea-rain")).toHaveCount(0);
-  await expect(buttons.first()).toContainText("Try it");
-  await shoot(page, "new-account");
-  await buttons.first().click();
-  await expect(page.locator('textarea[aria-label="Message Ray"]:visible').first()).not.toHaveValue("");
-  await expect(page.locator(".lf-bubble-me")).toHaveCount(0);
+test.describe("a new account", () => {
+  // an evening tip ("What should I do with tonight?") leads the sky after 4 PM and the server reads the real clock: browser and
+  // account sit where it is midday now, so this passes at any hour
+  const TZ = middayZone();
+  test.use({ timezoneId: TZ });
+
+  test("a new account with nothing: a couple of calm white tips, never an empty sky; a tap fills the bar", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await setZone(await signUp(page, "Cleo Cloud"), TZ);
+    await page.goto("/jarvis");
+    const buttons = row(page).getByRole("button");
+    await expect(buttons).toHaveCount(2);
+    for (const c of await row(page).locator(".lf-idea-cloud").all()) await expect(c).toHaveAttribute("data-weather", "tip");
+    await expect(row(page).locator(".lf-idea-rain")).toHaveCount(0);
+    await expect(buttons.first()).toContainText("Try it");
+    await shoot(page, "new-account");
+    await buttons.first().click();
+    await expect(page.locator('textarea[aria-label="Message Ray"]:visible').first()).not.toHaveValue("");
+    await expect(page.locator(".lf-bubble-me")).toHaveCount(0);
+  });
 });
 
 test("rain and lightning are CSS only: they move normally and stand still under reduced motion", async ({ page }) => {

@@ -75,9 +75,13 @@ test("passkeys: offered after a password sign-in, managed in Settings, used to s
     Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", { value: async () => false });
   });
   await signOut(page);
-  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await page.waitForURL((u) => u.pathname === "/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Pia");
+  // The page is already at "/" (signed out), so the address says nothing; a tap before the page has woken up does nothing.
+  // Tap again only while the button is idle (a sign-in under way disables it), until the signed-in Today shows.
+  await expect(async () => {
+    const button = page.getByRole("button", { name: "Sign in with a passkey" });
+    if ((await button.count()) && (await button.isEnabled())) await button.click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Pia", { timeout: 4_000 });
+  }).toPass({ timeout: 30_000 });
 
   const audit = (await queryAsUser<{ action: string }>(email, "select action from audit_events order by created_at")).map((r) => r.action);
   expect(audit).toEqual(expect.arrayContaining(["auth.passkey_added", "auth.passkey_renamed", "money.lock_settings", "money.unlocked", "auth.login"]));
