@@ -328,7 +328,9 @@ describe("the two public addresses", () => {
   it("keep the app and the website apart, and today's address when nothing is set", () => {
     expect(appUrl(ENV)).toBe("https://app.skylingsapp.com");
     expect(siteUrl({ ...ENV, SITE_URL: "https://skylingsapp.com/" })).toBe("https://skylingsapp.com");
-    expect(siteUrl(ENV)).toBe("https://app.skylingsapp.com");
+    expect(siteUrl(ENV)).toBe("https://skylingsapp.com"); // SITE_HOST set, SITE_URL not: the website, never the app host
+    expect(siteUrl({ ...ENV, SITE_URL: "https://other.example" })).toBe("https://other.example"); // an explicit SITE_URL wins
+    expect(siteUrl({ APP_URL: ENV.APP_URL })).toBe("https://app.skylingsapp.com"); // split off: as today
     expect(appUrl({})).toBe(`https://${OLD}`);
     expect(siteUrl({ APP_URL: "https://x.test/" })).toBe("https://x.test");
   });

@@ -50,7 +50,9 @@ export function appUrl(env: Env = process.env): string {
   return (env.APP_URL?.trim() || `https://${LEGACY_SITE}`).replace(/\/+$/, "");
 }
 export function siteUrl(env: Env = process.env): string {
-  return (env.SITE_URL?.trim() || appUrl(env)).replace(/\/+$/, "");
+  // With the split on, the website is SITE_HOST: a canonical never names the app (noindex) host, even if SITE_URL was forgotten.
+  const siteHost = siteConfigFrom(env)?.siteHost;
+  return (env.SITE_URL?.trim() || (siteHost ? originOf(siteHost) : appUrl(env))).replace(/\/+$/, "");
 }
 
 export type SiteDecision =
