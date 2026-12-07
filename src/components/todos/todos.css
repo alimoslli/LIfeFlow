@@ -227,11 +227,9 @@
   border-radius: 0.5rem;
   text-align: left;
 }
+/* a name ends at a whole word and may take a second line, never cut mid-word (owner's 5-second rule; the Calendar's rule) */
 .td-line-name b {
-  display: block;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-line-clamp: 1;
+  overflow-wrap: break-word;
 }
 
 /* the details sheet: one quiet row each, no lines */

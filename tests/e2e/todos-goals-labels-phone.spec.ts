@@ -86,6 +86,24 @@ for (const text of ["default", "xlarge"]) {
       inside(lines, w);
       await noneCross([lines]);
       await textFits(page, ".td-line-name b");
+      // a name is never cut mid-word (owner's 5-second rule): it wraps at whole words onto a second line; only a name too long
+      // for two lines ends after the second, which is a line end, so a whole word
+      const names = await page.locator(".td-line-name b").evaluateAll((els) =>
+        els.map((e) => {
+          const cs = getComputedStyle(e);
+          return {
+            text: e.textContent ?? "",
+            nowrap: cs.whiteSpace === "nowrap",
+            full: e.scrollHeight <= e.clientHeight + 1,
+            lines: Math.round(e.clientHeight / parseFloat(cs.lineHeight)),
+          };
+        }),
+      );
+      for (const n of names) {
+        expect(n.nowrap, `${n.text}: one cut line`).toBe(false);
+        if (!n.full) expect(n.lines, `${n.text}: clipped before its second line`).toBe(2);
+        if (n.text.length <= 26) expect(n.full, `${n.text}: a short name shows whole`).toBe(true);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
   });
