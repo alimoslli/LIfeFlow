@@ -93,31 +93,72 @@ for (const ph of PHONES)
     expect(m.doc, `${ph.name}: the page is ${m.doc - m.inner}px taller than the screen`).toBeLessThanOrEqual(m.inner);
   });
 
-test("in the app, the top bar, the tabs and the dock stay put while a page scrolls", async ({ browser }) => {
+for (const path of ["/money", "/tasks"])
+  test(`in the app, the top bar, the tabs and the dock stay put while ${path} scrolls`, async ({ browser }) => {
+    const ctx = await browser.newContext({ ...SHELL, viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await signUp(page, "Pat Pages");
+    await page.goto(path);
+    await page.addStyleTag({ content: insets(47, 34) });
+    const bar = page.locator("[data-app-bar]");
+    const tabs = page.locator("[data-place-tabs]");
+    const dock = page.locator(".lf-tabbar");
+    await expect(bar).toBeVisible();
+    const hasTabs = (await tabs.count()) > 0;
+    const before = { bar: await bar.boundingBox(), tabs: hasTabs ? await tabs.boundingBox() : null, dock: await dock.boundingBox() };
+    // make sure there is room to scroll (inside the page, so the page really is long), then scroll it
+    await page.evaluate(() => document.querySelector("main")!.insertAdjacentHTML("beforeend", '<div style="height:2000px" data-filler></div>'));
+    if (hasTabs)
+      await page.evaluate(() =>
+        document.querySelector("[data-place-tabs]")!.parentElement!.insertAdjacentHTML("beforeend", '<div style="height:2000px" data-filler></div>'),
+      );
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    const after = { bar: await bar.boundingBox(), tabs: hasTabs ? await tabs.boundingBox() : null, dock: await dock.boundingBox() };
+    expect(after.bar!.y).toBeCloseTo(before.bar!.y, 0);
+    expect(after.dock!.y).toBeCloseTo(before.dock!.y, 0);
+    if (hasTabs) {
+      expect(after.tabs!.y).toBeCloseTo(before.bar!.y + before.bar!.height + 4, -1);
+      expect(after.tabs!.y).toBeGreaterThanOrEqual(after.bar!.y + after.bar!.height - 1);
+      // once the page has moved, the tabs wear the bar's frosted glass so nothing shows through them
+      await expect(tabs).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    }
+  });
+
+// No browser here has an on-screen keyboard, so this fakes iOS's as keyboard-phone.spec.ts does: the visible area gets
+// shorter. What must hold on Today: the chat bar stays in view above the keyboard and the dock never covers it.
+test("in the app, the keyboard on Today: the chat bar stays in view and the dock never covers it", async ({ browser }) => {
   const ctx = await browser.newContext({ ...SHELL, viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
-  await signUp(page, "Pat Pages");
-  await page.goto("/money");
+  await page.addInitScript(() => {
+    let kb = 0;
+    const real = Object.getOwnPropertyDescriptor(VisualViewport.prototype, "height")!;
+    Object.defineProperty(VisualViewport.prototype, "height", {
+      configurable: true,
+      get() {
+        return (real.get!.call(this) as number) - kb;
+      },
+    });
+    (window as unknown as { keyboard: (h: number) => void }).keyboard = (h: number) => {
+      kb = h;
+      window.visualViewport!.dispatchEvent(new Event("resize"));
+    };
+  });
+  await signUp(page, "Kai Keys");
+  await page.goto("/");
   await page.addStyleTag({ content: insets(47, 34) });
-  const bar = page.locator("[data-app-bar]");
-  const tabs = page.locator("[data-place-tabs]");
+  const box = page.locator(".dc-dock").getByRole("textbox").first();
+  await box.tap();
+  await page.evaluate(() => (window as unknown as { keyboard: (h: number) => void }).keyboard(336));
+  await expect(box).toBeFocused();
+  await page.waitForTimeout(400);
+  const b = (await box.boundingBox())!;
+  const visible = await page.evaluate(() => window.visualViewport!.height + window.visualViewport!.offsetTop);
+  expect(b.y + b.height, "the chat bar sits above the keyboard").toBeLessThanOrEqual(visible + 1);
   const dock = page.locator(".lf-tabbar");
-  await expect(tabs).toBeVisible();
-  const before = { bar: await bar.boundingBox(), tabs: await tabs.boundingBox(), dock: await dock.boundingBox() };
-  // make sure there is room to scroll, then scroll the page
-  // (inside the page, after the tabs, so the page really is long)
-  await page.evaluate(() =>
-    document.querySelector("[data-place-tabs]")!.parentElement!.insertAdjacentHTML("beforeend", '<div style="height:2000px" data-filler></div>'),
-  );
-  await page.mouse.wheel(0, 600);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
-  const after = { bar: await bar.boundingBox(), tabs: await tabs.boundingBox(), dock: await dock.boundingBox() };
-  expect(after.bar!.y).toBeCloseTo(before.bar!.y, 0);
-  expect(after.tabs!.y).toBeCloseTo(before.bar!.y + before.bar!.height + 4, -1);
-  expect(after.tabs!.y).toBeGreaterThanOrEqual(after.bar!.y + after.bar!.height - 1);
-  expect(after.dock!.y).toBeCloseTo(before.dock!.y, 0);
-  // once the page has moved, the tabs wear the bar's frosted glass so nothing shows through them
-  await expect(tabs).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const d = (await dock.boundingBox())!;
+  const dockShown = (await dock.evaluate((e) => getComputedStyle(e).opacity)) !== "0" && d.y < visible;
+  if (dockShown) expect(d.y, "the dock sits below the chat bar, never over it").toBeGreaterThanOrEqual(b.y + b.height - 1);
 });
 
 test("in the app, typing never zooms: the fields people tap are 16 px or larger", async ({ browser }) => {

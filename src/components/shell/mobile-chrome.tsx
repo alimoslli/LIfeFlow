@@ -263,6 +263,9 @@ export function KeyboardWatcher() {
       const vv = window.visualViewport;
       const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
       root.style.setProperty("--kb", `${Math.round(kb)}px`);
+      // a keyboard really takes room (not just a focused field): Today's chat bar rides on it (day-clock.css)
+      if (kb > 40) root.dataset.kb = "open";
+      else delete root.dataset.kb;
       root.dataset.typing = isField(document.activeElement) && window.matchMedia("(pointer: coarse)").matches ? "true" : "false";
     };
     const onFocus = () => {

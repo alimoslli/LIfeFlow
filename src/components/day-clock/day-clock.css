@@ -47,6 +47,14 @@
     opacity 0.25s ease,
     transform 0.25s ease;
 }
+/* While typing on a phone the tab bar steps aside (globals.css) and the chat bar rides on the keyboard: --kb is the keyboard's
+   height measured from the visible area (KeyboardWatcher). Where the app's web view shrinks for the keyboard itself it
+   measures nothing and the bar keeps its place, which is then just above the keyboard. */
+@media (max-width: 767px) {
+  html[data-typing="true"][data-kb="open"] .dc-today .dc-dock {
+    bottom: calc(var(--kb, 0px) + 0.5rem);
+  }
+}
 /* A phone turned sideways (only in the browser: the installed app stays upright) is too short for a bar floating over
    the sky: it sat on "Sun sets in…" and its cloud on "Sunrise…". There the bar joins the page under the sky and scrolls
    with it, and what follows no longer needs the room the floating bar took. */
