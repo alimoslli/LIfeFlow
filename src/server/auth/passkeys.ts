@@ -22,6 +22,11 @@ import { saveChallenge, takeChallenge } from "./challenges";
 
 export class PasskeyError extends Error {}
 
+/** HQ_HOST and WEBAUTHN_RP_ID disagree: a deploy mistake, never the person's. */
+export class RelyingPartyConfigError extends Error {}
+
+const hostIsUnder = (host: string, rpID: string) => host === rpID || host.endsWith(`.${rpID}`);
+
 export type RelyingParty = {
   rpID: string;
   origin: string;
@@ -40,6 +45,11 @@ export function relyingParty(requestUrl: string, env: Record<string, string | un
   const origin = new URL(configured || requestUrl).origin;
   const rpID = env.WEBAUTHN_RP_ID?.trim() || new URL(origin).hostname;
   const hq = hqHostFrom(env);
+  // A passkey is bound to its rpID: an HQ address outside it could never register or sign in. Say so at once, on the server.
+  if (hq && !hostIsUnder(hq.replace(/:\d+$/, ""), rpID))
+    throw new RelyingPartyConfigError(
+      `HQ_HOST (${hq}) is not WEBAUTHN_RP_ID (${rpID}) or a name under it, so no passkey could work there. Set WEBAUTHN_RP_ID to the parent domain.`,
+    );
   const origins = [origin, ...(hq && hqOrigin(hq) !== origin ? [hqOrigin(hq)] : [])];
   return { rpID, origin, origins, rpName: "LifeFlow" };
 }

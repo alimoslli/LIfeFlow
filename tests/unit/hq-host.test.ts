@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hostRule, hqHostFrom, hqOrigin } from "@/lib/hq-host";
-import { relyingParty } from "@/server/auth/passkeys";
+import { relyingParty, RelyingPartyConfigError } from "@/server/auth/passkeys";
 
 const HQ = "hq.lifeflowweb.com";
 const rule = (host: string, pathname: string, signedIn = true, hqHost: string | null = HQ, search = "") =>
@@ -79,5 +79,13 @@ describe("a wrong HQ_HOST", () => {
     expect(hqHostFrom({ HQ_HOST: "lifeflowweb.com", APP_URL: "https://lifeflowweb.com" })).toBeNull();
     expect(hqHostFrom({ HQ_HOST: "hq.lifeflowweb.com", APP_URL: "https://lifeflowweb.com" })).toBe("hq.lifeflowweb.com");
     expect(hqHostFrom({ HQ_HOST: "https://hq.lifeflowweb.com" })).toBeNull();
+  });
+  it("refuse loudly when the HQ address is not the rpID or under it (every HQ passkey would fail)", () => {
+    const bad = { APP_URL: "https://app.skylingsapp.com", HQ_HOST: "hq.skylingsapp.com" }; // rpID falls back to app.skylingsapp.com
+    expect(() => relyingParty("https://x/", bad)).toThrow(RelyingPartyConfigError);
+    expect(() => relyingParty("https://x/", { ...bad, WEBAUTHN_RP_ID: "lifeflowweb.com" })).toThrow(/WEBAUTHN_RP_ID/);
+    expect(() => relyingParty("https://x/", { ...bad, WEBAUTHN_RP_ID: "notskylingsapp.com" })).toThrow(RelyingPartyConfigError);
+    expect(relyingParty("https://x/", { ...bad, WEBAUTHN_RP_ID: "skylingsapp.com" }).rpID).toBe("skylingsapp.com");
+    expect(relyingParty("https://x/", { ...bad, HQ_HOST: "app.skylingsapp.com" }).origins).toHaveLength(1); // HQ_HOST equal to the app is ignored
   });
 });

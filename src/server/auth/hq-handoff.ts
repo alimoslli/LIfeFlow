@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { users } from "../db/schema";
+import { withUser } from "../db/with-user";
+import { audit } from "../services/audit";
 import { adminFor } from "./admin";
 import { saveChallenge, takeChallenge } from "./challenges";
 import { sessionSkippedSecondStep } from "./sessions";
@@ -19,6 +21,8 @@ export async function mintHqHandoff(db: Database, userId: string, sessionToken: 
   if (!(await adminFor(db, userId))) throw new HandoffError("Not allowed.");
   if (await sessionSkippedSecondStep(db, sessionToken)) throw new HandoffError("Not allowed.");
   const { token } = await saveChallenge(db, "hq-handoff", "handoff", userId, HANDOFF_TTL_MS);
+  // Like the take on the other side: a hand-off is a sign-in step, so it leaves a trace (no token, nothing secret).
+  await withUser(userId, (s) => audit(s, "user", "auth.hq_handoff_minted", undefined, {}));
   return token;
 }
 

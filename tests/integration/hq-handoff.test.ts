@@ -4,7 +4,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { HandoffError, mintHqHandoff, takeHqHandoff } from "@/server/auth/hq-handoff";
 import { createSession } from "@/server/auth/sessions";
 import { closeDb, getDb } from "@/server/db/client";
-import { authChallenges, passkeys, users } from "@/server/db/schema";
+import { withUser } from "@/server/db/with-user";
+import { auditEvents, authChallenges, passkeys, users } from "@/server/db/schema";
 import { makeUser } from "../helpers";
 
 afterAll(closeDb);
@@ -31,6 +32,16 @@ describe("the HQ handoff", () => {
     expect(await db().select().from(authChallenges).where(eq(authChallenges.id, token))).toHaveLength(0);
     expect(await takeHqHandoff(db(), token)).toEqual({ userId: user.id });
     expect(await takeHqHandoff(db(), token)).toBeNull();
+  });
+  it("writes an audit row when it is minted, and none when it is refused", async () => {
+    const { user, session } = await owner();
+    const count = async (id: string) =>
+      (await withUser(id, (s) => s.tx.select().from(auditEvents).where(eq(auditEvents.action, "auth.hq_handoff_minted")))).length;
+    await mintHqHandoff(db(), user.id, session);
+    expect(await count(user.id)).toBe(1);
+    const { user: other } = await makeUser("Not owner");
+    await expect(mintHqHandoff(db(), other.id, (await createSession(db(), other.id, "ua")).token)).rejects.toBeInstanceOf(HandoffError);
+    expect(await count(other.id)).toBe(0);
   });
   it("expires after 60 seconds", async () => {
     const { user, session } = await owner();
