@@ -57,7 +57,7 @@ test("calendar moves between weeks and opens a day", async ({ page }) => {
   await page.goto("/calendar");
   const weeks = page.getByTestId("weeks");
   const start = Number(await weeks.getAttribute("data-at"));
-  await page.getByRole("button", { name: "On to Next week", exact: true }).click();
+  await page.getByRole("button", { name: "Later: Next week", exact: true }).click();
   await expect(weeks).toHaveAttribute("data-at", String(start + 1));
   await page.getByRole("region", { name: "Next week" }).getByRole("link").first().click();
   await expect(page.getByRole("region", { name: "Selected day" })).toBeVisible();

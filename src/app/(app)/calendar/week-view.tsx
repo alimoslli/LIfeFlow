@@ -56,7 +56,7 @@ export function WeekView({ starts, current, open, today, tz, startsOn, byDay, ho
               <details className="lf-week-fold" data-testid="week-fold">
                 <summary>
                   <span className="font-medium whitespace-nowrap">Earlier this week</span>
-                  <span className="min-w-0 truncate text-muted">{pastCount || "nothing planned"}</span>
+                  <span className="min-w-0 truncate text-text-2">{pastCount || "nothing planned"}</span>
                 </summary>
                 <ol className="lf-week-days">{past.map(row)}</ol>
               </details>
@@ -86,11 +86,20 @@ function DayRow({ day, today, tz, items, holiday, href }: { day: string; today: 
         href={href}
         scroll={false}
         className={cn("lf-week-day", isToday && "lf-week-today", day < today && "lf-week-past")}
-        aria-label={`${formatDateStr(day, "EEEE, MMMM d")}: ${count ? `${count} thing${count === 1 ? "" : "s"}` : "free"}`}
         aria-current={isToday ? "date" : undefined}
+        data-day={day}
       >
         <span className="lf-week-name">
-          <span className="text-[1rem] font-semibold">{isToday ? "Today" : formatDateStr(day, "EEE")}</span>
+          {/* the row's name is its own words (WCAG label-in-name); a screen reader hears the full weekday */}
+          <span className="text-[1rem] font-semibold">
+            {isToday ? (
+              "Today"
+            ) : (
+              <abbr title={formatDateStr(day, "EEEE")} className="no-underline">
+                {formatDateStr(day, "EEE")}
+              </abbr>
+            )}
+          </span>
           <span className="text-[0.75rem] text-muted">{formatDateStr(day, "MMM d")}</span>
         </span>
         <span className="lf-week-things">

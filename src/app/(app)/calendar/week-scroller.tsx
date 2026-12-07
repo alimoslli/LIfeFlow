@@ -51,7 +51,7 @@ export function WeekArrows({ index }: { index: number }) {
         type="button"
         onClick={() => go(at - 1)}
         disabled={at === 0}
-        aria-label={`Back to ${titles[at - 1] ?? ""}`}
+        aria-label={at > 0 ? `Earlier: ${titles[at - 1]}` : "Earlier"}
         className="tap flex items-center justify-center text-muted hover:text-text disabled:opacity-30"
       >
         <PixelIcon name="back" className="h-4 w-4" />
@@ -60,7 +60,7 @@ export function WeekArrows({ index }: { index: number }) {
         type="button"
         onClick={() => go(at + 1)}
         disabled={at === titles.length - 1}
-        aria-label={`On to ${titles[at + 1] ?? ""}`}
+        aria-label={at < titles.length - 1 ? `Later: ${titles[at + 1]}` : "Later"}
         className="tap flex items-center justify-center text-muted hover:text-text disabled:opacity-30"
       >
         <PixelIcon name="back" className="h-4 w-4 -scale-x-100" />

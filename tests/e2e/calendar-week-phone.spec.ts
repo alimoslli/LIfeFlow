@@ -31,13 +31,13 @@ test("a week reads in plain words, sums itself up, and a day opens as a sheet", 
   // no month grid and no Week/Month tabs
   await expect(page.getByRole("navigation", { name: "Calendar view" })).toHaveCount(0);
 
-  const tue = week.getByRole("link", { name: /^Tuesday, March 9: 3 things$/ });
+  const tue = week.locator('a[data-day="2027-03-09"]');
   await expect(tue).toContainText("MATH 152");
   await expect(tue).toContainText("10 AM");
   await expect(tue).toContainText("Chem quiz");
   await expect(tue).toContainText("Advisor meeting");
   await expect(tue).toContainText("3:30 PM");
-  await expect(week.getByRole("link", { name: /^Wednesday, March 10: free$/ })).toContainText("Free");
+  await expect(week.locator('a[data-day="2027-03-10"]')).toContainText("Free");
   await expect(week.getByTestId("week-line")).toHaveText("2 classes, 1 quiz and 1 other plan. Tuesday is the full day.");
 
   // the day's sheet: each thing with its place and time, and the way to see it on the sky
@@ -78,7 +78,7 @@ test("this week leads with today, folds the days gone, and moves to the next", a
   await expect(week.getByText("Next week starts")).toHaveCount(dow >= 6 ? 1 : 0);
 
   // the arrow moves one week (a swipe does the same); "This week" comes back
-  await page.getByRole("button", { name: "On to Next week", exact: true }).click();
+  await page.getByRole("button", { name: "Later: Next week", exact: true }).click();
   await expect(page.getByRole("region", { name: "Next week" })).toBeInViewport();
   await page.getByRole("button", { name: "This week", exact: true }).click();
   await expect(week).toBeInViewport();

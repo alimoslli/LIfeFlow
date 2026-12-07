@@ -86,7 +86,6 @@
 .lf-week-fold > summary {
   padding: 0 0.25rem;
   font-size: 0.875rem;
-  opacity: 0.8;
   cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -103,8 +102,14 @@
     background: color-mix(in srgb, var(--text) 9%, transparent);
   }
 }
-.lf-week-today .lf-week-name > :first-child {
+/* by day "Today" stays in the text colour (the sun's ink on the gold glow is under 4.5:1); at night it takes the sun's ink */
+:root[data-theme="dark"] .lf-week-today .lf-week-name > :first-child {
   color: var(--sun-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lf-week-today .lf-week-name > :first-child {
+    color: var(--sun-ink);
+  }
 }
 /* the day sheet's title takes focus so no row opens with a ring; a title isn't a control, so it shows none */
 .lf-sheet-title:focus-visible {
