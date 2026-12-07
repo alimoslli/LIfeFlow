@@ -33,7 +33,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
         name: "Ask your skyling",
         short_name: "Skyling",
         url: "/jarvis",
-        icons: [{ src: "/icons/shortcut-jarvis.png", sizes: "96x96", type: "image/png" }],
+        icons: [{ src: "/icons/shortcut-skyling.png", sizes: "96x96", type: "image/png" }],
       },
       { name: "Add to-do", short_name: "To-do", url: "/tasks?add=todo", icons: [{ src: "/icons/shortcut-todo.png", sizes: "96x96", type: "image/png" }] },
       {
@@ -50,11 +50,5 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       enctype: "multipart/form-data",
       params: { title: "title", text: "text", url: "url", files: [{ name: "files", accept: ["image/*", "application/pdf"] }] },
     },
-    // Shown in the richer install dialog on Android and desktop Chrome.
-    screenshots: [
-      { src: "/screenshots/today-phone.png", sizes: "780x1688", type: "image/png", form_factor: "narrow", label: "Today: your plan, money and what's next" },
-      { src: "/screenshots/money-phone.png", sizes: "780x1688", type: "image/png", form_factor: "narrow", label: "Money: available now, spending and bills" },
-      { src: "/screenshots/today-wide.png", sizes: "1440x900", type: "image/png", form_factor: "wide", label: "Skylings on a computer" },
-    ],
   };
 }
