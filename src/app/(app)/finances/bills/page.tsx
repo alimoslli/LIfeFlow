@@ -14,7 +14,7 @@ import { billsSummary, isFoundBill } from "@/server/services/finance/bills-summa
 import { subscriptionsOverview } from "@/server/services/finance/subscriptions";
 import { createRecurringAction, setRecurringStatusAction } from "../actions";
 import { keepSubscriptionAction, markCancelledAction, notUsingAction, remindRenewalAction, setTrialAction } from "../subscriptions/actions";
-import { AddBill, BillRow, type BillView } from "./bill-row";
+import { BillRow, type BillView } from "./bill-row";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
 export const metadata: Metadata = { title: "Bills" };
@@ -193,10 +193,7 @@ export default async function BillsPage() {
       )}
 
       <section aria-label="Coming up" className="flex flex-col gap-2">
-        <div className="flex items-end justify-between gap-3">
-          <h2 className="font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Coming up</h2>
-          <AddBill action={createRecurringAction} today={d.today} />
-        </div>
+        <h2 className="font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Coming up</h2>
         {out.length === 0 ? (
           found.length > 0 ? null : (
             <div className="flex items-center gap-3 rounded-[1.5rem] bg-surface p-4 shadow-soft">

@@ -9,7 +9,6 @@ import { series } from "@/server/db/series";
 import { findConflicts, getAgenda, type AgendaItem } from "@/server/services/calendar";
 import { blocksFor } from "@/server/services/calendar-blocks";
 import { listCourses } from "@/server/services/school";
-import { createEventAction } from "./actions";
 import { DaySheet, type SheetThing } from "./day-sheet";
 import { WeekView } from "./week-view";
 import "./calendar.css";
@@ -120,9 +119,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           things={sheetThings}
           skyHref={firstLive ? stopHref(firstLive.key) : null}
           closeHref={href({ week: isThisWeek(openWeek) ? undefined : openWeek })}
-          defaultDate={date}
-          courses={d.courses}
-          addAction={createEventAction}
         />
       )}
     </div>

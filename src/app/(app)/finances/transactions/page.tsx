@@ -18,7 +18,6 @@ import { TRANSACTION_KINDS, queryTransactions } from "@/server/services/finance/
 import { cashflowTotals } from "@/server/services/finance/totals";
 import {
   applyRuleAction,
-  createTransactionAction,
   deleteRuleAction,
   deleteTransactionAction,
   importCsvAction,
@@ -27,7 +26,7 @@ import {
 } from "../actions";
 import { listCategoryRules } from "@/server/services/finance/categorize";
 import { RulesSheet } from "./rules-sheet";
-import { AddTransactionDialog, CategoryOptions, ImportCsvDialog } from "../forms";
+import { CategoryOptions, ImportCsvDialog } from "../forms";
 import { KIND_LABELS } from "@/lib/transaction-kinds";
 import { categoryIcon } from "@/lib/category-icons";
 import { HorizonHead } from "@/components/money/horizon";
@@ -151,8 +150,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 </Link>
               </div>
             </details>
-            {/* adding a spend stays here until the new add sheet ships */}
-            {d.accounts.length > 0 && <AddTransactionDialog action={createTransactionAction} accounts={d.accounts} categories={d.categories} today={d.today} />}
           </div>
         </div>
       </div>

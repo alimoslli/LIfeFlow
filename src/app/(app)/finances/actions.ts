@@ -67,7 +67,7 @@ export async function createTransactionAction(_p: ActionState, fd: FormData): Pr
   return mutate("transaction.create", async (s) => {
     const amount = need(formCents(f.amount), "amount");
     const signed = f.direction === "in" ? Math.abs(amount) : -Math.abs(amount);
-    await createTransaction(s, {
+    const t = await createTransaction(s, {
       accountId: f.accountId ?? "",
       date: f.date ?? "",
       description: f.description ?? "",
@@ -76,6 +76,7 @@ export async function createTransactionAction(_p: ActionState, fd: FormData): Pr
       kind: (f.kind as "expense") || undefined,
       notes: f.notes,
     });
+    return t ? { message: "Added.", added: { kind: "transaction" as const, id: t.id, title: t.description } } : undefined;
   });
 }
 
@@ -133,7 +134,7 @@ export async function createRecurringAction(_p: ActionState, fd: FormData): Prom
   const f = formObject(fd);
   return mutate("recurring.create", async (s) => {
     const amount = Math.abs(need(formCents(f.amount), "amount"));
-    await createRecurring(
+    const r = await createRecurring(
       s,
       {
         name: f.name ?? "",
@@ -145,6 +146,8 @@ export async function createRecurringAction(_p: ActionState, fd: FormData): Prom
       },
       f.detected ? "detected" : "manual",
     );
+    // a bill the person typed in is something they added (the skyling says so, Undo takes it back); a tracked find isn't
+    return f.detected ? undefined : { message: `Added ${r.name}.`, added: { kind: "bill" as const, id: r.id, title: r.name } };
   });
 }
 
@@ -169,7 +172,7 @@ export async function createGoalAction(_p: ActionState, fd: FormData): Promise<A
       monthlyPlanCents: formCents(f.monthly) ?? null,
       purpose: purposeOf(f.purpose),
     });
-    return `Goal "${g.name}" created.`;
+    return { message: `Goal "${g.name}" created.`, added: { kind: "goal" as const, id: g.id, title: g.name } };
   });
 }
 

@@ -31,29 +31,25 @@ export function CategoryOptions({ categories }: { categories: (Opt & { parentId:
   );
 }
 
-export function AddTransactionDialog({
+/** The new-transaction form, in the add sheet (owner, 2026-12-06: Activity has no add button of its own). */
+export function TransactionForm({
   action,
   accounts,
   categories,
   today,
+  onSuccess,
+  offline,
 }: {
   action: Action;
   accounts: Opt[];
   categories: (Opt & { parentId: string | null })[];
   today: string;
+  onSuccess: () => void;
+  offline?: (fd: FormData) => Promise<string>;
 }) {
   return (
-    <Dialog
-      trigger={
-        <>
-          <PixelIcon name="plus" className="h-4 w-4" /> Add
-        </>
-      }
-      title="Add a transaction"
-    >
-      {(close) => (
-        <ActionForm action={action} onSuccess={close}>
-          <Field label="Description" htmlFor="t-desc">
+    <ActionForm action={action} onSuccess={onSuccess} offline={offline}>
+      <Field label="Description" htmlFor="t-desc">
             <Input id="t-desc" name="description" required placeholder="Trader Joe's" />
           </Field>
           <div className="grid grid-cols-3 gap-3">
@@ -97,9 +93,7 @@ export function AddTransactionDialog({
             </Select>
           </Field>
           <SubmitButton className="self-end">Add</SubmitButton>
-        </ActionForm>
-      )}
-    </Dialog>
+    </ActionForm>
   );
 }
 

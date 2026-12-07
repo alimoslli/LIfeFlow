@@ -2,36 +2,28 @@
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import type { ActionState } from "@/server/actions";
-import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { courseLabel } from "@/lib/course-label";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export function EventDialog({
+/** The new-event form (the add sheet puts it in the bottom sheet, the page's own button is gone). */
+export function EventForm({
   action,
   defaultDate,
   courses,
+  onSuccess,
 }: {
   action: (p: ActionState, fd: FormData) => Promise<ActionState>;
   defaultDate: string;
   courses: { id: string; name: string; code: string | null }[];
+  onSuccess: () => void;
 }) {
   const [allDay, setAllDay] = useState(false);
   const [repeat, setRepeat] = useState("none");
   return (
-    <Dialog
-      trigger={
-        <>
-          <PixelIcon name="plus" className="h-4 w-4" /> Event
-        </>
-      }
-      title="New event"
-    >
-      {(close) => (
-        <ActionForm action={action} onSuccess={close}>
+    <ActionForm action={action} onSuccess={onSuccess}>
           <Field label="Title" htmlFor="e-title">
             <Input id="e-title" name="title" required placeholder="Study session" />
           </Field>
@@ -101,8 +93,6 @@ export function EventDialog({
             </fieldset>
           )}
           <SubmitButton className="self-end">Add event</SubmitButton>
-        </ActionForm>
-      )}
-    </Dialog>
+    </ActionForm>
   );
 }

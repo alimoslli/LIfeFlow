@@ -14,8 +14,7 @@ import { listDue } from "@/server/services/due";
 import { listCourses, type AssignmentView } from "@/server/services/school";
 import { DUE_VIEWS, DueList } from "./due-list";
 import { ActionButton } from "@/components/action-form";
-import { createAssignmentAction, createCourseAction, mergeDuplicateClassesAction } from "./actions";
-import { AssignmentDialog, CourseDialog } from "./forms";
+import { mergeDuplicateClassesAction } from "./actions";
 import { canvasConnection } from "@/server/integrations/canvas";
 import { courseLabel } from "@/lib/course-label";
 
@@ -55,16 +54,7 @@ export default async function SchoolPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader
-        title="Classes"
-        description="Your classes and what's next in each."
-        actions={
-          <>
-            {d.courses.length > 0 && <AssignmentDialog action={createAssignmentAction} courses={d.courses} />}
-            <CourseDialog action={createCourseAction} trigger="Add course" />
-          </>
-        }
-      />
+      <PageHeader title="Classes" description="Your classes and what's next in each." />
 
       {hasDuplicates && (
         <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 p-4">
@@ -77,12 +67,8 @@ export default async function SchoolPage({ searchParams }: { searchParams: Promi
 
       {d.courses.length === 0 ? (
         <Card className="mb-8">
-          <EmptyState
-            icon={<PixelIcon name="class" />}
-            title="Add your first course"
-            action={<CourseDialog action={createCourseAction} trigger="Add course" />}
-          >
-            Or tell <AssistantName />: “I&apos;m taking PSY 101, BIO 110 and MATH 152 this semester.”
+          <EmptyState icon={<PixelIcon name="class" />} title="Add your first course">
+            Tap the plus at the top, or tell <AssistantName />: “I&apos;m taking PSY 101, BIO 110 and MATH 152 this semester.”
           </EmptyState>
         </Card>
       ) : (
