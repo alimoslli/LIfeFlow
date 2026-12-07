@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isShellAgent } from "@/lib/shell-route";
 import { appleConfig } from "@/server/auth/apple";
 import { getSessionUser } from "@/server/auth/current-user";
 import { googleSignInConfig } from "@/server/auth/google-signin";
@@ -40,6 +42,7 @@ export default async function LoginPage({
   return (
     <AuthForm
       mode="login"
+      shell={isShellAgent((await headers()).get("user-agent"))}
       next={next}
       apple={!!appleConfig()}
       google={!!googleSignInConfig()}

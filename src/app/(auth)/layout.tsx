@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import { isShellAgent } from "@/lib/shell-route";
 import { BrandLockup } from "@/components/brand/brand-mark";
 import { NightSky } from "@/components/skylings/night-sky";
 
@@ -6,7 +8,34 @@ import { NightSky } from "@/components/skylings/night-sky";
  * Sign-up, sign-in and password pages (remade 2026-11-09 with the landing): the skylings' night beside the form on a
  * laptop, above it on a phone, where the form rises over the sky like the morning.
  */
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  // Inside the iPhone app (owner, 2026-12-07): the night and the form, nothing of the website: no logo link to the front page,
+  // no tagline, no laptop panel. Only the Terms and Privacy links stay.
+  if (isShellAgent((await headers()).get("user-agent"))) {
+    return (
+      <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-bg" data-testid="shell-auth">
+        <div className="relative isolate h-[clamp(13rem,30svh,20rem)] overflow-hidden bg-night-ground pt-[var(--lf-inset-top)]">
+          <div className="absolute inset-x-0 top-0 bottom-8">
+            <NightSky stage="strip" />
+          </div>
+        </div>
+        <div className="relative z-10 -mt-8 flex flex-col rounded-t-[2rem] bg-bg px-6 pt-8 pb-[max(1.5rem,var(--lf-inset-bottom))]">
+          <div className="flex flex-1 items-center">
+            <div className="animate-rise mx-auto w-full max-w-sm py-2">{children}</div>
+          </div>
+          <p className="py-2 text-center text-xs text-muted">
+            <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 hover:text-text">
+              Privacy
+            </Link>{" "}
+            ·{" "}
+            <Link href="/terms" className="inline-flex min-h-11 items-center px-2 hover:text-text">
+              Terms
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     // on a phone the sky's row is just the sky and the sheet takes the rest: with stretched rows a short page (a bad reset
     // link) left a gap, and the sheet's rounded top no longer rose over the sky

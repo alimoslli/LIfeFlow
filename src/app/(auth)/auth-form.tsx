@@ -18,6 +18,7 @@ export function AuthForm({
   notice,
   email,
   invite,
+  shell = false,
 }: {
   mode: "login" | "signup";
   next?: string;
@@ -28,6 +29,8 @@ export function AuthForm({
   email?: string;
   /** Invite code from a friend's link (sign-up only). */
   invite?: string;
+  /** Inside the iPhone app: Apple first, then the passkey, then Google, then email */
+  shell?: boolean;
 }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(mode === "login" ? login : signup, null);
   // The browser's time zone, written straight to the hidden input after hydration.
@@ -69,7 +72,7 @@ export function AuthForm({
       ) : (
         <FormError message={state?.error} />
       )}
-      <SignInOptions mode={mode} apple={apple} google={google} next={next} invite={invite} />
+      <SignInOptions mode={mode} apple={apple} google={google} next={next} invite={invite} shell={shell} />
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-text-2">Email</span>
         <input

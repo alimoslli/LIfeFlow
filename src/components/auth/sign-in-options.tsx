@@ -48,6 +48,7 @@ export function SignInOptions({
   google = false,
   next,
   invite,
+  shell = false,
 }: {
   mode: "login" | "signup";
   apple: boolean;
@@ -55,6 +56,8 @@ export function SignInOptions({
   next?: string;
   /** a friend's invite code from /signup?invite=…, carried through Apple and Google sign-up */
   invite?: string;
+  /** Inside the iPhone app: Apple, then the passkey, then Google, then email (owner, 2026-12-07) */
+  shell?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -116,7 +119,7 @@ export function SignInOptions({
             e.preventDefault();
             window.location.href = startHref("apple");
           }}
-          className="flex h-[3.25rem] items-center justify-center gap-2 rounded-[1.125rem] bg-black text-[0.9375rem] font-medium text-white shadow-soft active:scale-[0.98] dark:bg-white dark:text-black"
+          className={`${shell ? "order-1 " : ""}flex h-[3.25rem] items-center justify-center gap-2 rounded-[1.125rem] bg-black text-[0.9375rem] font-medium text-white shadow-soft active:scale-[0.98] dark:bg-white dark:text-black`}
         >
           <AppleLogo /> {verb} with Apple
         </a>
@@ -130,7 +133,7 @@ export function SignInOptions({
             if (isNativeApp()) void startGoogleInSheet(startHref("google"));
             else window.location.href = startHref("google");
           }}
-          className="flex h-[3.25rem] items-center justify-center gap-2.5 rounded-[1.125rem] border border-[#747775] bg-white text-[0.9375rem] font-medium text-[#1f1f1f] shadow-soft active:scale-[0.98]"
+          className={`${shell ? "order-3 " : ""}flex h-[3.25rem] items-center justify-center gap-2.5 rounded-[1.125rem] border border-[#747775] bg-white text-[0.9375rem] font-medium text-[#1f1f1f] shadow-soft active:scale-[0.98]`}
         >
           <GoogleLogo /> {verb} with Google
         </a>
@@ -151,17 +154,17 @@ export function SignInOptions({
           type="button"
           onClick={passkey}
           disabled={busy}
-          className="flex h-[3.25rem] items-center justify-center gap-2 rounded-[1.125rem] bg-surface ring-1 ring-border text-[0.9375rem] font-medium shadow-soft active:scale-[0.98] disabled:opacity-60"
+          className={`${shell ? "order-2 " : ""}flex h-[3.25rem] items-center justify-center gap-2 rounded-[1.125rem] bg-surface ring-1 ring-border text-[0.9375rem] font-medium shadow-soft active:scale-[0.98] disabled:opacity-60`}
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Fingerprint className="h-[18px] w-[18px]" />} Sign in with a passkey
         </button>
       )}
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className={`${shell ? "order-4 " : ""}text-sm text-danger`}>
           {error}
         </p>
       )}
-      <div className="my-2 flex items-center gap-3 text-xs text-muted">
+      <div className={`${shell ? "order-5 " : ""}my-2 flex items-center gap-3 text-xs text-muted`}>
         <span className="h-px flex-1 bg-border" /> or with email <span className="h-px flex-1 bg-border" />
       </div>
     </div>

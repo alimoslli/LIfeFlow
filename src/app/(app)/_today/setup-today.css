@@ -70,3 +70,11 @@
     display: none;
   }
 }
+
+/* Inside the iPhone app (the html marker comes from its user agent): setup is one screen like the rest of Today, so the page
+   itself never scrolls. The room the tab bar will need is not reserved while there are no tabs. */
+@media (max-width: 767px) {
+  html[data-lf-shell] body:has(.dc-today[data-setup]) .lf-main-pad {
+    padding-bottom: 0;
+  }
+}

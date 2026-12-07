@@ -9,6 +9,7 @@ import { Splash, SPLASH_SCRIPT } from "@/components/motion/splash";
 import "./globals.css";
 // the sky buttons and skyling pieces are used on every page (owner, 2026-11-10)
 import "@/components/skylings/skylings.css";
+import { isShellAgent } from "@/lib/shell-route";
 import { VISIT_SCRIPT } from "@/lib/chat-session";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -70,7 +71,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const textSize = parseTextSize(jar.get(TEXT_COOKIE)?.value);
   // The landing page for signed-out visitors has no app to load, so it skips the splash.
-  const landing = (await headers()).get("x-lf-landing") === "1";
+  const h = await headers();
+  const landing = h.get("x-lf-landing") === "1";
+  const shell = isShellAgent(h.get("user-agent"));
   return (
     <html
       lang="en"
@@ -78,6 +81,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       data-theme={theme === "system" ? undefined : theme}
       data-text={textSize === "default" ? undefined : textSize}
       data-build={liveBuild() || undefined}
+      data-lf-shell={shell ? "" : undefined}
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full">
