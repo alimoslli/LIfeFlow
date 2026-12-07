@@ -30,7 +30,7 @@ type Common = {
 const SPARK = ["#fff3c4", "#ffd77a", "#8fb6ff", "#ffffff"];
 
 /** Pixel sparks from where the button was pressed. */
-function sparks(e: PointerEvent<HTMLElement>) {
+export function sparks(e: PointerEvent<HTMLElement>) {
   if (prefersReducedMotion()) return;
   const el = e.currentTarget;
   const r = el.getBoundingClientRect();

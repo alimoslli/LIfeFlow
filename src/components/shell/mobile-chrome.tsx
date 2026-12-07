@@ -139,7 +139,9 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
       <p
         data-bar-title
         className={cn(
-          "pointer-events-none absolute inset-x-24 bottom-0 flex h-12 items-center justify-center truncate text-[1rem] font-semibold transition-opacity duration-200 md:hidden",
+          "pointer-events-none absolute bottom-0 left-24 flex h-12 items-center justify-center truncate text-[1rem] font-semibold transition-opacity duration-200 md:hidden",
+          // with the add control beside search the title is centred in the room left of it (owner's picture v7-1)
+          add ? "right-[9.25rem]" : "right-24",
           scrolled || info.back ? "opacity-100" : "opacity-0",
         )}
         aria-hidden={!scrolled && !info.back}
