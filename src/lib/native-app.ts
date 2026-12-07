@@ -4,12 +4,41 @@
  */
 import { IOS_ASSOCIATED_HOSTS, IOS_RETURN_PATH } from "@/lib/ios-app";
 
-type CapacitorGlobal = { isNativePlatform?: () => boolean; isPluginAvailable?: (name: string) => boolean; registerPlugin?: (name: string) => object };
+type CapacitorGlobal = {
+  isNativePlatform?: () => boolean;
+  isPluginAvailable?: (name: string) => boolean;
+  registerPlugin?: (name: string) => object;
+  /** What the app itself injects into every page (native-bridge.js): no registerPlugin, which lives in @capacitor/core. */
+  nativePromise?: (plugin: string, method: string, options?: Record<string, unknown>) => Promise<unknown>;
+  addListener?: (plugin: string, event: string, fn: (e: Record<string, unknown>) => void) => { remove?: () => void };
+  PluginHeaders?: { name?: string }[];
+};
 const cap = (): CapacitorGlobal | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor);
 
 export const isNativeApp = () => !!cap()?.isNativePlatform?.();
-export const nativePlugin = (name: string) =>
-  cap()?.isPluginAvailable?.(name) ? (cap()?.registerPlugin?.(name) as Record<string, (...a: unknown[]) => Promise<unknown>>) : undefined;
+type NativePlugin = Record<string, (...a: unknown[]) => Promise<unknown>>;
+
+/**
+ * A native plugin's methods. The site loads inside the app from the web, so it has only the bridge the app injects, not
+ * @capacitor/core: plugins are found in `PluginHeaders` (which the app fills for every registered plugin) and called with
+ * `nativePromise`. registerPlugin is still used when present (a page that bundles core, and the tests' stand-in).
+ */
+export const nativePlugin = (name: string): NativePlugin | undefined => {
+  const c = cap();
+  if (!c) return undefined;
+  if (c.registerPlugin && c.isPluginAvailable?.(name)) return c.registerPlugin(name) as NativePlugin;
+  const call = c.nativePromise;
+  if (!call || !c.PluginHeaders?.some((h) => h?.name === name)) return undefined;
+  const listen = c.addListener;
+  return new Proxy({} as NativePlugin, {
+    get: (_t, method) => {
+      if (typeof method !== "string" || method === "then") return undefined; // never a thenable: `await plugin` must not call native
+      if (method === "addListener")
+        return listen ? async (event: unknown, fn: unknown) => listen(name, String(event), fn as (e: Record<string, unknown>) => void) : undefined;
+      return (options?: unknown) => call(name, method, (options ?? {}) as Record<string, unknown>);
+    },
+  });
+};
 
 const VERIFIER_KEY = "lf-app-verifier";
 const b64url = (b: ArrayBuffer | Uint8Array) =>
