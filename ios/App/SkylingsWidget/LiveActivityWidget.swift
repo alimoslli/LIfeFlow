@@ -44,7 +44,10 @@ struct LiveLockView: View {
                     Text("Tap to catch your star").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: 0x0F1A2A)).padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Capsule().fill(DayLogic.accent))
                 } else {
-                    Text(phrase.attrs.title).font(.system(size: 13)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).privacySensitive()
+                    HStack(spacing: 4) {
+                        if let k = phrase.state.icon { StopIcon(key: k, color: .white, size: 16) }
+                        Text(phrase.attrs.title).font(.system(size: 13)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).privacySensitive()
+                    }
                     Text(phrase.big).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
                     LiveBar(phrase: phrase)
                     if let then = phrase.state.then {
@@ -70,6 +73,7 @@ struct SkylingsLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
                         SkylingFace(white: false).frame(width: 24, height: 24)
+                        if let k = phrase.state.icon { StopIcon(key: k, color: .white, size: 16) }
                         Text(phrase.attrs.title).font(.system(size: 13)).lineLimit(1).privacySensitive()
                     }
                 }

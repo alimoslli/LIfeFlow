@@ -70,6 +70,13 @@ describe("the widget target", () => {
     expect(read("ios/App/Shared/WidgetStore.swift")).toContain("static func clearAll()");
     expect(read("ios/App/App/NativeWidgetPlugin.swift")).toContain("WidgetStore.clearAll()");
   });
+  it("draws stop icons from the App Group's pixel icons and never from system symbols", () => {
+    const code = (f: string) => read(f).replace(/\/\/.*$/gm, "");
+    const views = ["HomeViews", "LockViews", "DayLogic", "LiveActivityWidget"].map((f) => code(`ios/App/SkylingsWidget/${f}.swift`)).join("\n");
+    expect(views).not.toContain("systemName");
+    expect(views).toContain(".interpolation(.none)");
+    expect(code("ios/App/Shared/WidgetModels.swift")).toContain("var icons: [Icon]?");
+  });
   it("registers the Live Activity plugin and asks for Live Activities", () => {
     expect(read("ios/App/App/MainViewController.swift")).toContain("NativeLivePlugin()");
     expect(read("ios/App/App/Info.plist")).toMatch(/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);

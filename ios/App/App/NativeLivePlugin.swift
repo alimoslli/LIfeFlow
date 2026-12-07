@@ -50,7 +50,7 @@ public class NativeLivePlugin: CAPPlugin, CAPBridgedPlugin {
         guard WidgetDay.skylingKeys.contains(key) else { return nil }
         let then = call.getString("then")
         if let then, then.count > WidgetDay.maxText { return nil }
-        return .init(startsAt: start, endsAt: end, then: then, skylingKey: key, ended: call.getBool("ended") ?? false)
+        return .init(startsAt: start, endsAt: end, then: then, skylingKey: key, ended: call.getBool("ended") ?? false, icon: call.getString("icon").flatMap { $0.count <= 40 ? $0 : nil })
     }
 
     private static func parse(_ text: String) -> Date? {

@@ -107,9 +107,16 @@ struct FramesManifest: Codable, Equatable, Sendable {
         var name: String
     }
 
+    /// A pixel icon for a stop: `key` is the stop's icon key, `name` its PNG (`icon-<key>.png`; the white Lock Screen one is `icon-<key>-white.png`).
+    struct Icon: Codable, Equatable, Sendable {
+        var key: String
+        var name: String
+    }
+
     var v: Int
     var asOf: Date
     var frames: [Frame]
+    var icons: [Icon]?
 
     static let faces: Set<String> = ["wheel", "line"]
     static let sizes: Set<String> = ["small", "medium", "large"]
@@ -124,9 +131,23 @@ struct FramesManifest: Codable, Equatable, Sendable {
     }
 
     static func parse(_ data: Data) -> FramesManifest? {
-        guard data.count <= 200_000, let m = try? WidgetDay.decoder().decode(FramesManifest.self, from: data), m.v == 1, m.frames.count <= maxFrames else { return nil }
+        guard data.count <= 200_000, let m = try? WidgetDay.decoder().decode(FramesManifest.self, from: data), m.v == 1, m.frames.count <= maxFrames, (m.icons?.count ?? 0) <= maxIcons else { return nil }
         for f in m.frames { guard faces.contains(f.face), sizes.contains(f.size), safeName(f.name) else { return nil } }
+        for i in m.icons ?? [] { guard i.key.count <= 40, !i.key.isEmpty, safeName(i.name), safeName(whiteName(i.name)) else { return nil } }
         return m
+    }
+
+    static let maxIcons = 64
+
+    /// `icon-x.png` -> `icon-x-white.png`.
+    static func whiteName(_ name: String) -> String {
+        name.hasSuffix(".png") ? String(name.dropLast(4)) + "-white.png" : name + "-white"
+    }
+
+    /// The icon file for a stop's icon key, if one was handed over.
+    func iconName(_ key: String, white: Bool) -> String? {
+        guard let i = icons?.first(where: { $0.key == key }) else { return nil }
+        return white ? FramesManifest.whiteName(i.name) : i.name
     }
 
     /// The nearest frame at or before `time` for this face and size, no more than an hour older; nil means "draw the plain sky".
