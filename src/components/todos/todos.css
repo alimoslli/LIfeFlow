@@ -237,6 +237,13 @@
 .td-line-name b {
   overflow-wrap: break-word;
 }
+.td-line-name span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 
 /* the details sheet: one quiet row each, no lines */
 .td-rows {

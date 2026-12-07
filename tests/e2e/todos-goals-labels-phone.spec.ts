@@ -88,6 +88,8 @@ for (const text of ["default", "xlarge"]) {
       await textFits(page, ".td-line-name b");
       // a name is never cut mid-word (owner's 5-second rule): it wraps at whole words onto a second line; only a name too long
       // for two lines ends after the second, which is a line end, so a whole word
+      for (const sub of await page.locator(".td-line-name span").evaluateAll((els) => els.map((e) => getComputedStyle(e).whiteSpace)))
+        expect(sub, "the line under a name wraps at words too").not.toBe("nowrap");
       const names = await page.locator(".td-line-name b").evaluateAll((els) =>
         els.map((e) => {
           const cs = getComputedStyle(e);
