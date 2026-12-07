@@ -106,7 +106,10 @@ describe("a thing on its row: picture, name and time in plain words", () => {
 
   it("names a shift Work and cuts long names", () => {
     expect(thingName(thing({ origin: "shift", kind: "work", title: "Work · Campus Library" }))).toBe("Work");
-    expect(thingName(thing({ title: "Problem Set 7: Integration by parts" }))).toBe("Problem Set 7: Integr…");
+    expect(thingName(thing({ title: "Problem Set 7: Integration by parts" }))).toBe("Problem Set 7…");
+    expect(thingName(thing({ title: "Chapter 6 reading response" }))).toBe("Chapter 6 reading…");
+    expect(thingName(thing({ title: "Supercalifragilisticexpialidocious" }))).toBe("Supercalifragilisticexpi…");
+    expect(thingName(thing({ title: "Research methods quiz" }))).toBe("Research methods quiz");
   });
 
   it("picks the picture by what it is", () => {

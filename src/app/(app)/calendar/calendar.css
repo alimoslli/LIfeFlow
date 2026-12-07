@@ -63,7 +63,7 @@
 .lf-week-thing {
   display: flex;
   min-width: 0;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
   font-size: 0.875rem;
   line-height: 1.25;
@@ -83,10 +83,30 @@
 .lf-week-fold {
   min-width: 0;
 }
+/* the fold's own row: the same on a phone and a laptop (min-h-11 keeps the global disclosure style off), our pixel caret */
 .lf-week-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0 0.25rem;
   font-size: 0.875rem;
+  list-style: none;
   cursor: pointer;
+}
+.lf-week-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.lf-week-caret {
+  transform: rotate(180deg);
+  transition: transform 0.2s;
+}
+.lf-week-fold[open] .lf-week-caret {
+  transform: rotate(270deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-week-caret {
+    transition: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .lf-week-day {
@@ -114,4 +134,14 @@
 /* the day sheet's title takes focus so no row opens with a ring; a title isn't a control, so it shows none */
 .lf-sheet-title:focus-visible {
   outline: none;
+}
+
+/* a name wraps to a second line at large text sizes rather than being cut mid-word (it is already shortened at a word) */
+.lf-week-thing-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }

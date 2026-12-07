@@ -54,7 +54,8 @@ export function WeekView({ starts, current, open, today, tz, startsOn, byDay, ho
             </header>
             {past.length > 0 && (
               <details className="lf-week-fold" data-testid="week-fold">
-                <summary>
+                <summary className="min-h-11">
+                  <PixelIcon name="back" className="lf-week-caret h-4 w-4 shrink-0" />
                   <span className="font-medium whitespace-nowrap">Earlier this week</span>
                   <span className="min-w-0 truncate text-text-2">{pastCount || "nothing planned"}</span>
                 </summary>
@@ -113,7 +114,7 @@ function DayRow({ day, today, tz, items, holiday, href }: { day: string; today: 
           {shown.map((i) => (
             <span key={i.key} className={cn("lf-week-thing", i.done && "lf-week-done")}>
               <PixelIcon name={thingIcon(i)} className="h-4 w-4 shrink-0" />
-              <span className="truncate">{thingName(i)}</span>
+              <span className="lf-week-thing-name">{thingName(i)}</span>
               <span className="shrink-0 text-muted">{thingTime(i, tz)}</span>
             </span>
           ))}

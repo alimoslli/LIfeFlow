@@ -159,10 +159,18 @@ export function weekLayout(start: string, today: string): { past: string[]; days
   return { past, days, next };
 }
 
-/** A thing's name on its row: a shift is "Work" (its place is in the sheet); long names are cut at 22 characters. */
+/** Names longer than this are shortened on their row (the sheet has the whole name). */
+export const NAME_MAX = 24;
+
+/** A thing's name on its row: a shift is "Work" (its place is in the sheet); a long name ends at a whole word, then "…". */
 export function thingName(t: WeekThing): string {
-  const name = titleFor(t.title, t.origin).title;
-  return name.length > 22 ? `${name.slice(0, 21)}…` : name;
+  const name = titleFor(t.title, t.origin).title.trim();
+  if (name.length <= NAME_MAX) return name;
+  const cut = name.slice(0, NAME_MAX);
+  const space = cut.lastIndexOf(" ");
+  // never mid-word: back up to the last space, unless that leaves almost nothing (one very long word)
+  const kept = (space >= 8 ? cut.slice(0, space) : cut).replace(/[\s:,;·–-]+$/u, "");
+  return `${kept}…`;
 }
 
 /** A thing's time on its row: "10 AM", "1:30 PM", "4 to 9 PM", "due 11:59 PM", "all day". */
