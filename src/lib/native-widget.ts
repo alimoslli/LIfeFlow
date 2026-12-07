@@ -106,9 +106,12 @@ async function refreshDay(p: Plugin, withFrames: boolean) {
     // of /widget-frame itself, and the manifest and the faces and icons (plain canvas, never tainted) follow
     const live = nativePlugin("NativeWidget") as Plugin | undefined;
     try {
-      await live?.renderFrames({ origin: window.location.origin, frames: set.native });
+      const r = (await live?.renderFrames({ origin: window.location.origin, frames: set.native })) as { ok?: boolean; rendered?: number } | undefined;
+      // a frame that timed out is skipped by the phone and the manifest cannot name a file that is missing: only a complete set is swapped in,
+      // otherwise the widget keeps the set it has (or its plain sky)
+      if (!r || r.ok !== true || !r.rendered) return;
     } catch {
-      return; // the widget keeps what it has and draws its plain sky
+      return;
     }
   }
   await p.setFrames({ manifest: set.manifest, files: set.files });
