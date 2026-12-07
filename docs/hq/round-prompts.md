@@ -87,11 +87,16 @@ f. End: `checkin --status idle --phase round_end --summary "Pass: <one line on w
 ## The COO's chat and tasks (2026-11-07)
 The COO runs in the **LF COO** chat `session_01Mhcz6CpRgw64RFP5Uibw5a` (a fresh chat since 2026-12-07; the earlier one was `session_01Mhcz6DL7P1jhw4V8cnh4pE`) (LifeFlow environment, LIfeFlow repo only). HQ maps it as the COO with migration 0051.
 
-Tasks bound to it (`persistent_session_id`), all enabled:
-- the COO's pass: `trig_01T1eJqtH137c1U6LZiufLjF`;
+Tasks bound to it (`persistent_session_id`):
+- the light pass, enabled (owner's yes, 2026-12-07): `trig_016WfcsdWcosMno8YCwjVBDi`, 8 AM and 6 PM. Its prompt is a shorter form of the block above for a COO that doesn't build: the HQ inbox, the review gate, the plan.
+
+Switched off on 2026-12-07, bound to the retired COO chat `session_01Mhcz6DL7P1jhw4V8cnh4pE` (a task can't be pointed at another chat):
+- the old pass: `trig_01T1eJqtH137c1U6LZiufLjF`;
 - night round: `trig_01HRLJhBDuezhG7sLya2cs2x`;
 - research and the weekly plan: `trig_013dButVDDuF5FwiGjmCyagQ`;
 - marketing: `trig_01Ngtx4gDACq66k9yeB36yjR`.
+
+The night, research and marketing rounds stay off until the owner agrees how their work moves: the COO no longer runs builders or merges its own fixes (owner, 2026-12-06), so the night round's fixes and audits need a home in LF Main first.
 
 A task's prompt can be changed only from the chat it posts into. To change a round, edit its block above, then ask in LF COO to `update_trigger <id> prompt=...` with the common opening plus that block, and check it with `get_trigger`.
 
