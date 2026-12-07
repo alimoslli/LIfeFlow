@@ -20,6 +20,7 @@ app.build_configurations.each do |c|
   c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"
   c.build_settings["TARGETED_DEVICE_FAMILY"] = "1" # iPhone only for now
   c.build_settings["DEVELOPMENT_TEAM"] = team
+  c.build_settings["ENABLE_USER_SCRIPT_SANDBOXING"] = "NO" # CocoaPods' embed script reads Pods/ files; Xcode's script sandbox blocks it (Xcode 27)
   c.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = "17.4" # the sign-in sheet's https return (ASWebAuthenticationSession .https) needs 17.4
 end
 project.build_configurations.each { |c| c.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = "17.4" }
