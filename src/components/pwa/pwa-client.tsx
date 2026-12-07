@@ -9,6 +9,7 @@ import { Share } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toaster";
 import { discardFailed, failedOps, flush, pending, retryFailed, setQueueOwner, wipeOfflineDatabase } from "@/lib/offline-queue";
+import { inShellApp } from "@/lib/shell-route";
 import { AppUpdater } from "./app-updater";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
@@ -119,7 +120,7 @@ export function PwaClient({ userId, moneyLock }: { userId: string; moneyLock: bo
       dismissed = localStorage.getItem("lf-install-dismissed") === "1";
       if (localStorage.getItem("lf-install-test") === "1") automated = false;
     } catch {}
-    if (standalone() || dismissed || automated || visits < 2) return;
+    if (standalone() || inShellApp() || dismissed || automated || visits < 2) return;
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setInstall(e as InstallPrompt);

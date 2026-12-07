@@ -12,6 +12,9 @@ export const SHELL_UA = "LifeFlowApp";
 
 export const isShellAgent = (userAgent: string | null | undefined): boolean => !!userAgent && userAgent.includes(SHELL_UA);
 
+/** Client side: is this page running inside the iPhone app? (the same user-agent check as the server's) */
+export const inShellApp = (): boolean => typeof navigator !== "undefined" && isShellAgent(navigator.userAgent);
+
 const MARKETING = ["/landing", "/about"];
 const INTERNAL = ["/admin", "/hq"];
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);

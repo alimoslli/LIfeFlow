@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isShellAgent } from "@/lib/shell-route";
 import { appleConfig } from "@/server/auth/apple";
 import { getSessionUser } from "@/server/auth/current-user";
 import { googleSignInConfig } from "@/server/auth/google-signin";
@@ -17,6 +19,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
     <>
       <AuthForm
         mode="signup"
+        shell={isShellAgent((await headers()).get("user-agent"))}
         apple={!!appleConfig()}
         google={!!googleSignInConfig()}
         invite={inviter ? invite?.trim().toLowerCase() : undefined}

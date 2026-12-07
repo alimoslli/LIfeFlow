@@ -3,6 +3,7 @@
  * Browser only. Never throws from `pushState`; `turnOnPush` returns a plain-words error instead of throwing.
  */
 import { isNativeApp } from "@/lib/native-app";
+import { inShellApp } from "@/lib/shell-route";
 import { nativePushAvailable, nativePushState, turnOnNativePush } from "@/lib/native-push";
 
 export type PushState = "unavailable" | "unsupported" | "needs-install" | "denied" | "off" | "on";
@@ -61,6 +62,8 @@ async function publicKey(): Promise<string | null> {
 export async function pushState(): Promise<PushState> {
   // inside the iPhone app the phone's own notifications are used, never the browser's (lib/native-push.ts)
   if (isNativeApp()) return nativePushAvailable() ? await nativePushState() : "unsupported";
+  // the app is never asked to be installed: a web view without the phone's own push plugin simply has none to offer
+  if (inShellApp()) return "unsupported";
   try {
     if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window))
       return isIOS() && !standalone() ? "needs-install" : "unsupported";
