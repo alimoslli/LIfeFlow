@@ -2,7 +2,7 @@
 
 **1. Rebuild** (Terminal, then Xcode):
 ```
-cd ~/Skylings-build && git checkout main && git pull && npm ci && CAP_SERVER_URL=https://lifeflowweb.com npx cap sync ios && open ios/App/App.xcworkspace
+cd ~/Skylings-build && git checkout main && git pull && npm ci && CAP_SERVER_URL=https://app.skylingsapp.com npx cap sync ios && open ios/App/App.xcworkspace
 ```
 In Xcode: pick **Ali's iPhone** at the top, Product › **Clean Build Folder**, then **▶ Run**.
 

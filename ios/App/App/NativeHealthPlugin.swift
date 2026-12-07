@@ -23,7 +23,7 @@ public class NativeHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     /// The sites the app may send Health data to: the same two as the universal links (src/lib/ios-app.ts; a test keeps them equal).
-    static let hosts = ["skylingsapp.com", "lifeflowweb.com"]
+    static let hosts = ["app.skylingsapp.com", "skylingsapp.com", "lifeflowweb.com"]
     static let firstDays = 30
     static let maxDays = 62
     static let perRequest = 31

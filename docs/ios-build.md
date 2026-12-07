@@ -1,6 +1,6 @@
 # Building the iPhone app, Skylings (TestFlight)
 
-The app is a Capacitor shell (`ios/`) that loads the live site (the one setting is `CAP_SERVER_URL`, default https://lifeflowweb.com until skylingsapp.com is live; then set it to https://skylingsapp.com). Its identity lives in ONE file, `src/lib/ios-app.ts` (name Skylings, bundle id `com.skylingsapp.app`, and both hosts skylingsapp.com and lifeflowweb.com for universal links and passkeys; LifeFlow is the company name). After changing it, run `ruby ios/scripts/configure.rb` and `npx cap sync ios`; a test fails if the Xcode project, Info.plist or entitlements disagree. The bundle id cannot change after the first upload.
+The app is a Capacitor shell (`ios/`) that loads the live site (the one setting is `CAP_SERVER_URL`, default https://app.skylingsapp.com from build 2, the app's own host since the domain move; the website is skylingsapp.com). Its identity lives in ONE file, `src/lib/ios-app.ts` (name Skylings, bundle id `com.skylingsapp.app`, and the hosts app.skylingsapp.com, skylingsapp.com and lifeflowweb.com for universal links and passkeys; LifeFlow is the company name). After changing it, run `ruby ios/scripts/configure.rb` and `npx cap sync ios`; a test fails if the Xcode project, Info.plist or entitlements disagree. The bundle id cannot change after the first upload.
 
 CI (`.github/workflows/ios.yml`) compiles the app for the simulator, unsigned, on every push to an `ios/*` branch. It proves it builds; it does not sign or upload. Known gap: CI runs Xcode 26 (`macos-26`) while the owner builds with Xcode 27.2, which is stricter (it refused the pods' iOS 14.0 target and the script sandbox; both fixed at `7e4d0320`). A green CI run doesn't prove his Xcode will build it.
 
@@ -22,10 +22,10 @@ Open **Terminal** (Spotlight: press Cmd+Space, type Terminal, press Return). Pas
 3. Sign in to GitHub (the repository is private): run `gh auth login --web --git-protocol https --hostname github.com`, answer Y, then paste the one-time code (already copied) into the page that opens and authorize.
 4. Get the code into its own folder and open it in Xcode (the owner's Mac uses `~/Skylings-build`, because `~/LIfeFlow` was already taken by something else):
    ```
-   cd ~ && gh repo clone alimoslli/LIfeFlow Skylings-build && cd Skylings-build && npm ci && CAP_SERVER_URL=https://lifeflowweb.com npx cap sync ios && open ios/App/App.xcworkspace
+   cd ~ && gh repo clone alimoslli/LIfeFlow Skylings-build && cd Skylings-build && npm ci && CAP_SERVER_URL=https://app.skylingsapp.com npx cap sync ios && open ios/App/App.xcworkspace
    ```
 
-Later builds: open Terminal, run `cd ~/Skylings-build && git pull && npm ci && CAP_SERVER_URL=https://lifeflowweb.com npx cap sync ios`, then build in Xcode.
+Later builds: open Terminal, run `cd ~/Skylings-build && git pull && npm ci && CAP_SERVER_URL=https://app.skylingsapp.com npx cap sync ios`, then build in Xcode.
 
 In Xcode, first sign in once: Xcode menu, Settings, Accounts, +, Apple ID. Then plug your iPhone in with a cable, unlock it, tap Trust, and turn on Developer Mode (iPhone Settings, Privacy & Security, Developer Mode, restart). There are two targets, **App** and **SkylingsWidget**. Our team (`3PMK69C5D6`, `IOS_TEAM_ID` in `src/lib/ios-app.ts`) is already filled into both, with automatic signing, so there is no team to pick. If Xcode shows a red signing error naming a capability (HealthKit, App Groups, Push), that capability isn't ticked on the App ID at developer.apple.com: tick it, then press "Try Again" in Xcode.
 

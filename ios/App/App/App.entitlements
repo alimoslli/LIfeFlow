@@ -6,6 +6,8 @@
 	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:app.skylingsapp.com</string>
+		<string>webcredentials:app.skylingsapp.com</string>
 		<string>applinks:skylingsapp.com</string>
 		<string>webcredentials:skylingsapp.com</string>
 		<string>applinks:lifeflowweb.com</string>

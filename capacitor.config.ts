@@ -6,7 +6,7 @@ import { IOS_APP_NAME, IOS_ASSOCIATED_HOSTS, IOS_BUNDLE_ID } from "./src/lib/ios
  * so server components, actions and RLS work unchanged. Set CAP_SERVER_URL to the
  * production URL (same as APP_URL) before `npm run ios`.
  */
-const url = process.env.CAP_SERVER_URL ?? "https://lifeflowweb.com";
+const url = process.env.CAP_SERVER_URL ?? "https://app.skylingsapp.com";
 const host = new URL(url).host;
 
 const config: CapacitorConfig = {

@@ -11,7 +11,7 @@ export const IOS_TEAM_ID = "3PMK69C5D6";
 export const IOS_RETURN_PATH = "/app-return";
 
 /** The sites the app's universal links and passkeys cover: the new home first, and the current one until the move is done. */
-export const IOS_ASSOCIATED_HOSTS = ["skylingsapp.com", "lifeflowweb.com"] as const;
+export const IOS_ASSOCIATED_HOSTS = ["app.skylingsapp.com", "skylingsapp.com", "lifeflowweb.com"] as const;
 /** Where a bank's OAuth sign-in returns (set PLAID_REDIRECT_URI to this on the live host and register it in Plaid's dashboard). */
 export const IOS_PLAID_REDIRECT_PATH = "/plaid-oauth";
 
