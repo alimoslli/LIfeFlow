@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { HQ_SIGN_IN, hostRule, hqHostFrom } from "@/lib/hq-host";
+import { isShellAgent, shellRoute } from "@/lib/shell-route";
 
 /**
  * Optimistic redirect for signed-out visitors. This only checks that a
@@ -76,6 +77,17 @@ export function proxy(req: NextRequest) {
       return NextResponse.next({ request: { headers } });
     }
     return NextResponse.next();
+  }
+  // Inside the iPhone app: the app, never the website, and no internal tools (lib/shell-route.ts; not a security boundary)
+  if (isShellAgent(req.headers.get("user-agent"))) {
+    const route = shellRoute(pathname, req.cookies.has("bf_session"));
+    if (route?.kind === "notfound") return new NextResponse("Not found", { status: 404 });
+    if (route?.kind === "redirect") {
+      const url = req.nextUrl.clone();
+      url.pathname = route.path;
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
   }
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
   if (!req.cookies.has("bf_session")) {
