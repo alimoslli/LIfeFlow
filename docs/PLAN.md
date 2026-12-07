@@ -341,6 +341,8 @@ Last: done 2026-11-10 evening ([the walk and the numbers](audits/2026-11-10-prod
 
 **Device run (2026-12-07, owner's iPhone, live build 47cf122e, Xcode 27.2):** all 13 checks in `docs/store/retest.md` pass: opens on sign-in, sign-up in the app with no waitlist, Today fixed, bars fixed, keyboard, Google's message, Health, phone under Devices, widget, Face ID. **Unproven:** a real push on the phone (needs the APNs key), Google sign-up with a plain non-two-step account. **Next (owner, 2026-12-07: no TestFlight until the app's own changes are in):** the APNs key; stage 0 of the domain move once stage 1 is on main; flip day: build 2, his retest, then the first TestFlight upload (build 2). Build 1 stays on his phone as the test build; build 2 held on `ios/build-2-domain` until the flip.
 
+**Review readiness (COO audit, 2026-12-07; `docs/store/app-store.md` section 4):** close. Open: 5.1.1(ix) legal entity (owner's decision via the COO), 4.2 proof on a TestFlight build, a demo account the reviewer can't delete and Plaid sandbox review notes, no domain flip during a review, Stripe off in production during review, and LF App Store reads Apple's HealthKit, privacy manifest and in-app purchase pages before submitting. **Widget v2** (owner's yes on the pictures, 2026-12-07, `docs/design/2026-12-07-iphone-widget/`): the app's real wheel and timeline, Lock Screen ring and mini timeline, flip, step and tick, a Live Activity in the Dynamic Island; Swift on `ios/widget-v2` (CI green), server and web on `claude/widget-v2-server`; qa-security on the widget key, then the COO's gate. It rides build 2 only if it's through the gate when the flip is ready, else build 3.
+
 **Status:** the web app is live. HQ has open desk tasks for:
 - Ship to the App Store;
 - Finish Twilio (text your assistant, phone codes);
@@ -408,6 +410,7 @@ Still open:
 
 ## 12. Change log
 Newest first. One line per real change, by the chat that made it.
+- 2026-12-07, LF COO (owner: compact at 400k, and "the newest idea of what we have right now ... You're not going back to old versions", after the share card shipped the retired sun): `docs/CURRENT.md` is the one page of what is true now and what is retired; a SessionStart hook prints it at every chat start and after every compaction, and CLAUDE.md points to it. Every chat compacts at about 400k tokens on 1M models (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=533000`, 75%).
 - 2026-12-07, LF App Store: the owner's iPhone passed all 13 retest checks on build 1; build 2 for the domain move prepared and held (`ios/build-2-domain`).
 - 2026-12-07, LF App Store: first device run on the owner's iPhone; fixed the plugin bridge, the app opening on the website, Google's message, Xcode 27 build errors; services-start fix with the gate; App Store Connect drafts, owner-only list and retest script in `docs/store/`.
 - 2026-12-07, LF Main: merged tonight through the COO: the Calendar by weeks, the app frame (Today fits the screen inside the iPhone app, fixed bars, the keyboard), no waitlist inside the app, To-dos and Goals; at the gate: the app-like first run and free connections in the app (owner: "Keep them free in the app for now"). The owner's five answers on the move to skylingsapp.com are recorded in section 3 (one year for lifeflowweb.com; HQ at hq.skylingsapp.com as its own site); stage 1 and the words pass are being built.
