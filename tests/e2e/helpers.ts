@@ -196,6 +196,20 @@ export async function openQuickAdd(page: Page) {
   }).toPass({ timeout: 15_000 });
 }
 
+/**
+ * Add a to-do through Quick add, as one unit that can be done again. On a busy machine the sheet has twice been seen removed under the
+ * test between filling it and pressing Add ("element was detached from the DOM"); nothing has been sent at that point, so the whole step
+ * is repeated from a fresh sheet instead of waiting out the one that went away.
+ */
+export async function quickAddTodo(page: Page, title: string) {
+  const sheet = page.getByRole("dialog", { name: "Quick add" });
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await openQuickAdd(page);
+    await sheet.getByLabel("What do you need to do?").fill(title, { timeout: 5_000 });
+    await sheet.getByRole("button", { name: "Add to-do" }).click({ timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
+}
+
 /** A moment today at hour:minute on the clock in `tz` (for page.clock: tests that must not depend on the hour they run). */
 export function localInstant(tz: string, hour: number, minute: number) {
   const parts = (d: Date) =>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { queryAsUser, signUp, openQuickAdd } from "./helpers";
+import { queryAsUser, signUp, openQuickAdd, quickAddTodo } from "./helpers";
 
 /** A real touch swipe (Chrome DevTools touch events → pointer events with pointerType "touch"). */
 async function swipe(page: Page, selector: ReturnType<Page["locator"]>, dx: number) {
@@ -17,14 +17,9 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   const email = await signUp(page, "Ivy Phone");
   await page.goto("/tasks");
   // Quick add. A to-do with no date sits on Today as "any time".
-  await openQuickAdd(page);
-  const sheet = page.getByRole("dialog", { name: "Quick add" });
-  await sheet.getByLabel("What do you need to do?").fill("Buy lab goggles");
-  await sheet.getByRole("button", { name: "Add to-do" }).click();
+  await quickAddTodo(page, "Buy lab goggles");
   await expect(page.getByRole("status").filter({ hasText: 'Added "Buy lab goggles"' })).toBeVisible();
-  await openQuickAdd(page);
-  await sheet.getByLabel("What do you need to do?").fill("Call the bank");
-  await sheet.getByRole("button", { name: "Add to-do" }).click();
+  await quickAddTodo(page, "Call the bank");
   await expect(page.getByRole("button", { name: /^Call the bank/ })).toBeVisible();
 
   // Tapping a star ticks it.
@@ -66,12 +61,7 @@ test("phone shell: tab bar never covers content, tap targets are 44px, search fi
   await signUp(page, "Tara Touch");
   await page.goto("/tasks");
   for (let i = 0; i < 3; i++) {
-    await openQuickAdd(page);
-    await page
-      .getByRole("dialog", { name: "Quick add" })
-      .getByLabel("What do you need to do?")
-      .fill(`Errand ${i + 1}`);
-    await page.getByRole("dialog", { name: "Quick add" }).getByRole("button", { name: "Add to-do" }).click();
+    await quickAddTodo(page, `Errand ${i + 1}`);
     await expect(page.getByRole("status").filter({ hasText: `Errand ${i + 1}` })).toBeVisible();
   }
   for (const path of ["/", "/tasks", "/plan", "/money", "/settings"]) {
