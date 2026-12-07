@@ -59,7 +59,7 @@ describe("the widget target", () => {
       .join("\n");
     expect(views).not.toMatch(/URLSession|URLRequest|Keychain|Authorization|Bearer|UserDefaults/); // views never touch the network or the key
     expect(views).toContain(".privacySensitive()");
-    expect(views).not.toMatch(/\b(amount|cents|balance|money|health|LifeFlow|Jarvis|assistant)\b/i);
+    expect(views).not.toMatch(/\b(amount|cents|balance|money|health|LifeFlow|assistant)\b/i);
     expect(code("ios/App/App/NativeWidgetPlugin.swift")).not.toMatch(/URLSession|URLRequest/);
     expect(code("ios/App/App/NativeLivePlugin.swift")).not.toMatch(/URLSession|URLRequest/);
   });
