@@ -73,7 +73,14 @@ function route(req: NextRequest): NextResponse {
   });
   if (site) {
     if (site.kind === "notfound") return new NextResponse("Not found", { status: 404 });
-    if (site.kind === "redirect-external") return NextResponse.redirect(site.url, site.status);
+    if (site.kind === "redirect-external") {
+      const r = NextResponse.redirect(site.url, site.status);
+      if (site.byCookie) {
+        r.headers.set("Cache-Control", "no-store");
+        r.headers.set("Vary", "Cookie");
+      }
+      return r;
+    }
     if (site.kind === "redirect") {
       const url = req.nextUrl.clone();
       url.pathname = site.path;

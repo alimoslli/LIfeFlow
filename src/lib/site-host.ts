@@ -58,7 +58,7 @@ export function siteUrl(env: Env = process.env): string {
 export type SiteDecision =
   | { kind: "serve" } // answer here with no session rules (the website)
   | { kind: "redirect"; path: string } // same host, a path of ours
-  | { kind: "redirect-external"; url: string; status: 307 | 308 }
+  | { kind: "redirect-external"; url: string; status: 307 | 308; /** the target depends on a cookie: never cached, varies by cookie */ byCookie?: true }
   | { kind: "notfound" };
 
 /** The path decoded once; one that cannot be decoded is read as it is (and the router will not find it either). */
@@ -156,7 +156,10 @@ export function siteRule(opts: {
       if (underAny(pathname, LEGACY_IN_PLACE)) return null;
       // An installed old web app opens "/": it carries the old session cookie, so it is a person of the app, not a visitor of the website.
       // Only that the cookie exists decides (it is never read); the target is the app host's own front door, which sends a stale one to sign-in.
-      if (pathname === "/" && opts.signedIn) return { kind: "redirect-external", url: at(cfg.appHost), status: 308 };
+      // A cookie decides this one, so a browser must never keep the answer (a 307, no-store, Vary: Cookie); the same address without
+      // the cookie stays a 308 for search, but is not kept by a browser either.
+      if (pathname === "/" && opts.signedIn) return { kind: "redirect-external", url: at(cfg.appHost), status: 307, byCookie: true };
+      if (pathname === "/") return { kind: "redirect-external", url: at(cfg.siteHost), status: 308, byCookie: true };
       if (isMarketing(pathname)) return { kind: "redirect-external", url: at(cfg.siteHost), status: 308 };
       if (under(pathname, "/hq") || under(pathname, "/admin")) return cfg.hqHost ? { kind: "redirect-external", url: at(cfg.hqHost), status: 307 } : null;
       return { kind: "redirect-external", url: at(cfg.appHost), status: 308 };

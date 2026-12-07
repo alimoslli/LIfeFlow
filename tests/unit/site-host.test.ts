@@ -131,12 +131,14 @@ describe("the app host", () => {
 describe("the old address", () => {
   it("sends marketing pages to the website, one hop, query kept", () => {
     for (const p of ["/", "/about", "/landing", "/privacy", "/terms", "/integrity", "/support"])
-      expect(rule(OLD, p, { search: "?invite=abc" }), p).toEqual(to(`https://${SITE}${p}?invite=abc`));
+      expect(rule(OLD, p, { search: "?invite=abc" }), p).toMatchObject(to(`https://${SITE}${p}?invite=abc`));
     expect(rule(`www.${OLD}`, "/privacy")).toEqual(to(`https://${SITE}/privacy`));
   });
   it("sends the front page to the app host when the old session cookie is there (an installed old web app), and only then", () => {
-    expect(rule(OLD, "/", { signedIn: true })).toEqual(to(`https://${APP}/`));
-    expect(rule(OLD, "/", { signedIn: false })).toEqual(to(`https://${SITE}/`));
+    // a cookie decides it: a 307 that no browser keeps; without the cookie a 308 for search, flagged as cookie-dependent too
+    expect(rule(OLD, "/", { signedIn: true })).toEqual({ ...to(`https://${APP}/`, 307), byCookie: true });
+    expect(rule(OLD, "/", { signedIn: false })).toEqual({ ...to(`https://${SITE}/`), byCookie: true });
+    expect(rule(OLD, "/privacy", { signedIn: true })).not.toHaveProperty("byCookie"); // other marketing 308s stay plain and permanent
     expect(rule(OLD, "/about", { signedIn: true })).toEqual(to(`https://${SITE}/about`)); // every other marketing page stays the website's
     expect(rule(OLD, "/", { signedIn: true, method: "POST" })).toBeNull();
   });
