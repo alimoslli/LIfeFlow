@@ -219,27 +219,75 @@ describe("a phone leaves its account when the account changes, and a removal the
   });
 });
 
-describe("the services start once the page is signed in, without a reload", () => {
-  it("signed out at first: nothing; after signing in (a page change): starts; then never twice", async () => {
-    const { ensureNativeServices, resetNativeServicesForTests } = await import("@/lib/native-bind");
-    resetNativeServicesForTests();
+describe("when the account check runs", () => {
+  const asks = () => fetched.filter((f) => f === "GET /api/native/account").length;
+
+  it("signed out on load: nothing starts; signing in (a page change to Today) starts once; then never twice", async () => {
+    const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
+    stopNativeServices();
     responses["GET /api/native/account"] = () => Response.json({ account: null });
-    ensureNativeServices();
+    ensureNativeServices("/login", "load");
     await settle();
     expect(fetched).not.toContain("GET /api/widget/next");
 
     responses["GET /api/native/account"] = () => Response.json({ account: A });
-    ensureNativeServices();
+    ensureNativeServices("/", "nav");
     await settle();
     expect(fetched).toContain("GET /api/widget/next");
     expect(calls).toContain("health.sync");
 
-    const widgetCalls = fetched.filter((f) => f === "GET /api/widget/next").length;
-    ensureNativeServices();
-    ensureNativeServices();
+    const n = asks();
+    ensureNativeServices("/money", "nav");
+    ensureNativeServices("/money", "return");
     await settle();
-    expect(fetched.filter((f) => f === "GET /api/widget/next").length).toBe(widgetCalls);
-    resetNativeServicesForTests();
+    expect(asks()).toBe(n);
+    stopNativeServices();
+  });
+
+  it("a cold load on /login with an account still bound cleans up: the token comes off the server and the app forgets (bind {}) once", async () => {
+    const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
+    stopNativeServices();
+    bound = A;
+    responses["GET /api/native/account"] = () => new Response("{}", { status: 401 });
+    ensureNativeServices("/login", "load");
+    await settle();
+    expect(fetched.filter((f) => f === "DELETE /api/push/native").length).toBe(1);
+    expect(calls.filter((c) => c === "account.bind:{}").length).toBe(1);
+    stopNativeServices();
+  });
+
+  it("moving between signed-out pages never asks again", async () => {
+    const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
+    stopNativeServices();
+    responses["GET /api/native/account"] = () => Response.json({ account: null });
+    ensureNativeServices("/login", "load");
+    await settle();
+    expect(asks()).toBe(1);
+    for (const p of ["/signup", "/forgot-password", "/login", "/waitlist"]) ensureNativeServices(p, "nav");
+    await settle();
+    expect(asks()).toBe(1);
+    stopNativeServices();
+  });
+
+  it("a return to the app asks at most once every 30 seconds", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
+      stopNativeServices();
+      responses["GET /api/native/account"] = () => Response.json({ account: null });
+      ensureNativeServices("/login", "return");
+      await settle();
+      ensureNativeServices("/login", "return");
+      await settle();
+      expect(asks()).toBe(1);
+      vi.setSystemTime(Date.now() + 31_000);
+      ensureNativeServices("/login", "return");
+      await settle();
+      expect(asks()).toBe(2);
+      stopNativeServices();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -248,7 +296,7 @@ describe("sign-out stops the services, so the next person starts afresh", () => 
     const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
     stopNativeServices();
     responses["GET /api/native/account"] = () => Response.json({ account: A });
-    ensureNativeServices();
+    ensureNativeServices("/", "load");
     await settle();
     expect(calls).toContain(`account.bind:{"account":"${A}"}`);
 
@@ -256,26 +304,30 @@ describe("sign-out stops the services, so the next person starts afresh", () => 
     calls = [];
     fetched = [];
     responses["GET /api/native/account"] = () => Response.json({ account: B });
-    ensureNativeServices();
+    ensureNativeServices("/", "nav");
     await settle();
     expect(calls).toContain(`account.bind:{"account":"${B}"}`);
     expect(fetched.filter((f) => f === "GET /api/native/account").length).toBe(1);
     expect(fetched.filter((f) => f === "GET /api/widget/next").length).toBe(1);
     stopNativeServices();
   });
-});
 
-describe("no account check on the signed-out pages", () => {
-  it("on sign-in, sign-up and the waitlist nothing is asked; on an app page it is", async () => {
+  it("a sign-out while a start is still checking the account leaves nothing running", async () => {
     const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
     stopNativeServices();
-    responses["GET /api/native/account"] = () => Response.json({ account: null });
-    for (const p of ["/login", "/signup", "/waitlist", "/forgot-password"]) ensureNativeServices(p);
+    let answer: (r: Response) => void = () => {};
+    responses["GET /api/native/account"] = () => new Promise<Response>((r) => (answer = r));
+    ensureNativeServices("/", "load");
+    stopNativeServices(); // signs out before the check answers
+    answer(Response.json({ account: A }));
     await settle();
-    expect(fetched).not.toContain("GET /api/native/account");
-    ensureNativeServices("/");
+    expect(fetched).not.toContain("GET /api/widget/next");
+    expect(calls).not.toContain("health.sync");
+    // and the next sign-in still starts
+    responses["GET /api/native/account"] = () => Response.json({ account: A });
+    ensureNativeServices("/", "nav");
     await settle();
-    expect(fetched).toContain("GET /api/native/account");
+    expect(fetched).toContain("GET /api/widget/next");
     stopNativeServices();
   });
 });

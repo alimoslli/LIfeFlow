@@ -58,36 +58,50 @@ export function startNativeServices(onDone?: (started: boolean) => void): () => 
 }
 
 let running: (() => void) | null = null;
-let starting = false;
+let inFlight: (() => void) | null = null; // the stop handle of a start still waiting on its account check
+let generation = 0;
+let lastReturnCheck = 0;
+const RETURN_QUIET_MS = 30_000;
 
-/** Signed-out pages: nobody to start anything for, so no account check runs there (each check can wait on the phone for seconds). */
+/** Signed-out pages: moving between them never asks again (each check can wait on the phone for seconds). */
 const SIGNED_OUT_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", "/welcome", "/waitlist", "/app-return"];
 const onSignedOutPage = (path: string) => SIGNED_OUT_PAGES.some((p) => path === p || path.startsWith(`${p}/`));
 
 /**
- * Starts the services once the page is really signed in, and only once. Called on every page change and every return to the app:
- * signing in lands on Today without reloading the page, so starting only when the page first loaded (signed out) left the widget,
- * the notification token and Apple Health's sync off until the app was closed and opened again (owner's device run, 2026-12-07).
- * Never on the sign-in, sign-up and waitlist pages, where nobody is signed in.
+ * When the full account check runs, and starts the services for a signed-in account (only once):
+ * - "load": once, when the page first loads, wherever it loads. Signed out this is the cleanup for a session that ended elsewhere
+ *   (password change, sign out everywhere, suspension, a lock, deletion): the token comes off the server and the app forgets.
+ * - "nav": every page change to a page that is not a signed-out page. Signing in lands on Today without a reload, so this starts them.
+ * - "return": coming back to the app, at most once every 30 seconds.
+ * Moving between signed-out pages (sign-in, sign-up, forgot password) never asks again.
  */
-export function ensureNativeServices(path?: string): void {
-  if (!isNativeApp() || running || starting) return;
-  if (onSignedOutPage(path ?? window.location?.pathname ?? "")) return;
-  starting = true;
+export function ensureNativeServices(path: string, why: "load" | "nav" | "return"): void {
+  if (!isNativeApp() || running || inFlight) return;
+  if (why === "nav" && onSignedOutPage(path)) return;
+  if (why === "return") {
+    if (Date.now() - lastReturnCheck < RETURN_QUIET_MS) return;
+    lastReturnCheck = Date.now();
+  }
+  const mine = ++generation;
   const stop = startNativeServices((started) => {
-    starting = false;
+    if (mine !== generation) return; // stopped meanwhile (a sign-out): never marked running
+    inFlight = null;
     if (started) running = stop;
   });
+  if (mine === generation && !running) inFlight = stop;
 }
 
 /**
- * On sign-out (a navigation, not a reload): stop everything started for that account, so the next person's sign-in runs the full
- * account check, tells the app who they are and starts afresh for them, instead of finding the last account's services still running.
+ * On sign-out (a navigation, not a reload): stop everything started for that account, including a start still in flight, so the next
+ * person's sign-in runs the full account check, tells the app who they are and starts afresh for them.
  */
 export function stopNativeServices(): void {
+  generation++;
+  inFlight?.();
   running?.();
+  inFlight = null;
   running = null;
-  starting = false;
+  lastReturnCheck = 0;
 }
 
 /** For tests: forget that the services started. */
