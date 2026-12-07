@@ -105,14 +105,14 @@ test("the day clock opens into the real week and wraps back", async ({ page }) =
     const pay = nodes.find((n) => n.text.includes("Pay phone bill"))!;
     return nodes.filter((n) => n.x < pay.x).sort((a, b) => b.x - a.x)[0];
   });
-  const width = () => page.locator("[data-dc=track]").evaluate((t) => (t as HTMLElement).style.width);
   await page.locator("[data-dc=detail]").getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".dc-node", { hasText: "Pay phone bill" })).toHaveCount(0);
   await expect
     .poll(async () => (await queryAsUser<{ status: string }>(email, "select status from tasks where title = 'Pay phone bill'"))[0]?.status)
     .toBe("done");
-  const afterDone = await width();
-  await expect.poll(width, { timeout: 5_000 }).not.toBe(afterDone); // the server's refresh has redrawn the line
+  // the server's refresh has redrawn the line: the to-do is back, as a done stop (waiting on that, not on the track's width,
+  // which may already have changed by the time it could be read)
+  await expect(page.locator(".dc-node", { hasText: "Pay phone bill" })).toHaveCount(1, { timeout: 10_000 });
   const after = await page.evaluate(
     (text) => [...document.querySelectorAll<HTMLElement>(".dc-node")].find((n) => n.textContent === text)!.getBoundingClientRect().x,
     before.text,

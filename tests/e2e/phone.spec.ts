@@ -127,7 +127,12 @@ test("shifts: blank form can't create a shift, edit and delete work, past shifts
 
   // Edit it: move the end to 1 PM (the week's shifts are one tap deeper, under "Change a shift").
   const change = page.locator("details", { has: page.getByText("Change a shift") });
-  if ((await change.getAttribute("open")) === null) await page.getByText("Change a shift").click();
+  // The list opens by itself when the saved shift is already over (it then asks for its hours), and the page redraws after the
+  // save: look again each time instead of tapping on a stale read, which could fold it shut.
+  await expect(async () => {
+    if ((await change.getAttribute("open")) === null) await page.getByText("Change a shift").click();
+    await expect(page.getByRole("button", { name: /^Edit shift on/ })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await page.getByRole("button", { name: /^Edit shift on/ }).click();
   const edit = page.getByRole("dialog", { name: "Shift" });
   await edit.getByRole("button", { name: /^Ends/ }).click();

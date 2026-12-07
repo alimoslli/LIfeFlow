@@ -35,9 +35,12 @@ export function BrandLockup({
   markClassName,
   priority = false,
   light = false,
+  name = "LifeFlow",
 }: {
   className?: string;
   markClassName?: string;
+  /** The words beside the mark. */
+  name?: string;
   priority?: boolean;
   /** White words, for the night sky. */
   light?: boolean;
@@ -45,7 +48,7 @@ export function BrandLockup({
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <BrandMark className={cn("h-9 w-9", markClassName)} alt="" priority={priority} />
-      <span className={cn("font-display text-[1.375rem] font-medium tracking-[-0.035em]", light ? "text-white" : "text-text")}>LifeFlow</span>
+      <span className={cn("font-display text-[1.375rem] font-medium tracking-[-0.035em]", light ? "text-white" : "text-text")}>{name}</span>
     </span>
   );
 }

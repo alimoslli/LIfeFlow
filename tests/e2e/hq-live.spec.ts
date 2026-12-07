@@ -62,9 +62,9 @@ test("Live HQ: Right now shows who is working on what, the room and the desk say
   await expect(op.getByRole("dialog", { name: "Your desk" }).getByRole("button", { name: /Finish Twilio/ })).toContainText("Editing sms.ts");
   await op.keyboard.press("Escape");
 
-  // The end of its turn: nobody is working, and it says when the next round starts.
+  // The end of its turn: nobody is working, and it says when the next round starts (with the weekday when that is not today).
   await pool.query("update hq_chats set live_state = 'idle', live_at = now() where id = $1", [DESK_CHAT]);
-  await expect(now).toContainText(/Nobody's working right now\. Next: .+ at \d{1,2}:\d{2} [AP]M\./, { timeout: 25_000 });
+  await expect(now).toContainText(/Nobody's working right now\. Next: .+ at (?:[A-Z][a-z]{2} )?\d{1,2}:\d{2} [AP]M\./, { timeout: 25_000 });
 });
 
 test("Live HQ on a phone: Right now fits, with no sideways scroll and a 44 px Watch button", async ({ browser }) => {

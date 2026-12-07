@@ -15,22 +15,17 @@ Open **Terminal** (Spotlight: press Cmd+Space, type Terminal, press Return). Pas
    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
    echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile && eval "$(/opt/homebrew/bin/brew shellenv)"
    ```
-2. Install Node 22 and CocoaPods:
+2. Install CocoaPods and GitHub's sign-in tool. Node 22 or newer is needed; if `node -v` already prints v22 or higher (the owner's Mac had v26, which worked), leave it; otherwise add `node@22` to the install:
    ```
-   brew install node@22 cocoapods
-   echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zprofile && export PATH="/opt/homebrew/opt/node@22/bin:$PATH"
-   node -v      # should print v22.something
+   brew install cocoapods gh && pod --version && gh --version
    ```
-3. Get the code and open it in Xcode. GitHub may ask you to sign in, because the repository is private:
+3. Sign in to GitHub (the repository is private): run `gh auth login --web --git-protocol https --hostname github.com`, answer Y, then paste the one-time code (already copied) into the page that opens and authorize.
+4. Get the code into its own folder and open it in Xcode (the owner's Mac uses `~/Skylings-build`, because `~/LIfeFlow` was already taken by something else):
    ```
-   cd ~ && git clone https://github.com/alimoslli/LIfeFlow.git && cd LIfeFlow
-   npm ci
-   export CAP_SERVER_URL=https://lifeflowweb.com
-   npx cap sync ios          # copies the config, runs pod install
-   open ios/App/App.xcworkspace
+   cd ~ && gh repo clone alimoslli/LIfeFlow Skylings-build && cd Skylings-build && npm ci && CAP_SERVER_URL=https://lifeflowweb.com npx cap sync ios && open ios/App/App.xcworkspace
    ```
 
-Later builds: open Terminal, run `cd ~/LIfeFlow && git pull && npm ci && npx cap sync ios`, then build in Xcode.
+Later builds: open Terminal, run `cd ~/Skylings-build && git pull && npm ci && CAP_SERVER_URL=https://lifeflowweb.com npx cap sync ios`, then build in Xcode.
 
 In Xcode, first sign in once: Xcode menu, Settings, Accounts, +, Apple ID. Then plug your iPhone in with a cable, unlock it, tap Trust, and turn on Developer Mode (iPhone Settings, Privacy & Security, Developer Mode, restart). There are two targets, **App** and **SkylingsWidget**. Our team (`3PMK69C5D6`, `IOS_TEAM_ID` in `src/lib/ios-app.ts`) is already filled into both, with automatic signing, so there is no team to pick. If Xcode shows a red signing error naming a capability (HealthKit, App Groups, Push), that capability isn't ticked on the App ID at developer.apple.com: tick it, then press "Try Again" in Xcode.
 

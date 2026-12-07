@@ -215,3 +215,18 @@ export async function fillBirthday(scope: Page | Locator, date: string) {
   await scope.getByLabel("Birthday day").selectOption(String(d));
   await scope.getByLabel("Birthday year").selectOption(String(y));
 }
+
+/**
+ * A fixed-offset time zone in which it is about noon right now. The app server reads the real clock (page.clock only moves the
+ * browser's), so a spec that must not depend on the hour it runs in gives the browser and the account this zone: both then see
+ * midday, whatever the real time is.
+ */
+export function middayZone() {
+  const offset = ((((12 - new Date().getUTCHours()) % 24) + 24 + 12) % 24) - 12; // -12 .. 11 hours from UTC
+  return offset === 0 ? "Etc/UTC" : `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`;
+}
+
+/** Puts the account on `tz` (its own clock), for specs that pin the hour with a zone. */
+export async function setZone(email: string, tz: string) {
+  await pool.query("update users set timezone = $2 where email = $1", [email.toLowerCase(), tz]);
+}
