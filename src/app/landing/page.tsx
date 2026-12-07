@@ -24,7 +24,7 @@ import { DEFAULT_LAUNCH } from "@/lib/launch";
  * #about), and its buttons say "Join the waitlist" while the owner's waitlist switch is on.
  */
 export const metadata: Metadata = {
-  title: { absolute: "Skylings: a day planner for students with classes, shifts and money" },
+  title: { absolute: "Skylings: your whole week on one sky" },
 };
 
 /** Three things a skyling does on a normal week, each said by the one whose gift it is. Every number is an example. */

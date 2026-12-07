@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionUser } from "@/server/auth/current-user";
 import { microsoftConfig, msAuthUrl, MS_OAUTH_COOKIE, msRedirectUriFor, newMsOAuthState } from "@/server/integrations/microsoft";
 import { enforceRateLimit, errorResponse, HttpError } from "@/server/http";
-import { isPro } from "@/server/billing";
+import { canConnect } from "@/server/billing";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
-    if (!isPro(user)) return NextResponse.redirect(new URL("/settings/plan?need=microsoft", req.url));
+    if (!canConnect(user, "microsoft", req.headers.get("user-agent"))) return NextResponse.redirect(new URL("/settings/plan?need=microsoft", req.url));
     const cfg = microsoftConfig();
     if (!cfg) return NextResponse.redirect(new URL("/settings/integrations?microsoft=not_configured", req.url));
     // Microsoft returns to APP_URL; starting on another host would lose the session and state cookie there.

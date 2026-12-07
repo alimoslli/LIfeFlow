@@ -34,6 +34,6 @@ describe("copy leftovers (audit A21)", () => {
       expect(text, file).not.toContain(EM_DASH);
       expect(text, file).not.toMatch(/made simple/);
     }
-    expect(src("app/layout.tsx").match(/title: "Skylings: a day planner for students with classes, shifts and money"/g)).toHaveLength(2);
+    expect(src("app/layout.tsx").match(/title: "Skylings: your whole week on one sky"/g)).toHaveLength(2);
   });
 });

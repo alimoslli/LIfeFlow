@@ -57,8 +57,8 @@ function socialSvg(): string {
     `<rect width="${w}" height="${h}" fill="url(#sk)"/>`,
     // The mark, 420 px wide, its horizon on the picture's horizon.
     `<g transform="translate(${w / 2 - 210} ${h * hy - 0.66 * 420}) scale(4.2)">${morningMarkInner("so")}</g>`,
-    `<text x="${w / 2}" y="${h * hy + 92}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="88" font-weight="500" letter-spacing="-3" fill="#ffffff">LifeFlow</text>`,
-    `<text x="${w / 2}" y="${h * hy + 140}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" fill="#ffffff" fill-opacity="0.78">Your whole life, in flow.</text>`,
+    `<text x="${w / 2}" y="${h * hy + 92}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="88" font-weight="500" letter-spacing="-3" fill="#ffffff">Skylings</text>`,
+    `<text x="${w / 2}" y="${h * hy + 140}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" fill="#ffffff" fill-opacity="0.78">Your whole week on one sky.</text>`,
     `</svg>`,
   ].join("");
 }

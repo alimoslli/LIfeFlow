@@ -13,9 +13,9 @@ Branch `claude/rename-words`. Owner's yes 2026-12-07 (no longer waits for the do
 
 The guard: `tests/unit/rename-words.test.ts` (allow-list in its header), plus `landing.spec.ts` and `assistant-name.spec.ts`, which fail on a visible "LifeFlow" that is not "Skylings by LifeFlow" and on "the Skylings" or "a Skylings".
 
-## Images that spell LifeFlow (not redrawn)
+## Images that spell LifeFlow
 
-`public/brand/lifeflow-social.png` (the share card: wordmark and "Your whole life, in flow."), and the wordmark in `public/brand/lifeflow-*` marks if they carry letters; `public/screenshots/today-wide.png` and its phone twin (the store screenshots may show the old name); `scripts/brand-icons.ts` `socialSvg()` draws the card text. Page titles and the share text already say Skylings, so the card now disagrees with its own title until it is redrawn.
+None of the brand marks has letters. The share card is redrawn (next section). The three screenshots are a retired design, see below.
 
 ## Still saying lifeflowweb.com to a person (left for the flip)
 
@@ -31,7 +31,15 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 - The two-step issuer ("Skylings") and the passkey name (`rpName`) are wording only; existing authenticator entries keep their old label.
 - Who acts: the app's lines keep "Skylings" where the product is meant (what it connects to, limits, legal). I did not rewrite proactive notices; they already speak through the person's skyling (`lib/jarvis-voice.ts`).
 
-## Every changed string (244 code lines; comments and tests left out)
+## Proposal for the owner: a search title
+
+Not applied. The page title is the owner's approved "Skylings: your whole week on one sky". The search research suggests, for search results only, "Skylings: a day planner for students with classes, shifts and money", because people search for what the thing is (a planner, for students) and not for a slogan. It is a positioning change, so it waits for a yes.
+
+## Share card and images
+
+`public/brand/lifeflow-social.png` is redrawn by `socialSvg()` in `scripts/brand-icons.ts`: the same sun on the morning sky, now "Skylings" with "Your whole week on one sky." (the file name is kept; `VERSION` in `public/sw.js` is `lf-v7`). Looked at: the share card (now Skylings); `lifeflow-mark-512.png` and `lifeflow-maskable-512.png` (a pixel sun, no letters); the three store screenshots `public/screenshots/today-wide.png`, `today-phone.png` and `money-phone.png` carry no "LifeFlow" text but are a retired design (Jarvis, "Safe to spend", the old green look), which contradicts the app and the rules, left unchanged. The other marks (`apple-touch`, `mark-192`, `mark-transparent-512`) come from the same sun art and were not opened one by one.
+
+## Every changed string (227 wording lines; 6 non-wording rows left out)
 
 ### Emails and service messages (20)
 
@@ -62,7 +70,7 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 
 | File | Old | New |
 |---|---|---|
-| `src/app/landing/page.tsx` | title: { absolute: "LifeFlow: Your whole life, in flow." }, | title: { absolute: "Skylings: a day planner for students with classes, shifts and money" }, |
+| `src/app/landing/page.tsx` | title: { absolute: "LifeFlow: Your whole life, in flow." }, | title: { absolute: "Skylings: your whole week on one sky" }, |
 | `src/app/landing/page.tsx` | q: "Can LifeFlow move my money?", | q: "Can Skylings move my money?", |
 | `src/app/landing/page.tsx` | a: "No. Bank connections are read-only. LifeFlow shows what you spent and what's coming in, and it can't make payments or transfers.", | a: "No. Bank connections are read-only. Skylings shows what you spent and what's coming in, and it can't make payments or transfers.", |
 | `src/app/landing/page.tsx` | a: "The App Store app is on the way. Today you can open LifeFlow in Safari and add it to your Home Screen, and it works like an app.", | a: "The App Store app is on the way. Today you can open Skylings in Safari and add it to your Home Screen, and it works like an app.", |
@@ -73,7 +81,13 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/landing/page.tsx` | aria-label="LifeFlow on Instagram (@lifeflowweb)" | aria-label="Skylings on Instagram (@lifeflowweb)" |
 | `src/app/landing/page.tsx` | <p>© 2026 LifeFlow</p> | <p>© 2026 Skylings by LifeFlow</p> |
 
-### Legal pages (50)
+### HQ (1)
+
+| File | Old | New |
+|---|---|---|
+| `src/app/hq-sign-in/hq-sign-in-form.tsx` | Sign in on LifeFlow instead | Sign in on Skylings instead |
+
+### Legal pages (49)
 
 | File | Old | New |
 |---|---|---|
@@ -86,7 +100,6 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/(legal)/privacy/page.tsx` | export const metadata: Metadata = { title: "Privacy Policy", description: "How LifeFlow collects, uses, protects and deletes your information." }; | export const metadata: Metadata = { title: "Privacy Policy", description: "How Skylings collects, uses, protects and deletes your information." }; |
 | `src/app/(legal)/privacy/page.tsx` | LifeFlow is a personal organizer for your money, school, work, schedule, health and notes, with a built-in AI character, your skyling. LifeFlow is run | Skylings is a personal organizer for your money, school, work, schedule, health and notes, with a built-in AI character, your skyling. Skylings is run |
 | `src/app/(legal)/privacy/page.tsx` | by {l.operator}. Where this policy says &quot;we&quot; or &quot;us&quot;, it means LifeFlow. This policy explains what information we collect, why, who | by {l.operator}. Where this policy says &quot;we&quot; or &quot;us&quot;, it means Skylings by LifeFlow. This policy explains what information we |
-| `src/app/(legal)/privacy/page.tsx` | we share it with, how long we keep it, and the choices you have. We wrote it to match how the app actually works. | collect, why, who we share it with, how long we keep it, and the choices you have. We wrote it to match how the app actually works. |
 | `src/app/(legal)/privacy/page.tsx` | <li>We collect what you put into LifeFlow and what you choose to connect. We use it only to run LifeFlow for you.</li> | <li>We collect what you put into Skylings and what you choose to connect. We use it only to run Skylings for you.</li> |
 | `src/app/(legal)/privacy/page.tsx` | two-step sign-in, we store an encrypted authenticator secret and hashed backup codes. When you set up LifeFlow we ask for your birthday, to confirm | two-step sign-in, we store an encrypted authenticator secret and hashed backup codes. When you set up Skylings we ask for your birthday, to confirm |
 | `src/app/(legal)/privacy/page.tsx` | <li>To provide LifeFlow: showing your day, plans and finances, and letting your skyling read and update your records when you ask.</li> | <li>To provide Skylings: showing your day, plans and finances, and letting your skyling read and update your records when you ask.</li> |
@@ -158,7 +171,7 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/manifest.ts` | short_name: "LifeFlow", | short_name: "Skylings", |
 | `src/app/manifest.ts` | { src: "/screenshots/today-wide.png", sizes: "1440x900", type: "image/png", form_factor: "wide", label: "LifeFlow on a computer" }, | { src: "/screenshots/today-wide.png", sizes: "1440x900", type: "image/png", form_factor: "wide", label: "Skylings on a computer" }, |
 
-### Other app text (28)
+### Other app text (12)
 
 | File | Old | New |
 |---|---|---|
@@ -170,24 +183,8 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/(app)/finances/actions.ts` | return use ? `${r.name} is back in LifeFlow.` : `${r.name} is off. Its bank transactions were removed from LifeFlow.`; | return use ? `${r.name} is back in Skylings.` : `${r.name} is off. Its bank transactions were removed from Skylings.`; |
 | `src/app/(app)/goals/money-goal-card.tsx` | <p className="text-xs text-muted">LifeFlow records it here; move the money in your bank app.</p> | <p className="text-xs text-muted">Skylings records it here; move the money in your bank app.</p> |
 | `src/app/(app)/jarvis/memory/section.tsx` | These numbers are yours alone; they never include what you said. Conversations are stored in your LifeFlow database and sent to the AI provider | These numbers are yours alone; they never include what you said. Conversations are stored with your account and sent to the AI provider only to |
-| `src/app/(app)/jarvis/memory/section.tsx` | only to answer you, with provider-side storage turned off. | answer you, with provider-side storage turned off. |
 | `src/app/api/apple-health/ingest/route.ts` | const NO_KEY = "Invalid or revoked key. Create a new one in LifeFlow Settings, Integrations."; | const NO_KEY = "Invalid or revoked key. Create a new one in Skylings Settings, Integrations."; |
-| `src/app/api/hq/report/route.ts` | "Unknown or missing type (checkin, mission, approval, activity, brief, content, growth, metrics, say, room, goal, note, spend, import).", | "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, say, room, goal, note, spend, import).", |
-| `src/app/api/integrations/google/start/route.ts` | import { canConnect } from "@/server/billing"; | import { isPro } from "@/server/billing"; |
-| `src/app/api/integrations/google/start/route.ts` | if (!canConnect(user, "google", req.headers.get("user-agent"))) return NextResponse.redirect(new URL("/settings/plan?need=google", req.url)); | if (!isPro(user)) return NextResponse.redirect(new URL("/settings/plan?need=google", req.url)); |
-| `src/app/api/integrations/microsoft/start/route.ts` | import { canConnect } from "@/server/billing"; | import { isPro } from "@/server/billing"; |
-| `src/app/api/integrations/microsoft/start/route.ts` | if (!canConnect(user, "microsoft", req.headers.get("user-agent"))) return NextResponse.redirect(new URL("/settings/plan?need=microsoft", req.url)); | if (!isPro(user)) return NextResponse.redirect(new URL("/settings/plan?need=microsoft", req.url)); |
-| `src/app/api/integrations/plaid/link-token/route.ts` | import { canConnect, requirePro } from "@/server/billing"; | import { requirePro } from "@/server/billing"; |
-| `src/app/api/integrations/plaid/link-token/route.ts` | if (!canConnect(user, "bank", req.headers.get("user-agent"))) requirePro(user, "bank"); | requirePro(user, "bank"); |
 | `src/app/api/jarvis/chat/route.ts` | `You've used today's ${FREE_JARVIS_PER_DAY} free messages. LifeFlow Pro has a much bigger daily allowance (Settings → Plan).`, | `You've used today's ${FREE_JARVIS_PER_DAY} free messages. Skylings Pro has a much bigger daily allowance (Settings → Plan).`, |
-| `src/app/hq-sign-in/hq-sign-in-form.tsx` | Sign in on LifeFlow instead | Sign in on Skylings instead |
-| `src/hq/ui/hq.css` | .hq-team-main, | .hq-team-main { |
-| `src/hq/ui/hq.css` | .hq-one[data-page="team"] > .hq-one-main, | .hq-one[data-page="team"] > .hq-one-main { |
-| `src/hq/ui/page-tabs.tsx` | * HQ's pages (owner, 2026-11-30): Home, where he runs the business, Team, one swipe to the side, and Growth (2026-12-07), one more. The words on the | * HQ's two pages (owner, 2026-11-30): Home, where he runs the business, and Team, one swipe to the side. The words on the |
-| `src/hq/ui/page-tabs.tsx` | export function PageTabs({ page, needs, working = null }: { page: "home" \| "team" \| "growth"; needs: number; working?: number \| null }) { | export function PageTabs({ page, needs, working = null }: { page: "home" \| "team"; needs: number; working?: number \| null }) { |
-| `src/hq/ui/page-tabs.tsx` | // Team sits to the right of Home and Growth to the right of Team: a finger moving left brings the next one in, moving right goes back. | // Team sits to the right of Home: a finger moving left brings it in, moving right goes back. |
-| `src/hq/ui/page-tabs.tsx` | const at = PAGES.indexOf(page); | if (dx < 0 && page === "home") router.push("/hq/team"); |
-| `src/hq/ui/page-tabs.tsx` | const to = PAGES[at + (dx < 0 ? 1 : -1)]; | if (dx > 0 && page === "team") router.push("/hq"); |
 | `src/server/integrations/plaid.ts` | client_name: "LifeFlow", | client_name: "Skylings", |
 | `src/server/integrations/twilio.ts` | return text.length <= max ? text : `${text.slice(0, max - 40).trimEnd()}… (open LifeFlow for the rest)`; | return text.length <= max ? text : `${text.slice(0, max - 40).trimEnd()}… (open Skylings for the rest)`; |
 
@@ -200,9 +197,9 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/layout.tsx` | applicationName: "LifeFlow", | applicationName: "Skylings", |
 | `src/app/layout.tsx` | appleWebApp: { capable: true, title: "LifeFlow", statusBarStyle: "default" }, | appleWebApp: { capable: true, title: "Skylings", statusBarStyle: "default" }, |
 | `src/app/layout.tsx` | siteName: "LifeFlow", | siteName: "Skylings", |
-| `src/app/layout.tsx` | title: "LifeFlow: Your whole life, in flow.", | title: "Skylings: a day planner for students with classes, shifts and money", |
+| `src/app/layout.tsx` | title: "LifeFlow: Your whole life, in flow.", | title: "Skylings: your whole week on one sky", |
 | `src/app/layout.tsx` | images: [{ url: "/brand/lifeflow-social.png", width: 1200, height: 630, alt: "LifeFlow" }], | images: [{ url: "/brand/lifeflow-social.png", width: 1200, height: 630, alt: "Skylings" }], |
-| `src/app/layout.tsx` | title: "LifeFlow: Your whole life, in flow.", | title: "Skylings: a day planner for students with classes, shifts and money", |
+| `src/app/layout.tsx` | title: "LifeFlow: Your whole life, in flow.", | title: "Skylings: your whole week on one sky", |
 
 ### Push (2)
 
@@ -211,21 +208,21 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/api/push/subscribe/route.ts` | if (code === "42501") throw new HttpError(409, "This browser is linked to another LifeFlow account."); | if (code === "42501") throw new HttpError(409, "This browser is linked to another account."); |
 | `src/app/api/push/test/route.ts` | { title: "LifeFlow notifications are on", body: "You'll get reminders, bills and your morning brief here.", url: "/settings" }, | { title: "Skylings notifications are on", body: "You'll get reminders, bills and your morning brief here.", url: "/settings" }, |
 
-### Push (service worker) (1)
+### Push (service worker) (2)
 
 | File | Old | New |
 |---|---|---|
+| `public/sw.js` | const VERSION = "lf-v6"; // v6: the share picture and the tab icon (favicon.ico) carry the pixel sun. v5: Money is never kept for offline reading (the lock); a new version also clears pages kept by v4 | const VERSION = "lf-v7"; // v7: the share picture says Skylings. v6: the share picture and the tab icon (favicon.ico) carry the pixel sun. v5: Money is never kept for offline reading (the lock); a new version also clears pages kep |
 | `public/sw.js` | let msg = { title: "LifeFlow", body: "", url: "/", tag: undefined }; | let msg = { title: "Skylings", body: "", url: "/", tag: undefined }; |
 
-### Settings (30)
+### Settings (29)
 
 | File | Old | New |
 |---|---|---|
 | `src/app/(app)/settings/data/page.tsx` | <p className="mt-1 text-sm text-text-2">A copy of everything LifeFlow keeps about you.</p> | <p className="mt-1 text-sm text-text-2">A copy of everything Skylings keeps about you.</p> |
 | `src/app/(app)/settings/data/page.tsx` | You signed in with Apple, so also remove LifeFlow in your Apple ID settings (Sign in with Apple). | You signed in with Apple, so also remove Skylings in your Apple ID settings (Sign in with Apple). |
-| `src/app/(app)/settings/integrations/actions.ts` | import { headers } from "next/headers"; | import { isPro } from "@/server/billing"; |
-| `src/app/(app)/settings/integrations/actions.ts` | if (!canConnect(u, "canvas", ua)) throw new ServiceError("Canvas sync is part of LifeFlow Pro. Upgrade in Settings → Plan."); | if (!isPro(u)) throw new ServiceError("Canvas sync is part of Skylings Pro. Upgrade in Settings → Plan."); |
-| `src/app/(app)/settings/integrations/actions.ts` | if (!canConnect(u, "canvas", ua)) throw new ServiceError("Canvas sync is part of LifeFlow Pro. Upgrade in Settings → Plan."); | if (!isPro(u)) throw new ServiceError("Canvas sync is part of Skylings Pro. Upgrade in Settings → Plan."); |
+| `src/app/(app)/settings/integrations/actions.ts` | if (!canConnect(u, "canvas", ua)) throw new ServiceError("Canvas sync is part of LifeFlow Pro. Upgrade in Settings → Plan."); | if (!canConnect(u, "canvas", ua)) throw new ServiceError("Canvas sync is part of Skylings Pro. Upgrade in Settings → Plan."); |
+| `src/app/(app)/settings/integrations/actions.ts` | if (!canConnect(u, "canvas", ua)) throw new ServiceError("Canvas sync is part of LifeFlow Pro. Upgrade in Settings → Plan."); | if (!canConnect(u, "canvas", ua)) throw new ServiceError("Canvas sync is part of Skylings Pro. Upgrade in Settings → Plan."); |
 | `src/app/(app)/settings/integrations/apple-health-card.tsx` | On your iPhone, open <strong>Shortcuts</strong>, tap <strong>+</strong>, and name it &quot;LifeFlow Health&quot;. | On your iPhone, open <strong>Shortcuts</strong>, tap <strong>+</strong>, and name it &quot;Skylings Health&quot;. |
 | `src/app/(app)/settings/integrations/canvas-card.tsx` | <li>Paste it here. LifeFlow only reads your due dates and class events.</li> | <li>Paste it here. Skylings only reads your due dates and class events.</li> |
 | `src/app/(app)/settings/integrations/microsoft-card.tsx` | confirm="Disconnect Microsoft? Your Outlook and Teams events will be removed from LifeFlow." | confirm="Disconnect Microsoft? Your Outlook and Teams events will be removed from Skylings." |
@@ -252,7 +249,7 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/(app)/settings/text/actions.ts` | if (!isPro(u)) throw new ServiceError("Texting is part of LifeFlow Pro. Upgrade in Settings → Plan."); | if (!isPro(u)) throw new ServiceError("Texting is part of Skylings Pro. Upgrade in Settings → Plan."); |
 | `src/app/(app)/settings/text/page.tsx` | By tapping Send code, you agree to get texts from LifeFlow: a sign-up code, and {name}&apos;s replies to the messages you send. Message frequency | By tapping Send code, you agree to get texts from Skylings: a sign-up code, and {name}&apos;s replies to the messages you send. Message frequency |
 
-### Setup and Today (8)
+### Setup and Today (7)
 
 | File | Old | New |
 |---|---|---|
@@ -263,7 +260,13 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/app/(app)/_today/setup-today.tsx` | bank: { title: "Your bank", brings: "What's available now, and your bills. Read-only: LifeFlow can't move money.", icon: "card" }, | bank: { title: "Your bank", brings: "What's available now, and your bills. Read-only: Skylings can't move money.", icon: "card" }, |
 | `src/app/(app)/_today/setup-today.tsx` | <li>Paste it here. LifeFlow only reads due dates and class events.</li> | <li>Paste it here. Skylings only reads due dates and class events.</li> |
 | `src/app/(app)/_today/today-chat.tsx` | To answer, {name} sends your message and the parts of your LifeFlow data it needs to OpenAI, our AI provider. They don&apos;t use it to train | To answer, {name} sends your message and the parts of your data it needs to OpenAI, our AI provider. They don&apos;t use it to train their |
-| `src/app/(app)/_today/today-chat.tsx` | their models. You can turn this off anytime in Settings. | models. You can turn this off anytime in Settings. |
+
+### Share card script (2)
+
+| File | Old | New |
+|---|---|---|
+| `scripts/brand-icons.ts` | `<text x="${w / 2}" y="${h * hy + 92}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="88" font-weight="500" letter-spacing="-3" fill="#ffffff">LifeFlow</text>`, | `<text x="${w / 2}" y="${h * hy + 92}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="88" font-weight="500" letter-spacing="-3" fill="#ffffff">Skylings</text>`, |
+| `scripts/brand-icons.ts` | `<text x="${w / 2}" y="${h * hy + 140}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" fill="#ffffff" fill-opacity="0.78">Your whole life, in flow.</text>`, | `<text x="${w / 2}" y="${h * hy + 140}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" fill="#ffffff" fill-opacity="0.78">Your whole week on one sky.</text>`, |
 
 ### Shared components (16)
 
@@ -286,13 +289,12 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/components/pwa/pwa-client.tsx` | <p className="font-medium">Add LifeFlow to your home screen</p> | <p className="font-medium">Add Skylings to your home screen</p> |
 | `src/components/pwa/pwa-client.tsx` | <span>Tap &quot;Add&quot;. Open LifeFlow from the new icon, then turn on notifications in Settings.</span> | <span>Tap &quot;Add&quot;. Open Skylings from the new icon, then turn on notifications in Settings.</span> |
 
-### Shared wording (8)
+### Shared wording (7)
 
 | File | Old | New |
 |---|---|---|
 | `src/lib/birthday.ts` | export const AGE_LINE = `LifeFlow is for people ${MIN_AGE} and older.`; | export const AGE_LINE = `Skylings is for people ${MIN_AGE} and older.`; |
 | `src/lib/day-clock.ts` | return named.length ? `From ${named.join(" and ")}` : "Added in LifeFlow"; | return named.length ? `From ${named.join(" and ")}` : "Added in Skylings"; |
-| `src/lib/legal.ts` | export const LEGAL_EFFECTIVE_DATE = "October 28, 2026"; | export const LEGAL_EFFECTIVE_DATE = "December 7, 2026"; |
 | `src/lib/push-client.ts` | if (!reg) return { ok: false, error: "Open LifeFlow again and retry (the app is still installing its offline files)." }; | if (!reg) return { ok: false, error: "Open Skylings again and retry (the app is still installing its offline files)." }; |
 | `src/lib/screen-point.ts` | export const LOOK_UNAVAILABLE_OLD_APP = "Looking isn't available in this version of LifeFlow for Mac. Update the app to use it."; | export const LOOK_UNAVAILABLE_OLD_APP = "Looking isn't available in this version of Skylings for Mac. Update the app to use it."; |
 | `src/lib/sign-in-notice.ts` | "You just signed in to LifeFlow with a code we emailed you.", | "You just signed in to Skylings with a code we emailed you.", |
@@ -344,12 +346,11 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 | `src/server/services/sms.ts` | await sendSms(cfg, phone, `Your LifeFlow code is ${code}. It expires in ${CODE_MINUTES} minutes.`, fetchImpl); | await sendSms(cfg, phone, `Your Skylings code is ${code}. It expires in ${CODE_MINUTES} minutes.`, fetchImpl); |
 | `src/server/services/sms.ts` | return `LifeFlow: text your skyling about your plans, school, work and money. Manage texts in the app under Settings, Text your skyling.${ | return `Skylings: text your skyling about your plans, school, work and money. Manage texts in the app under Settings, Text your skyling.${ |
 
-### The skyling's instructions and tools (15)
+### The skyling's instructions and tools (14)
 
 | File | Old | New |
 |---|---|---|
 | `skills/app-operator/SKILL.md` | description: Creates, edits and deletes anything in LifeFlow on command and confirms what changed. | description: Creates, edits and deletes anything in Skylings on command and confirms what changed. |
-| `src/server/jarvis/prompt.ts` | export const PROMPT_VERSION = "2026-12-04.2"; | export const PROMPT_VERSION = "2026-12-07.1"; |
 | `src/server/jarvis/prompt.ts` | export const INSTRUCTIONS = `You are the user's skyling inside LifeFlow (a little character from the sky who lives on their Today), their life operating system for money, school, work, schedule, health, tasks and notes. The user m | export const INSTRUCTIONS = `You are the user's skyling inside Skylings (a little character from the sky who lives on their Today), their life operating system for money, school, work, schedule, health, tasks and notes. The user m |
 | `src/server/jarvis/prompt.ts` | - Acting on command: set budgets, create or change goals, recategorize transactions right away. Anything that records money set aside, changes an account, or deletes a money record waits for the user's Confirm. LifeFlow never move | - Acting on command: set budgets, create or change goals, recategorize transactions right away. Anything that records money set aside, changes an account, or deletes a money record waits for the user's Confirm. Skylings never move |
 | `src/server/jarvis/prompt.ts` | You are not a general chatbot and you never sound like one. LifeFlow exists to show how every small choice affects the rest of a person's life, before they make it, because their classes, shifts, money, health and plans are all co | You are not a general chatbot and you never sound like one. Skylings exists to show how every small choice affects the rest of a person's life, before they make it, because their classes, shifts, money, health and plans are all co |

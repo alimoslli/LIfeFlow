@@ -3,15 +3,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+const PAGES = ["home", "team", "growth"] as const;
+const HREF = { home: "/hq", team: "/hq/team", growth: "/hq/growth" } as const;
+
 /** A swipe counts when it is this far sideways, and clearly more sideways than up or down. */
 const FAR = 64;
 
 /**
- * HQ's two pages (owner, 2026-11-30): Home, where he runs the business, and Team, one swipe to the side. The words on the
+ * HQ's pages (owner, 2026-11-30): Home, where he runs the business, Team, one swipe to the side, and Growth (2026-12-07), one more. The words on the
  * horizon line switch too, so a mouse and a screen reader have the same way across. A swipe never starts on something
  * that moves sideways itself (the To: row, Talk's slide to drop it) or under an open sheet.
  */
-export function PageTabs({ page, needs, working = null }: { page: "home" | "team"; needs: number; working?: number | null }) {
+export function PageTabs({ page, needs, working = null }: { page: "home" | "team" | "growth"; needs: number; working?: number | null }) {
   const router = useRouter();
   useEffect(() => {
     let from: { x: number; y: number } | null = null;
@@ -30,9 +33,10 @@ export function PageTabs({ page, needs, working = null }: { page: "home" | "team
       const dx = b.clientX - a.x;
       const dy = b.clientY - a.y;
       if (Math.abs(dx) < FAR || Math.abs(dx) < Math.abs(dy) * 2) return;
-      // Team sits to the right of Home: a finger moving left brings it in, moving right goes back.
-      if (dx < 0 && page === "home") router.push("/hq/team");
-      if (dx > 0 && page === "team") router.push("/hq");
+      // Team sits to the right of Home and Growth to the right of Team: a finger moving left brings the next one in, moving right goes back.
+      const at = PAGES.indexOf(page);
+      const to = PAGES[at + (dx < 0 ? 1 : -1)];
+      if (to) router.push(HREF[to]);
     };
     window.addEventListener("touchstart", start, { passive: true });
     window.addEventListener("touchend", end, { passive: true });
@@ -50,6 +54,9 @@ export function PageTabs({ page, needs, working = null }: { page: "home" | "team
       <Link href="/hq/team" className="hq-page-tab" aria-current={page === "team" ? "page" : undefined}>
         Team
         {working != null && working > 0 && <span className="hq-page-working">· {working} working</span>}
+      </Link>
+      <Link href="/hq/growth" className="hq-page-tab" aria-current={page === "growth" ? "page" : undefined}>
+        Growth
       </Link>
     </nav>
   );

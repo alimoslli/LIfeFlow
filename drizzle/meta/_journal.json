@@ -596,6 +596,13 @@
       "when": 1801300000000,
       "tag": "0094_native_push",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1801400000000,
+      "tag": "0095_hq_growth",
+      "breakpoints": true
     }
   ]
 }

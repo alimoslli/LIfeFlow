@@ -34,13 +34,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Skylings",
-    title: "Skylings: a day planner for students with classes, shifts and money",
+    title: "Skylings: your whole week on one sky",
     description: "Your whole week on one calm sky, with a little skyling who keeps an eye on it.",
     images: [{ url: "/brand/lifeflow-social.png", width: 1200, height: 630, alt: "Skylings" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Skylings: a day planner for students with classes, shifts and money",
+    title: "Skylings: your whole week on one sky",
     description: "Your whole week on one calm sky, with a little skyling who keeps an eye on it.",
     images: ["/brand/lifeflow-social.png"],
   },

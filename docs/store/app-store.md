@@ -57,7 +57,7 @@ Sources: [AppGoblin, UniPlan keywords](https://appgoblin.info/apps/1523085260/ke
 
 ## 3. Path to the owner's iPhone
 
-1. **TestFlight build 1, from main as it is** (internal testing; Apple doesn't review internal builds): the shell, native Google sign-in, Apple sign-in and passkeys, push registration, Apple Health and the widget (`ios/native-health-widget` merged at `dfa692e9`, 2026-12-06). Build on the owner's Mac per `docs/ios-build.md`, run the device checklist there, upload, add him as an internal tester. Pushes arrive only once the APNs key is on the server.
+1. **Build 1 stays on the owner's phone as the test build** (passed all 13 retest checks, 2026-12-07). No TestFlight upload of build 1 (owner, 2026-12-07: "I'll upload the TestFlight app once we do those changes ... I don't want to ... change the actual app on them"). The first TestFlight build is **build 2**, after the domain flip and the rename are live and he has retested it on his phone (`ios/build-2-domain`, held).
 2. **Fix round** from what the device checklist finds, then a new build.
 3. **First review submission** only after the device checklist passes, the support and privacy pages are live, and the legal read is done (rule 4.2 is met by push, Health and the widget).
 
