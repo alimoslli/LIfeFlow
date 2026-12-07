@@ -9,6 +9,7 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { COMPANION_KEYS, companionOf, ownsNight } from "@/lib/companions";
 import { isAdminEmail } from "@/server/auth/admin";
 import { getAccountUser } from "@/server/auth/current-user";
+import { admitFromShell, inShell } from "@/server/auth/shell-access";
 import { getDb } from "@/server/db/client";
 import { listPasskeys } from "@/server/auth/passkeys";
 import { inviteCodeFor } from "@/server/services/invites";
@@ -40,6 +41,8 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
   if (!user) redirect("/login");
   const sp = await searchParams;
   const db = getDb();
+  // Inside the iPhone app there is no line: opening it lets them in (current-user.ts `waitingNow`), and they go to setup on Today.
+  if ((await inShell()) && (await admitFromShell(user.id))) redirect("/");
   const w = await waitlistPage(db, user.id);
   const hasPasskey = (await listPasskeys(db, user.id)).length > 0;
   const admin = isAdminEmail(user.email);

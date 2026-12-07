@@ -1,7 +1,7 @@
 import { and, asc, count, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { adminEmails } from "../auth/admin";
 import type { Database } from "../db/client";
-import { appAccess, users, waitlistReferrals } from "../db/schema";
+import { adminActions, appAccess, users, waitlistReferrals } from "../db/schema";
 import type { Tx } from "../db/with-user";
 import { COMPANION_KEYS } from "@/lib/companions";
 
@@ -93,6 +93,33 @@ export async function acceptUsers(db: Database, ids: string[]): Promise<{ accept
   const accepted = rows.map((r) => r.id);
   const done = new Set(accepted);
   return { accepted, already: want.filter((id) => !done.has(id)) };
+}
+
+/**
+ * Inside the iPhone app a waiting account is let in the moment it opens the app (owner, 2026-12-06, via the COO: "straight
+ * into setup, no waitlist inside the app"). The caller says it came from the shell; this does the same as an HQ acceptance
+ * (`access = 'in'`, `accepted_at`), under the queue lock, and writes an `admin_actions` row ("waitlist.in_via_app", no
+ * actor) so history shows it. Safe to re-run: someone already in is left alone and gets no second row. Never for an
+ * age-locked, suspended, demo or deleted account, and never a plan. Returns true when this call let them in.
+ *
+ * RISK, said plainly: the caller recognises the app only by its user agent (`LifeFlowApp`, lib/shell-route.ts), which anyone
+ * can fake, so someone could skip the waitlist from a browser by sending it. That is accepted: the waitlist is a
+ * launch-pacing tool, not a security boundary, and being let in unlocks nothing private or paid (no plan, no one else's data).
+ */
+export async function letInThroughApp(db: Database, userId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await lockQueue(tx);
+    const [row] = await tx
+      .update(users)
+      .set({ access: "in", acceptedAt: new Date() })
+      .where(and(eq(users.id, userId), eq(users.access, "waiting"), eq(users.accountKind, "standard"), isNull(users.suspendedAt), notAgeLocked()))
+      .returning({ id: users.id, email: users.email });
+    if (!row) return false;
+    await tx
+      .insert(adminActions)
+      .values({ actorEmail: "app", action: "waitlist.in_via_app", targetUserId: row.id, targetEmail: row.email, metadata: { via: "ios_app" } });
+    return true;
+  });
 }
 
 /**

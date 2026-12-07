@@ -6,6 +6,7 @@ import { getDb } from "../db/client";
 import { withUser, type UserScope } from "../db/with-user";
 import { SESSION_COOKIE, SESSION_TTL_MS, createSession, deleteSession, validateSession, type SessionUser } from "./sessions";
 import { accessSettings, canUseApp } from "../services/waitlist";
+import { admitFromShell, inShell } from "./shell-access";
 import { CHAT_COOKIE } from "@/lib/chat-session";
 
 const sessionUser = cache(async (): Promise<SessionUser | null> => {
@@ -31,7 +32,13 @@ const settingsNow = cache(() => accessSettings(getDb()));
  */
 export async function waitingNow(u: SessionUser | null | undefined): Promise<boolean> {
   if (!u) return false;
-  return !canUseApp(u, (await settingsNow()).waitlistOn);
+  if (canUseApp(u, (await settingsNow()).waitlistOn)) return false;
+  // Inside the iPhone app nobody waits (owner, 2026-12-06): opening the app lets them in, once, with a record. An age-locked
+  // account is never let in (it has no session here anyway). The user agent can be faked: see `letInThroughApp`.
+  if (!ageLocked(u) && (await inShell())) {
+    if (await admitFromShell(u.id)) return false;
+  }
+  return true;
 }
 
 /** Current user for this request (memoized per render), or null (also for an age-locked account, or one on the waitlist). */

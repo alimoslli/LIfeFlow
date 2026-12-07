@@ -39,7 +39,7 @@ export async function settingsDoors(): Promise<SettingsDoors> {
     { href: PLACES.memory.href, icon: "idea", label: `What ${d.assistant} knows`, detail: "See it, fix it, forget it" },
     { href: "/settings/integrations", icon: "plug", label: "Connected", detail: d.connected ? `${d.connected} connected` : "Nothing yet" },
     { href: "/settings/security", icon: "lock", label: "Sign-in and locks", detail: "Face ID, passwords, two-step" },
-    ...(billingConfig() ? [{ href: "/settings/plan", icon: "star", label: "Plan" } satisfies Door] : []),
+    ...(billingConfig() && !inShell ? [{ href: "/settings/plan", icon: "star", label: "Plan" } satisfies Door] : []),
     ...(smsConfig() ? [{ href: "/settings/text", icon: "chat", label: `Text ${d.assistant}` } satisfies Door] : []),
     { href: "/settings/data", icon: "shield", label: "Privacy and your data", detail: "Download, bring back or delete" },
     { href: "/settings/mac", icon: "today", label: "On your Mac", detail: "Your skyling and day box on your desktop" },
