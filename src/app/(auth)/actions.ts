@@ -145,9 +145,9 @@ export async function sendLoginEmailCode(_prev: EmailCodeState): Promise<EmailCo
   try {
     await sendEmail(cfg, {
       to: r.email,
-      subject: `${r.code} is your LifeFlow sign-in code`,
-      text: `Your LifeFlow sign-in code is ${r.code}.\n\nIt works once, for 10 minutes. If you didn't just try to sign in, change your password.`,
-      html: `<p>Your LifeFlow sign-in code is</p><p style="font-size:28px;font-weight:600;letter-spacing:4px">${r.code}</p><p>It works once, for 10 minutes. If you didn't just try to sign in, change your password.</p>`,
+      subject: `${r.code} is your Skylings sign-in code`,
+      text: `Your Skylings sign-in code is ${r.code}.\n\nIt works once, for 10 minutes. If you didn't just try to sign in, change your password.`,
+      html: `<p>Your Skylings sign-in code is</p><p style="font-size:28px;font-weight:600;letter-spacing:4px">${r.code}</p><p>It works once, for 10 minutes. If you didn't just try to sign in, change your password.</p>`,
     });
   } catch (e) {
     await recordError(db, { source: "server", route: "/login/verify", message: `email code send failed: ${e instanceof Error ? e.name : "EmailError"}` }).catch(

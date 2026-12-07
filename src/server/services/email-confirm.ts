@@ -55,9 +55,9 @@ export async function sendConfirmCode(
   try {
     const sent = await (deps.send ?? sendEmail)(cfg, {
       to: u.email,
-      subject: `${code} is your LifeFlow confirmation code`,
-      text: `Your LifeFlow code is ${code}.\n\nIt works once, for 10 minutes. If you didn't ask for it, you can ignore this email.`,
-      html: `<p>Your LifeFlow code is</p><p style="font-size:28px;font-weight:600;letter-spacing:4px">${code}</p><p>It works once, for 10 minutes. If you didn't ask for it, you can ignore this email.</p>`,
+      subject: `${code} is your Skylings confirmation code`,
+      text: `Your Skylings code is ${code}.\n\nIt works once, for 10 minutes. If you didn't ask for it, you can ignore this email.`,
+      html: `<p>Your Skylings code is</p><p style="font-size:28px;font-weight:600;letter-spacing:4px">${code}</p><p>It works once, for 10 minutes. If you didn't ask for it, you can ignore this email.</p>`,
     });
     if (!sent.id) throw new Error("no id");
     await db

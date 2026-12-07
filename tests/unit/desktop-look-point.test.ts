@@ -4,7 +4,7 @@ import { shellCanLook, withFallbacks } from "@/components/desktop/bridge";
 import { companionOf } from "@/lib/companions";
 import { LOOK_UNAVAILABLE_OLD_APP } from "@/lib/screen-point";
 
-// An older copy of LifeFlow for Mac has no look now and no pointing: the page never breaks, and says so in words (owner's yes, 2026-12-03).
+// An older copy of Skylings for Mac has no look now and no pointing: the page never breaks, and says so in words (owner's yes, 2026-12-03).
 describe("an older app and the new calls", () => {
   it("look now and pointing answer 'not available in this version' and the page keeps working", async () => {
     const old = withFallbacks({ setInteractive() {} });

@@ -64,7 +64,7 @@ export async function startPhoneLink(db: Database, userId: string, raw: string, 
     attempts: 0,
   });
   if (linkedElsewhere) return phone;
-  await sendSms(cfg, phone, `Your LifeFlow code is ${code}. It expires in ${CODE_MINUTES} minutes.`, fetchImpl);
+  await sendSms(cfg, phone, `Your Skylings code is ${code}. It expires in ${CODE_MINUTES} minutes.`, fetchImpl);
   return phone;
 }
 
@@ -153,7 +153,7 @@ export function smsKeyword(text: string): "stop" | "start" | "help" | null {
 }
 
 export function smsHelpText(contactEmail: string | null) {
-  return `LifeFlow: text your skyling about your plans, school, work and money. Manage texts in the app under Settings, Text your skyling.${
+  return `Skylings: text your skyling about your plans, school, work and money. Manage texts in the app under Settings, Text your skyling.${
     contactEmail ? ` Help: ${contactEmail}.` : ""
   } Msg & data rates may apply. Reply STOP to opt out.`;
 }

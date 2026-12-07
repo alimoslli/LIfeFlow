@@ -34,8 +34,8 @@ export function InviteShare({
   const share = () =>
     navigator
       .share({
-        title: "LifeFlow",
-        text: `${firstName} invited you to LifeFlow, your whole week on one sky, with a little skyling who keeps an eye on it.`,
+        title: "Skylings",
+        text: `${firstName} invited you to Skylings, your whole week on one sky, with a little skyling who keeps an eye on it.`,
         url: link,
       })
       .catch(() => {});

@@ -595,7 +595,7 @@ export async function createAnnouncement(db: Database, actor: Admin, input: { me
   const tone = input.tone === "warning" ? "warning" : "info";
   const link = input.linkUrl?.trim() || null;
   if (link && !(/^\/[^/\\]/.test(link) || /^https:\/\/[^\s]+$/.test(link)))
-    throw new AdminError("The link must start with / (a page in LifeFlow) or https://.");
+    throw new AdminError("The link must start with / (a page in Skylings) or https://.");
   const days = ANNOUNCE_DAYS.includes(input.days as (typeof ANNOUNCE_DAYS)[number]) ? input.days! : null;
   await limited(db, actor);
   const now = new Date();

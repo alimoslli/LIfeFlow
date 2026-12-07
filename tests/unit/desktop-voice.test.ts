@@ -5,7 +5,7 @@ import { companionOf } from "@/lib/companions";
 import { mouthFrame, poseForPhase } from "@/components/desktop/voice-poses";
 import { localCallUrl } from "@/server/jarvis/voice";
 
-// LifeFlow for Mac's live voice (owner, 2026-12-01): the skyling's mouth moves with the audio it plays, it listens while you speak.
+// Skylings for Mac's live voice (owner, 2026-12-01): the skyling's mouth moves with the audio it plays, it listens while you speak.
 describe("the talking and listening poses", () => {
   const ray = companionOf("ray");
 

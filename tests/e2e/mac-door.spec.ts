@@ -3,7 +3,7 @@ import { signUp } from "./helpers";
 
 /**
  * The "On your Mac" door in Settings (owner, 2026-12-02): a door among the others, with a page that sends lifeflow://show links
- * to LifeFlow for Mac and says how to get the app. The page can't see the app, so every switch is two plain actions.
+ * to Skylings for Mac and says how to get the app. The page can't see the app, so every switch is two plain actions.
  */
 test("Settings has an On your Mac door; its page holds the download and exact show links, no lit switches", async ({ page }) => {
   await signUp(page);

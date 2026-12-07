@@ -29,7 +29,7 @@ test("the first minute: setup ends on Today with the told week on the sky, no to
   await shown(page, "Go to my sky").click();
   await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);
   await expect(page.getByTestId("day-clock")).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Welcome to LifeFlow" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Welcome to Skylings" })).toHaveCount(0);
   await page.getByRole("button", { name: /^Today\. Now / }).click();
   await expect(page.getByRole("button", { name: /^BIO 101, / }).first()).toBeAttached();
   const [prefs] = await queryAsUser<{ p: Record<string, unknown> }>(email, "select preferences as p from users where email = $1", [email]);

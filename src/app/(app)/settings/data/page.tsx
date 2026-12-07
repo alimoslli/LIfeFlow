@@ -25,7 +25,7 @@ export default async function DataSettings() {
       <SettingsHeader title="Privacy and your data" />
       <Card className="p-5">
         <h2 className="font-medium">Export your data</h2>
-        <p className="mt-1 text-sm text-text-2">A copy of everything LifeFlow keeps about you.</p>
+        <p className="mt-1 text-sm text-text-2">A copy of everything Skylings keeps about you.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a href="/api/export" className="lf-sb lf-sb-sun lf-sb-sm">
             <PixelIcon name="download" className="h-4 w-4" /> Download my data
@@ -58,7 +58,7 @@ export default async function DataSettings() {
         </p>
         {appleLeft && (
           <p className="mt-2 text-sm text-text-2" data-testid="apple-remove-line">
-            You signed in with Apple, so also remove LifeFlow in your Apple ID settings (Sign in with Apple).
+            You signed in with Apple, so also remove Skylings in your Apple ID settings (Sign in with Apple).
           </p>
         )}
         <ActionForm action={deleteAccountAction} className="mt-4 max-w-sm">

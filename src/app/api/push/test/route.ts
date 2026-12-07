@@ -21,7 +21,7 @@ export async function POST(req: Request) {
       sendOnce(
         s,
         `test:${Date.now()}`,
-        { title: "LifeFlow notifications are on", body: "You'll get reminders, bills and your morning brief here.", url: "/settings" },
+        { title: "Skylings notifications are on", body: "You'll get reminders, bills and your morning brief here.", url: "/settings" },
         send,
       ),
     );

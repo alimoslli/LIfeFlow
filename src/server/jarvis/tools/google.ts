@@ -115,7 +115,7 @@ export const googleTools = [
   }),
   defineTool({
     name: "sync_google_calendar",
-    description: "Refresh the user's Google Calendar events into LifeFlow (past week to 60 days ahead). Run before planning if events may have changed.",
+    description: "Refresh the user's Google Calendar events into Skylings (past week to 60 days ahead). Run before planning if events may have changed.",
     schema: z.object({}),
     mutates: true,
     async execute(_a, ctx) {
@@ -125,7 +125,7 @@ export const googleTools = [
   defineTool({
     name: "add_google_calendar_event",
     description:
-      "Add an event to the user's Google Calendar (it then also shows in LifeFlow). Requires the user's confirmation. For LifeFlow-only events use create_events.",
+      "Add an event to the user's Google Calendar (it then also shows in Skylings). Requires the user's confirmation. For Skylings-only events use create_events.",
     schema: z.object({
       title: z.string().min(1).max(300),
       date: dateArg(),

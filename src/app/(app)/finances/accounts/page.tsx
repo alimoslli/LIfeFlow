@@ -90,7 +90,7 @@ export default async function AccountsPage() {
       startCents={totals.investmentsCents}
       add={addHoldingAction}
       lessons={lessons}
-      note={`${GENERAL_INFO} LifeFlow never trades or moves money.`}
+      note={`${GENERAL_INFO} Skylings never trades or moves money.`}
     />
   );
   const stands = [
@@ -206,8 +206,8 @@ export default async function AccountsPage() {
       })}
 
       {d.off.length > 0 && (
-        <section aria-label="Not used in LifeFlow" className="flex flex-col gap-2">
-          <h2 className="font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Not used in LifeFlow</h2>
+        <section aria-label="Not used in Skylings" className="flex flex-col gap-2">
+          <h2 className="font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Not used in Skylings</h2>
           <ul className="lf-tiles">
             {d.off.map((a) => (
               <li key={a.id} className="flex items-center gap-3 px-4 py-3">

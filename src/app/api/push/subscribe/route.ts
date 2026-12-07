@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     } catch (e) {
       // Row-level security refused it: this browser's subscription still belongs to another account. The client re-subscribes.
       const code = (e as { code?: string; cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
-      if (code === "42501") throw new HttpError(409, "This browser is linked to another LifeFlow account.");
+      if (code === "42501") throw new HttpError(409, "This browser is linked to another account.");
       throw e;
     }
     return NextResponse.json({ ok: true });

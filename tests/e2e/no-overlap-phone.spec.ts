@@ -247,7 +247,7 @@ for (const size of SIZES)
       await page.goto("/settings");
       await page.getByRole("button", { name: "Replay the tour" }).click();
       await page.waitForURL((u) => u.pathname === "/");
-      await expect(page.getByRole("dialog", { name: "Welcome to LifeFlow" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Welcome to Skylings" })).toBeVisible();
       await check("tour");
       await page.getByRole("button", { name: "Skip tour" }).click();
 

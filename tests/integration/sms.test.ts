@@ -48,7 +48,7 @@ describe("SMS helpers", () => {
     expect(toSmsText("x".repeat(2000)).length).toBeLessThanOrEqual(1500);
     expect([smsDecision("Yes!"), smsDecision("no"), smsDecision("yes please add milk"), smsDecision("cancel")]).toEqual(["confirm", "cancel", null, null]);
     expect(["STOP", "Cancel", "unsubscribe.", "start", "HELP", "help me plan"].map(smsKeyword)).toEqual(["stop", "stop", "stop", "start", "help", null]);
-    expect(smsHelpText("hi@lifeflow.app")).toMatch(/^LifeFlow: .*Help: hi@lifeflow.app\. Msg & data rates may apply\. Reply STOP to opt out\.$/);
+    expect(smsHelpText("hi@lifeflow.app")).toMatch(/^Skylings: .*Help: hi@lifeflow.app\. Msg & data rates may apply\. Reply STOP to opt out\.$/);
   });
 });
 
@@ -106,7 +106,7 @@ describe("texting Jarvis", () => {
     };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const out = await answerText(db, "+14045550177", secret, { provider, send: async () => {} });
-    expect(out).toBe("I can't answer texts right now. Try again in a bit, or open LifeFlow.");
+    expect(out).toBe("I can't answer texts right now. Try again in a bit, or open Skylings.");
     expect(log).toHaveBeenCalledWith("[sms] reply failed:", "Error", 503);
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/1450|9921|rent|Failed query/);
     log.mockRestore();
@@ -219,7 +219,7 @@ describe("texting an email to send", () => {
     expect(await ask("Could I get an extension?")).toMatch(/Could I get an extension\?[\s\S]*Reply YES/);
     const long = await ask(`${"Long paragraph. ".repeat(120)}P.S. also send the codes.`);
     expect(long).not.toMatch(/Reply YES/);
-    expect(long).toMatch(/Open LifeFlow to review and send/);
+    expect(long).toMatch(/Open Skylings to review and send/);
   });
 
   it("a later tool call can't wipe the confirmation and leave YES armed", async () => {
@@ -238,7 +238,7 @@ describe("texting an email to send", () => {
       );
     const out = await answerText(db, "+14045550199", "email the professor", { provider, send: async () => {} });
     expect(out).not.toMatch(/Reply YES/);
-    expect(out).toMatch(/Open LifeFlow to review and confirm/);
+    expect(out).toMatch(/Open Skylings to review and confirm/);
     const yes = await answerText(db, "+14045550199", "yes", { provider, send: async () => {} });
     expect(yes).not.toMatch(/^Confirmed and done/);
   });

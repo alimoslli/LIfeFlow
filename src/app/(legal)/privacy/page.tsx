@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LEGAL_EFFECTIVE_DATE, legalDetails, PRIVACY_UPDATED_DATE } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "How LifeFlow collects, uses, protects and deletes your information." };
+export const metadata: Metadata = { title: "Privacy Policy", description: "How Skylings collects, uses, protects and deletes your information." };
 
 export default function PrivacyPolicy() {
   const l = legalDetails();
@@ -19,14 +19,14 @@ export default function PrivacyPolicy() {
       </p>
 
       <p>
-        LifeFlow is a personal organizer for your money, school, work, schedule, health and notes, with a built-in AI character, your skyling. LifeFlow is run
-        by {l.operator}. Where this policy says &quot;we&quot; or &quot;us&quot;, it means LifeFlow. This policy explains what information we collect, why, who
-        we share it with, how long we keep it, and the choices you have. We wrote it to match how the app actually works.
+        Skylings is a personal organizer for your money, school, work, schedule, health and notes, with a built-in AI character, your skyling. Skylings is run
+        by {l.operator}. Where this policy says &quot;we&quot; or &quot;us&quot;, it means Skylings by LifeFlow. This policy explains what information we
+        collect, why, who we share it with, how long we keep it, and the choices you have. We wrote it to match how the app actually works.
       </p>
 
       <h2>The short version</h2>
       <ul>
-        <li>We collect what you put into LifeFlow and what you choose to connect. We use it only to run LifeFlow for you.</li>
+        <li>We collect what you put into Skylings and what you choose to connect. We use it only to run Skylings for you.</li>
         <li>
           We do not sell your personal information, we do not use it for advertising, and we do not use it to train shared AI models. What your skyling learns
           about your routines comes only from your own data, stays in your account and is deleted with it.
@@ -40,7 +40,7 @@ export default function PrivacyPolicy() {
       <ul>
         <li>
           <strong>Account details:</strong> your name, email address, time zone, and a password, which we store only as a salted, one-way hash. If you turn on
-          two-step sign-in, we store an encrypted authenticator secret and hashed backup codes. When you set up LifeFlow we ask for your birthday, to confirm
+          two-step sign-in, we store an encrypted authenticator secret and hashed backup codes. When you set up Skylings we ask for your birthday, to confirm
           you are 13 or older and to tailor your plans, and, if you give them, your school and where you work, to tailor your plans. Your birthday and school
           are never sent to the AI model; where you work is saved as a job and used like any job you add. You can change or remove your birthday in Settings.
         </li>
@@ -108,11 +108,11 @@ export default function PrivacyPolicy() {
 
       <h2>2. How we use information</h2>
       <ul>
-        <li>To provide LifeFlow: showing your day, plans and finances, and letting your skyling read and update your records when you ask.</li>
+        <li>To provide Skylings: showing your day, plans and finances, and letting your skyling read and update your records when you ask.</li>
         <li>To personalize your skyling with the memories and settings you approve.</li>
         <li>To keep your account secure, prevent abuse, and fix problems.</li>
         <li>To measure and improve the speed, reliability and cost of the skyling, using the usage measurements described above.</li>
-        <li>To communicate with you about your account or important changes to LifeFlow.</li>
+        <li>To communicate with you about your account or important changes to Skylings.</li>
       </ul>
       <p>
         We do not sell or rent personal information, use it for targeted advertising, or use your content, health data or Google data to train artificial
@@ -123,14 +123,14 @@ export default function PrivacyPolicy() {
       <h2 id="ai">3. Your skyling (the AI)</h2>
       <p>
         Nothing is sent to our AI provider until you allow it. The first time you use the skyling, we ask; you can turn it off anytime in Settings, under your
-        skyling, and the rest of LifeFlow keeps working.
+        skyling, and the rest of Skylings keeps working.
       </p>
       <p>
         When you use the skyling, the parts of your information needed to answer your request (your message, relevant records, relevant approved memories, and,
         if you ask about them, your email, calendar or health data; and each new email it reads for you automatically) are sent to our AI provider, OpenAI, to
         generate the response. OpenAI processes this under its API terms. Under those terms, OpenAI does not use data sent through its API to train its models
         by default, and it may retain data for a limited period to detect abuse. We send requests with OpenAI&apos;s response storage turned off, and your
-        conversation history is stored in your LifeFlow account, not with OpenAI.
+        conversation history is stored in your account, not with OpenAI.
       </p>
       <p>
         When your skyling needs your health numbers to help you, it looks them up and sends them to the AI service that powers it, only to write that answer.
@@ -141,16 +141,16 @@ export default function PrivacyPolicy() {
       </p>
       <p>
         The skyling only changes your data through defined actions, shows you what it changed, and asks for your confirmation before deleting things or sending
-        anything outside LifeFlow, such as an email.
+        anything outside Skylings, such as an email.
       </p>
 
       <h2>4. Google user data</h2>
       <p>
-        LifeFlow&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
+        Skylings&apos; use and transfer to any other app of information received from Google APIs will adhere to the{" "}
         <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">
           Google API Services User Data Policy
         </a>
-        , including the Limited Use requirements. Specifically, we use Google data only to provide the features you use in LifeFlow; we do not transfer it to
+        , including the Limited Use requirements. Specifically, we use Google data only to provide the features you use in Skylings; we do not transfer it to
         others except as needed to provide those features (including to our AI provider to answer your request), to comply with law, or as part of a merger or
         acquisition with notice to you; we do not use it for advertising; and no person reads it unless you give us permission for a specific message, it is
         needed for security or legal reasons, or it is aggregated and anonymized for internal operations.
@@ -158,15 +158,15 @@ export default function PrivacyPolicy() {
 
       <h3>Canvas and school records</h3>
       <p>
-        If you connect Canvas, LifeFlow reads your active classes and assignments (names, due dates, points and links) with an access token you create. The
-        token is stored encrypted and you can disconnect at any time. LifeFlow never submits work, posts or changes anything in Canvas, and uses this data only
+        If you connect Canvas, Skylings reads your active classes and assignments (names, due dates, points and links) with an access token you create. The
+        token is stored encrypted and you can disconnect at any time. Skylings never submits work, posts or changes anything in Canvas, and uses this data only
         to show it to you and help you plan. It is not shared with your school or anyone else. Your skyling never does graded work for you; see{" "}
         <Link href="/integrity">Academic integrity</Link>.
       </p>
 
       <h2>5. Who we share information with</h2>
       <p>
-        We share information only with service providers that help us run LifeFlow, under contracts that limit their use of it, and only as needed. Each of them
+        We share information only with service providers that help us run Skylings, under contracts that limit their use of it, and only as needed. Each of them
         must protect your information at least as well as this policy does:
       </p>
       <table>
@@ -251,7 +251,7 @@ export default function PrivacyPolicy() {
           <strong>Deletion:</strong> delete individual records, memories or conversations, or delete your whole account from Settings.
         </li>
         <li>
-          <strong>Connections:</strong> disconnect Google or revoke the Apple Health shortcut at any time. You can also remove LifeFlow&apos;s access from your
+          <strong>Connections:</strong> disconnect Google or revoke the Apple Health shortcut at any time. You can also remove access for Skylings from your
           Google account settings.
         </li>
         <li>
@@ -267,7 +267,7 @@ export default function PrivacyPolicy() {
 
       <h2>9. Children</h2>
       <p>
-        LifeFlow is not intended for children under 13, and we do not knowingly collect personal information from them. We ask for a birthday when an account is
+        Skylings is not intended for children under 13, and we do not knowingly collect personal information from them. We ask for a birthday when an account is
         set up, and once from accounts made before we asked. If it shows someone is under 13, at setup or later, the account is locked: it can&apos;t be used,
         any bank or Google connection is closed, and we keep only the email address, the sign-in it was created with, its security log (when and from where it
         signed in) and a note that it is locked, not the birthday, the name, the time zone or anything else they entered or connected. An account that has been
@@ -277,7 +277,7 @@ export default function PrivacyPolicy() {
       </p>
 
       <h2>10. International users</h2>
-      <p>LifeFlow is operated from the United States and your information is processed and stored in the United States.</p>
+      <p>Skylings is operated from the United States and your information is processed and stored in the United States.</p>
 
       <h2>11. Changes to this policy</h2>
       <p>

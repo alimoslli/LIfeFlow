@@ -27,7 +27,7 @@ export function VerifyForm({ next, emailAvailable = false }: { next?: string; em
               ? "Enter one of the backup codes you saved when you turned this on."
               : emailed
                 ? `We emailed a 6-digit code to ${emailState?.sentTo}. It works once, for 10 minutes.`
-                : "Open your authenticator app and enter the 6-digit code for LifeFlow."}
+                : "Open your authenticator app and enter the 6-digit code for Skylings."}
           </p>
         </div>
         <FormError message={state?.error ?? emailState?.error} />

@@ -56,7 +56,7 @@ describe("turning two-step sign-in on", () => {
     const { user } = await makeUser();
     const db = getDb();
     const { secret, uri } = await beginTotpSetup(db, user.id);
-    expect(uri).toMatch(/^otpauth:\/\/totp\/LifeFlow:/);
+    expect(uri).toMatch(/^otpauth:\/\/totp\/Skylings:/);
     const [row] = await db.select().from(users).where(eq(users.id, user.id));
     expect(row.totpSecret).toMatch(/^v1\./);
     expect(row.totpSecret).not.toContain(secret);

@@ -83,7 +83,7 @@ export function MoneyGoalCard({ g }: { g: MoneyGoal }) {
             <label className="flex items-center gap-1.5 text-xs text-muted">
               <input type="checkbox" name="withdraw" className="accent-[var(--accent)]" /> This is money I took out
             </label>
-            <p className="text-xs text-muted">LifeFlow records it here; move the money in your bank app.</p>
+            <p className="text-xs text-muted">Skylings records it here; move the money in your bank app.</p>
           </ActionForm>
         )}
         {g.recentContributions.length > 0 && (

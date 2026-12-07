@@ -53,7 +53,7 @@ export function BankConnections({
                 )}
                 <ActionButton
                   action={disconnect.bind(null, c.id) as unknown as (p: ActionState, fd: FormData) => Promise<ActionState>}
-                  confirm={`Disconnect ${c.name}? Its synced accounts, transactions and holdings will be removed from LifeFlow.`}
+                  confirm={`Disconnect ${c.name}? Its synced accounts, transactions and holdings will be removed from Skylings.`}
                   title={`Disconnect ${c.name}`}
                   className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-danger"
                 >

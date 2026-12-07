@@ -39,7 +39,7 @@ export async function sendFeedback(
       cfg,
       {
         to,
-        subject: `LifeFlow ${LABEL[d.kind].toLowerCase()}: ${firstLine}`,
+        subject: `Skylings ${LABEL[d.kind].toLowerCase()}: ${firstLine}`,
         text,
         html: `<pre style="font:14px/1.5 system-ui,sans-serif;white-space:pre-wrap">${escapeHtml(text)}</pre>`,
         replyTo: from.email,

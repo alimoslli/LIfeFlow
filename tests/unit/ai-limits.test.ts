@@ -143,17 +143,17 @@ describe("what the person reads", () => {
   it("a day's limit says when it opens (the next local midnight); a month's says the date", () => {
     expect(secondsToNextDay(subject, NOW)).toBe(14 * 3600);
     expect(refusalMessage(refusalOf(lines[0].key, lines), subject, NOW)).toBe(
-      "You've used today's 30 messages. While LifeFlow is in testing, everyone gets 30 a day. More open up in about 14 hours.",
+      "You've used today's 30 messages. While Skylings is in testing, everyone gets 30 a day. More open up in about 14 hours.",
     );
     expect(refusalMessage(refusalOf(lines[1].key, lines), subject, NOW)).toBe(
-      "You've used this month's 300 messages. While LifeFlow is in testing, everyone gets 300 a month. More open up on December 1.",
+      "You've used this month's 300 messages. While Skylings is in testing, everyone gets 300 a month. More open up on December 1.",
     );
   });
 
   it("the money, minutes, searches and documents say the month's allowance opens on the 1st", () => {
     const money = refusalOf(`u:${subject.userId}:2026-11:micros`, []);
     expect(refusalMessage(money, subject, NOW)).toBe(
-      "You've reached this month's skyling limit while LifeFlow is in testing. It opens up again on December 1. Everything else in the app keeps working.",
+      "You've reached this month's skyling limit while Skylings is in testing. It opens up again on December 1. Everything else in the app keeps working.",
     );
   });
 

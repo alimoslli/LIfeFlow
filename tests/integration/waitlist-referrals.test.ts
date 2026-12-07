@@ -64,7 +64,7 @@ afterAll(async () => {
 const RIGHT = "123456";
 const WRONG = "654321";
 const fixed = (c = RIGHT) => ({ code: () => c });
-const CFG = { apiKey: "test", from: "LifeFlow <test@example.com>" };
+const CFG = { apiKey: "test", from: "Skylings <test@example.com>" };
 const place = (id: string) => waitlistPlace(db, id);
 
 /** Everyone already in the test database is let in, so places count only the people a test makes. */

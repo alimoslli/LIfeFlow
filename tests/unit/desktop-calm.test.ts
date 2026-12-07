@@ -22,7 +22,7 @@ describe("the On your Mac door", () => {
     expect(macAppDownloadUrl(undefined)).toBe(MAC_APP_PLACEHOLDER);
     expect(macAppDownloadUrl("javascript:alert(1)")).toBe(MAC_APP_PLACEHOLDER);
     expect(macAppDownloadUrl("http://example.com/a.zip")).toBe(MAC_APP_PLACEHOLDER);
-    expect(macAppDownloadUrl("https://example.com/LifeFlow.zip")).toBe("https://example.com/LifeFlow.zip");
+    expect(macAppDownloadUrl("https://example.com/Skylings.zip")).toBe("https://example.com/Skylings.zip");
   });
 });
 
@@ -52,7 +52,7 @@ describe("an older copy of the app", () => {
 describe("the Mac app's version file", () => {
   const sha = "a".repeat(64);
   const file = (over: Record<string, unknown> = {}) =>
-    JSON.stringify({ version: "0.3.0", url: "https://abc123.public.blob.vercel-storage.com/LifeFlow-0.3.0.zip", sha256: sha, size: 1000, ...over });
+    JSON.stringify({ version: "0.3.0", url: "https://abc123.public.blob.vercel-storage.com/Skylings-0.3.0.zip", sha256: sha, size: 1000, ...over });
   it("is served only when every field is right and the host is a Blob store or this site", () => {
     expect(macAppLatest(file(), "https://lifeflowweb.com")).toMatchObject({ version: "0.3.0", size: 1000 });
     expect(macAppLatest(file({ url: "https://lifeflowweb.com/x.zip" }), "https://lifeflowweb.com")).not.toBeNull();
@@ -71,8 +71,8 @@ describe("the Mac app's version file", () => {
     expect(macAppLatest(undefined, undefined)).toBeNull();
   });
   it("the download button uses the same zip when no separate address is set", () => {
-    expect(macAppDownloadUrl(undefined, file())).toBe("https://abc123.public.blob.vercel-storage.com/LifeFlow-0.3.0.zip");
-    expect(macAppDownloadUrl("https://example.com/LifeFlow.zip", file())).toBe("https://example.com/LifeFlow.zip");
+    expect(macAppDownloadUrl(undefined, file())).toBe("https://abc123.public.blob.vercel-storage.com/Skylings-0.3.0.zip");
+    expect(macAppDownloadUrl("https://example.com/Skylings.zip", file())).toBe("https://example.com/Skylings.zip");
     expect(macAppDownloadUrl(undefined, "garbage")).toBe(MAC_APP_PLACEHOLDER);
   });
 });

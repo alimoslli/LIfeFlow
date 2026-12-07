@@ -189,7 +189,7 @@ export function PwaClient({ userId, moneyLock }: { userId: string; moneyLock: bo
               <PixelIcon name="download" className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-medium">Add LifeFlow to your home screen</p>
+              <p className="font-medium">Add Skylings to your home screen</p>
               <p className="mt-0.5 text-sm text-text-2">Opens full screen like an app, works offline, and can send reminders.</p>
               <div className="mt-3 flex gap-2">
                 <button
@@ -231,7 +231,7 @@ export function PwaClient({ userId, moneyLock }: { userId: string; moneyLock: bo
           </li>
           <li className="flex items-start gap-3">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent">3</span>
-            <span>Tap &quot;Add&quot;. Open LifeFlow from the new icon, then turn on notifications in Settings.</span>
+            <span>Tap &quot;Add&quot;. Open Skylings from the new icon, then turn on notifications in Settings.</span>
           </li>
         </ol>
         <p className="mt-4 text-sm text-muted">Notifications on iPhone need iOS 16.4 or later and work only from the home-screen app.</p>

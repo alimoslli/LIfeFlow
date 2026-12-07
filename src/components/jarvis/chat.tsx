@@ -703,7 +703,7 @@ export function JarvisChat({
               <PixelIcon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <p className="font-medium">{nameAtStart(assistantName)} isn&apos;t available right now.</p>
-                <p className="mt-1 opacity-90">Everything else in LifeFlow works as usual.</p>
+                <p className="mt-1 opacity-90">Everything else in Skylings works as usual.</p>
               </div>
             </div>
           )}

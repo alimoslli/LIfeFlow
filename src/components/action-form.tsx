@@ -36,7 +36,7 @@ function useReportedAction(action: Action, report: (r: ActionState) => void) {
       } catch (e) {
         // A dropped connection shows as a normal error, not a crash screen.
         if (!isNetworkError(e)) throw e;
-        r = { ok: false, error: "Couldn't reach LifeFlow. Check your connection and try again.", at: Date.now() };
+        r = { ok: false, error: "Couldn't reach Skylings. Check your connection and try again.", at: Date.now() };
       }
       reportRef.current(r);
       // A save clears the page cache; the app shell warms the tabs again (see app-shell.tsx).

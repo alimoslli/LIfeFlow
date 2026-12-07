@@ -97,7 +97,7 @@ export async function turnOnPush(): Promise<{ ok: true } | { ok: false; state?: 
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return { ok: false, state: permission === "denied" ? "denied" : "off" };
     const reg = await pushRegistration();
-    if (!reg) return { ok: false, error: "Open LifeFlow again and retry (the app is still installing its offline files)." };
+    if (!reg) return { ok: false, error: "Open Skylings again and retry (the app is still installing its offline files)." };
     let sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
     let res = await saveOnServer(sub);
     if (res.status === 409) {

@@ -5,7 +5,7 @@ import { pool, whatUsersSee } from "./helpers";
 test("a signed-out visitor sees the landing page and can get started", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Every app sees one slice. LifeFlow sees all of it.");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Every app sees one slice. Skylings sees all of it.");
   await expect(page.locator("[data-app-loading]")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "See what it does" })).toHaveAttribute("href", "#moments");
   // Real logos for what it connects to.
@@ -36,17 +36,17 @@ test("legal pages have a close button that goes back to where you were", async (
   await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy Policy" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Every app sees one slice. LifeFlow sees all of it.");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Every app sees one slice. Skylings sees all of it.");
 
   await expect(page).toHaveURL(/\/$/);
 
   // The reworded intro: no "(we, us)" next to the operator's name.
   await page.goto("/terms");
-  await expect(page.getByText(/agreement between you and LifeFlow, which is run by/)).toBeVisible();
+  await expect(page.getByText(/agreement between you and Skylings by LifeFlow, which is run by/)).toBeVisible();
 });
 
 // The skyling has no fixed name: public copy says "your skyling", never "Jarvis", and never "assistant"
-// (owner, 2026-11-09: "AI assistant" is overused and it's not what LifeFlow is).
+// (owner, 2026-11-09: "AI assistant" is overused and it's not what Skylings is).
 test("the landing and legal pages never call the skyling Jarvis or an assistant", async ({ page }) => {
   for (const path of ["/", "/privacy", "/terms", "/integrity"]) {
     await page.goto(path);
@@ -97,4 +97,19 @@ test("while the waitlist is on, the page says how the line works and every butto
   }
   await page.goto("/");
   await expect(page.getByRole("region", { name: "How the waitlist works." })).toHaveCount(0);
+});
+
+// owner, 2026-12-07: the app is "Skylings"; "LifeFlow" is the company and reads only as "Skylings by LifeFlow".
+test("public pages say Skylings, and LifeFlow only as the company line", async ({ page }) => {
+  for (const path of ["/", "/privacy", "/terms", "/integrity", "/support", "/login", "/signup", "/forgot-password"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    const seen = await whatUsersSee(page);
+    expect(seen.replace(/Skylings by LifeFlow/g, ""), path).not.toMatch(/LifeFlow/);
+    expect(seen, path).not.toMatch(/\b([Tt]he|[Aa]n?) Skylings\b/);
+  }
+  await page.goto("/");
+  await expect(page).toHaveTitle(/^Skylings/);
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ name: "Skylings", short_name: "Skylings" });
 });

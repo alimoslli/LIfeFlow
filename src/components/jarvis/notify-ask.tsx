@@ -67,7 +67,7 @@ export function NotifyAsk({ title, line }: { title: string; line: string }) {
       toast("Notifications are on for this device.");
       setGone(true);
     } else if (r.state === "denied") {
-      toast("They're blocked for LifeFlow in this browser's settings.", { tone: "danger" });
+      toast("They're blocked for Skylings in this browser's settings.", { tone: "danger" });
       setGone(true);
     } else if (r.error) toast(r.error, { tone: "danger" });
   };
@@ -77,7 +77,7 @@ export function NotifyAsk({ title, line }: { title: string; line: string }) {
       <div className="min-w-0 flex-1">
         <p className="text-[0.9375rem] font-semibold">{title}</p>
         <p className="mt-0.5 text-sm text-text-2">
-          {state === "needs-install" ? "On iPhone they need LifeFlow on your Home Screen: tap Share, then Add to Home Screen, and open it from there." : line}
+          {state === "needs-install" ? "On iPhone they need Skylings on your Home Screen: tap Share, then Add to Home Screen, and open it from there." : line}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {state === "off" && (

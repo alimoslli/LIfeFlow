@@ -53,7 +53,7 @@ export function CanvasCard({ connection }: { connection: Connection | null }) {
             <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-text-2">
               <li>Open Canvas in a web browser and go to Calendar.</li>
               <li>Choose Calendar Feed (bottom of the right side) and copy the link.</li>
-              <li>Paste it here. LifeFlow only reads your due dates and class events.</li>
+              <li>Paste it here. Skylings only reads your due dates and class events.</li>
             </ol>
             <Field label="Calendar Feed link" htmlFor="cv-feed">
               <Input

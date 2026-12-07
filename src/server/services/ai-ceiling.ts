@@ -69,7 +69,7 @@ export async function checkCeilings(now = new Date(), deps: CeilingDeps = {}): P
     if (!claimed.length) continue;
     const top = reached[reached.length - 1];
     const stop = top >= 100;
-    const subject = `LifeFlow: AI spending is at ${top}% of the ${p.name}'s ceiling`;
+    const subject = `Skylings: AI spending is at ${top}% of the ${p.name}'s ceiling`;
     const text =
       `The skyling's AI use has reached ${top}% of the company's ${p.name} ceiling (${dollars(spent)} of ${dollars(p.limit)}, counting only work whose cost is priced in settings).\n\n` +
       (stop

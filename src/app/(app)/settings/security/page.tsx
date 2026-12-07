@@ -208,7 +208,7 @@ function LinkedSignIn({
         <>
           <p className="mt-0.5 text-sm text-text-2">
             Linked {day(identity.createdAt)}
-            {identity.isPrivateEmail ? " with Hide My Email (Apple forwards LifeFlow's emails to you)" : identity.email ? ` (${identity.email})` : ""}.
+            {identity.isPrivateEmail ? " with Hide My Email (Apple forwards our emails to you)" : identity.email ? ` (${identity.email})` : ""}.
           </p>
           {withPassword ? (
             <ActionButton

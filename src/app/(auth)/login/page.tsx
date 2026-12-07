@@ -31,7 +31,7 @@ export default async function LoginPage({
   const notice =
     link === "apple" || link === "google"
       ? {
-          text: `You already have a LifeFlow account with this email. Sign in once to link Sign in with ${link === "apple" ? "Apple" : "Google"} to it.`,
+          text: `You already have an account with this email. Sign in once to link Sign in with ${link === "apple" ? "Apple" : "Google"} to it.`,
           tone: "info" as const,
         }
       : reset

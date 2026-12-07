@@ -602,7 +602,7 @@ describe("Plaid", () => {
       expect(mapPfc({ primary: "TRANSFER_IN", detailed: "TRANSFER_IN_ACCOUNT_TRANSFER" }, 2_000, text), text).toEqual({ category: null, kind: "income" });
   });
 
-  it("maps Plaid categories to LifeFlow categories and kinds", () => {
+  it("maps Plaid categories to Skylings categories and kinds", () => {
     expect(mapPfc({ primary: "LOAN_PAYMENTS", detailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" }, -5000)).toEqual({
       category: "Credit Card Payment",
       kind: "transfer",

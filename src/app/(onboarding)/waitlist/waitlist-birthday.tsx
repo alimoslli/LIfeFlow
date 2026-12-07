@@ -35,7 +35,7 @@ export function WaitlistBirthday({ className }: { className: string }) {
       {confirm ? (
         <>
           <p className="mt-2 text-sm leading-relaxed text-white/75">
-            LifeFlow is for people 13 and older, so this account will be locked and everything in it erased. This can&apos;t be undone.
+            Skylings is for people 13 and older, so this account will be locked and everything in it erased. This can&apos;t be undone.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" disabled={pending} onClick={() => setConfirm(null)} className="lf-sb lf-sb-glass lf-sb-sm min-h-11">

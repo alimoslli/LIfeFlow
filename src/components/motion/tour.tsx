@@ -16,7 +16,7 @@ const steps = (name: string): Step[] => [
   {
     target: null,
     eyebrow: "Welcome",
-    title: "Welcome to LifeFlow",
+    title: "Welcome to Skylings",
     body: "A short tour of the whole app: where everything lives, and how to get the most from your week. It takes about a minute.",
   },
   {
@@ -266,7 +266,7 @@ export function Tour({ onDone, assistantName = UNNAMED_ASSISTANT, companion }: {
               </SkyButton>
             )}
             <SkyButton ref={nextBtn} size="sm" onClick={next} skyling={guide}>
-              {last ? "Start using LifeFlow" : "Next"}
+              {last ? "Start using Skylings" : "Next"}
             </SkyButton>
           </div>
         </div>

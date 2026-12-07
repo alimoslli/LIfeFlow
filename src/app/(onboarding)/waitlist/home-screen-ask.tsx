@@ -53,7 +53,7 @@ export function HomeScreenAsk({ className, hasPasskey }: { className: string; ha
   return (
     <section className={className} aria-labelledby="wl-home" data-testid="home-screen-ask" data-step={step}>
       <h2 id="wl-home" className="font-display text-[1.5rem] leading-[1.1] font-medium tracking-[-0.03em]">
-        {step === "face" ? `Save ${bio} for one-tap sign-in` : "Put LifeFlow on your Home Screen"}
+        {step === "face" ? `Save ${bio} for one-tap sign-in` : "Put Skylings on your Home Screen"}
       </h2>
       {step === "face" ? (
         <>

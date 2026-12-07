@@ -25,7 +25,7 @@ export function providerCatalog(env: NodeJS.ProcessEnv = process.env): ProviderI
       name: "Plaid (banks & investments)",
       module: "Finances · Wealth",
       description:
-        "Read-only bank, card, loan and investment data: balances, transactions, holdings, interest rates. LifeFlow never sees bank passwords and can't move money.",
+        "Read-only bank, card, loan and investment data: balances, transactions, holdings, interest rates. Skylings never sees bank passwords and can't move money.",
       requires: ["PLAID_CLIENT_ID", "PLAID_SECRET", "PLAID_ENV"],
       configured: has("PLAID_CLIENT_ID", "PLAID_SECRET"),
       docsUrl: "https://plaid.com/docs/",

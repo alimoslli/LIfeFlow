@@ -159,7 +159,7 @@ export function sourceFor(origin: AgendaOrigin, sources: string[] | undefined): 
   if (origin === "assignment") return sources?.includes("email") ? "From your email" : "From your classes";
   if (origin === "task") return "From your to-dos";
   const named = [...new Set((sources ?? []).map((s) => SOURCE_WORDS[s]).filter((x): x is string => !!x))];
-  return named.length ? `From ${named.join(" and ")}` : "Added in LifeFlow";
+  return named.length ? `From ${named.join(" and ")}` : "Added in Skylings";
 }
 
 /** A shift's title arrives as "Work · Employer"; on the clock it's just "Work" (the employer stays in the card). */

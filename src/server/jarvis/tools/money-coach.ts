@@ -179,7 +179,7 @@ export const moneyCoachTools = [
   defineTool({
     name: "recategorize_transaction",
     description:
-      "Change a transaction's category (and optionally its type). LifeFlow learns the merchant as a rule for future transactions. Set applyToPast to also fix earlier transactions from the same merchant.",
+      "Change a transaction's category (and optionally its type). Skylings learns the merchant as a rule for future transactions. Set applyToPast to also fix earlier transactions from the same merchant.",
     schema: z.object({
       id: idArg("Transaction"),
       category: z.string().min(1).max(80),
@@ -332,7 +332,7 @@ export const moneyCoachTools = [
   defineTool({
     name: "contribute_to_goal",
     description:
-      "Record money the user set aside for a goal ('move $50 to my savings goal'). LifeFlow records it; it does not move money between banks, so remind them to make the transfer themselves if they haven't. Requires confirmation. Negative amounts record a withdrawal.",
+      "Record money the user set aside for a goal ('move $50 to my savings goal'). Skylings records it; it does not move money between banks, so remind them to make the transfer themselves if they haven't. Requires confirmation. Negative amounts record a withdrawal.",
     schema: z.object({ goalId: idArg("Goal"), amount: moneyArg("Amount set aside"), date: dateArg().optional(), note: z.string().max(300).optional() }),
     mutates: true,
     async confirm(a, ctx) {
@@ -354,7 +354,7 @@ export const moneyCoachTools = [
         savedCents: r.savedCents,
         targetCents: r.targetCents,
         achieved: r.achieved,
-        note: "Recorded in LifeFlow. No money was moved between accounts.",
+        note: "Recorded in Skylings. No money was moved between accounts.",
         viewAt: "/goals",
       });
     },

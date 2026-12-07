@@ -72,7 +72,7 @@ const BACK_TEXT: Record<string, string> = {
   denied: "wasn't connected. That's fine, pick another way.",
   failed: "couldn't connect. Try again, or pick another way.",
   missing_scopes: "needs calendar access to fill your sky. Connect again and leave the calendar box ticked.",
-  admin_consent: "needs your school or workplace to approve LifeFlow first. A picture of your schedule works meanwhile.",
+  admin_consent: "needs your school or workplace to approve Skylings first. A picture of your schedule works meanwhile.",
   not_configured: "isn't available yet.",
   use_main_site: "connects from the main site. Tap Connect again.",
 };
@@ -266,7 +266,7 @@ export function SetupToday({
     setError(null);
     const r = await turnOnPush();
     if (r.ok) toast("Notifications are on for this device.");
-    else if (r.state === "denied") toast("They're blocked for LifeFlow in this browser's settings.", { tone: "danger" });
+    else if (r.state === "denied") toast("They're blocked for Skylings in this browser's settings.", { tone: "danger" });
     else if (r.error) {
       // it couldn't be turned on just now: say so and stay, so they can try again or go on without
       setBusy(false);
@@ -408,7 +408,7 @@ export function SetupToday({
       case "notify":
         return ask === "needs-install"
           ? {
-              text: `One more thing, ${first}. I can send you a line when something needs you. On an iPhone that needs LifeFlow on your Home Screen: tap Share, then Add to Home Screen, and open it from there.`,
+              text: `One more thing, ${first}. I can send you a line when something needs you. On an iPhone that needs Skylings on your Home Screen: tap Share, then Add to Home Screen, and open it from there.`,
               button: "Go to my sky",
               go: finish,
             }
@@ -934,7 +934,7 @@ const WAYS: Record<Way, { title: string; brings: string; icon: PixelName }> = {
   canvas: { title: "Canvas", brings: "Every assignment and due date, from all your classes.", icon: "school" },
   google: { title: "Google", brings: "Calendar and Gmail: your plans, bills and receipts.", icon: "calendar" },
   outlook: { title: "Outlook and Teams", brings: "School or work calendar, and Teams meetings.", icon: "chat" },
-  bank: { title: "Your bank", brings: "What's available now, and your bills. Read-only: LifeFlow can't move money.", icon: "card" },
+  bank: { title: "Your bank", brings: "What's available now, and your bills. Read-only: Skylings can't move money.", icon: "card" },
 };
 
 function WayCard({ way, sources, recommended, onOpen }: { way: Way; sources: SetupSources; recommended: boolean; onOpen: () => void }) {
@@ -1010,7 +1010,7 @@ function CanvasWay({ onConnected }: { onConnected: (message: string | null, at: 
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-text-2">
         <li>Open Canvas in a browser and go to Calendar.</li>
         <li>Tap Calendar Feed (bottom right) and copy the link.</li>
-        <li>Paste it here. LifeFlow only reads due dates and class events.</li>
+        <li>Paste it here. Skylings only reads due dates and class events.</li>
       </ol>
       <Input
         type="url"

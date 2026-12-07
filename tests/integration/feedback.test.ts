@@ -14,12 +14,12 @@ describe("beta feedback", () => {
       sent.push(JSON.parse(String(init.body)));
       return new Response(JSON.stringify({ id: "em_1" }), { status: 200 });
     }) as unknown as typeof fetch;
-    const env = { RESEND_API_KEY: "re_test", EMAIL_FROM: "LifeFlow <a@b.co>", FEEDBACK_EMAIL: "owner@lifeflowweb.com" };
+    const env = { RESEND_API_KEY: "re_test", EMAIL_FROM: "Skylings <a@b.co>", FEEDBACK_EMAIL: "owner@lifeflowweb.com" };
     const r = await run((s) =>
       sendFeedback(s, { name: user.name, email: user.email }, { kind: "bug", message: "The Plan tab froze when I tapped Thursday" }, { fetch: ok, env }),
     );
     expect(r.emailed).toBe(true);
-    expect(sent[0]).toMatchObject({ to: ["owner@lifeflowweb.com"], reply_to: user.email, subject: "LifeFlow bug: The Plan tab froze when I tapped Thursday" });
+    expect(sent[0]).toMatchObject({ to: ["owner@lifeflowweb.com"], reply_to: user.email, subject: "Skylings bug: The Plan tab froze when I tapped Thursday" });
 
     const down = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
     const r2 = await run((s) =>

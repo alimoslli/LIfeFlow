@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CAPTION_LIVE_MS, CAPTION_MAX_CHARS, CAPTION_STAY_MS, captionText, nextCaption, stayFor } from "@/lib/call-caption";
 import { cleanLabel, parsePointArgs } from "@/lib/screen-point";
 
-// The one caption line of a call on LifeFlow for Mac (owner's yes, 2026-12-03).
+// The one caption line of a call on Skylings for Mac (owner's yes, 2026-12-03).
 describe("the call's caption line", () => {
   it("is plain text: no markdown, links or control characters, one space between words", () => {
     expect(captionText("  **Sure**, `done`.\n\nSee https://example.com/x now\u0007 ")).toBe("Sure , done . See now");

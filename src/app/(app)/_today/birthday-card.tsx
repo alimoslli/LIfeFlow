@@ -33,7 +33,7 @@ export function BirthdayCard() {
       <section aria-label="Your birthday" className="flex flex-col gap-3 rounded-3xl bg-surface px-5 py-4 shadow-soft">
         <p className="text-[0.9375rem] font-medium">You entered {spoken(confirm)}.</p>
         <p className="text-sm text-muted">
-          LifeFlow is for people 13 and older, so this account will be locked and everything in it erased. This can&apos;t be undone.
+          Skylings is for people 13 and older, so this account will be locked and everything in it erased. This can&apos;t be undone.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" className="min-h-11" disabled={pending} onClick={() => setConfirm(null)}>

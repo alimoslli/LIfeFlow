@@ -13,7 +13,7 @@ type BrandMarkProps = {
  * real logo (owner, 2026-11-17: "why is the logo on the top left the old one"). Keeping it in one component stops the
  * logo drifting between pages.
  */
-export function BrandMark({ className, alt = "LifeFlow", priority = false }: BrandMarkProps) {
+export function BrandMark({ className, alt = "Skylings", priority = false }: BrandMarkProps) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a fixed 192 px file shown small; next/image adds nothing here
     <img
@@ -35,7 +35,7 @@ export function BrandLockup({
   markClassName,
   priority = false,
   light = false,
-  name = "LifeFlow",
+  name = "Skylings",
 }: {
   className?: string;
   markClassName?: string;

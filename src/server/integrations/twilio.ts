@@ -76,5 +76,5 @@ export function toSmsText(markdown: string, max = 1500) {
     .replace(/[*_`#>]+/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return text.length <= max ? text : `${text.slice(0, max - 40).trimEnd()}… (open LifeFlow for the rest)`;
+  return text.length <= max ? text : `${text.slice(0, max - 40).trimEnd()}… (open Skylings for the rest)`;
 }

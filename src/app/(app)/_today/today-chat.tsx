@@ -373,8 +373,8 @@ export function TodayReplyCard({ name, refresh, fill = false }: { name: string; 
           {reply.askAi && (
             <div className="mt-2">
               <p className="text-sm text-text-2">
-                To answer, {name} sends your message and the parts of your LifeFlow data it needs to OpenAI, our AI provider. They don&apos;t use it to train
-                their models. You can turn this off anytime in Settings.
+                To answer, {name} sends your message and the parts of your data it needs to OpenAI, our AI provider. They don&apos;t use it to train their
+                models. You can turn this off anytime in Settings.
               </p>
               <button
                 type="button"

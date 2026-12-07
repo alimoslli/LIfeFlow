@@ -28,10 +28,10 @@ export function youreInEmail(p: { firstName: string; skyling: string; url: strin
   const subject = "Your sky is ready";
   const hi = p.firstName ? `Hi ${p.firstName},` : "Hi,";
   const tip = "On iPhone: open the link in Safari, tap Share, then Add to Home Screen.";
-  const text = `${hi}\n\nYour spot came up. Your sky is ready.\n\nOpen LifeFlow: ${p.url}\n\nI'm ${p.skyling}, your skyling. See you inside.\n\n${tip}`;
+  const text = `${hi}\n\nYour spot came up. Your sky is ready.\n\nOpen Skylings: ${p.url}\n\nI'm ${p.skyling}, your skyling. See you inside.\n\n${tip}`;
   const html =
     `<p>${esc(hi)}</p><p>Your spot came up. Your sky is ready.</p>` +
-    `<p><a href="${esc(p.url)}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#f5a623;color:#1b2a41;font-weight:600;text-decoration:none">Open LifeFlow</a></p>` +
+    `<p><a href="${esc(p.url)}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#f5a623;color:#1b2a41;font-weight:600;text-decoration:none">Open Skylings</a></p>` +
     `<p>I'm ${esc(p.skyling)}, your skyling. See you inside.</p><p style="color:#555">${esc(tip)}</p>`;
   return { subject, text, html };
 }

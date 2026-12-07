@@ -23,7 +23,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         apple={!!appleConfig()}
         google={!!googleSignInConfig()}
         invite={inviter ? invite?.trim().toLowerCase() : undefined}
-        notice={inviter ? { text: `${inviter.firstName} invited you to LifeFlow.`, tone: "info" } : undefined}
+        notice={inviter ? { text: `${inviter.firstName} invited you to Skylings.`, tone: "info" } : undefined}
       />
     </>
   );

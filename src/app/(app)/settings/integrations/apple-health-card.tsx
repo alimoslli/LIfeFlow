@@ -91,7 +91,7 @@ export function AppleHealthCard({ keys, lastReceived, url }: { keys: Key[]; last
         <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-text-2">
           <li>Create a key above and copy it.</li>
           <li>
-            On your iPhone, open <strong>Shortcuts</strong>, tap <strong>+</strong>, and name it &quot;LifeFlow Health&quot;.
+            On your iPhone, open <strong>Shortcuts</strong>, tap <strong>+</strong>, and name it &quot;Skylings Health&quot;.
           </li>
           <li>
             Add <strong>Find Health Samples</strong>: Type <em>Steps</em>, Start Date <em>is today</em>. Then add <strong>Calculate Statistics</strong> set to{" "}

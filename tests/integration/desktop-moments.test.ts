@@ -6,7 +6,7 @@ import { makeUser, TZ } from "../helpers";
 
 afterAll(closeDb);
 
-describe("what LifeFlow for Mac celebrates", () => {
+describe("what Skylings for Mac celebrates", () => {
   it("is only what the app earned: a star is small, a sun is big and says what it was for", async () => {
     const { run } = await makeUser("Moments");
     const t0 = new Date();

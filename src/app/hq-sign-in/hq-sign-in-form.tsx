@@ -46,7 +46,7 @@ export function HqSignInForm({ fallbackHref, failed }: { fallbackHref: string | 
       )}
       {fallbackHref && (
         <a href={fallbackHref} className="min-h-11 py-2 text-center text-sm underline opacity-90">
-          Sign in on LifeFlow instead
+          Sign in on Skylings instead
         </a>
       )}
     </div>

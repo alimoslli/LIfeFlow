@@ -28,7 +28,7 @@ describe("the same piece of work said another way", () => {
 
 describe("the source order: records first, the screen only when pointed at, a circle is the circle, a match is not new", () => {
   it("states each rule", () => {
-    expect(SOURCE_ORDER).toMatch(/LifeFlow records, through your tools, first/);
+    expect(SOURCE_ORDER).toMatch(/own records, through your tools, first/);
     expect(SOURCE_ORDER).toMatch(/Never say you will "look at the screen" for something your tools can tell you/);
     expect(SOURCE_ORDER).toMatch(/"this", "what's on my screen", "look at this"/);
     expect(SOURCE_ORDER).toMatch(/circle means exactly the circled part/);

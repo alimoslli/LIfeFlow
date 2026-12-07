@@ -152,7 +152,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
         {contact && (
           <p className="text-center text-[0.9375rem] text-white/75">
             Questions, or want in early?{" "}
-            <a href={`mailto:${contact}?subject=LifeFlow%20waitlist`} className="font-medium text-white underline underline-offset-4">
+            <a href={`mailto:${contact}?subject=Skylings%20waitlist`} className="font-medium text-white underline underline-offset-4">
               Write to us
             </a>
           </p>

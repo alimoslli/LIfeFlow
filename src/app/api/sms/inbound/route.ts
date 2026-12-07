@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     const text =
       keyword === "help"
         ? smsHelpText(legalDetails().email)
-        : "LifeFlow: texts are back on. To text your skyling, add this number in the app under Settings, Text your skyling.";
+        : "Skylings: texts are back on. To text your skyling, add this number in the app under Settings, Text your skyling.";
     after(() => sendSms(cfg, from, text).catch((e) => console.error("[sms] keyword reply failed", e instanceof Error ? e.name : e)));
     return EMPTY;
   }

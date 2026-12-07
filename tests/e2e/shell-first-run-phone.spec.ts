@@ -55,7 +55,7 @@ test("sign-in and sign-up in the app: no website around them, the terms stay, an
     await page.goto(path);
     await expect(page.getByTestId("shell-auth")).toBeVisible();
     // nothing of the website: no way to the front page, About or pricing, and none of its words
-    await expect(page.getByRole("link", { name: /LifeFlow home/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Skylings home/i })).toHaveCount(0);
     for (const href of ["/", "/landing", "/about", "/pricing"]) await expect(page.locator(`a[href="${href}"]`), `${path} → ${href}`).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText("Five little ones");
     await expect(page.locator("body")).not.toContainText("Your data stays private to your account");
@@ -94,7 +94,7 @@ test("the web login is exactly as it was: the logo link, the footer and the tagl
   const page = await ctx.newPage();
   await page.goto("/login");
   await expect(page.getByTestId("shell-auth")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "LifeFlow home" }).first()).toBeAttached();
+  await expect(page.getByRole("link", { name: "Skylings home" }).first()).toBeAttached();
   await expect(page.locator("body")).toContainText("Your data stays private to your account.");
   await ctx.close();
 });

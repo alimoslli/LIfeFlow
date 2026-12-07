@@ -10,7 +10,7 @@ import { makeUser } from "../helpers";
 afterAll(closeDb);
 const CFG = billingConfig({ STRIPE_SECRET_KEY: "sk_test", STRIPE_WEBHOOK_SECRET: "whsec", STRIPE_PRICE_ID: "price_1", APP_URL: "https://lifeflow.test" })!;
 
-describe("LifeFlow Pro", () => {
+describe("Skylings Pro", () => {
   it("unlocks everything until Stripe is set up; then only Pro or the demo account", () => {
     const free = { plan: "free" as const, accountKind: "standard" as const };
     expect(isPro(free, null)).toBe(true);

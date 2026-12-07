@@ -308,8 +308,8 @@ export async function MemorySection({ sp }: { sp: { debug?: string; imported?: s
               />
             </div>
             <p className="mt-3 text-xs text-muted">
-              These numbers are yours alone; they never include what you said. Conversations are stored in your LifeFlow database and sent to the AI provider
-              only to answer you, with provider-side storage turned off.
+              These numbers are yours alone; they never include what you said. Conversations are stored with your account and sent to the AI provider only to
+              answer you, with provider-side storage turned off.
             </p>
           </Card>
 

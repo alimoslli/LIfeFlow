@@ -24,7 +24,7 @@ import { DEFAULT_LAUNCH } from "@/lib/launch";
  * #about), and its buttons say "Join the waitlist" while the owner's waitlist switch is on.
  */
 export const metadata: Metadata = {
-  title: { absolute: "LifeFlow: Your whole life, in flow." },
+  title: { absolute: "Skylings: a day planner for students with classes, shifts and money" },
 };
 
 /** Three things a skyling does on a normal week, each said by the one whose gift it is. Every number is an example. */
@@ -93,8 +93,8 @@ const FAQS: { q: string; a: string }[] = [
     a: "Your data is locked to your account, so no other user can see it. It's never sold, and it's never used to train AI without your clear permission. You can delete your account from Settings. We remove everything in it, except a one-way fingerprint of your email address, kept so the same address can't earn a second invite credit.",
   },
   {
-    q: "Can LifeFlow move my money?",
-    a: "No. Bank connections are read-only. LifeFlow shows what you spent and what's coming in, and it can't make payments or transfers.",
+    q: "Can Skylings move my money?",
+    a: "No. Bank connections are read-only. Skylings shows what you spent and what's coming in, and it can't make payments or transfers.",
   },
   {
     q: "Will the skyling do my homework?",
@@ -106,7 +106,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Is there an iPhone app?",
-    a: "The App Store app is on the way. Today you can open LifeFlow in Safari and add it to your Home Screen, and it works like an app.",
+    a: "The App Store app is on the way. Today you can open Skylings in Safari and add it to your Home Screen, and it works like an app.",
   },
 ];
 
@@ -173,7 +173,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           <div className="pointer-events-auto flex flex-col lg:max-w-[33rem]">
             {inviter && (
               <p className="animate-rise mb-5 inline-flex self-start rounded-full bg-white/10 px-4 py-2 text-sm font-medium ring-1 ring-white/20 backdrop-blur">
-                {inviter.firstName} invited you to LifeFlow.
+                {inviter.firstName} invited you to Skylings.
               </p>
             )}
             <h1
@@ -181,7 +181,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               style={{ animationDelay: "60ms" }}
             >
               Every app sees one slice.{" "}
-              <em className="lf-clip-text bg-gradient-to-r from-dawn-cream to-dawn-2 bg-clip-text text-transparent">LifeFlow sees all of it.</em>
+              <em className="lf-clip-text bg-gradient-to-r from-dawn-cream to-dawn-2 bg-clip-text text-transparent">Skylings sees all of it.</em>
             </h1>
             <p
               className="animate-rise mt-5 max-w-[44ch] text-[1.0625rem] leading-relaxed text-white/80 max-lg:order-5 sm:text-[1.125rem]"
@@ -336,7 +336,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
                   We&apos;re two students with full lives, and keeping up with all of it was its own job. So we built one place that brings it all together.
                 </p>
                 <p>
-                  LifeFlow shows your whole life on one simple sky. It connects to the apps you already use, shows what&apos;s coming and what&apos;s done, and
+                  Skylings shows your whole life on one simple sky. It connects to the apps you already use, shows what&apos;s coming and what&apos;s done, and
                   helps you stay on top of all of it, from your next assignment to your next bill.
                 </p>
               </div>
@@ -458,7 +458,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           </div>
           <p className="mx-auto mt-5 max-w-6xl text-xs leading-relaxed text-ink-night/75">
             Canvas is a trademark of Instructure, Inc. Google, Google Calendar and Gmail are trademarks of Google LLC. Microsoft, Outlook and Teams are
-            trademarks of the Microsoft group of companies. Apple and Apple Health are trademarks of Apple Inc. Plaid is a trademark of Plaid Inc. LifeFlow
+            trademarks of the Microsoft group of companies. Apple and Apple Health are trademarks of Apple Inc. Plaid is a trademark of Plaid Inc. Skylings
             works with these services and is not endorsed by them.
           </p>
         </section>
@@ -491,13 +491,13 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
                 href={INSTAGRAM}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="LifeFlow on Instagram (@lifeflowweb)"
+                aria-label="Skylings on Instagram (@lifeflowweb)"
                 className="inline-flex min-h-11 items-center gap-2 hover:text-ink-night"
               >
                 <InstagramIcon className="h-5 w-5" />
                 @lifeflowweb
               </a>
-              <p>© 2026 LifeFlow</p>
+              <p>© 2026 Skylings by LifeFlow</p>
             </div>
           </div>
         </footer>

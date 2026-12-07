@@ -53,7 +53,7 @@ export function MicrosoftCard({
             )}
             <ActionButton
               action={disconnectMicrosoftAction}
-              confirm="Disconnect Microsoft? Your Outlook and Teams events will be removed from LifeFlow."
+              confirm="Disconnect Microsoft? Your Outlook and Teams events will be removed from Skylings."
               title="Disconnect Microsoft"
               className="inline-flex h-9 items-center rounded-full px-4 text-sm text-muted hover:text-danger"
             >

@@ -42,7 +42,7 @@ export async function signUp(page: Page, name = "Jordan Lee", opts: { onboarding
   // birthday on the account (owner, 2026-11-10), so the test sets one the way it sets the name.
   await pool.query(`update users set preferences = preferences || '{"birthDate":"2000-01-15"}'::jsonb where email = $1`, [email]);
   await skipSetup(page);
-  await expect(page.getByRole("dialog", { name: "Welcome to LifeFlow" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Welcome to Skylings" })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(name.split(" ")[0]);
   return email;
 }

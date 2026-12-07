@@ -11,7 +11,7 @@ describe("birthday (the welcome, Settings › Profile)", () => {
   it("is fine for 13 and up, and says why otherwise, in plain words", () => {
     expect(MIN_AGE).toBe(13);
     expect(birthDateProblem("2013-11-10", "2026-11-10")).toBeNull();
-    expect(birthDateProblem("2013-11-11", "2026-11-10")).toBe("LifeFlow is for people 13 and older.");
+    expect(birthDateProblem("2013-11-11", "2026-11-10")).toBe("Skylings is for people 13 and older.");
     expect(birthDateProblem("2027-01-01", "2026-11-10")).toBe("That day hasn't happened yet.");
     expect(birthDateProblem("1890-01-01", "2026-11-10")).toBe("Check the year.");
     expect(birthDateProblem("not a date", "2026-11-10")).toBe("Pick your birthday.");

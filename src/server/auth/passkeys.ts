@@ -41,7 +41,7 @@ export function relyingParty(requestUrl: string, env: Record<string, string | un
   const rpID = env.WEBAUTHN_RP_ID?.trim() || new URL(origin).hostname;
   const hq = hqHostFrom(env);
   const origins = [origin, ...(hq && hqOrigin(hq) !== origin ? [hqOrigin(hq)] : [])];
-  return { rpID, origin, origins, rpName: "LifeFlow" };
+  return { rpID, origin, origins, rpName: "Skylings" };
 }
 
 const uuidBytes = (id: string) => Uint8Array.from(Buffer.from(id.replace(/-/g, ""), "hex"));
@@ -182,7 +182,7 @@ export async function finishPasskeyAuthentication(
   if (!ch) throw new PasskeyError("This sign-in expired. Try again.");
   const [pk] = await db.select().from(passkeys).where(eq(passkeys.credentialId, response.id));
   // Same message whether the passkey is unknown or belongs to someone else.
-  if (!pk) throw new PasskeyError("That passkey isn't linked to a LifeFlow account. Sign in with your password, then add it in Settings.");
+  if (!pk) throw new PasskeyError("That passkey isn't linked to any account. Sign in with your password, then add it in Settings.");
   if (ch.userId && ch.userId !== pk.userId) throw new PasskeyError("That passkey belongs to a different account.");
   if (response.response.userHandle && uuidFromHandle(response.response.userHandle) !== pk.userId) throw new PasskeyError("That passkey couldn't be verified.");
   let result;

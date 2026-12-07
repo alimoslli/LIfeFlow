@@ -24,7 +24,7 @@ export default async function InvitePage() {
     <div className="flex flex-col gap-5">
       <SettingsHeader title="Invite and feedback" />
       <Card className="p-6">
-        <h2 className="font-display text-[1.625rem] leading-tight font-medium tracking-tight">Share LifeFlow with friends</h2>
+        <h2 className="font-display text-[1.625rem] leading-tight font-medium tracking-tight">Share Skylings with friends</h2>
         <p className="mt-2 text-[0.9375rem] leading-relaxed text-text-2">
           Send your link. Friends who sign up show here. A friend counts once they confirm their email, and each one can move you up a place on the waitlist, up
           to 10 places a day.

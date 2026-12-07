@@ -39,7 +39,7 @@ test("after joining inside Instagram, one tap opens Safari, with the steps and C
   const page = await waiting(browser, IG);
   const card = page.getByTestId("open-in-browser");
   await expect(card).toBeVisible();
-  await expect(card.getByRole("heading")).toHaveText("Open LifeFlow in Safari to keep it on your Home Screen");
+  await expect(card.getByRole("heading")).toHaveText("Open Skylings in Safari to keep it on your Home Screen");
   const jump = card.getByTestId("open-outside");
   await expect(jump).toHaveText(/Open in Safari/);
   expect(await jump.getAttribute("href")).toMatch(/^x-safari-https?:\/\/[^/]+\/waitlist/);

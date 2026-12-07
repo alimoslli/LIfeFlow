@@ -46,13 +46,13 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <div className="absolute inset-x-0 top-0 bottom-8">
           <NightSky stage="strip" />
         </div>
-        <Link href="/" className="absolute top-4 left-5 z-10 rounded-full" aria-label="LifeFlow home">
+        <Link href="/" className="absolute top-4 left-5 z-10 rounded-full" aria-label="Skylings home">
           <BrandLockup markClassName="h-8 w-8" priority light />
         </Link>
       </div>
 
       <div className="relative z-10 -mt-8 flex flex-col rounded-t-[2rem] bg-bg px-6 pt-8 pb-8 sm:px-10 lg:mt-0 lg:rounded-none lg:pt-10">
-        <Link href="/" className="hidden self-start rounded-full lg:inline-flex" aria-label="LifeFlow home">
+        <Link href="/" className="hidden self-start rounded-full lg:inline-flex" aria-label="Skylings home">
           <BrandLockup markClassName="h-10 w-10" priority />
         </Link>
         <div className="flex flex-1 items-center">

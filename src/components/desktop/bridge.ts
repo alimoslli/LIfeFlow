@@ -116,7 +116,7 @@ export const OLDER_APP: DesktopBridge = {
   dragEnd() {},
   openInBrowser() {},
   hide() {},
-  armMic: async () => ({ ok: false, reason: "Update LifeFlow for Mac to talk out loud." }),
+  armMic: async () => ({ ok: false, reason: "Update Skylings for Mac to talk out loud." }),
   releaseMic() {},
   showMenu() {},
   hintDue: async () => false,

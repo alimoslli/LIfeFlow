@@ -54,12 +54,12 @@ export async function answerText(
     plan: u.plan,
   };
   if (!isPro(user)) {
-    const note = "Texting LifeFlow is part of Pro. Upgrade in the app under Settings, Plan.";
+    const note = "Texting your skyling is part of Pro. Upgrade in the app under Settings, Plan.";
     await deps.send(replyTo, note);
     return note;
   }
   if (!aiAllowed(u.preferences)) {
-    const note = "To text your skyling, open LifeFlow and let it help with your data (in Settings).";
+    const note = "To text your skyling, open Skylings and let it help with your data (in Settings).";
     await deps.send(replyTo, note);
     return note;
   }
@@ -104,7 +104,7 @@ export async function answerText(
               pendingSummary = e.summary;
               text += `\n\n${e.summary} Reply YES to confirm or NO to cancel.`;
             } else {
-              text += "\n\nThis needs your review before it sends. Open LifeFlow to review and send.";
+              text += "\n\nThis needs your review before it sends. Open Skylings to review and send.";
             }
           }
           if (e.type === "error") text += `\n${e.message}`;
@@ -115,13 +115,13 @@ export async function answerText(
       // Only the kind of failure: an error's message can quote the text that was sent.
       const err = e as { status?: number; code?: string } | undefined;
       console.error("[sms] reply failed:", e instanceof Error ? e.constructor.name : typeof e, err?.status ?? err?.code ?? null);
-      text = "I can't answer texts right now. Try again in a bit, or open LifeFlow.";
+      text = "I can't answer texts right now. Try again in a bit, or open Skylings.";
     }
     // YES may only run what the person was shown. A later tool call resets the text, so check the
     // final reply still contains the confirmation; if not, the action waits for the app instead.
     if (pending && !toSmsText(text).includes(toSmsText(pendingSummary))) {
       pending = undefined;
-      text = `${text.trim()}\n\nThere's an action waiting for your review. Open LifeFlow to review and confirm it.`.trim();
+      text = `${text.trim()}\n\nThere's an action waiting for your review. Open Skylings to review and confirm it.`.trim();
     }
     await setSms(db, user.id, { conversationId, pendingActionId: pending });
     reply = text.trim() || "Done.";

@@ -72,7 +72,7 @@ export function TwoFactorCard({ status }: { status: Status }) {
             </ol>
             <div className="flex flex-wrap items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
-              <img src={setup.qr} alt="QR code to add LifeFlow to your authenticator app" width={168} height={168} className="rounded-2xl bg-white p-2" />
+              <img src={setup.qr} alt="QR code to add Skylings to your authenticator app" width={168} height={168} className="rounded-2xl bg-white p-2" />
               <div className="min-w-0">
                 <p className="text-xs text-muted">Setup key</p>
                 <p className="font-mono text-sm break-all select-all" aria-label="Setup key">
@@ -120,7 +120,7 @@ export function TwoFactorCard({ status }: { status: Status }) {
                 <PixelIcon name="copy" className="h-4 w-4" /> Copy
               </Button>
               <a
-                href={`data:text/plain;charset=utf-8,${encodeURIComponent(`LifeFlow backup codes\n\n${codesText}\n`)}`}
+                href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Skylings backup codes\n\n${codesText}\n`)}`}
                 download="lifeflow-backup-codes.txt"
                 className="lf-sb lf-sb-app lf-sb-xs lf-touch"
               >

@@ -4,11 +4,11 @@
  */
 export function emailSignInNotice(remembered: boolean) {
   const lines = [
-    "You just signed in to LifeFlow with a code we emailed you.",
+    "You just signed in to Skylings with a code we emailed you.",
     ...(remembered ? ["This device won't ask for a code for the next 30 days."] : []),
     remembered
       ? "If this wasn't you, change your password now. That also makes this device ask for a code again."
       : "If this wasn't you, change your password now.",
   ];
-  return { subject: "You signed in to LifeFlow with an email code", text: lines.join(" "), html: lines.map((l) => `<p>${l}</p>`).join("") };
+  return { subject: "You signed in to Skylings with an email code", text: lines.join(" "), html: lines.map((l) => `<p>${l}</p>`).join("") };
 }

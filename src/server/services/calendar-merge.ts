@@ -37,12 +37,12 @@ const SOURCE_LABELS: Record<string, string> = {
   canvas: "Canvas",
   ukg: "UKG",
   schedule: "Schedule",
-  manual: "LifeFlow",
-  jarvis: "LifeFlow",
-  import: "LifeFlow",
-  demo: "LifeFlow",
+  manual: "Skylings",
+  jarvis: "Skylings",
+  import: "Skylings",
+  demo: "Skylings",
 };
-export const sourceLabel = (source: string) => SOURCE_LABELS[source] ?? "LifeFlow";
+export const sourceLabel = (source: string) => SOURCE_LABELS[source] ?? "Skylings";
 
 /** Lower case, no accents, no "Flight:" style prefix, punctuation and spacing flattened. */
 export function normalizeTitle(title: string) {

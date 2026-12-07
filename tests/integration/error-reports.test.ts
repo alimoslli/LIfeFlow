@@ -22,14 +22,14 @@ describe("error alerts", () => {
       sent.push(JSON.parse(String(init.body)));
       return new Response(JSON.stringify({ id: `em_${sent.length}` }), { status: 200 });
     }) as unknown as typeof globalThis.fetch;
-    const env = { RESEND_API_KEY: "re_test", EMAIL_FROM: "LifeFlow <a@b.co>", ALERT_EMAIL: "owner@lifeflowweb.com" };
+    const env = { RESEND_API_KEY: "re_test", EMAIL_FROM: "Skylings <a@b.co>", ALERT_EMAIL: "owner@lifeflowweb.com" };
     const route = "/money/test-[n]"; // what the scrubber leaves of a numbered route
     const results = [];
     for (let i = 1; i <= 10; i++)
       results.push(await recordError(db, { source: "server", route, message: `TypeError: cannot read 'balance' (attempt ${i})` }, { fetch, env }));
     expect(new Set(results.map((r) => r.fingerprint)).size).toBe(1); // numbers don't split the group
     expect(results.map((r) => r.alerted)).toEqual([true, false, false, false, false, false, false, false, false, true]);
-    expect(sent.map((m) => m.subject)).toEqual([`LifeFlow: new error on ${route}`, `LifeFlow: error seen 10 times on ${route}`]);
+    expect(sent.map((m) => m.subject)).toEqual([`Skylings: new error on ${route}`, `Skylings: error seen 10 times on ${route}`]);
     expect(sent[0].to).toEqual(["owner@lifeflowweb.com"]);
     const [row] = await db.select().from(errorReports).where(eq(errorReports.fingerprint, results[0].fingerprint));
     expect(row).toMatchObject({ source: "server", route, count: 10 });

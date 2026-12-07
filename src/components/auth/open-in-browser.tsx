@@ -61,7 +61,7 @@ export function OpenInBrowser({ className, tone = "night" }: { className?: strin
       data-app={found.app}
     >
       <h2 id="lf-ext-title" className="font-display text-[1.25rem] leading-[1.2] font-medium tracking-[-0.02em]">
-        Open LifeFlow in {found.browser} to keep it on your Home Screen
+        Open Skylings in {found.browser} to keep it on your Home Screen
       </h2>
       {jump && (
         <a href={jump} className="lf-sb lf-sb-sun mt-4 flex min-h-12 w-full items-center justify-center gap-2 text-[1.0625rem]" data-testid="open-outside">

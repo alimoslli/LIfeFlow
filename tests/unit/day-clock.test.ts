@@ -48,8 +48,8 @@ describe("day clock: what each thing is", () => {
   it("says where it came from in plain words", () => {
     expect(sourceFor("event", ["google"])).toBe("From Google Calendar");
     expect(sourceFor("event", ["google", "outlook"])).toBe("From Google Calendar and Outlook");
-    expect(sourceFor("event", ["manual"])).toBe("Added in LifeFlow");
-    expect(sourceFor("event", undefined)).toBe("Added in LifeFlow");
+    expect(sourceFor("event", ["manual"])).toBe("Added in Skylings");
+    expect(sourceFor("event", undefined)).toBe("Added in Skylings");
     expect(sourceFor("shift", undefined)).toBe("From your work schedule");
     expect(sourceFor("assignment", undefined)).toBe("From your classes");
     expect(sourceFor("task", undefined)).toBe("From your to-dos");
@@ -93,7 +93,7 @@ describe("day clock: where things sit in time", () => {
 
   it("maps a block, a deadline and an all-day event", () => {
     const block = toClockItem(item({}), TZ, "2026-11-07");
-    expect(block).toMatchObject({ kind: "block", start: 540, end: 600, allDay: false, cat: "other", source: "Added in LifeFlow" });
+    expect(block).toMatchObject({ kind: "block", start: 540, end: 600, allDay: false, cat: "other", source: "Added in Skylings" });
     const due = toClockItem(
       item({ origin: "assignment", kind: "exam", title: "Exam 2", endsAt: null, startsAt: new Date("2026-11-09T15:00:00Z"), subtitle: "BIO 110" }),
       TZ,

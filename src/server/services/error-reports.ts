@@ -57,13 +57,13 @@ async function alertOwner(db: Database, e: ErrorInput & { count: number }, deps:
   if (!to || !cfg) return false;
   if (!(await rateLimit(db, "error-alert-email", 20, 86_400)).allowed) return false;
   const what = e.count === 1 ? "New error" : `Error seen ${e.count} times`;
-  const text = `${what} in LifeFlow (${e.source}).\n\nWhere: ${e.route}\nWhat: ${e.message}${e.digest ? `\nRef: ${e.digest}` : ""}\n\nNo personal details are included.`;
+  const text = `${what} in Skylings (${e.source}).\n\nWhere: ${e.route}\nWhat: ${e.message}${e.digest ? `\nRef: ${e.digest}` : ""}\n\nNo personal details are included.`;
   try {
     await sendEmail(
       cfg,
       {
         to,
-        subject: `LifeFlow: ${what.toLowerCase()} on ${e.route}`,
+        subject: `Skylings: ${what.toLowerCase()} on ${e.route}`,
         text,
         html: `<pre style="font:14px/1.5 ui-monospace,monospace">${escapeHtml(text)}</pre>`,
       },

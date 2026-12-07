@@ -53,7 +53,7 @@ export default async function OnYourMac() {
       <Card className="flex flex-col gap-4 p-6">
         <h2 className="font-display text-[1.625rem] leading-tight font-medium tracking-tight">Bring {name} to your desktop</h2>
         <p className="text-[0.9375rem] leading-relaxed text-text-2">
-          LifeFlow for Mac keeps {name} on your screen, with a small day box that is your wheel and your timeline. These buttons work on the Mac you are using
+          Skylings for Mac keeps {name} on your screen, with a small day box that is your wheel and your timeline. These buttons work on the Mac you are using
           now, with the app installed. If nothing happens, the app isn&apos;t installed yet, or isn&apos;t running: download it below and open it once.
         </p>
         <Choice
@@ -73,7 +73,7 @@ export default async function OnYourMac() {
         <Choice
           testid="mac-look"
           title="Look when I ask"
-          detail={`Press ⌥ Z, or press and hold ${name}, and ${name} looks at the screen under your pointer, only then, only that one picture, and keeps nothing. Everything you want it to look at stays in your hands: you can circle just a part. While LifeFlow is running, ⌥ Z no longer types its special character (Ω on a US keyboard). Off: no key, no looking.`}
+          detail={`Press ⌥ Z, or press and hold ${name}, and ${name} looks at the screen under your pointer, only then, only that one picture, and keeps nothing. Everything you want it to look at stays in your hands: you can circle just a part. While Skylings is running, ⌥ Z no longer types its special character (Ω on a US keyboard). Off: no key, no looking.`}
           on={{ label: "Turn on", choice: { look: true } }}
           off={{ label: "Turn off", choice: { look: false } }}
         />
@@ -88,7 +88,7 @@ export default async function OnYourMac() {
       <Card className="flex flex-col gap-3 p-6">
         <h2 className="font-display text-[1.375rem] leading-tight font-medium tracking-tight">Don&apos;t have it yet?</h2>
         <p className="text-[0.9375rem] leading-relaxed text-text-2">
-          Download LifeFlow for Mac, open it and tap Connect. It starts when your Mac does, so your skyling is always where you left it. You can bring either
+          Download Skylings for Mac, open it and tap Connect. It starts when your Mac does, so your skyling is always where you left it. You can bring either
           back from here, from the menu bar&apos;s sun, or by right-clicking your skyling.
         </p>
         <div>

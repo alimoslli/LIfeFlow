@@ -34,7 +34,7 @@ export function ForgotForm({ available, contact, sender }: { available: boolean;
         <MailCheck className="h-10 w-10 text-accent" />
         <h1 className="font-display text-[2.125rem] leading-[1.1] font-medium tracking-tight">Check your email.</h1>
         <p className="text-[0.9375rem] text-text-2">
-          If {state.email} has a LifeFlow account, a link to choose a new password is on its way. It works once, for one hour.
+          If {state.email} has an account, a link to choose a new password is on its way. It works once, for one hour.
         </p>
         <ul className="flex flex-col gap-1.5 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-text-2">
           <li>It can take a minute or two to arrive.</li>

@@ -164,9 +164,9 @@ export function SkylingWindow({
   const startTalk = useCallback(async () => {
     setOpen(true);
     setVoiceNote(null);
-    if (!aiConsent) return setVoiceNote(`Allow ${name} to use AI in LifeFlow's settings first, then talk.`);
+    if (!aiConsent) return setVoiceNote(`Allow ${name} to use AI in Settings first, then talk.`);
     const mic = await (desktop()?.armMic() ?? Promise.resolve({ ok: true }));
-    if (!mic.ok) return setVoiceNote(mic.reason ?? "Microphone access is off for LifeFlow.");
+    if (!mic.ok) return setVoiceNote(mic.reason ?? "Microphone access is off for Skylings.");
     setTalking(true);
   }, [aiConsent, name]);
   // the menu bar's "Talk to <name>" (the shell armed the mic when it was clicked)
@@ -175,7 +175,7 @@ export function SkylingWindow({
     talkMenu.current = async () => {
       setOpen(true);
       setVoiceNote(null);
-      if (!aiConsent) return setVoiceNote(`Allow ${name} to use AI in LifeFlow's settings first, then talk.`);
+      if (!aiConsent) return setVoiceNote(`Allow ${name} to use AI in Settings first, then talk.`);
       setTalking(true);
     };
   });
@@ -197,7 +197,7 @@ export function SkylingWindow({
         setOpen(true);
         setVoiceNote(null);
         if (!consent.current) {
-          setVoiceNote("Allow your skyling to use AI in LifeFlow's settings first, then ask it to look.");
+          setVoiceNote("Allow your skyling to use AI in Settings first, then ask it to look.");
           return d.lookEnded(l.id);
         }
         lookOn.current = true;
@@ -303,7 +303,7 @@ export function SkylingWindow({
             )}
             {updateNote && (
               <p className="px-1 text-sm text-text-2" data-testid="desktop-update-note">
-                A new version of LifeFlow is ready. Right-click me and choose Update LifeFlow.
+                A new version of Skylings is ready. Right-click me and choose Update Skylings.
               </p>
             )}
             {reply && !talking && <TodayReplyCard name={name} refresh={refresh} />}

@@ -22,7 +22,7 @@ test("a person who has used today's 30 messages is told so in plain words", asyn
   await page.goto("/jarvis");
   await ask(page, "What is due this week?");
   await expect(
-    page.getByText(/You've used today's 30 messages\. While LifeFlow is in testing, everyone gets 30 a day\. More open up in about \d+ hours?\./),
+    page.getByText(/You've used today's 30 messages\. While Skylings is in testing, everyone gets 30 a day\. More open up in about \d+ hours?\./),
   ).toBeVisible();
   await expect(page.getByText(/Hello from the test model/)).toHaveCount(0);
   // no model names, tokens or settings in what people read

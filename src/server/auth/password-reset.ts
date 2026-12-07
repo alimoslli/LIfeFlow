@@ -40,9 +40,9 @@ export async function requestPasswordReset(db: Database, email: string, appUrl: 
     cfg,
     {
       to: email.trim().toLowerCase(),
-      subject: "Reset your LifeFlow password",
-      text: `Hi ${first},\n\nUse this link to choose a new password. It works once, for one hour:\n${link}\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.\n\nLifeFlow`,
-      html: `<p>Hi ${escapeHtml(first)},</p><p>Use this link to choose a new password. It works once, for one hour:</p><p><a href="${link}">Choose a new password</a></p><p>If you didn't ask for this, you can ignore this email. Your password stays the same.</p><p>LifeFlow</p>`,
+      subject: "Reset your password for Skylings",
+      text: `Hi ${first},\n\nUse this link to choose a new password. It works once, for one hour:\n${link}\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.\n\nSkylings`,
+      html: `<p>Hi ${escapeHtml(first)},</p><p>Use this link to choose a new password. It works once, for one hour:</p><p><a href="${link}">Choose a new password</a></p><p>If you didn't ask for this, you can ignore this email. Your password stays the same.</p><p>Skylings</p>`,
     },
     fetchImpl,
   );

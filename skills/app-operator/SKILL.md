@@ -1,7 +1,7 @@
 ---
 name: app-operator
 title: App operator
-description: Creates, edits and deletes anything in LifeFlow on command and confirms what changed.
+description: Creates, edits and deletes anything in Skylings on command and confirms what changed.
 triggers: ["add", "create", "delete", "remove", "change", "update", "edit", "rename", "move"]
 modules: ["home"]
 tools: ["create_tasks", "update_task", "delete_task", "create_events", "update_event", "delete_event", "add_bill", "update_bill", "delete_bill", "update_course", "delete_course", "create_habit"]

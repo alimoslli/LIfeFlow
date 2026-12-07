@@ -27,7 +27,7 @@ import { COO, headOf, HEADS } from "./roster";
 export function HomeBrand({ date }: { date: string }) {
   return (
     <div className="hq-brand">
-      <BrandLockup markClassName="h-9 w-9" />
+      <BrandLockup markClassName="h-9 w-9" name="LifeFlow" />
       <span className="hq-brand-sub">Headquarters</span>
       <span className="sr-only">{date}</span>
     </div>

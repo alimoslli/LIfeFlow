@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     const freeKey = `jarvis:free:${user.id}`;
     const freeFull = new HttpError(
       402,
-      `You've used today's ${FREE_JARVIS_PER_DAY} free messages. LifeFlow Pro has a much bigger daily allowance (Settings → Plan).`,
+      `You've used today's ${FREE_JARVIS_PER_DAY} free messages. Skylings Pro has a much bigger daily allowance (Settings → Plan).`,
     );
     const free = !isPro(user) && !isRetry;
     if (free && (await rateLimitCount(getDb(), freeKey, 86_400)) >= FREE_JARVIS_PER_DAY) throw freeFull;

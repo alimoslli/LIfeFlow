@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { currentInstant } from "@/lib/dates";
 import { resolveSkyling } from "@/lib/skyling-now";
 
-export const metadata: Metadata = { title: "LifeFlow", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Skylings", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /**

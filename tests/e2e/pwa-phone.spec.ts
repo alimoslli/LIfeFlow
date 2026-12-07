@@ -79,7 +79,7 @@ test("install prompt with iPhone steps, and notification settings", async ({ pag
     localStorage.setItem("lf-visits", "1");
   });
   await page.goto("/");
-  await expect(page.getByText("Add LifeFlow to your home screen")).toBeVisible();
+  await expect(page.getByText("Add Skylings to your home screen")).toBeVisible();
   await page.getByRole("button", { name: "Show me how" }).click();
   const steps = page.getByRole("dialog", { name: "Add to Home Screen" });
   await expect(steps).toContainText("Add to Home Screen");
@@ -88,7 +88,7 @@ test("install prompt with iPhone steps, and notification settings", async ({ pag
   // Jarvis cards on Today have their own "Not now"; this is the install banner's.
   await page.getByRole("button", { name: "Not now" }).and(page.locator(":not([data-testid=jarvis-message] *)")).click();
   await page.reload();
-  await expect(page.getByText("Add LifeFlow to your home screen")).toHaveCount(0);
+  await expect(page.getByText("Add Skylings to your home screen")).toHaveCount(0);
 
   // Settings: in Safari on iPhone (not installed) it explains how to get notifications; preferences save.
   await page.goto("/settings/notifications");

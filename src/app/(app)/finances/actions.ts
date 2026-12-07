@@ -233,7 +233,7 @@ export async function setBankAccountUsedAction(id: string, use: boolean): Promis
     try {
       const r = await setPlaidAccountIncluded(s, id, use);
       Object.assign(done, { userId: user.id, tz: user.timezone, integrationId: r.integrationId });
-      return use ? `${r.name} is back in LifeFlow.` : `${r.name} is off. Its bank transactions were removed from LifeFlow.`;
+      return use ? `${r.name} is back in Skylings.` : `${r.name} is off. Its bank transactions were removed from Skylings.`;
     } catch (e) {
       if (e instanceof PlaidError) throw new ServiceError(e.message);
       throw e;

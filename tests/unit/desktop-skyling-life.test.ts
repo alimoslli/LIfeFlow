@@ -9,7 +9,7 @@ import { createGestures, DOUBLE_MS, DRAG_PX, PET_REST_MS, type GestureEvent } fr
 import { ARRIVE_MS, createHandover, LEAVE_MS, momentAt, nameOf, RECHECK_MS, watchMoment, wearsNight, type Phase } from "@/components/desktop/skyling-moment";
 import type { CompanionKey } from "@/lib/companions";
 
-// LifeFlow for Mac: the skyling window stays open for days, so it looks at the sky again every minute, hands over, and tells
+// Skylings for Mac: the skyling window stays open for days, so it looks at the sky again every minute, hands over, and tells
 // a click from a double-click, a pet and a drag.
 const TZ = "America/New_York";
 const DAY = "2026-06-10";

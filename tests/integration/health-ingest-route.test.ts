@@ -42,7 +42,7 @@ describe("Apple Health ingest route: keys and limits", () => {
     const wrong = (i: number) => `lfh_${String(i).padStart(32, "x")}`;
     const r = await POST(req(wrong(1), JSON.stringify(day)));
     expect(r.status).toBe(401);
-    expect(await r.json()).toEqual({ error: "Invalid or revoked key. Create a new one in LifeFlow Settings, Integrations." });
+    expect(await r.json()).toEqual({ error: "Invalid or revoked key. Create a new one in Skylings Settings, Integrations." });
     expect(await buckets("health-ip:203.0.113.7")).toBe(1);
     expect(await buckets("health-ingest:")).toBe(0);
     // Fill the IP's window, then even a new wrong key from that IP is refused with 429.
@@ -59,7 +59,7 @@ describe("Apple Health ingest route: keys and limits", () => {
     try {
       const ip = "198.51.100.77";
       const rand = (bytes: number) => randomBytes(bytes).toString("base64url");
-      const NO_KEY = { error: "Invalid or revoked key. Create a new one in LifeFlow Settings, Integrations." };
+      const NO_KEY = { error: "Invalid or revoked key. Create a new one in Skylings Settings, Integrations." };
       for (const bad of [rand(24), `lfh_${rand(24).slice(0, 31)}`, `lfh_${rand(25).slice(0, 33)}`, `lfq_${rand(24)}`]) {
         const r = await POST(req(bad, JSON.stringify(day), ip));
         expect(r.status, bad).toBe(401);

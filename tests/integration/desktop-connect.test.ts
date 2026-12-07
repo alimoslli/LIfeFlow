@@ -21,7 +21,7 @@ async function person() {
   return { user, session: s.token };
 }
 
-describe("connecting LifeFlow for Mac", () => {
+describe("connecting Skylings for Mac", () => {
   it("mints a hashed, single-use code bound to the person, and trades it once with the verifier", async () => {
     const { user, session } = await person();
     const { verifier, challenge } = pair();

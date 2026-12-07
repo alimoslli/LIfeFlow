@@ -18,7 +18,7 @@ vi.mock("next/link", async () => {
   return { default: ({ children, href }: { children?: unknown; href: string }) => createElement("a", { href }, children as never) };
 });
 vi.mock("@/server/integrations/email", () => ({
-  emailConfig: () => ({ apiKey: "test", from: "LifeFlow <test@example.com>" }),
+  emailConfig: () => ({ apiKey: "test", from: "Skylings <test@example.com>" }),
   sendEmail: async (_cfg: unknown, m: { text: string }) => {
     h.sent.push(m.text);
     return { id: "msg_test" };

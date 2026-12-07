@@ -26,7 +26,7 @@ test("a new user sets up on Today on a laptop, comes back from Google with what 
   await setupFinish(page, email);
 
   // Today, and no tour after setup (owner's program, item 7: setup taught what the tour did).
-  const tour = page.getByRole("dialog", { name: "Welcome to LifeFlow" });
+  const tour = page.getByRole("dialog", { name: "Welcome to Skylings" });
   await expect(clock).toBeVisible();
   await expect(tour).toHaveCount(0);
   // Settings can still replay it.
@@ -159,11 +159,11 @@ test("a finished account answering under 13 on Today is locked the same way (own
   await card.getByRole("button", { name: "Save" }).click();
   await card.getByRole("button", { name: "Yes, that's right" }).click();
   await page.waitForURL("**/welcome");
-  await expect(page.getByRole("heading", { name: "LifeFlow is for people 13 and older." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Skylings is for people 13 and older." })).toBeVisible();
   // every page leads back to the lock, and nothing of theirs is kept
   await page.goto("/money");
   await page.waitForURL("**/welcome");
-  await expect(page.getByRole("heading", { name: "LifeFlow is for people 13 and older." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Skylings is for people 13 and older." })).toBeVisible();
   const [row] = await queryAsUser<{ p: Record<string, unknown>; name: string }>(email, "select preferences as p, name from users where email = $1", [email]);
   expect(Object.keys(row.p).sort()).toEqual(["ageBlockedAt", "onboarding"]);
   expect(row.name).not.toBe("Rio Late");
@@ -179,12 +179,12 @@ test("under 13: one calm line, the welcome stays locked, and an older year later
   const email = await signUp(page, "Kai Young", { onboarding: "stay" });
   await setupSkyling(page);
   await setupAbout(page, { name: "Kai", birthday: `${new Date().getFullYear() - 9}-03-03`, week: "Classes" });
-  await expect(page.getByRole("heading", { name: "LifeFlow is for people 13 and older." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Skylings is for people 13 and older." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(page.getByLabel("Your birthday")).toHaveCount(0);
   // locked for the account: back to the app or the welcome, still the same line
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "LifeFlow is for people 13 and older." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Skylings is for people 13 and older." })).toBeVisible();
   // nothing else kept: no birthday, no school, the flag only
   const [row] = await queryAsUser<{ p: { ageBlockedAt?: string; birthDate?: string; school?: string } }>(
     email,
@@ -207,7 +207,7 @@ test("under 13: one calm line, the welcome stays locked, and an older year later
   expect(share.headers().location).toContain("/login");
   await page.goto("/settings");
   await page.waitForURL("**/welcome");
-  await expect(page.getByRole("heading", { name: "LifeFlow is for people 13 and older." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Skylings is for people 13 and older." })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("**/login");
 });

@@ -28,7 +28,7 @@ export function AiConsentCard({ name }: { name: string }) {
         <p className="text-[1rem] font-semibold">Before we start</p>
       </div>
       <p className="mt-3 text-[0.875rem] leading-relaxed text-text-2">
-        To answer, {name} sends your message and the parts of your LifeFlow data it needs (like tasks, classes or transactions) to OpenAI, our AI provider. They
+        To answer, {name} sends your message and the parts of your data it needs (like tasks, classes or transactions) to OpenAI, our AI provider. They
         don&apos;t use it to train their models. You can turn this off anytime in Settings.
       </p>
       <div className="mt-4 flex items-center gap-3">

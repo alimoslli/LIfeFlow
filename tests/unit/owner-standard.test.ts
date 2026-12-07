@@ -37,7 +37,7 @@ describe("the owner's standard is in the instructions (2026-11-27)", () => {
   });
   it('"are you an AI": in its own words, more when asked more, never a model or a company', () => {
     expect(fixed).toMatch(/Say it in your own words, never as a set line, and if they keep asking, tell them more/);
-    expect(fixed).toMatch(/an AI built for LifeFlow to help them keep their life in order/);
+    expect(fixed).toMatch(/an AI built for Skylings to help them keep their life in order/);
     expect(fixed).toMatch(/Never name the model, company or provider behind you/);
   });
   it("the last reminder carries it too, after the distress line, and the version moved", () => {

@@ -76,8 +76,8 @@ export async function emailRestartCode(password: string) {
       await sendEmail(cfg, {
         to: r.email,
         subject: `${r.code} is your code to reset two-step sign-in`,
-        text: `Your code to reset two-step sign-in on LifeFlow is ${r.code}.\n\nIt works once, for 10 minutes. If you didn't ask for this, change your password.`,
-        html: `<p>Your code to reset two-step sign-in on LifeFlow is</p><p style="font-size:28px;font-weight:600;letter-spacing:4px">${r.code}</p><p>It works once, for 10 minutes. If you didn't ask for this, change your password.</p>`,
+        text: `Your code to reset two-step sign-in on Skylings is ${r.code}.\n\nIt works once, for 10 minutes. If you didn't ask for this, change your password.`,
+        html: `<p>Your code to reset two-step sign-in on Skylings is</p><p style="font-size:28px;font-weight:600;letter-spacing:4px">${r.code}</p><p>It works once, for 10 minutes. If you didn't ask for this, change your password.</p>`,
       });
     } catch {
       throw new TwoFactorError("We couldn't send the email just now. Try again in a minute.");
@@ -107,9 +107,9 @@ export async function finishRestart(code: string) {
       after(() =>
         sendEmail(cfg, {
           to: user.email,
-          subject: "Two-step sign-in on LifeFlow was reset",
-          text: "Two-step sign-in on your LifeFlow account was reset with an email code. Set it up again in Settings, Security. If this wasn't you, change your password now.",
-          html: "<p>Two-step sign-in on your LifeFlow account was reset with an email code. Set it up again in Settings, Security.</p><p>If this wasn't you, change your password now.</p>",
+          subject: "Two-step sign-in on Skylings was reset",
+          text: "Two-step sign-in on your account was reset with an email code. Set it up again in Settings, Security. If this wasn't you, change your password now.",
+          html: "<p>Two-step sign-in on your account was reset with an email code. Set it up again in Settings, Security.</p><p>If this wasn't you, change your password now.</p>",
         }).catch(() => {}),
       );
     return {};

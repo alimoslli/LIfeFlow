@@ -22,7 +22,7 @@ export function ConnectForm({ challenge, state }: { challenge: string; state: st
       <div>
         <h1 className="font-display text-[2.375rem] leading-[1.1] font-medium tracking-tight">Connect your Mac.</h1>
         <p className="mt-2 text-[0.9375rem] text-muted">
-          Your skyling will live on your screen, with your day beside it. Only connect if you just chose Connect in LifeFlow on your Mac.
+          Your skyling will live on your screen, with your day beside it. Only connect if you just chose Connect in Skylings on your Mac.
         </p>
       </div>
       {error && (
@@ -32,7 +32,7 @@ export function ConnectForm({ challenge, state }: { challenge: string; state: st
       )}
       {sent ? (
         <p role="status" className="rounded-2xl bg-accent-soft px-4 py-3 text-sm text-text">
-          Done. You can close this tab and go back to LifeFlow on your Mac.
+          Done. You can close this tab and go back to Skylings on your Mac.
         </p>
       ) : (
         <SkyButton type="button" onClick={connect} disabled={pending} className="w-full">

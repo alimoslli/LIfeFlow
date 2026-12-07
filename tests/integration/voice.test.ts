@@ -62,7 +62,7 @@ describe("live voice", () => {
     const v = await buildVoiceSession(session, "home");
     // the persona, the person's context and the reply shape are the typed turn's own (buildContext)
     expect(v.instructions).toContain("Your name is Nova.");
-    expect(v.instructions).toContain("You are the user's skyling inside LifeFlow");
+    expect(v.instructions).toContain("You are the user's skyling inside Skylings");
     expect(v.instructions).toContain(REPLY_SHAPE);
     expect(v.instructions).toMatch(/same skyling as in the chat/);
     expect(v.instructions).toMatch(/up to about 80 words/);
@@ -72,7 +72,7 @@ describe("live voice", () => {
     process.env.OPENAI_API_KEY ||= "sk-test";
     const r = await startVoiceSession(session, "home", client);
     const minted = (calls[0] as { session: { instructions: string; tools: unknown[]; audio: { input: { transcription: { prompt: string } } } } }).session;
-    expect(minted.instructions).toContain("You are the user's skyling inside LifeFlow");
+    expect(minted.instructions).toContain("You are the user's skyling inside Skylings");
     expect(minted.tools.length).toBeGreaterThan(8);
     expect(minted).toMatchObject({ output_modalities: ["audio"], tool_choice: "auto" });
     expect(minted.audio.input.transcription.prompt).toMatch(/return nothing/);
@@ -98,7 +98,7 @@ describe("live voice", () => {
       expect(minted.instructions).toContain(instructionSection(heading));
     }
     expect(minted.instructions).toMatch(/never call yourself an assistant/i);
-    expect(minted.instructions).toMatch(/LifeFlow never moves money/);
+    expect(minted.instructions).toMatch(/Skylings never moves money/);
     expect(minted.instructions).toMatch(/Never claim an action succeeded unless a tool result returned ok: true/);
     expect(minted.instructions).toContain("988");
     expect(minted.instructions).toMatch(/Never name the model, company or provider/);

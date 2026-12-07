@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
  * people sharing one network (a campus, a carrier) can't block each other's sync with fake keys, and a real key is
  * limited per key. Keys are 192 random bits, so the IP limit is about load, not guessing.
  */
-const NO_KEY = "Invalid or revoked key. Create a new one in LifeFlow Settings, Integrations.";
+const NO_KEY = "Invalid or revoked key. Create a new one in Skylings Settings, Integrations.";
 const MAX_BODY = 200_000;
 
 export async function POST(req: Request) {

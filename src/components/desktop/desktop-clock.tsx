@@ -183,8 +183,8 @@ function BoxList({
           type="button"
           className="lf-desk-btn lf-desk-icon"
           data-testid="desktop-open"
-          aria-label="Open in LifeFlow"
-          title="Open in LifeFlow"
+          aria-label="Open in Skylings"
+          title="Open in Skylings"
           onClick={() => open("/")}
         >
           <PixelIcon name="open" className="h-4 w-4" />

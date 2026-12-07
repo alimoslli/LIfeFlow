@@ -66,7 +66,7 @@ export async function completeOAuthSignIn(
 
   if (state.mode === "link") {
     if (!state.userId) throw new ErrorClass(`Sign in first, then link ${label} from Settings.`);
-    if (known && known.userId !== state.userId) throw new ErrorClass(`This ${label} account is already linked to another LifeFlow account.`);
+    if (known && known.userId !== state.userId) throw new ErrorClass(`This ${label} account is already linked to another account.`);
     if (!known) await linkIdentity(db, provider, state.userId, claims, refreshToken ? encryptSecret(refreshToken) : null);
     else if (refreshToken) await storeRefreshToken(db, provider, claims.sub, refreshToken);
     return { kind: "linked", userId: state.userId };

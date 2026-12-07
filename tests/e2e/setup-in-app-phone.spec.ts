@@ -490,14 +490,14 @@ test("notifications the browser blocks never hold setup: it says so and lands on
   await reachable(page, n.getByRole("button", { name: "Not now" }));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/laptop-notify-ask.png` });
   await n.getByRole("button", { name: "Turn on notifications" }).click();
-  await expect(page.getByText("They're blocked for LifeFlow in this browser's settings.")).toBeVisible();
+  await expect(page.getByText("They're blocked for Skylings in this browser's settings.")).toBeVisible();
   await expect(page.locator(".dc-today[data-setup]")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya");
   await ctx.close();
 });
 
 test("an iPhone outside the installed app is told the one step, and a device that can't get them isn't asked", async ({ browser }) => {
-  // Safari on an iPhone has no push until LifeFlow is on the Home Screen
+  // Safari on an iPhone has no push until Skylings is on the Home Screen
   const ctx = await browser.newContext({
     ...SHORT_PHONE,
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1",

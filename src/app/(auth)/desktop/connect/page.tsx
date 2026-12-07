@@ -4,7 +4,7 @@ import { getSessionUser } from "@/server/auth/current-user";
 import { isCodeChallenge, isDesktopState } from "@/server/auth/desktop-connect";
 import { ConnectForm } from "./connect-form";
 
-export const metadata: Metadata = { title: "Connect LifeFlow on your Mac", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Connect Skylings on your Mac", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /**
@@ -16,7 +16,7 @@ export default async function DesktopConnectPage({ searchParams }: { searchParam
   if (!isCodeChallenge(challenge) || !isDesktopState(state)) {
     return (
       <div>
-        <h1 className="font-display text-[2rem] leading-[1.1] font-medium tracking-tight">Open LifeFlow on your Mac.</h1>
+        <h1 className="font-display text-[2rem] leading-[1.1] font-medium tracking-tight">Open Skylings on your Mac.</h1>
         <p className="mt-2 text-[0.9375rem] text-muted">This link needs to come from the Mac app. Choose Connect there and it will bring you back here.</p>
       </div>
     );

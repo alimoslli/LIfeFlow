@@ -70,7 +70,7 @@ export async function revokeHealthKeyAction(id: string): Promise<ActionState> {
 
 export async function connectCanvasAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const r = await mutate("integration.canvas.connected", async (s, u) => {
-    if (!isPro(u)) throw new ServiceError("Canvas sync is part of LifeFlow Pro. Upgrade in Settings → Plan.");
+    if (!isPro(u)) throw new ServiceError("Canvas sync is part of Skylings Pro. Upgrade in Settings → Plan.");
     const me = await connectCanvas(s, String(fd.get("url") ?? ""), String(fd.get("token") ?? ""));
     return `Connected to ${me.host}${me.name ? ` as ${me.name}` : ""}.`;
   });
@@ -80,7 +80,7 @@ export async function connectCanvasAction(_p: ActionState, fd: FormData): Promis
 
 export async function connectCanvasFeedAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const r = await mutate("integration.canvas.connected", async (s, u) => {
-    if (!isPro(u)) throw new ServiceError("Canvas sync is part of LifeFlow Pro. Upgrade in Settings → Plan.");
+    if (!isPro(u)) throw new ServiceError("Canvas sync is part of Skylings Pro. Upgrade in Settings → Plan.");
     const me = await connectCanvasFeed(s, String(fd.get("feed") ?? ""));
     return `Connected to ${me.host}.`;
   });

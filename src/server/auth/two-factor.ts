@@ -36,8 +36,8 @@ const RECOVERY_CODE_COUNT = 10;
 const PERIOD = 30;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
-const totpFor = (secretB32: string, label = "LifeFlow") =>
-  new TOTP({ issuer: "LifeFlow", label, algorithm: "SHA1", digits: 6, period: PERIOD, secret: Secret.fromBase32(secretB32) });
+const totpFor = (secretB32: string, label = "Skylings") =>
+  new TOTP({ issuer: "Skylings", label, algorithm: "SHA1", digits: 6, period: PERIOD, secret: Secret.fromBase32(secretB32) });
 const normalizeRecovery = (code: string) => code.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export function twoFactorAvailable(): boolean {

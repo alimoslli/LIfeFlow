@@ -1,3 +1,21 @@
+# Naming rule: Skylings, a skyling (owner, 2026-12-07)
+
+The owner: "change LifeFlow, as the app's name, to Skylings officially throughout the whole app. But make sure that, in every place it is placed as the app's name, it does make sense, because Skylings is the same name we refer to the characters in the app. Each one is a Skyling, and each Skyling has a name."
+
+- **Skylings** (capital S, plural in form, a singular verb, never "the Skylings", never "a Skylings") is the app: "Skylings puts your week on one sky."
+- **a skyling, your skyling, your skylings, the skylings** (lower case) are the characters. Each has its own name: Ray, Dawn, Goldie, Twinkle, Dreamy, or the name the person gave it.
+- **Who acts, in order of preference:**
+  1. the person's own skyling by its name where one skyling speaks or acts (notes, notifications, the chat): "Ray noticed your bill is due Friday";
+  2. "your skylings" where it reads as the whole sky's doing (summaries, the weekly look, the front page): "Your skylings noticed a busy Thursday";
+  3. "Skylings", the app, only where the product itself is meant (what it is, what it connects to, store and legal copy): "Skylings noticed" is fine too.
+  Never "the app noticed". Where an old line said "LifeFlow noticed", decide who really acts.
+- Never let one sentence make the reader guess app or character: the app by name once, the character as "your skyling" or by its name.
+- Wording that already uses the person's skyling by name (`assistantProfile`, `lib/jarvis-voice.ts`) stays as it is.
+- **LifeFlow** is only the company: "Skylings by LifeFlow", the legal pages' operator and the copyright line, and HQ and Admin ("LifeFlow HQ"). Code names, the repo, cookies, the `LifeFlowApp` user agent and the `lifeflow://` scheme don't change.
+- Never "assistant" or "companion"; don't lead with "AI"; no em dashes.
+
+The rest of this file is the older marketing draft and still says "LifeFlow" for the product. Read "LifeFlow" there as "Skylings" until that draft is rewritten (a separate marketing job).
+
 # The LifeFlow words (draft, waiting for the owner's yes)
 
 How we talk about LifeFlow in every ad, caption, post and page. The owner (2026-11-08): the old words are retired; each new word should be stitched into the app, "like an itinerary of the words we use when marketing". Until the owner says yes, this is a draft: use it for scripts and drafts, not for anything published.

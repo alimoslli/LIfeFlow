@@ -91,7 +91,7 @@ self.addEventListener("fetch", (event) => {
 // ---------------------------------------------------------------- push
 
 self.addEventListener("push", (event) => {
-  let msg = { title: "LifeFlow", body: "", url: "/", tag: undefined };
+  let msg = { title: "Skylings", body: "", url: "/", tag: undefined };
   try {
     msg = { ...msg, ...event.data.json() };
   } catch {}

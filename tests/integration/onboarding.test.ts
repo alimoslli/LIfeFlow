@@ -281,7 +281,7 @@ describe("onboarding", () => {
     // retyping an older year: still locked, still nothing kept
     expect(await run((s) => saveWelcomeProgress(s, "UTC", { birthDate: "2000-01-01" }))).toEqual({ blocked: true });
     expect((await prefs(user.id)).birthDate).toBeUndefined();
-    await expect(run((s) => finishOnboarding(s))).rejects.toThrow("LifeFlow is for people 13 and older.");
+    await expect(run((s) => finishOnboarding(s))).rejects.toThrow("Skylings is for people 13 and older.");
     expect(await run((s) => saveBirthday(s, "UTC", "2000-01-01"))).toEqual({ blocked: true });
     await expect(updateProfile(getDb(), user.id, { name: "Kai", timezone: "UTC", birthDate: "2000-01-01" })).rejects.toThrow("13 and older");
     p = await prefs(user.id);
@@ -513,7 +513,7 @@ describe("onboarding", () => {
     const flags = await getDb().select().from(errorReports).where(eq(errorReports.route, "age.lock"));
     expect(flags.map((f) => f.message)).toEqual(["Age lock: a locked account has a billing record. Review it in Stripe."]);
     await expect(updateProfile(getDb(), user.id, { name: "Con Firm", timezone: "UTC", birthDate: "2000-05-05" })).rejects.toThrow(
-      "LifeFlow is for people 13 and older.",
+      "Skylings is for people 13 and older.",
     );
   });
 

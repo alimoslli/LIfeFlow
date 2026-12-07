@@ -66,13 +66,13 @@ export function testingLimitMessage(
   const hours = Math.max(1, Math.ceil(retryAfterSeconds / 3600));
   const when = hours <= 36 ? `about ${hours} hour${hours === 1 ? "" : "s"}` : `about ${Math.ceil(hours / 24)} days`;
   const span = period === "day" ? "today's" : "this month's";
-  return `You've used ${span} ${limit} ${what}. While LifeFlow is in testing, everyone gets ${limit} a ${period}. More open up ${opensOn ? `on ${opensOn}` : `in ${when}`}.`;
+  return `You've used ${span} ${limit} ${what}. While Skylings is in testing, everyone gets ${limit} a ${period}. More open up ${opensOn ? `on ${opensOn}` : `in ${when}`}.`;
 }
 
 /** Shown when the monthly skyling allowance (or a counted limit such as voice minutes) is used up. */
 export const monthlyLimitMessage = (opensOn: string, testing = inTestingPhase()) =>
   testing
-    ? `You've reached this month's skyling limit while LifeFlow is in testing. It opens up again on ${opensOn}. Everything else in the app keeps working.`
+    ? `You've reached this month's skyling limit while Skylings is in testing. It opens up again on ${opensOn}. Everything else in the app keeps working.`
     : `You've reached this month's skyling allowance. It opens up again on ${opensOn}. Everything else in the app keeps working.`;
 export const PRO_FEATURES = {
   bank: "Bank sync",
@@ -91,7 +91,7 @@ export const isPro = (user: Pick<SessionUser, "plan" | "accountKind">, cfg = bil
 
 /** Throws a 402 with a plain message when a Pro feature is used on the free plan. */
 export function requirePro(user: Pick<SessionUser, "plan" | "accountKind">, feature: keyof typeof PRO_FEATURES) {
-  if (!isPro(user)) throw new HttpError(402, `${PRO_FEATURES[feature]} is part of LifeFlow Pro. Upgrade in Settings → Plan.`);
+  if (!isPro(user)) throw new HttpError(402, `${PRO_FEATURES[feature]} is part of Skylings Pro. Upgrade in Settings → Plan.`);
 }
 
 async function stripe(cfg: BillingConfig, path: string, params: Record<string, string>, fetchImpl: typeof fetch = fetch) {

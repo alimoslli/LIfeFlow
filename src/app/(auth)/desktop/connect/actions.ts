@@ -9,7 +9,7 @@ import { enforceRateLimit } from "@/server/http";
 /** Mints the one-time code for LifeFlow on this Mac and returns the lifeflow:// link that hands it over. Runs only on the person's tap. */
 export async function connectDesktopAction(challenge: string, state: string): Promise<{ href?: string; error?: string }> {
   const user = await requireUser();
-  if (!isCodeChallenge(challenge) || !isDesktopState(state)) return { error: "This link isn't complete. Open LifeFlow on your Mac and try again." };
+  if (!isCodeChallenge(challenge) || !isDesktopState(state)) return { error: "This link isn't complete. Open Skylings on your Mac and try again." };
   try {
     await enforceRateLimit(`desktop-mint:${user.id}`, 10, 900);
     const code = await mintDesktopCode(getDb(), user.id, (await cookies()).get(SESSION_COOKIE)?.value ?? "", challenge);

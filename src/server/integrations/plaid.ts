@@ -104,7 +104,7 @@ export async function createLinkToken(userId: string, opts: { accessToken?: stri
   const r = await call<{ link_token: string; expiration: string }>(
     "/link/token/create",
     {
-      client_name: "LifeFlow",
+      client_name: "Skylings",
       user: { client_user_id: userId },
       country_codes: ["US"],
       language: "en",

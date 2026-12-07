@@ -74,7 +74,7 @@ export async function performAction(
     case "contribute_goal": {
       const c = await contributeToGoal(scope, { goalId: a.goalId, amountCents: a.cents, date: today, note: "From your skyling" });
       return {
-        text: `Recorded ${usd(a.cents)} toward your goal. (LifeFlow doesn't move money; set it aside in your bank too.)`,
+        text: `Recorded ${usd(a.cents)} toward your goal. (Skylings doesn't move money; set it aside in your bank too.)`,
         undo: { contributionId: c.contribution.id },
       };
     }

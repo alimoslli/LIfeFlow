@@ -11,7 +11,7 @@ export async function startPhoneLinkAction(_p: ActionState, fd: FormData): Promi
   return mutate(
     "sms.code_sent",
     async (_s, u) => {
-      if (!isPro(u)) throw new ServiceError("Texting is part of LifeFlow Pro. Upgrade in Settings → Plan.");
+      if (!isPro(u)) throw new ServiceError("Texting is part of Skylings Pro. Upgrade in Settings → Plan.");
       return `Code sent to ${await startPhoneLink(getDb(), u.id, String(fd.get("phone") ?? ""))}.`;
     },
     AT,

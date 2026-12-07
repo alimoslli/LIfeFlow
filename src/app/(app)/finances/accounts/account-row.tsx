@@ -113,7 +113,7 @@ export function AccountRow({ a, save, off }: { a: AccountView; save: FormAct; of
                 confirm={`Hide ${a.name}? Its bank transactions are removed. You can turn it back on.`}
                 className="lf-sb-link text-sm text-text-2"
               >
-                <PixelIcon name="hide" className="h-4 w-4" aria-hidden /> Don&apos;t use in LifeFlow
+                <PixelIcon name="hide" className="h-4 w-4" aria-hidden /> Don&apos;t use in Skylings
               </ActionButton>
             ) : (
               <ActionButton action={off} confirm={`Archive ${a.name}? Its transactions are kept.`} className="lf-sb-link text-sm text-text-2">

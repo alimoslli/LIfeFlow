@@ -997,7 +997,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
           )}</span>${sameTime || x.someday ? "" : `<span class="dc-r-t">${esc(timeOf(x))}</span>`}</button>`,
       )
       .join("");
-    const moreRow = more ? `<button type="button" class="dc-d-row dc-d-more">${more} more in LifeFlow</button>` : "";
+    const moreRow = more ? `<button type="button" class="dc-d-row dc-d-more">${more} more in Skylings</button>` : "";
     detail.style.maxHeight = "";
     detail.innerHTML = `<div class="dc-d-ic" aria-hidden="true">${iconHtml(n.it.icon)}</div><div class="dc-d-body"><div class="dc-d-k">${esc(kick)}</div><div class="dc-d-list">${rows}${moreRow}</div></div>${closeBtn()}`;
     wireClose();
@@ -1129,7 +1129,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     const onPage = it.origin === "task" || it.origin === "reminder" || it.origin === "goal" || it.origin === "milestone";
     const acts = opts.example
       ? ""
-      : `${canDo ? '<button type="button" class="dc-d-done">Done</button>' : ""}${inPlace ? '<button type="button" class="dc-d-edit">Edit</button>' : ""}<button type="button" class="dc-d-open">${esc(onPage ? (PRESS_ONLY ? "Open in LifeFlow" : "Edit") : openLabel(it.href))}</button>`;
+      : `${canDo ? '<button type="button" class="dc-d-done">Done</button>' : ""}${inPlace ? '<button type="button" class="dc-d-edit">Edit</button>' : ""}<button type="button" class="dc-d-open">${esc(onPage ? (PRESS_ONLY ? "Open in Skylings" : "Edit") : openLabel(it.href))}</button>`;
     detail.style.maxHeight = "";
     detail.innerHTML = `<div class="dc-d-ic" aria-hidden="true">${iconHtml(it.icon)}</div><div class="dc-d-body"><div class="dc-d-k">${esc(kick)}</div><div class="dc-d-t">${esc(
       it.title,

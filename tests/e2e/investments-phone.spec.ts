@@ -48,7 +48,7 @@ test("investments are part of Accounts: old link, add a holding, what if, basics
   await expect(whatIf).toBeHidden();
   await section.getByRole("button", { name: "Investing basics" }).click();
   const basics = page.getByRole("dialog", { name: "Investing basics" });
-  await expect(basics.getByText("LifeFlow never trades or moves money.")).toBeVisible();
+  await expect(basics.getByText("Skylings never trades or moves money.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(basics).toBeHidden();
 

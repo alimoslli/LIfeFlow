@@ -107,7 +107,7 @@ test("a new sign-up goes straight to their place in line, birthday first; the ap
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
   // The confirm card is a peer section, so its heading is an h2 too, and it comes first (it is the one thing to do here).
   // On an iPhone in Safari the Home Screen steps come right after it (home-screen-first-phone.spec.ts covers when they show).
-  expect(headings.filter((h) => h !== "Put LifeFlow on your Home Screen")).toEqual([
+  expect(headings.filter((h) => h !== "Put Skylings on your Home Screen")).toEqual([
     "Confirm your email",
     "Every friend who joins moves you up.",
     "Try your sky while you wait",

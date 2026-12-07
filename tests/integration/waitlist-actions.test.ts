@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({ user: null as SessionUser | null, sent: [] as stri
 vi.mock("@/server/auth/current-user", () => ({ getAccountUser: async () => h.user, clientIp: async () => h.ip }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/server/integrations/email", () => ({
-  emailConfig: () => ({ apiKey: "test", from: "LifeFlow <test@example.com>" }),
+  emailConfig: () => ({ apiKey: "test", from: "Skylings <test@example.com>" }),
   sendEmail: async (_cfg: unknown, m: { text: string }) => {
     h.sent.push(m.text);
     return { id: "msg_test" };

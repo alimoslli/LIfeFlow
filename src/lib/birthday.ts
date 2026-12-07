@@ -3,7 +3,7 @@ import { DATE_RE } from "./dates";
 /** LifeFlow is for people 13 and older (Terms, section 2; Privacy, children). */
 export const MIN_AGE = 13;
 /** Said once, calmly, with no invitation to try another year (owner, 2026-11-10). */
-export const AGE_LINE = `LifeFlow is for people ${MIN_AGE} and older.`;
+export const AGE_LINE = `Skylings is for people ${MIN_AGE} and older.`;
 /**
  * Below this a date is a slip, never an answer (a phone's date picker opens on today, and one tap saves it; the review of
  * 0c77531): it gets "Check the year." and can never lock an account.

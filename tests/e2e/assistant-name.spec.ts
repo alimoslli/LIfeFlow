@@ -32,6 +32,9 @@ const PAGES = [
 async function expectNoJarvis(page: Page, where: string) {
   const seen = await whatUsersSee(page);
   expect(seen, where).not.toMatch(/jarvis/i);
+  // owner, 2026-12-07: the app is "Skylings"; "LifeFlow" is only the company line "Skylings by LifeFlow"; never "the Skylings" or "a Skylings"
+  expect(seen.replace(/Skylings by LifeFlow/g, ""), `${where}: LifeFlow is only the company`).not.toMatch(/LifeFlow/);
+  expect(seen, `${where}: the app is never "the Skylings" or "a Skylings"`).not.toMatch(/\b([Tt]he|[Aa]n?) Skylings\b/);
   // owner, 2026-11-10: the old identity is gone (the name "Dev", the "Home context" label)
   expect(seen, `${where}: no old name`).not.toMatch(/\bDev\b|context\b/);
   // owner, 2026-11-09: it's your skyling, never an assistant or an AI assistant
@@ -88,17 +91,17 @@ test("a new user who never names the skyling never sees 'Jarvis'", async ({ page
   expect(prefs.p.assistantName).toBeUndefined();
 
   // No tour after setup (item 7); replayed from Settings, every step still never says "Jarvis".
-  await expect(page.getByRole("dialog", { name: "Welcome to LifeFlow" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Welcome to Skylings" })).toHaveCount(0);
   await page.goto("/settings");
   await page.getByRole("button", { name: "Replay the tour" }).click();
   await page.waitForURL((u) => u.pathname === "/");
-  await expect(page.getByRole("dialog", { name: "Welcome to LifeFlow" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Welcome to Skylings" })).toBeVisible();
   for (let i = 0; i < 12 && (await page.getByRole("button", { name: "Next", exact: true }).isVisible()); i++) {
     await expectNoJarvis(page, `tour step ${i + 1}`);
     await page.getByRole("button", { name: "Next", exact: true }).click();
   }
   await expectNoJarvis(page, "tour: last step");
-  await page.getByRole("button", { name: "Start using LifeFlow" }).click();
+  await page.getByRole("button", { name: "Start using Skylings" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Phone: the skyling has its own tab on the dock, by its own name (owner, 2026-11-10).

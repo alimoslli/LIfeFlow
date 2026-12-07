@@ -83,7 +83,7 @@ test("is installable: manifest and icons load without signing in", async ({ requ
   const res = await request.get("/manifest.webmanifest");
   expect(res.status()).toBe(200);
   const manifest = await res.json();
-  expect(manifest).toMatchObject({ name: "LifeFlow", display: "standalone", start_url: "/" });
+  expect(manifest).toMatchObject({ name: "Skylings", display: "standalone", start_url: "/" });
   for (const icon of manifest.icons) expect((await request.get(icon.src)).status()).toBe(200);
   expect((await request.get("/icons/apple-touch-icon.png")).status()).toBe(200);
 });

@@ -73,7 +73,7 @@ export default async function TextJarvisPage() {
             </ActionForm>
           )}
           <p className="text-xs leading-relaxed text-muted">
-            By tapping Send code, you agree to get texts from LifeFlow: a sign-up code, and {name}&apos;s replies to the messages you send. Message frequency
+            By tapping Send code, you agree to get texts from Skylings: a sign-up code, and {name}&apos;s replies to the messages you send. Message frequency
             varies. Msg &amp; data rates may apply. Reply HELP for help or STOP to opt out at any time. See our{" "}
             <Link href="/terms" className="underline">
               Terms

@@ -137,7 +137,7 @@ export function PlaidLinkButton({
     <div className="flex flex-col gap-2">
       {!reconnect && (
         <p className="text-xs text-muted">
-          You&apos;ll sign in to your bank inside Plaid. LifeFlow never sees your bank password, gets read-only access (it can&apos;t move money), and you can
+          You&apos;ll sign in to your bank inside Plaid. Skylings never sees your bank password, gets read-only access (it can&apos;t move money), and you can
           disconnect any time.
         </p>
       )}

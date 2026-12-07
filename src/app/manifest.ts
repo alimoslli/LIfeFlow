@@ -4,8 +4,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "LifeFlow",
-    short_name: "LifeFlow",
+    name: "Skylings",
+    short_name: "Skylings",
     description: "Your whole week on one calm sky, with a little skyling who keeps an eye on it.",
     start_url: "/",
     scope: "/",
@@ -47,7 +47,7 @@ export default function manifest(): MetadataRoute.Manifest {
     screenshots: [
       { src: "/screenshots/today-phone.png", sizes: "780x1688", type: "image/png", form_factor: "narrow", label: "Today: your plan, money and what's next" },
       { src: "/screenshots/money-phone.png", sizes: "780x1688", type: "image/png", form_factor: "narrow", label: "Money: available now, spending and bills" },
-      { src: "/screenshots/today-wide.png", sizes: "1440x900", type: "image/png", form_factor: "wide", label: "LifeFlow on a computer" },
+      { src: "/screenshots/today-wide.png", sizes: "1440x900", type: "image/png", form_factor: "wide", label: "Skylings on a computer" },
     ],
   };
 }

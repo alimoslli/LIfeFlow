@@ -9,7 +9,7 @@ import { makeUser } from "../helpers";
 
 afterAll(closeDb);
 const db = () => getDb();
-const cfg = { apiKey: "k", from: "LifeFlow <hi@example.com>" };
+const cfg = { apiKey: "k", from: "Skylings <hi@example.com>" };
 const env = { APP_URL: "https://app.example.com/" };
 
 async function waiting(name: string) {

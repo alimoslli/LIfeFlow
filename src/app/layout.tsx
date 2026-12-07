@@ -19,11 +19,11 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], sty
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL || "https://lifeflowweb.com"),
-  title: { default: "LifeFlow", template: "%s · LifeFlow" },
+  title: { default: "Skylings", template: "%s · Skylings" },
   description:
-    "LifeFlow puts your calendar, tasks, schedules, money, goals, habits and health on one calm sky, with a little skyling who keeps an eye on your day.",
-  applicationName: "LifeFlow",
-  appleWebApp: { capable: true, title: "LifeFlow", statusBarStyle: "default" },
+    "Skylings puts your calendar, tasks, schedules, money, goals, habits and health on one calm sky, with a little skyling who keeps an eye on your day.",
+  applicationName: "Skylings",
+  appleWebApp: { capable: true, title: "Skylings", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/brand/lifeflow-mark-192.png", sizes: "192x192", type: "image/png" },
@@ -33,14 +33,14 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "LifeFlow",
-    title: "LifeFlow: Your whole life, in flow.",
+    siteName: "Skylings",
+    title: "Skylings: a day planner for students with classes, shifts and money",
     description: "Your whole week on one calm sky, with a little skyling who keeps an eye on it.",
-    images: [{ url: "/brand/lifeflow-social.png", width: 1200, height: 630, alt: "LifeFlow" }],
+    images: [{ url: "/brand/lifeflow-social.png", width: 1200, height: 630, alt: "Skylings" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "LifeFlow: Your whole life, in flow.",
+    title: "Skylings: a day planner for students with classes, shifts and money",
     description: "Your whole week on one calm sky, with a little skyling who keeps an eye on it.",
     images: ["/brand/lifeflow-social.png"],
   },

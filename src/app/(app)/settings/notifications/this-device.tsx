@@ -91,7 +91,7 @@ export function ThisDevice({ available }: { available: boolean }) {
     <div data-testid="push-state" data-state={state}>
       {state === "loading" && <p className="text-sm text-muted">Checking…</p>}
       {state === "needs-install" && (
-        <p className="text-sm text-text-2">On iPhone, tap Share, then &quot;Add to Home Screen&quot;, and open LifeFlow from there.</p>
+        <p className="text-sm text-text-2">On iPhone, tap Share, then &quot;Add to Home Screen&quot;, and open Skylings from there.</p>
       )}
       {state === "unsupported" && <p className="text-sm text-text-2">This browser can&apos;t show notifications.</p>}
       {state === "denied" && <p className="text-sm text-text-2">Notifications are blocked. Allow them in your browser or phone settings, then reload.</p>}

@@ -28,12 +28,12 @@ describe("copy leftovers (audit A21)", () => {
     expect(tour).not.toContain(EM_DASH);
   });
 
-  it("share titles use the tagline, without an em dash", () => {
+  it("share titles use the plain description, without an em dash", () => {
     for (const file of ["app/layout.tsx", "app/landing/page.tsx"]) {
       const text = src(file);
       expect(text, file).not.toContain(EM_DASH);
       expect(text, file).not.toMatch(/made simple/);
     }
-    expect(src("app/layout.tsx").match(/title: "LifeFlow: Your whole life, in flow\."/g)).toHaveLength(2);
+    expect(src("app/layout.tsx").match(/title: "Skylings: a day planner for students with classes, shifts and money"/g)).toHaveLength(2);
   });
 });

@@ -7,7 +7,7 @@ import { scrub } from "@/server/services/error-reports";
  * failed for everyone but the owner, and the report only said "HTTP 403"). The reason is bounded, and the error report
  * scrubs any address in it.
  */
-const cfg = { apiKey: "re_test", from: "LifeFlow <hello@lifeflowweb.com>" };
+const cfg = { apiKey: "re_test", from: "Skylings <hello@lifeflowweb.com>" };
 const msg = { to: "someone@example.com", subject: "s", text: "t", html: "<p>t</p>" };
 const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 

@@ -19,7 +19,7 @@ export function FeedbackCard() {
     <section id="feedback" aria-label="Send feedback" className="scroll-mt-24">
       <Card className="p-5">
         <h2 className="font-display text-[1.375rem] leading-tight font-medium tracking-tight">Tell us what to fix</h2>
-        <p className="mt-1 mb-4 text-[0.9375rem] text-text-2">It goes straight to the person building LifeFlow, who may reply by email.</p>
+        <p className="mt-1 mb-4 text-[0.9375rem] text-text-2">It goes straight to the person building Skylings, who may reply by email.</p>
         <ActionForm action={sendFeedbackAction} showSuccess className="flex flex-col gap-4">
           <fieldset className="flex flex-wrap gap-2">
             <legend className="sr-only">What kind of feedback</legend>
@@ -41,7 +41,7 @@ export function FeedbackCard() {
               minLength={3}
               maxLength={2000}
               rows={5}
-              placeholder="What happened, or what would make LifeFlow better?"
+              placeholder="What happened, or what would make Skylings better?"
               className="lf-composer rounded-2xl bg-surface-2 px-4 py-3 text-[1rem] leading-relaxed placeholder:text-muted focus:ring-2 focus:ring-accent/30 focus:outline-none"
             />
           </label>

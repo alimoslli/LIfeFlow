@@ -126,7 +126,7 @@ export default async function IntegrationsSettings({ searchParams }: { searchPar
             {d.banks.length ? `${d.banks.length} connected` : "Not connected"}
           </Badge>
         </div>
-        <p className="mb-4 text-sm text-text-2">Read-only. LifeFlow can&apos;t move money.</p>
+        <p className="mb-4 text-sm text-text-2">Read-only. Skylings can&apos;t move money.</p>
         <BankConnections
           configured={!!plaidConfig()}
           disconnect={disconnectBankAction}

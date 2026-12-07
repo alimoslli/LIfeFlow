@@ -4,7 +4,7 @@
  * Variables). Until they're set, the pages use neutral wording rather than
  * made-up details.
  */
-export const LEGAL_EFFECTIVE_DATE = "October 28, 2026";
+export const LEGAL_EFFECTIVE_DATE = "December 7, 2026";
 /** The Privacy Policy's last change (birthday, school and work, 2026-11-10); the Terms keep the date above. */
 export const PRIVACY_UPDATED_DATE = "November 12, 2026";
 

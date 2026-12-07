@@ -71,13 +71,13 @@ describe("passkeys", () => {
       rpID: "localhost",
       origin: "http://localhost:3100",
       origins: ["http://localhost:3100"],
-      rpName: "LifeFlow",
+      rpName: "Skylings",
     });
     expect(relyingParty("https://evil.example/api/x", { APP_URL: "https://www.lifeflow.app", WEBAUTHN_RP_ID: "lifeflow.app" })).toEqual({
       rpID: "lifeflow.app",
       origin: "https://www.lifeflow.app",
       origins: ["https://www.lifeflow.app"],
-      rpName: "LifeFlow",
+      rpName: "Skylings",
     });
     expect(passkeyNameFrom("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1")).toBe("iPhone");
     expect(passkeyNameFrom("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36")).toBe("Mac (Chrome)");
@@ -227,7 +227,7 @@ describe("Sign in with Apple", () => {
     const b = await makeUser();
     const claims = { sub: `001.${crypto.randomUUID()}`, email: null, emailVerified: false, isPrivateEmail: false };
     expect((await completeAppleSignIn(db, claims, { mode: "link", tz: "UTC", userId: a.user.id }, null)).kind).toBe("linked");
-    await expect(completeAppleSignIn(db, claims, { mode: "link", tz: "UTC", userId: b.user.id }, null)).rejects.toThrow(/another LifeFlow account/);
+    await expect(completeAppleSignIn(db, claims, { mode: "link", tz: "UTC", userId: b.user.id }, null)).rejects.toThrow(/already linked to another account/);
   });
 
   it("starts with a state and nonce saved on the server", async () => {
@@ -249,7 +249,7 @@ describe("forgot password", () => {
 
   it("emails a one-hour, one-use link and signs out everywhere after the reset", async () => {
     process.env.RESEND_API_KEY = "re_test";
-    process.env.EMAIL_FROM = "LifeFlow <hello@example.com>";
+    process.env.EMAIL_FROM = "Skylings <hello@example.com>";
     const db = getDb();
     const { user } = await makeUser("Noa Reset");
     const session = await createSession(db, user.id);

@@ -51,7 +51,7 @@ export const SKILLS: SkillFile[] = [
   {
     "name": "app-operator",
     "title": "App operator",
-    "description": "Creates, edits and deletes anything in LifeFlow on command and confirms what changed.",
+    "description": "Creates, edits and deletes anything in Skylings on command and confirms what changed.",
     "triggers": [
       "add",
       "create",
