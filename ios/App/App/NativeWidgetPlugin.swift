@@ -127,8 +127,10 @@ public class NativeWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// On sign-out: the widgets go back to asking to open the app, and nothing of the person stays in the App Group or the Keychain.
     @objc func clear(_ call: CAPPluginCall) {
+        let revoke = WidgetAPI.revokeRequest() // best effort: tell the server first, never wait for it
         WidgetStore.clearAll()
         WidgetCenter.shared.reloadAllTimelines()
+        if let revoke { Task.detached { await WidgetAPI.fire(revoke) } }
         Task {
             await NativeLivePlugin.endAll()
             call.resolve()

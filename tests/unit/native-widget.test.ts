@@ -77,6 +77,25 @@ describe("the widget target", () => {
     expect(views).toContain(".interpolation(.none)");
     expect(code("ios/App/Shared/WidgetModels.swift")).toContain("var icons: [Icon]?");
   });
+  it("shows an item's own words (homeTitle) only on the Home Screen, never on the Lock Screen, inline or Live Activity", () => {
+    const code = (f: string) => read(f).replace(/\/\/.*$/gm, "");
+    for (const f of ["LockViews", "LiveActivityWidget"]) expect(code(`ios/App/SkylingsWidget/${f}.swift`), f).not.toMatch(/homeTitle|homeText/);
+    expect(code("ios/App/App/NativeLivePlugin.swift")).not.toMatch(/homeTitle/);
+    const logic = code("ios/App/SkylingsWidget/DayLogic.swift");
+    expect(logic).toContain("home ? WidgetDay.homeText"); // only when the Home Screen asks
+    expect(code("ios/App/SkylingsWidget/LockViews.swift")).not.toContain("home: true");
+    expect(code("ios/App/SkylingsWidget/HomeViews.swift")).toContain("home: true");
+  });
+  it("keeps the key on this device, opens only the paths the widget sends, and tells the server on sign-out", () => {
+    const code = (f: string) => read(f).replace(/\/\/.*$/gm, "");
+    const store = code("ios/App/Shared/WidgetStore.swift");
+    expect(store).toContain("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly");
+    expect(store).not.toMatch(/kSecAttrAccessibleAfterFirstUnlock\b[^T]/);
+    expect(store).toContain("static func isAllowedOpenPath");
+    expect(store).toContain('p == "/today" || p == "/jarvis?voice=1"');
+    expect(code("ios/App/App/NativeWidgetPlugin.swift")).toMatch(/revokeRequest\(\)[\s\S]*clearAll\(\)/);
+    expect(code("ios/App/Shared/WidgetAPI.swift")).toContain('"/api/native/widget-key", method: "DELETE"');
+  });
   it("registers the Live Activity plugin and asks for Live Activities", () => {
     expect(read("ios/App/App/MainViewController.swift")).toContain("NativeLivePlugin()");
     expect(read("ios/App/App/Info.plist")).toMatch(/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);

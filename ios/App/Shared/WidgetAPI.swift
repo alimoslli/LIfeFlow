@@ -32,6 +32,11 @@ enum WidgetAPI {
         return (data, http)
     }
 
+    /// The sign-out call, built while the key still exists (the caller wipes right after and fires it without waiting).
+    static func revokeRequest() -> URLRequest? { request("/api/native/widget-key", method: "DELETE") }
+
+    static func fire(_ r: URLRequest) async { _ = await send(r) }
+
     static func fetchDay() async -> DayResult {
         guard let r = request("/api/widget/day", method: "GET") else { return .failed }
         guard let (data, http) = await send(r) else { return .failed }

@@ -153,7 +153,7 @@ struct SmallNextView: View {
 
     var body: some View {
         let p = Palette(scheme: scheme)
-        let w = DayLogic.words(entry)
+        let w = DayLogic.words(entry, home: true)
         let room = stepRoom(entry)
         GeometryReader { g in
             VStack(spacing: 0) {
@@ -196,7 +196,7 @@ struct MediumNextView: View {
 
     private var following: [WidgetDay.Item] {
         guard let day = entry.day else { return [] }
-        let w = DayLogic.words(entry)
+        let w = DayLogic.words(entry, home: true)
         let from = (w.index ?? -1) + 1
         guard from < day.items.count else { return [] }
         return Array(day.items[from...].filter { !$0.done }.prefix(2))
@@ -204,7 +204,7 @@ struct MediumNextView: View {
 
     var body: some View {
         let p = Palette(scheme: scheme)
-        let w = DayLogic.words(entry)
+        let w = DayLogic.words(entry, home: true)
         HStack(spacing: 0) {
             Button(intent: FlipFaceIntent()) {
                 FrameArt(size: "medium", entry: entry).frame(width: 140).frame(maxHeight: .infinity).clipped()
@@ -222,7 +222,7 @@ struct MediumNextView: View {
                 ForEach(following) { it in
                     HStack(spacing: 8) {
                         StopIcon(key: it.icon, color: p.ink, size: 24)
-                        Text(it.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1).privacySensitive()
+                        Text(WidgetDay.homeText(title: it.title, homeTitle: it.homeTitle)).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1).privacySensitive()
                         Spacer(minLength: 4)
                         Text(DayLogic.clock(it.startsAt, tz: entry.day?.tz)).font(.system(size: 13)).foregroundStyle(p.muted).lineLimit(1).privacySensitive()
                     }
@@ -244,7 +244,7 @@ struct LargeNextView: View {
 
     var body: some View {
         let p = Palette(scheme: scheme)
-        let w = DayLogic.words(entry)
+        let w = DayLogic.words(entry, home: true)
         let room = stepRoom(entry)
         GeometryReader { g in
             VStack(spacing: 0) {
@@ -290,7 +290,7 @@ struct LargeNextView: View {
                 Text(c.headline).font(.system(size: 17, weight: .bold)).foregroundStyle(p.ink).lineLimit(2).privacySensitive()
                 Text(c.detail).font(.system(size: 13)).foregroundStyle(p.muted).lineLimit(2).privacySensitive()
                 Spacer(minLength: 0)
-                OptLink(url: WidgetStore.link(c.fixUrl)) {
+                OptLink(url: WidgetStore.link(c.fixUrl) ?? WidgetStore.link("/today")) {
                     Text("Fix it").font(.system(size: 17, weight: .bold)).foregroundStyle(Color(hex: 0x0F1A2A)).frame(maxWidth: .infinity).frame(height: 44)
                         .background(Capsule().fill(DayLogic.accent))
                 }
@@ -338,7 +338,7 @@ struct LargeNextView: View {
             .accessibilityLabel(done ? "Mark not done" : "Mark done")
             OptLink(url: WidgetStore.link("/today")) {
                 HStack {
-                    Text(t.title).font(.system(size: 15)).foregroundStyle(p.ink.opacity(done ? 0.55 : 1)).strikethrough(done).lineLimit(1).privacySensitive()
+                    Text(WidgetDay.homeText(title: t.title, homeTitle: t.homeTitle)).font(.system(size: 15)).foregroundStyle(p.ink.opacity(done ? 0.55 : 1)).strikethrough(done).lineLimit(1).privacySensitive()
                     Spacer(minLength: 4)
                     Text(t.due).font(.system(size: 13)).foregroundStyle(p.muted).lineLimit(1)
                 }
