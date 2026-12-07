@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { HQ_SIGN_IN, hostRule, hqHostFrom } from "@/lib/hq-host";
+import { isShellAgent, shellRoute } from "@/lib/shell-route";
 
 /**
  * Optimistic redirect for signed-out visitors. This only checks that a
@@ -46,15 +47,6 @@ const PUBLIC = [
   "/sw.js",
 ];
 
-/** The website's own pages, which the App Store app must never show. */
-const WEBSITE_ONLY = ["/", "/landing", "/about"];
-/** Where the App Store app goes instead of a website page, or null to carry on. */
-export function websiteInApp(pathname: string, ua: string | null, signedIn: boolean): string | null {
-  if (!/LifeFlowApp/.test(ua ?? "") || !WEBSITE_ONLY.includes(pathname)) return null;
-  if (!signedIn) return "/login";
-  return pathname === "/" ? null : "/";
-}
-
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   // Headquarters on its own address (HQ_HOST, owner 2026-12-01): there only HQ's paths exist. Unset, none of this runs.
@@ -86,14 +78,16 @@ export function proxy(req: NextRequest) {
     }
     return NextResponse.next();
   }
-  // The App Store app is the app, never the website (owner, 2026-12-06): signed out, its front page, landing and about pages go
-  // to sign-in; signed in, "/" is Today already and the website's pages go there. Its user agent carries "LifeFlowApp".
-  const inAppTo = websiteInApp(pathname, req.headers.get("user-agent"), req.cookies.has("bf_session"));
-  if (inAppTo) {
-    const url = req.nextUrl.clone();
-    url.pathname = inAppTo;
-    url.search = "";
-    return NextResponse.redirect(url);
+  // Inside the iPhone app: the app, never the website, and no internal tools (lib/shell-route.ts; not a security boundary)
+  if (isShellAgent(req.headers.get("user-agent"))) {
+    const route = shellRoute(pathname, req.cookies.has("bf_session"));
+    if (route?.kind === "notfound") return new NextResponse("Not found", { status: 404 });
+    if (route?.kind === "redirect") {
+      const url = req.nextUrl.clone();
+      url.pathname = route.path;
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
   }
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
   if (!req.cookies.has("bf_session")) {

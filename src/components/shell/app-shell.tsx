@@ -269,7 +269,7 @@ export function AppShell({
               be able to continue a chat"); Today has its own chat bar. */}
           <div
             className={cn(
-              "lf-tabbar fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] lf-bar z-40 rounded-[28px] bg-surface shadow-lift md:hidden",
+              "lf-tabbar fixed inset-x-3 bottom-[max(0.75rem,var(--lf-inset-bottom))] lf-bar z-40 rounded-[28px] bg-surface shadow-lift md:hidden",
               settingUp && "hidden",
             )}
           >

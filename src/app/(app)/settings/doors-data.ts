@@ -9,6 +9,8 @@ import { smsConfig } from "@/server/integrations/twilio";
 import { integrationStatus } from "@/server/services/integrations";
 import type { Door } from "@/components/settings/door-grid";
 import { PLACES } from "@/lib/places";
+import { headers } from "next/headers";
+import { isShellAgent } from "@/lib/shell-route";
 
 export type SettingsDoors = { name: string; email: string; doors: Door[] };
 
@@ -26,8 +28,10 @@ export async function settingsDoors(): Promise<SettingsDoors> {
     const google = list.find((i) => i.provider === "google")?.connections.length ?? 0;
     return { id: u.id, name: u.name, email: u.email, assistant: assistantProfile(u.preferences, u.timezone).name, connected: google + banks.length };
   });
-  // Only the owner sees this door (ADR 0022); for everyone else it doesn't exist.
-  const isAdmin = !!(await adminFor(getDb(), d.id).catch(() => null));
+  // Only the owner sees this door (ADR 0022); for everyone else it doesn't exist. Never inside the iPhone app either
+  // (owner, 2026-12-06: internal tools never show in the customer app); requireAdmin() stays the real lock.
+  const inShell = isShellAgent((await headers()).get("user-agent"));
+  const isAdmin = !inShell && !!(await adminFor(getDb(), d.id).catch(() => null));
   const doors: Door[] = [
     { href: "/settings/profile", icon: "person", label: "You and the look", detail: "Name, theme, text size" },
     { href: "/settings/notifications", icon: "bell", label: "Notifications", detail: "What reaches you, and when" },
