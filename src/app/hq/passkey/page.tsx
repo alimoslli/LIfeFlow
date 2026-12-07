@@ -14,7 +14,8 @@ export default async function HqPasskeyPage() {
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 p-6 text-center">
       <h1 className="text-2xl font-semibold">Add Face ID for Headquarters</h1>
       <p className="text-sm opacity-80">
-        Your old passkey belongs to the old address. Add one here, then use Add to Home Screen to keep Headquarters on your phone.
+        A passkey made for the old address does not work here. Add one for this address, then use Add to Home Screen to keep Headquarters on your phone. Already
+        did? Skip.
       </p>
       <AddHqPasskey />
     </div>

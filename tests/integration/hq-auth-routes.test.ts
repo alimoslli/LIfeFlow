@@ -194,7 +194,7 @@ describe("registering a passkey on Headquarters' address", () => {
 
 describe("the hand-off post on Headquarters' address", () => {
   const toSignIn = `${HQ}/hq-sign-in?error=1`;
-  it("a valid token starts a session and goes to the passkey step, or straight in when a passkey exists", async () => {
+  it("a valid token starts a session and always offers the passkey step, even when an old-address passkey exists", async () => {
     const { user, token } = await person();
     const t1 = await mintHqHandoff(db(), user.id, token);
     const r = await handoff(t1);
@@ -215,7 +215,7 @@ describe("the hand-off post on Headquarters' address", () => {
       name: "x",
     });
     const r2 = await handoff(await mintHqHandoff(db(), user.id, token));
-    expect(r2.headers.get("location")).toBe(`${HQ}/`);
+    expect(r2.headers.get("location")).toBe(`${HQ}/hq/passkey`); // that passkey may belong to the old ID: offered anyway
   });
   it("a replayed or garbage token goes back to sign-in with an error and starts no session", async () => {
     const { user, token } = await person();

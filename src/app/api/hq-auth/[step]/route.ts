@@ -16,9 +16,7 @@ import {
   startPasskeyAuthentication,
   startPasskeyRegistration,
 } from "@/server/auth/passkeys";
-import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { passkeys } from "@/server/db/schema";
 import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/server/http";
 import { audit } from "@/server/services/audit";
@@ -57,9 +55,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
       // A fresh HQ-host session that did the full two steps on the main address (the handoff refuses one that skipped them).
       await startSession(taken.userId);
       await withUser(taken.userId, (s) => audit(s, "user", "auth.login", undefined, { ip, method: "hq-handoff" }));
-      // No passkey yet for this ID: add one now (the owner's first visit after the domain move); otherwise straight in.
-      const have = await db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, taken.userId)).limit(1);
-      return NextResponse.redirect(new URL(have.length ? "/" : "/hq/passkey", hqOrigin(hq)), 303);
+      // The hand-off is the way in when no passkey works here, so it always offers to add one (skippable). Passkeys do not store the ID
+      // they were made under, so "has one" cannot tell an old-address passkey from a current one; offering is the smallest safe choice
+      // (no schema change). The page is owner-only and harmless to skip.
+      return NextResponse.redirect(new URL("/hq/passkey", hqOrigin(hq)), 303);
     }
     assertSameOrigin(req);
     const rp = relyingParty(req.url);
