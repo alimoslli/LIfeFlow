@@ -66,7 +66,7 @@ export async function startGoogleInSheet(path: string) {
     const r = (await auth.start({ url: url.toString(), host: window.location.hostname, path: IOS_RETURN_PATH })) as { url?: string };
     const code = codeFromReturnUrl(r?.url ?? "");
     if (code) await finishSheetSignIn(code);
-    else window.location.replace("/login?error=google-failed");
+    else window.location.replace(`/login?error=${reasonFromReturnUrl(r?.url ?? "")}`);
   } catch {
     localStorage.removeItem(VERIFIER_KEY); // closed by the person
   }
@@ -81,6 +81,18 @@ export function codeFromReturnUrl(href: string): string | null {
     return c && /^[A-Za-z0-9_-]{20,100}$/.test(c) ? c : null;
   } catch {
     return null;
+  }
+}
+
+/** Why the sheet ended without a code (the server's /app-return?error=...), as the sign-in page's message key; anything else is a plain failure. */
+export function reasonFromReturnUrl(href: string): "google-two-step" | "google-link" | "google-failed" {
+  try {
+    const u = new URL(href);
+    if (u.protocol !== "https:" || !knownHost(u.hostname) || u.pathname !== IOS_RETURN_PATH) return "google-failed";
+    const e = u.searchParams.get("error");
+    return e === "two-step" ? "google-two-step" : e === "link" ? "google-link" : "google-failed";
+  } catch {
+    return "google-failed";
   }
 }
 

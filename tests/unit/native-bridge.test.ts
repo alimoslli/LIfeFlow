@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isNativeApp, nativePlugin } from "@/lib/native-app";
+import { isNativeApp, nativePlugin, reasonFromReturnUrl } from "@/lib/native-app";
 
 /** What the iPhone app really injects (native-bridge.js): no registerPlugin, plugins listed in PluginHeaders. */
 function realBridge(names: string[]) {
@@ -104,5 +104,17 @@ describe("the App Store app counts as installed", () => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
     const { standalone } = await import("@/lib/push-client");
     expect(standalone()).toBe(false);
+  });
+});
+
+describe("why Google's sheet ended without a code", () => {
+  it("names two-step and link accounts, so the sign-in page says what to do", () => {
+    expect(reasonFromReturnUrl("https://lifeflowweb.com/app-return?error=two-step")).toBe("google-two-step");
+    expect(reasonFromReturnUrl("https://skylingsapp.com/app-return?error=link")).toBe("google-link");
+  });
+  it("anything else is a plain failure, and another host never counts", () => {
+    expect(reasonFromReturnUrl("https://lifeflowweb.com/app-return")).toBe("google-failed");
+    expect(reasonFromReturnUrl("https://evil.example/app-return?error=two-step")).toBe("google-failed");
+    expect(reasonFromReturnUrl("not a url")).toBe("google-failed");
   });
 });
