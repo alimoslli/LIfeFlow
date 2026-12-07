@@ -154,6 +154,9 @@ export function siteRule(opts: {
     case "legacy": {
       if (!readOnly) return null; // a POST (a form, an action, a webhook) is never redirected
       if (underAny(pathname, LEGACY_IN_PLACE)) return null;
+      // An installed old web app opens "/": it carries the old session cookie, so it is a person of the app, not a visitor of the website.
+      // Only that the cookie exists decides (it is never read); the target is the app host's own front door, which sends a stale one to sign-in.
+      if (pathname === "/" && opts.signedIn) return { kind: "redirect-external", url: at(cfg.appHost), status: 308 };
       if (isMarketing(pathname)) return { kind: "redirect-external", url: at(cfg.siteHost), status: 308 };
       if (under(pathname, "/hq") || under(pathname, "/admin")) return cfg.hqHost ? { kind: "redirect-external", url: at(cfg.hqHost), status: 307 } : null;
       return { kind: "redirect-external", url: at(cfg.appHost), status: 308 };

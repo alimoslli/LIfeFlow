@@ -134,6 +134,12 @@ describe("the old address", () => {
       expect(rule(OLD, p, { search: "?invite=abc" }), p).toEqual(to(`https://${SITE}${p}?invite=abc`));
     expect(rule(`www.${OLD}`, "/privacy")).toEqual(to(`https://${SITE}/privacy`));
   });
+  it("sends the front page to the app host when the old session cookie is there (an installed old web app), and only then", () => {
+    expect(rule(OLD, "/", { signedIn: true })).toEqual(to(`https://${APP}/`));
+    expect(rule(OLD, "/", { signedIn: false })).toEqual(to(`https://${SITE}/`));
+    expect(rule(OLD, "/about", { signedIn: true })).toEqual(to(`https://${SITE}/about`)); // every other marketing page stays the website's
+    expect(rule(OLD, "/", { signedIn: true, method: "POST" })).toBeNull();
+  });
   it("sends app pages to the app host, query kept", () => {
     for (const p of [
       "/login",
