@@ -1191,7 +1191,8 @@ html:has(.hq-sheet-layer) {
   }
   .hq-top,
   .hq-pages,
-  .hq-team-main {
+  .hq-team-main,
+  .hq-growth {
     grid-column: 1 / -1;
   }
   .hq-one-main {
@@ -1459,7 +1460,8 @@ html:has(.hq-sheet-layer) {
   color: #1c1917;
 }
 /* the page he swiped to comes in from its side (transform and opacity only; still under reduced motion) */
-.hq-one[data-page="team"] > .hq-one-main {
+.hq-one[data-page="team"] > .hq-one-main,
+.hq-one[data-page="growth"] > .hq-one-main {
   animation: hq-page-from-right 0.22s ease-out;
 }
 /* never the room: Talk is fixed to the window, and a moving parent would carry it along */
@@ -2165,4 +2167,193 @@ html:has(.hq-sheet-layer) {
   margin: 0 0 0.75rem;
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   Growth (owner, 2026-12-07): the journey, the ten moves, the store, the AI check and the skills. One calm column on a phone,
+   every detail one tap deeper in a <details>; the journey is one row of seven on a laptop. */
+.hq-growth {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+.hq-growth > * + * {
+  margin-top: 1.25rem;
+}
+.hq-growth .hq-lead {
+  margin-top: 0.25rem;
+}
+.hq-journey,
+.hq-moves,
+.hq-store,
+.hq-skills,
+.hq-ai-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hq-journey {
+  display: grid;
+  gap: 0.5rem;
+}
+.hq-step {
+  border-radius: 1.25rem;
+  background: var(--surface);
+  background-image: var(--glass-gloss);
+  box-shadow: var(--shadow);
+}
+.hq-step summary,
+.hq-move summary,
+.hq-store summary {
+  cursor: pointer;
+  list-style: none;
+}
+.hq-step summary::-webkit-details-marker,
+.hq-move summary::-webkit-details-marker,
+.hq-store summary::-webkit-details-marker {
+  display: none;
+}
+.hq-growth {
+  text-align: left;
+}
+.hq-step-sum {
+  display: grid;
+  min-height: 3.5rem;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.875rem;
+}
+.hq-step-n {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong, var(--border));
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.hq-step[data-live] .hq-step-n {
+  border-color: var(--sun, #f5b62e);
+  background: var(--sun, #f5b62e);
+  color: #1c1917;
+}
+.hq-step-name,
+.hq-move-name,
+.hq-step-val {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.hq-step-name small,
+.hq-move-name small,
+.hq-step-sub {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.hq-step-val {
+  text-align: right;
+}
+.hq-step-big {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.hq-step-none {
+  font-weight: 650;
+  color: var(--muted);
+}
+.hq-step-more {
+  padding: 0 0.875rem 0.75rem 3.25rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.hq-step-more p + p {
+  margin-top: 0.375rem;
+}
+.hq-moves {
+  display: grid;
+  gap: 0.5rem;
+}
+.hq-move {
+  padding: 0;
+}
+.hq-move-sum {
+  display: grid;
+  min-height: 3.5rem;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.875rem;
+}
+.hq-move-status {
+  border-radius: 999px;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  border: 1px solid var(--border-strong, var(--border));
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hq-move-status[data-underway] {
+  border-color: var(--sun, #f5b62e);
+  color: var(--text);
+}
+.hq-store > li + li {
+  border-top: 1px solid var(--border);
+}
+.hq-store {
+  padding: 0.25rem 0;
+}
+.hq-store-sum {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.875rem;
+  font-weight: 600;
+}
+.hq-store .hq-step-more {
+  padding-left: 0.875rem;
+}
+.hq-ai-tools li,
+.hq-skills li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.375rem 0;
+}
+.hq-ai-tools span,
+.hq-skills span {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.hq-skills em {
+  font-style: normal;
+  color: var(--text);
+}
+@media (min-width: 64rem) {
+  .hq-journey {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .hq-step-sum {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 0.375rem;
+    padding: 0.875rem;
+  }
+  .hq-step-more {
+    padding-left: 0.875rem;
+  }
+  .hq-step-val {
+    text-align: left;
+  }
+  .hq-moves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
