@@ -1,6 +1,6 @@
 /**
  * Draws the three home-screen shortcut icons (public/icons/shortcut-*.png, 96 x 96) from the app's own pixel art
- * (src/components/pixel/art.ts): the sun (the skyling), the to-do tick and the coin. Each 16 x 16 drawing is scaled
+ * (src/components/pixel/art.ts): the sun (Today), the chat bubble (the skyling) and the to-do tick. Each 16 x 16 drawing is scaled
  * 4x with nearest-neighbour (so every pixel is a whole 4 x 4 block, nothing smoothed) and centred on a rounded
  * sky-blue tile (the manifest's theme colour).
  *
@@ -18,9 +18,9 @@ const TILE = "#1f63bd";
 const RADIUS = 22;
 
 const ICONS = [
-  { file: "shortcut-skyling.png", name: "today" },
+  { file: "shortcut-today.png", name: "today" },
+  { file: "shortcut-skyling.png", name: "chat" },
   { file: "shortcut-todo.png", name: "todo" },
-  { file: "shortcut-spending.png", name: "money" },
 ] as const;
 
 function hex(c: string): [number, number, number] {

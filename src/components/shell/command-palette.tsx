@@ -95,7 +95,6 @@ export function CommandPalette({ open, onClose, onAsk }: { open: boolean; onClos
     const quick: Item[] = [
       { key: "add-todo", title: "Add a to-do", icon: Plus, run: () => go("/tasks?add=todo") },
       { key: "add-shift", title: "Add a shift", icon: Plus, run: () => go("/work?add=shift") },
-      { key: "log-spending", title: "Log spending", icon: Plus, run: () => go("/money?add=spending") },
     ].filter((x) => !term || x.title.toLowerCase().includes(term));
     const found: Item[] =
       term.length >= 1

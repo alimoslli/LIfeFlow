@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
@@ -14,6 +14,18 @@ describe("web app manifest", () => {
     const m = await manifest();
     expect(m.screenshots).toBeUndefined();
     expect(existsSync(path.join(PUBLIC, "screenshots"))).toBe(false);
+  });
+
+  it("offers Today, the skyling and a to-do, and never asks to log spending (owner, 2026-12-07)", async () => {
+    const m = await manifest();
+    expect((m.shortcuts ?? []).map((s) => [s.name, s.url])).toEqual([
+      ["Today", "/"],
+      ["Ask your skyling", "/jarvis"],
+      ["Add to-do", "/tasks?add=todo"],
+    ]);
+    expect(existsSync(path.join(PUBLIC, "icons/shortcut-spending.png"))).toBe(false);
+    const palette = readFileSync(path.resolve(__dirname, "../../src/components/shell/command-palette.tsx"), "utf8");
+    expect(palette).not.toMatch(/log spending|add=spending/i);
   });
 
   it("names no shortcut icon after an internal name, and every one exists at 96x96", async () => {

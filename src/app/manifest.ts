@@ -29,6 +29,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     ],
     // Long-press the home-screen icon (Android; iOS ignores shortcuts).
     shortcuts: [
+      { name: "Today", short_name: "Today", url: "/", icons: [{ src: "/icons/shortcut-today.png", sizes: "96x96", type: "image/png" }] },
       {
         name: "Ask your skyling",
         short_name: "Skyling",
@@ -36,12 +37,6 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
         icons: [{ src: "/icons/shortcut-skyling.png", sizes: "96x96", type: "image/png" }],
       },
       { name: "Add to-do", short_name: "To-do", url: "/tasks?add=todo", icons: [{ src: "/icons/shortcut-todo.png", sizes: "96x96", type: "image/png" }] },
-      {
-        name: "Log spending",
-        short_name: "Spending",
-        url: "/money?add=spending",
-        icons: [{ src: "/icons/shortcut-spending.png", sizes: "96x96", type: "image/png" }],
-      },
     ],
     // Share photos, PDFs and text from other apps into the Smart inbox (Android/Chrome; iOS doesn't support this).
     share_target: {
