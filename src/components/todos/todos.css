@@ -190,6 +190,12 @@
   grid-template-columns: 1fr 1fr;
   column-gap: 0.875rem;
 }
+/* at Extra large text two columns are too narrow to read a name: one column, every name at full width */
+@media (max-width: 1023px) {
+  :root[data-text="xlarge"] .td-names {
+    grid-template-columns: 1fr;
+  }
+}
 @media (min-width: 1024px) {
   .td-names {
     grid-template-columns: 1fr 1fr 1fr;
