@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/site-host";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Badge, Card } from "@/components/ui/surface";
@@ -60,7 +61,8 @@ export default async function IntegrationsSettings({ searchParams }: { searchPar
   const h = await headers();
   const host = h.get("host") ?? h.get("x-forwarded-host") ?? "localhost";
   const proto = h.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https");
-  const origin = process.env.APP_URL?.trim().replace(/\/$/, "") || `${proto}://${host}`;
+  // The site's own address (APP_URL), never whatever host a request names; only a local run without APP_URL reads the host.
+  const origin = process.env.APP_URL?.trim() || process.env.VERCEL_ENV === "production" ? appUrl() : `${proto}://${host}`;
   const banner = result ? GOOGLE_RESULT[result] : msResult ? MICROSOFT_RESULT[msResult] : undefined;
   const google = d.list.find((i) => i.provider === "google");
   const microsoft = d.list.find((i) => i.provider === "outlook");
