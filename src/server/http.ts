@@ -6,7 +6,7 @@ import { rateLimit } from "./rate-limit";
 /** Rejects cross-site requests to JSON API routes (server actions have their own origin check). */
 export function assertSameOrigin(req: Request) {
   const origin = req.headers.get("origin");
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const host = req.headers.get("host") ?? req.headers.get("x-forwarded-host");
   if (!origin || !host) return;
   try {
     if (new URL(origin).host !== host) throw new Error();

@@ -16,7 +16,7 @@ export default async function InvitePage() {
   const db = getDb();
   const [code, joined, counted] = [await inviteCodeFor(db, user.id), await invitedCount(db, user.id), await friendCounts(db, user.id)];
   const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
+  const host = h.get("host") ?? h.get("x-forwarded-host") ?? "localhost";
   const proto = h.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https");
   const origin = process.env.APP_URL?.trim().replace(/\/$/, "") || `${proto}://${host}`;
   const link = `${origin}/?invite=${code}`;

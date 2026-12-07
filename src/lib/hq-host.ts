@@ -15,7 +15,15 @@ export function hqHostFrom(env: Record<string, string | undefined> = process.env
   return h === main ? null : h;
 }
 
-/** The request's host header, lower case. */
+/**
+ * The request's host: the `host` header first, `x-forwarded-host` only when there is no host (decided 2026-12-07). Vercel routes on
+ * `host`, so it cannot be pointed at this project from outside the project's own domains; its documentation
+ * (https://vercel.com/docs/headers/request-headers, read 2026-12-07) says x-forwarded-host is "identical to the host header" but
+ * does not say a client-sent value is replaced, so it is never preferred. Every host decision reads it through this one function.
+ */
+export const hostHeaderOf = (h: { get(name: string): string | null }): string | null => h.get("host") ?? h.get("x-forwarded-host");
+
+/** A host header value, lower case: the first of a comma list, one trailing dot and :80/:443 dropped. */
 export const cleanHost = (host: string | null | undefined) =>
   (host ?? "")
     .split(",")[0] // a proxy chain may send "a, b": the first is the client-facing one

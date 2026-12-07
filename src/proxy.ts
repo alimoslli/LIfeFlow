@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HQ_SIGN_IN, hostRule, hqHostFrom } from "@/lib/hq-host";
+import { HQ_SIGN_IN, hostHeaderOf, hostRule, hqHostFrom } from "@/lib/hq-host";
 import { isShellAgent, shellRoute } from "@/lib/shell-route";
 import { noindexHost, siteConfigFrom, siteRule } from "@/lib/site-host";
 
@@ -53,14 +53,13 @@ const PUBLIC = [
 export function proxy(req: NextRequest) {
   const res = route(req);
   // The app and Headquarters are never indexed (SITE_HOST on; the website and the old address are not in this).
-  if (noindexHost(req.headers.get("x-forwarded-host") ?? req.headers.get("host"), siteConfigFrom(), process.env.VERCEL_ENV === "production"))
-    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (noindexHost(hostHeaderOf(req.headers), siteConfigFrom(), process.env.VERCEL_ENV === "production")) res.headers.set("X-Robots-Tag", "noindex, nofollow");
   return res;
 }
 
 function route(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const host = hostHeaderOf(req.headers);
   // The domain split (SITE_HOST, owner 2026-12-07): the website, the app and the old address each answer for their own paths.
   // Unset, none of this runs. Redirect targets are built from configuration and this request's own path and query only.
   const site = siteRule({

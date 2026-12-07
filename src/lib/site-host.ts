@@ -3,7 +3,7 @@
  * and the old address each answer for their own paths. Pure rules, shared by the proxy, the pages and the robots and sitemap
  * routes, on the `hq-host.ts` pattern. `SITE_HOST` unset means nothing here applies and the app works exactly as before.
  *
- * Hosts (all compared lower case; the request's host is `x-forwarded-host` then `host`):
+ * Hosts (all compared lower case; the request's host is the `host` header, then `x-forwarded-host`; see hostHeaderOf):
  *   site   `SITE_HOST` (skylingsapp.com): marketing only, no session, no service worker. `www.` sends to it.
  *   app    the host of `APP_URL` (app.skylingsapp.com): the app, noindex; no internal tools.
  *   hq     `HQ_HOST` (hq.skylingsapp.com): handled by `hostRule` in hq-host.ts.

@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cleanHost, hostRule } from "@/lib/hq-host";
+import { cleanHost, hostHeaderOf, hostRule } from "@/lib/hq-host";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { LEGACY_HOSTS, LEGACY_SITE } from "@/lib/ios-app";
-import { appUrl, noindexHost, robotsFor, siteConfigFrom, siteRule, siteUrl, sitemapFor, type SiteConfig } from "@/lib/site-host";
+import { appUrl, classifyHost, noindexHost, robotsFor, siteConfigFrom, siteRule, siteUrl, sitemapFor, type SiteConfig } from "@/lib/site-host";
 import { relyingParty } from "@/server/auth/passkeys";
 import { aasa } from "@/server/auth/aasa";
 import { GET as linkFile } from "@/app/.well-known/apple-app-site-association/route";
@@ -199,6 +199,19 @@ describe("an address that is none of ours, in production", () => {
     expect(rule("lifeflow-git-x.vercel.app", "/hq")).toBeNull();
     expect(rule("localhost:3225", "/admin")).toBeNull();
     expect(noindexHost("lifeflow-git-x.vercel.app", CFG)).toBe(false);
+  });
+});
+
+describe("which header names the host", () => {
+  it("is host first, so a spoofed x-forwarded-host never moves a request to another host", () => {
+    const h = new Headers({ host: APP, "x-forwarded-host": HQ });
+    expect(hostHeaderOf(h)).toBe(APP);
+    expect(classifyHost(hostHeaderOf(h), CFG)).toBe("app");
+    expect(rule(hostHeaderOf(h)!, "/hq")).toEqual({ kind: "notfound" });
+    expect(hostHeaderOf(new Headers({ "x-forwarded-host": HQ }))).toBe(HQ); // only when there is no host
+    expect(hostHeaderOf(new Headers({ host: "localhost:3225" }))).toBe("localhost:3225"); // local runs and e2e
+    expect(classifyHost("localhost:3225", CFG)).toBe("other");
+    expect(hostHeaderOf(new Headers())).toBeNull();
   });
 });
 
