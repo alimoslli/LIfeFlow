@@ -83,7 +83,7 @@ const isMarketing = (p: string) =>
   );
 /** The pages that answer on the app host too (Settings, sign-in and App Review link to them); their canonical is the website. */
 export const LEGAL_PATHS = ["/privacy", "/terms", "/integrity", "/support"] as const;
-const ASSETS = ["/_next", "/brand", "/icons", "/screenshots"] as const;
+const ASSETS = ["/_next", "/brand", "/icons"] as const;
 const LINK_FILE = "/.well-known/apple-app-site-association";
 /** Never redirected on the old address: callers and files that cannot follow a redirect, or must not move. */
 const LEGACY_IN_PLACE = [
