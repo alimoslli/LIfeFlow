@@ -76,7 +76,8 @@ test("an import from another AI saves only what's ticked", async ({ page }) => {
   await page.getByRole("button", { name: "Save 5 items" }).click();
   await expect(page).toHaveURL(/\/goals\?view=done&imported=2\.1\.1/);
   await expect(page.getByRole("status")).toContainText("Imported 2 about you, 1 milestone, 1 goal");
-  await expect(page.getByRole("region", { name: "2022" })).toContainText("Graduated from Lincoln High");
+  // Done is one list of risen suns now (the new Goals page), not year groups
+  await expect(page.getByRole("region", { name: "Reached" })).toContainText("Graduated from Lincoln High");
   await expect(page.getByText("Learned to drive")).toHaveCount(0);
   expect(await queryAsUser<{ status: string; category: string }>(email, "select status, category from memories order by category")).toEqual([
     { status: "active", category: "fact" },
