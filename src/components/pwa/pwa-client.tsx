@@ -1,5 +1,6 @@
 "use client";
 import { disconnectAppleHealth } from "@/lib/native-health";
+import { standalone } from "@/lib/push-client";
 import { clearWidget } from "@/lib/native-widget";
 import { removeNativePush } from "@/lib/native-push";
 import { clearResumeToken } from "@/lib/plaid-resume";
@@ -14,7 +15,6 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
-const standalone = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !/CriOS|FxiOS/.test(navigator.userAgent);
 
 /**

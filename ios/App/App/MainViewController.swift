@@ -9,5 +9,8 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(NativePushPlugin())
         bridge?.registerPluginInstance(NativeHealthPlugin())
         bridge?.registerPluginInstance(NativeWidgetPlugin())
+
+        // A firm press on a link must not open a Safari preview of the website (owner's first device run, 2026-12-06).
+        webView?.allowsLinkPreview = false
     }
 }
