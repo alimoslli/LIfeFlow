@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0b1424;color:#e8eef7;font-family:-apple-system,"Segoe UI",sans-serif;padding:32px}
+h1{font-size:28px;margin:0 0 6px} .sub{color:#a9b9d3;margin:0 0 22px;font-size:15px;max-width:1500px}
+.row{display:flex;gap:26px;align-items:flex-start}
+figure{margin:0} figcaption{font-weight:700;margin-bottom:6px;font-size:16px} figcaption span{display:block;font-weight:400;color:#a9b9d3;font-size:13px;margin-top:3px;max-width:390px}
+.phone{position:relative;width:390px;height:844px;border-radius:44px;overflow:hidden;border:6px solid #1c2a44;box-shadow:0 10px 40px #0008;background:#000}
+.phone img.bg{width:100%;display:block}
+.laptop{position:relative;width:760px;height:475px;border-radius:14px;overflow:hidden;border:6px solid #1c2a44;background:#000}
+.laptop img.bg{width:100%;display:block}
+.bar{position:absolute;left:12px;right:12px;bottom:18px;border-radius:22px;background:rgba(15,26,42,.92);backdrop-filter:blur(8px);border:1px solid #ffffff22;padding:12px 12px 12px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 30px #0009}
+.bar img{width:44px;height:44px;border-radius:11px}
+.bar .t{flex:1;font-size:13px;line-height:1.3} .bar .t b{display:block;font-size:15px}
+.btn{background:linear-gradient(#ffe9a8,#f7c95c);color:#14213a;font-weight:700;border-radius:999px;padding:9px 16px;font-size:14px;white-space:nowrap}
+.btn.ghost{background:transparent;color:#e8eef7;border:1px solid #ffffff55}
+.hdr{position:absolute;right:10px;top:22px;width:150px;height:46px;border-radius:999px;background:linear-gradient(#ffe9a8,#f7c95c);color:#14213a;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 0 6px #070b14}
+.hdrl{position:absolute;right:92px;top:18px;width:120px;height:36px;border-radius:999px;background:linear-gradient(#ffe9a8,#f7c95c);color:#14213a;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 0 0 4px #070b14}
+.sheet{position:absolute;right:24px;top:64px;width:300px;border-radius:18px;background:#f6f8fb;color:#0f1a2a;padding:16px;box-shadow:0 12px 40px #000a;font-size:13px}
+.sheet h3{margin:0 0 8px;font-size:16px}
+.qr{width:96px;height:96px;background:repeating-conic-gradient(#0f1a2a 0 25%,#fff 0 50%) 0 0/16px 16px;border:6px solid #fff;outline:1px solid #ccd;float:left;margin-right:12px}
+.note{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:22px;max-width:1700px}
+.card{background:#13203a;border:1px solid #ffffff1a;border-radius:16px;padding:16px 18px;font-size:14px;line-height:1.5}
+.card h2{font-size:16px;margin:0 0 8px} .card li{margin:3px 0} .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;background:#f7c95c;color:#14213a;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px}
+.ann{position:absolute;background:#f7c95c;color:#14213a;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px}
+</style></head><body>
+<h1>The front door at skylingsapp.com: how each visitor sees it <span class="tag">PROPOSAL</span></h1>
+<p class="sub">Real screenshots of today's front page (it still says LifeFlow: the words change with the rename). Only the bridge to the app is drawn on top: one button in the header and one bar at the bottom, in the site's own look. The website becomes marketing only; the app itself lives at its own address and is never reached as a web page from the iPhone app (that fix is on its way).</p>
+<div class="row">
+ <figure><figcaption>1. iPhone visitor, App Store live<span>"Get the app" and the bar are one tap: "Download on the App Store" opens the listing.</span></figcaption>
+  <div class="phone"><img class="bg" src="iphone.png"><div style="position:absolute;right:8px;top:14px;width:205px;height:64px;background:#070b14"></div><div class="hdr">Get the app</div>
+   <div class="bar"><img src="icon.png"><div class="t"><b>Skylings for iPhone</b>One tap to the App Store</div><div class="btn">Download</div></div></div></figure>
+ <figure><figcaption>2. Android visitor<span>No store yet: "Install it now" adds the web app to the home screen (Chrome's install prompt), with "Coming to Google Play" said once.</span></figcaption>
+  <div class="phone"><img class="bg" src="android.png" style="width:100%"><div style="position:absolute;right:8px;top:14px;width:205px;height:64px;background:#070b14"></div><div class="hdr">Get the app</div>
+   <div class="bar"><img src="icon.png"><div class="t"><b>Use Skylings on Android</b>Coming to Google Play. Install it now as an app.</div><div class="btn">Install</div></div></div></figure>
+ <figure><figcaption>4. iPhone visitor, before the App Store listing is live<span>Same bar, other words: "Coming to the App Store", with Join the waitlist. Adding the web app to the home screen is offered one tap deeper (Share, then Add to Home Screen).</span></figcaption>
+  <div class="phone"><img class="bg" src="iphone.png"><div style="position:absolute;right:8px;top:14px;width:205px;height:64px;background:#070b14"></div><div class="hdr">Get the app</div>
+   <div class="bar"><img src="icon.png"><div class="t"><b>Coming to the App Store</b>Join the waitlist, or add it to your Home Screen now.</div><div class="btn">Join</div></div></div></figure>
+</div>
+<div class="row" style="margin-top:26px">
+ <figure><figcaption>3. Laptop visitor<span>"Get the app" opens a small card: "Download on the App Store" first (one click opens the listing), a small scan code under it, and "Use it in your browser".</span></figcaption>
+  <div class="laptop"><img class="bg" src="laptop.png"><div style="position:absolute;right:0;top:10px;width:260px;height:52px;background:#070c18"></div><div class="hdrl" style="right:24px">Get the app</div>
+   <div class="sheet"><h3>Get Skylings</h3><div class="btn" style="display:block;text-align:center;font-size:15px;padding:11px 16px">Download on the App Store</div><div style="margin-top:6px;color:#5f6b7d">Opens the listing in a new tab</div><div style="display:flex;gap:10px;align-items:center;margin-top:12px"><div class="qr" style="width:44px;height:44px;border-width:3px;background-size:8px 8px;margin:0;float:none"></div><div style="color:#5f6b7d;font-size:12px">Or scan with your iPhone's camera</div></div><div class="btn ghost" style="display:block;text-align:center;margin-top:12px;color:#0f1a2a;border-color:#0f1a2a44">Use it in your browser</div><div style="margin-top:6px;color:#5f6b7d">Opens app.skylingsapp.com</div></div></div></figure>
+ <div class="card" style="flex:1;min-width:520px">
+  <h2>Where the web app lives (the shell needs it online)</h2>
+  <ul>
+   <li><b>Recommended:</b> the website at <b>skylingsapp.com</b> (marketing only), the app at <b>app.skylingsapp.com</b>. The iPhone app loads its screens from that app address, so it must stay online as long as any installed app points to it.</li>
+   <li><b>lifeflowweb.com</b> keeps answering: 308 redirects page by page to the new addresses for at least a year, and it keeps serving the universal-link file so builds already installed keep working.</li>
+   <li>Android and laptop "web app" is the same app.skylingsapp.com, installed from the browser.</li>
+  </ul>
+  <h2 style="margin-top:12px">What this needs from the rename job (one planned job)</h2>
+  <ul>
+   <li>DNS for skylingsapp.com and app.skylingsapp.com on Vercel, keeping GoDaddy's mail records and one SPF.</li>
+   <li>Passkeys are bound to the domain: choose the passkey domain once (skylingsapp.com covers app.), and plan how existing passkeys on lifeflowweb.com sign in once more.</li>
+   <li>Sign in with Google and Apple: new redirect addresses; the universal-link file on both domains; the iPhone app's server address and associated domains change in one new build.</li>
+   <li>Session cookies, APP_URL for emails and reset links, Search Console on both domains, the sitemap and canonical tags (the search-pages skill).</li>
+   <li>The words: LifeFlow becomes Skylings on every page at once.</li>
+  </ul>
+ </div>
+</div>
+</body></html>

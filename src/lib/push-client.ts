@@ -9,8 +9,11 @@ import { nativePushAvailable, nativePushState, turnOnNativePush } from "@/lib/na
 export type PushState = "unavailable" | "unsupported" | "needs-install" | "denied" | "off" | "on";
 
 export const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+/** Installed: a Home Screen web app, or the App Store app (its user agent carries "LifeFlowApp", capacitor.config.ts), which must never be asked to install. */
 export const standalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  /LifeFlowApp/.test(navigator.userAgent) ||
+  window.matchMedia("(display-mode: standalone)").matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export function deviceLabel() {
   const ua = navigator.userAgent;
