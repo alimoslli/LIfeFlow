@@ -1,0 +1,36 @@
+# What is true now (read this first; it wins over anything older)
+
+The COO keeps this page current. Every chat reads it at start and right after it compacts (a hook prints it). When an older note, plan line, picture, branch or memory disagrees with this page, this page is right and the older thing is out of date. Never bring back anything listed under "Retired". Last updated 2026-12-07 by the LF COO.
+
+## The product and the company
+- The app is **Skylings**. The characters are **skylings** (lower case): Dawn, Ray, Goldie, Twinkle, Dreamy, or the name the person gave theirs. **LifeFlow** is only the company ("Skylings by LifeFlow", legal lines, "LifeFlow HQ"). The naming rule is in `docs/marketing/WORDS.md`: "Ray noticed", "your skylings noticed", "Skylings" only for the product, never "the app noticed".
+- Public tagline: **"Skylings: your whole week on one sky"**. It stays general, not "for students" (owner, 2026-12-07).
+- **The logo is the owner's pixel sun** (`public/brand/*`, `src/app/icon.png`, the iOS AppIcon). The share card is that pixel sun tile with "Skylings" beside it. Any other sun drawing is the retired mark.
+- Price when it comes: $13.99 a month, students $8.99. Inside the iPhone app the only way to pay will be Apple in-app purchase; until it exists, connecting Google, Microsoft, Canvas and the bank is free in the app.
+
+## Addresses (the move is approved, 2026-12-07)
+- Today everything still answers at **lifeflowweb.com**. After switch-over day: **skylingsapp.com** is the website only, **app.skylingsapp.com** is the app and what the iPhone app loads, **hq.skylingsapp.com** is Headquarters and Admin as their own website with their own Home Screen icon. lifeflowweb.com forwards for one year (its registration).
+- The code for the split is on main behind switches that stay off (`SITE_HOST`, `SITE_URL`, `HQ_HOST`, `WEBAUTHN_RP_ID`); plan in `docs/backlog/2026-12-07-rename-and-domain-move.md`. Never set them before switch-over day.
+
+## The launch path
+- Website waitlist, then an **App Store pre-order**, then release. Inside the iPhone app there is **no waitlist**: sign up and go straight into setup.
+- Order: the domain move and switch-over, then **build 2** on the owner's phone, then the **first TestFlight upload** (not build 1), then the App Store listing and review, then pre-order, then release.
+- Open for the owner: the company (an LLC, Apple's rule 5.1.1(ix) is the biggest review risk), the store name with or without "AI", the demo account, the pre-order date.
+
+## How the app looks and moves (approved)
+- Navigation: one top bar, horizon tabs, a dock of Today, the skyling, Money, one life place, More.
+- Inside the iPhone app it opens as the app, never the website; Today fits the screen and never scrolls; bars stay put.
+- Calendar is by weeks (option C). To-dos are stars under day tabs; Goals is the climb to a flag.
+- Approved and still to build, in order: the add control in the top bar and its sheet, Today's small touches, Bills, Notifications, Updates, Recap (Recap needs its rules first). The iPhone widget v2 (the owner's pictures of 2026-12-07) is being built by LF App Store.
+
+## Retired (never bring these back)
+- The old smooth sun with two dots, and any logo other than the pixel sun.
+- "LifeFlow" as the app's name anywhere a user reads it; "Jarvis", "assistant", "companion", "Dev"; a sparkle icon.
+- The tagline "Your whole life, in flow."
+- "Safe to spend", daily allowance, Budget and Subscriptions pages.
+- The month grid and drag-to-move on the Calendar; pills under the top bar; idea clouds on a phone's Today.
+- A waitlist or a price inside the iPhone app; the website's front page inside the app.
+- Uploading build 1 to TestFlight.
+
+## Who does what
+- **LF COO** orchestrates, reviews every change and merges; it does not build. **LF Main** builds the app. **LF App Store** owns the iPhone shell, builds, the listing and App Review. The plan is `docs/PLAN.md`.
