@@ -57,6 +57,22 @@ async function problems(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * Scroll the line and wait until the page has handled the scroll. The browser fires the scroll event on its next frame, and the engine
+ * fades the words at the window's sides from that event, so a fixed 40 or 60 ms wait can read the page before it has done so when the
+ * machine is busy (and then reports a word as cut off that is about to fade). Two frames is always enough: the event comes before them.
+ */
+async function scrollLineTo(page: Page, x: number) {
+  await page.evaluate(
+    (to) =>
+      new Promise<void>((done) => {
+        document.querySelector<HTMLElement>(".dc-trackwrap")!.scrollLeft = to;
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }),
+    x,
+  );
+}
+
 async function walkTheLine(page: Page) {
   const clock = page.getByTestId("day-clock");
   await expect(clock).toHaveAttribute("data-ready", "true");
@@ -85,7 +101,7 @@ async function walkTheLine(page: Page) {
   found.push(...(await problems(page)));
   const step = Math.max(120, Math.floor((page.viewportSize()?.width ?? 390) / 2));
   for (let x = 0; x <= max; x += step) {
-    await page.evaluate((to) => (document.querySelector<HTMLElement>(".dc-trackwrap")!.scrollLeft = to), x);
+    await scrollLineTo(page, x);
     await page.waitForTimeout(60);
     found.push(...(await problems(page)));
   }
@@ -101,7 +117,7 @@ async function walkTheLine2(page: Page) {
   });
   const step = Math.max(120, Math.floor((page.viewportSize()?.width ?? 390) / 2));
   for (let x = 0; x <= max; x += step) {
-    await page.evaluate((to) => (document.querySelector<HTMLElement>(".dc-trackwrap")!.scrollLeft = to), x);
+    await scrollLineTo(page, x);
     await page.waitForTimeout(40);
     found.push(...(await problems(page)));
   }
