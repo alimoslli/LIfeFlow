@@ -179,7 +179,7 @@ export async function reconnectLinkToken(scope: UserScope, integrationId: string
 }
 
 /**
- * Turns one bank account on or off in LifeFlow. Off: it's hidden everywhere, its synced
+ * Turns one bank account on or off in Skylings. Off: it's hidden everywhere, its synced
  * transactions and holdings are removed, and later syncs keep it off. On again: the next
  * sync re-imports it from the start (the connection's cursor is reset).
  */

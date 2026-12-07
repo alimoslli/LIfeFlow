@@ -443,6 +443,21 @@ describe("Plaid", () => {
     expect(fake.calls.filter((c) => c.path === "/transactions/sync").at(-1)?.body.cursor).toBeUndefined();
   });
 
+  it("every Link token (new link, update mode, Choose accounts) is shown to the person as Skylings", async () => {
+    const { user, run, item, fake } = await connected();
+    await syncConnection(user.id, item.id, TZ, fake.f);
+    const fresh = fakePlaid();
+    await createLinkToken(user.id, {}, fresh.f);
+    const update = fakePlaid();
+    await run((s) => reconnectLinkToken(s, item.id, update.f));
+    const choose = fakePlaid();
+    await run((s) => reconnectLinkToken(s, item.id, choose.f, { accountSelection: true }));
+    for (const f of [fresh, update, choose]) {
+      expect(f.calls[0].path).toBe("/link/token/create");
+      expect(f.calls[0].body).toMatchObject({ client_name: "Skylings" });
+    }
+  });
+
   it("hides accounts the bank stops sharing (Choose accounts), and asks Plaid to let the user choose", async () => {
     const { user, run, item, fake } = await connected();
     await syncConnection(user.id, item.id, TZ, fake.f);

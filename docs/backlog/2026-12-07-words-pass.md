@@ -31,13 +31,28 @@ Instagram `@lifeflowweb` (landing footer; owner keeps), `src/app/layout.tsx` and
 - The two-step issuer ("Skylings") and the passkey name (`rpName`) are wording only; existing authenticator entries keep their old label.
 - Who acts: the app's lines keep "Skylings" where the product is meant (what it connects to, limits, legal). I did not rewrite proactive notices; they already speak through the person's skyling (`lib/jarvis-voice.ts`).
 
-## Proposal for the owner: a search title
+## Title: decided
 
-Not applied. The page title is the owner's approved "Skylings: your whole week on one sky". The search research suggests, for search results only, "Skylings: a day planner for students with classes, shifts and money", because people search for what the thing is (a planner, for students) and not for a slogan. It is a positioning change, so it waits for a yes.
+The tagline stays general (owner, 2026-12-07): "Skylings: your whole week on one sky" is final. The students title is dropped.
 
-## Share card and images
+## Share card and the old art (audit, 2026-12-07)
 
-`public/brand/lifeflow-social.png` is redrawn by `socialSvg()` in `scripts/brand-icons.ts`: the same sun on the morning sky, now "Skylings" with "Your whole week on one sky." (the file name is kept; `VERSION` in `public/sw.js` is `lf-v7`). Looked at: the share card (now Skylings); `lifeflow-mark-512.png` and `lifeflow-maskable-512.png` (a pixel sun, no letters); the three store screenshots `public/screenshots/today-wide.png`, `today-phone.png` and `money-phone.png` carry no "LifeFlow" text but are a retired design (Jarvis, "Safe to spend", the old green look), which contradicts the app and the rules, left unchanged. The other marks (`apple-touch`, `mark-192`, `mark-transparent-512`) come from the same sun art and were not opened one by one.
+`public/brand/lifeflow-social.png` is redrawn by `socialSvg()` in `scripts/brand-icons.ts` from the owner's pixel sun (the 512 px tile placed 1 to 1, so every pixel lands on a screen pixel), "Skylings" in the display face and "Your whole week on one sky." under it. Nothing from the old smooth sun. `VERSION` in `public/sw.js` is `lf-v8`.
+
+The old generator (smooth sun, two dots, blue bar) used to write every icon in the script. It is removed, so running the script can no longer put the retired mark back over the pixel sun. Thumbnails are in the scratchpad `thumbs/` folder (sheet.png).
+
+| Path | State |
+|---|---|
+| `public/brand/lifeflow-mark-192.png`, `-mark-512.png`, `-mark-transparent-512.png`, `-maskable-512.png`, `-apple-touch.png` | current (pixel sun) |
+| `public/icons/icon-192.png`, `icon-512.png`, `maskable-512.png`, `apple-touch-icon.png` (manifest and service worker icons) | current (pixel sun) |
+| `src/app/icon.png`, `src/app/favicon.ico` | current (pixel sun; the icon file is the sun, the .ico was written in the same commit) |
+| `desktop/src/icon.png`, `desktop/assets/icon.png`, `desktop/assets/icon-512.png` (Mac app) | current (pixel sun) |
+| `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`, `LaunchMark.imageset/*` | current (pixel sun) |
+| `public/hq/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | HQ's own pixel orb on navy, current for HQ (owner's eye if HQ should match) |
+| `public/icons/shortcut-todo.png`, `shortcut-jarvis.png`, `shortcut-spending.png` | not the old sun, but plain white glyphs on navy, and the "jarvis" one is a four-point spark (the app drops sparkle icons and the name Jarvis). Left unchanged: needs the owner's eye |
+| Email templates (`server/auth`, `server/services`, `lib/sign-in-notice.ts`) | no logo image or SVG, text only |
+| `src/app/offline/page.tsx` | no image |
+| `public/screenshots/today-wide.png`, `today-phone.png`, `money-phone.png` | not the old sun, but a retired app design (Jarvis, "Safe to spend", the old green look), listed in the manifest; needs replacing, owner's eye |
 
 ## Every changed string (227 wording lines; 6 non-wording rows left out)
 
