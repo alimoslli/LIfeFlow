@@ -26,6 +26,7 @@ const cfg: HqWhatsappConfig = {
   from: "+15550001111",
   owner: "+15552223333",
   appUrl: "https://lifeflow.test",
+  webhookBase: "https://lifeflow.test",
 };
 const URL_IN = "https://lifeflow.test/api/hq/whatsapp";
 let n = 0;
@@ -64,6 +65,32 @@ describe("settings", () => {
     expect(hqWhatsappConfig({ ...env, TWILIO_WHATSAPP_NUMBER: "+15550001111" })).toBeNull();
     expect(hqWhatsappConfig({ ...env, TWILIO_PHONE_NUMBER: "+1 555 000 1111" })).toBeNull();
     expect(hqWhatsappConfig(env)).toEqual(cfg);
+  });
+});
+
+describe("the address Twilio signs", () => {
+  const env = {
+    TWILIO_ACCOUNT_SID: cfg.accountSid,
+    TWILIO_AUTH_TOKEN: cfg.authToken,
+    HQ_WHATSAPP_FROM: "+15550001111",
+    HQ_WHATSAPP_OWNER: "+15552223333",
+    APP_URL: "https://app.skylingsapp.com",
+  };
+  it("is the HQ address when HQ_HOST is set, and APP_URL as today when it is not", async () => {
+    const hq = hqWhatsappConfig({ ...env, HQ_HOST: "hq.skylingsapp.com" })!;
+    const plain = hqWhatsappConfig(env)!;
+    expect(hq.webhookBase).toBe("https://hq.skylingsapp.com");
+    expect(plain.webhookBase).toBe("https://app.skylingsapp.com");
+    const sign = (base: string, p: Record<string, string>) => twilioSignature(cfg.authToken, `${base}/api/hq/whatsapp`, p);
+    const p1 = msg({ Body: "hello via hq" });
+    expect((await takeWhatsappMessage(db(), hq, p1, sign("https://hq.skylingsapp.com", p1), { wake: noWake })).status).toBe("taken");
+    // a signature made for the app address no longer counts once HQ has its own
+    const p2 = msg({ Body: "wrong address" });
+    expect((await takeWhatsappMessage(db(), hq, p2, sign("https://app.skylingsapp.com", p2), { wake: noWake })).status).toBe("dropped");
+    const p3 = msg({ Body: "no HQ host" });
+    expect((await takeWhatsappMessage(db(), plain, p3, sign("https://app.skylingsapp.com", p3), { wake: noWake })).status).toBe("taken");
+    const p4 = msg({ Body: "hq address, no HQ host" });
+    expect((await takeWhatsappMessage(db(), plain, p4, sign("https://hq.skylingsapp.com", p4), { wake: noWake })).status).toBe("dropped");
   });
 });
 
