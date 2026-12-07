@@ -57,6 +57,36 @@ async function problems(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * Scroll the line and wait until the page has handled the scroll. The browser fires the scroll event on its next frame, and the engine
+ * fades the words at the window's sides from that event, so a fixed 40 or 60 ms wait can read the page before it has done so when the
+ * machine is busy (and then reports a word as cut off that is about to fade). Two frames is always enough: the event comes before them.
+ */
+async function scrollLineTo(page: Page, x: number) {
+  await page.evaluate(
+    (to) =>
+      new Promise<void>((done) => {
+        document.querySelector<HTMLElement>(".dc-trackwrap")!.scrollLeft = to;
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }),
+    x,
+  );
+}
+
+/**
+ * `problems`, once the picture has settled. A word cut off by the window's side is a fault only if it stays that way: the engine
+ * fades it a frame after the scroll, and on a busy machine the page can be read in between. A fault that is still there after
+ * a second and a half is reported, so a word that really stays cut off still fails.
+ */
+async function settledProblems(page: Page): Promise<string[]> {
+  let found = await problems(page);
+  for (let i = 0; i < 10 && found.length; i++) {
+    await page.waitForTimeout(150);
+    found = await problems(page);
+  }
+  return found;
+}
+
 async function walkTheLine(page: Page) {
   const clock = page.getByTestId("day-clock");
   await expect(clock).toHaveAttribute("data-ready", "true");
@@ -82,12 +112,12 @@ async function walkTheLine(page: Page) {
     return el.scrollWidth - el.clientWidth;
   });
   // where it opens, then the whole line a window's half at a time
-  found.push(...(await problems(page)));
+  found.push(...(await settledProblems(page)));
   const step = Math.max(120, Math.floor((page.viewportSize()?.width ?? 390) / 2));
   for (let x = 0; x <= max; x += step) {
-    await page.evaluate((to) => (document.querySelector<HTMLElement>(".dc-trackwrap")!.scrollLeft = to), x);
+    await scrollLineTo(page, x);
     await page.waitForTimeout(60);
-    found.push(...(await problems(page)));
+    found.push(...(await settledProblems(page)));
   }
   return [...new Set(found)];
 }
@@ -101,9 +131,9 @@ async function walkTheLine2(page: Page) {
   });
   const step = Math.max(120, Math.floor((page.viewportSize()?.width ?? 390) / 2));
   for (let x = 0; x <= max; x += step) {
-    await page.evaluate((to) => (document.querySelector<HTMLElement>(".dc-trackwrap")!.scrollLeft = to), x);
+    await scrollLineTo(page, x);
     await page.waitForTimeout(40);
-    found.push(...(await problems(page)));
+    found.push(...(await settledProblems(page)));
   }
   return [...new Set(found)];
 }
@@ -112,19 +142,22 @@ for (const size of [
   { name: "phone", viewport: { width: 390, height: 844 } },
   { name: "narrow laptop window", viewport: { width: 990, height: 1100 } },
 ]) {
-  for (const when of ["now", "1:05 AM", "8:10 PM"] as const) {
+  for (const when of ["noon", "1:05 AM", "8:10 PM"] as const) {
     test(`timeline words never lie across the horizon, get cut off or touch: ${size.name}, ${when}`, async ({ browser }) => {
+      // Slow work, not a wait: it starts a seeding script, then scrolls the line stop by stop twice. About 14 s on a quiet machine,
+      // so the 60 s default leaves too little when the machine is busy.
+      test.setTimeout(180_000);
       const context = await browser.newContext({ viewport: size.viewport, isMobile: size.name === "phone", hasTouch: size.name === "phone" });
       const page = await context.newPage();
       const email = await signUp(page, "Label Lee");
       execFileSync("npx", ["tsx", "--conditions=react-server", "scripts/dev/seed-clock-look.ts", email, "--busy"], {
         env: { ...process.env, DATABASE_URL: E2E_DB },
       });
-      if (when !== "now") {
-        // the same day at another hour, in the account's own zone (the day clock reads that zone, not the browser's): the
-        // night's low line and the evening's line near the horizon
+      {
+        // The same day at a fixed hour, in the account's own zone (the day clock reads that zone, not the browser's): midday, the
+        // night's low line and the evening's line near the horizon. Never the hour the suite happens to run at.
         const { rows } = await pool.query<{ timezone: string }>("select timezone from users where email = $1", [email.toLowerCase()]);
-        const [h, m] = when === "1:05 AM" ? [1, 5] : [20, 10];
+        const [h, m] = when === "noon" ? [12, 0] : when === "1:05 AM" ? [1, 5] : [20, 10];
         await page.clock.setFixedTime(localInstant(rows[0].timezone, h, m));
       }
       await page.goto("/");

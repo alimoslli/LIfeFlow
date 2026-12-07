@@ -13,7 +13,7 @@ test("picking a skyling in Settings makes it the skyling and puts it on the whee
 
   await six.getByRole("radio", { name: /^Goldie/ }).click();
   await expect(six.getByRole("radio", { name: /^Goldie/ })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("heading", { name: "Goldie" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Goldie", level: 1 })).toBeVisible();
   await expect
     .poll(async () => (await queryAsUser<{ p: Record<string, string> }>(email, "select preferences as p from users where email = $1", [email]))[0].p.companion)
     .toBe("goldie");

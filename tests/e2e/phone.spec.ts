@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { queryAsUser, signUp, openQuickAdd } from "./helpers";
+import { queryAsUser, signUp, openQuickAdd, quickAddTodo } from "./helpers";
 
 /** A real touch swipe (Chrome DevTools touch events → pointer events with pointerType "touch"). */
 async function swipe(page: Page, selector: ReturnType<Page["locator"]>, dx: number) {
@@ -17,14 +17,9 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   const email = await signUp(page, "Ivy Phone");
   await page.goto("/tasks");
   // Quick add. A to-do with no date sits on Today as "any time".
-  await openQuickAdd(page);
-  const sheet = page.getByRole("dialog", { name: "Quick add" });
-  await sheet.getByLabel("What do you need to do?").fill("Buy lab goggles");
-  await sheet.getByRole("button", { name: "Add to-do" }).click();
+  await quickAddTodo(page, "Buy lab goggles");
   await expect(page.getByRole("status").filter({ hasText: 'Added "Buy lab goggles"' })).toBeVisible();
-  await openQuickAdd(page);
-  await sheet.getByLabel("What do you need to do?").fill("Call the bank");
-  await sheet.getByRole("button", { name: "Add to-do" }).click();
+  await quickAddTodo(page, "Call the bank");
   await expect(page.getByRole("button", { name: /^Call the bank/ })).toBeVisible();
 
   // Tapping a star ticks it.
@@ -66,12 +61,7 @@ test("phone shell: tab bar never covers content, tap targets are 44px, search fi
   await signUp(page, "Tara Touch");
   await page.goto("/tasks");
   for (let i = 0; i < 3; i++) {
-    await openQuickAdd(page);
-    await page
-      .getByRole("dialog", { name: "Quick add" })
-      .getByLabel("What do you need to do?")
-      .fill(`Errand ${i + 1}`);
-    await page.getByRole("dialog", { name: "Quick add" }).getByRole("button", { name: "Add to-do" }).click();
+    await quickAddTodo(page, `Errand ${i + 1}`);
     await expect(page.getByRole("status").filter({ hasText: `Errand ${i + 1}` })).toBeVisible();
   }
   for (const path of ["/", "/tasks", "/plan", "/money", "/settings"]) {
@@ -116,7 +106,7 @@ test("shifts: blank form can't create a shift, edit and delete work, past shifts
   await sheet.getByRole("button", { name: /^Date/ }).click();
   await page
     .getByRole("dialog", { name: "Date" })
-    .getByRole("button", { name: /^Today/ })
+    .getByRole("button", { name: /^Tomorrow/ })
     .click();
   await sheet.getByRole("button", { name: /^Starts/ }).click();
   await page.getByRole("dialog", { name: "Starts" }).getByRole("button", { name: "8:00 AM" }).click();
@@ -124,6 +114,14 @@ test("shifts: blank form can't create a shift, edit and delete work, past shifts
   await page.getByRole("dialog", { name: "Ends" }).getByRole("button", { name: "12:00 PM" }).click();
   await sheet.getByRole("button", { name: "Add shift" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Shift added." })).toBeVisible();
+  // The shift is tomorrow, so it is still ahead at any hour the suite runs (a shift already over shows "Needs hours" instead of its
+  // times, and the server's own clock decides that, so the browser's clock can't hold it). Work shows one week at a time and tomorrow can
+  // be next week (on a Sunday): open the week the shift is in.
+  const [{ day: shiftWeekDay }] = await queryAsUser(
+    email,
+    "select to_char(starts_at at time zone (select timezone from users limit 1), 'YYYY-MM-DD') as day from work_shifts",
+  );
+  await page.goto(`/work?week=${shiftWeekDay}`);
 
   // Edit it: move the end to 1 PM (the week's shifts are one tap deeper, under "Change a shift").
   const change = page.locator("details", { has: page.getByText("Change a shift") });

@@ -11,6 +11,8 @@ const E2E_DB = process.env.E2E_DATABASE_URL ?? "postgresql://budgetflow:budgetfl
 // The seed's days are relative to today; the phone's clock is held at noon in the seeded zone, because what the sky
 // draws follows the sun (a late tile lives at now and fades with it after dark), so the hour the suite runs never matters.
 test("the day clock opens into the real week and wraps back", async ({ page }) => {
+  // Slow work, not a wait: a seeding script, then a long walk through the line. About 20 s on a quiet machine; 60 s is too little when busy.
+  test.setTimeout(180_000);
   const email = await signUp(page, "Clock Tester");
   execFileSync("npx", ["tsx", "--conditions=react-server", "scripts/dev/seed-clock-look.ts", email], {
     env: { ...process.env, DATABASE_URL: E2E_DB },

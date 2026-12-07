@@ -9,6 +9,6 @@ export default async function setup() {
   if (url === process.env.DATABASE_URL) throw new Error("TEST_DATABASE_URL must differ from DATABASE_URL");
   await runMigrations(url);
   const pool = new Pool({ connectionString: url });
-  await pool.query("TRUNCATE users, rate_limit_buckets RESTART IDENTITY CASCADE");
+  await pool.query("TRUNCATE users, rate_limit_buckets, ai_budgets RESTART IDENTITY CASCADE");
   await pool.end();
 }

@@ -187,10 +187,27 @@ export async function whatUsersSee(page: Page): Promise<string> {
 /** Opens the quick-add sheet (Jarvis → Capture, Add buttons). Retries until the page has hydrated. */
 export async function openQuickAdd(page: Page) {
   const sheet = page.getByRole("dialog", { name: "Quick add" });
+  // A sheet that was just saved is still fading out for a moment and counts as visible; filling it then loses the field when it is
+  // removed ("element was detached from the DOM"). Open the next one only once the last is gone.
+  await expect(sheet).toBeHidden();
   await expect(async () => {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("lf:quick-add", { detail: "todo" })));
     await expect(sheet).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * Add a to-do through Quick add, as one unit that can be done again. On a busy machine the sheet has twice been seen removed under the
+ * test between filling it and pressing Add ("element was detached from the DOM"); nothing has been sent at that point, so the whole step
+ * is repeated from a fresh sheet instead of waiting out the one that went away.
+ */
+export async function quickAddTodo(page: Page, title: string) {
+  const sheet = page.getByRole("dialog", { name: "Quick add" });
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await openQuickAdd(page);
+    await sheet.getByLabel("What do you need to do?").fill(title, { timeout: 5_000 });
+    await sheet.getByRole("button", { name: "Add to-do" }).click({ timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
 }
 
 /** A moment today at hour:minute on the clock in `tz` (for page.clock: tests that must not depend on the hour they run). */

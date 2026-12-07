@@ -71,8 +71,13 @@ test("admin page: 404 for everyone but the owner, and the owner can manage users
   expect(csv.headers()["content-disposition"]).toContain("lifeflow-users-");
   expect(await csv.text()).toContain(normalEmail.toLowerCase());
   expect((await page.request.get("/admin/users/export")).status()).toBe(404);
+  // There is no Admin door in Settings, not even for the owner: the area is reached by its address, and answers there.
   await op.goto("/settings");
-  await expect(op.getByRole("link", { name: /^Admin/ })).toBeVisible();
+  await expect(op.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(op.getByRole("link", { name: /^Admin/ })).toHaveCount(0);
+  await expect(op.getByRole("button", { name: /^Admin/ })).toHaveCount(0);
+  expect((await op.goto("/admin"))?.status()).toBe(200);
+  expect((await op.goto("/admin/people"))?.status()).toBe(200);
 
   // Find the regular user and open them.
   await op.goto("/admin/people");
