@@ -67,7 +67,12 @@ const makeKey = async (m: Made, device = "phone-1") => {
 const getDay = (key?: string, ip?: string) => dayRoute.GET(req("GET", "/api/widget/day", { key, ip }));
 const tick = (key: string | undefined, id: string, done: boolean) => tickRoute.POST(req("POST", "/api/widget/tick", { key, body: { id, done } }));
 const liveKeys = async (userId: string) =>
-  withUser(userId, (s) => s.tx.select({ id: widgetKeys.id }).from(widgetKeys).where(and(eq(widgetKeys.userId, userId), isNull(widgetKeys.revokedAt))));
+  withUser(userId, (s) =>
+    s.tx
+      .select({ id: widgetKeys.id })
+      .from(widgetKeys)
+      .where(and(eq(widgetKeys.userId, userId), isNull(widgetKeys.revokedAt))),
+  );
 const rowsOf = <T>(userId: string, q: (s: UserScope) => Promise<T>) => withUser(userId, q);
 
 describe("the widget's key", () => {
@@ -307,9 +312,38 @@ describe("the day payload", () => {
     const m = await makeUser("Sam");
     const course = await m.run((s) => createCourse(s, { name: "MATH-2413-001 Calculus I (Fall 2026)" }));
     const health = await m.run((s) => createCourse(s, { name: "Health Clinic Practice" }));
-    await m.run((s) => createEvent(s, TZ, { title: "Pay rent $1200 lecture", date: "2026-12-07", startTime: "11:00", endTime: "12:00", kind: "class", courseId: course.id, location: "Secret Hall 12, 1 Main Street" }));
-    await m.run((s) => createEvent(s, TZ, { title: "Insulin check", date: "2026-12-07", startTime: "13:00", endTime: "14:00", kind: "class", courseId: health.id, location: "Clinic Room 4" }));
-    await m.run((s) => createEvent(s, TZ, { title: "Study group at Bob's house", date: "2026-12-07", startTime: "11:30", endTime: "12:30", kind: "personal", location: "Bob's house" }));
+    await m.run((s) =>
+      createEvent(s, TZ, {
+        title: "Pay rent $1200 lecture",
+        date: "2026-12-07",
+        startTime: "11:00",
+        endTime: "12:00",
+        kind: "class",
+        courseId: course.id,
+        location: "Secret Hall 12, 1 Main Street",
+      }),
+    );
+    await m.run((s) =>
+      createEvent(s, TZ, {
+        title: "Insulin check",
+        date: "2026-12-07",
+        startTime: "13:00",
+        endTime: "14:00",
+        kind: "class",
+        courseId: health.id,
+        location: "Clinic Room 4",
+      }),
+    );
+    await m.run((s) =>
+      createEvent(s, TZ, {
+        title: "Study group at Bob's house",
+        date: "2026-12-07",
+        startTime: "11:30",
+        endTime: "12:30",
+        kind: "personal",
+        location: "Bob's house",
+      }),
+    );
     await m.run((s) => createAssignment(s, TZ, { courseId: course.id, title: "Lab report on blood tests", dueDate: "2026-12-07", dueTime: "23:59" }));
     await m.run((s) => createTask(s, TZ, { title: "Pick up my meds at CVS", dueDate: "2026-12-08" }));
     await m.run((s) => createEvent(s, TZ, { title: "Chem lab", date: "2026-12-08", startTime: "09:00", endTime: "10:00", kind: "class", courseId: course.id }));
@@ -338,7 +372,23 @@ describe("the day payload", () => {
   it("never says a health title, a money title, a to-do's own words or a place", async () => {
     const { day } = await mk();
     const text = JSON.stringify(day);
-    for (const bad of ["Health", "Clinic", "Insulin", "rent", "1200", "meds", "CVS", "blood", "Secret Hall", "Main Street", "Bob", "house", "Room 4", "Fall 2026", "MATH-2413"])
+    for (const bad of [
+      "Health",
+      "Clinic",
+      "Insulin",
+      "rent",
+      "1200",
+      "meds",
+      "CVS",
+      "blood",
+      "Secret Hall",
+      "Main Street",
+      "Bob",
+      "house",
+      "Room 4",
+      "Fall 2026",
+      "MATH-2413",
+    ])
       expect(text).not.toContain(bad);
     expect(day.todos.map((t) => t.title)).toContain("To-do");
     expect(day.items.map((i) => i.title)).toContain("Class"); // the health course is only its kind
@@ -360,7 +410,7 @@ describe("the day payload", () => {
     const job = await m.run((s) => createEmployer(s, { name: "Target" }));
     await m.run((s) => createShift(s, TZ, { employerId: job.id, date: "2026-12-07", startTime: "17:00", endTime: "21:00" }));
     const day = await m.run((s) => widgetDay(s, { timezone: TZ, preferences: m.user.preferences }, NOW));
-    expect(day.items[0]).toMatchObject({ kind: "shift", title: "Target shift", icon: "💼" });
+    expect(day.items[0]).toMatchObject({ kind: "shift", title: "Target shift", icon: "briefcase" });
   });
 
   it("is a pure read: no stars claimed, nothing saved", async () => {

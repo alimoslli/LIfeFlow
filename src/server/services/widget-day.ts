@@ -3,6 +3,7 @@ import { companionOf, currentKey, type CompanionKey } from "@/lib/companions";
 import { assistantProfile } from "@/lib/assistant";
 import { resolveSkyling } from "@/lib/skyling-now";
 import { iconFor } from "@/lib/day-clock";
+import { pixelKey } from "@/components/day-clock/pixel-icons";
 import { isDueEvent, pickNextUp, type NextUpItem } from "@/lib/next-up";
 import { widgetWords } from "@/lib/widget-line";
 import { eq } from "drizzle-orm";
@@ -53,8 +54,9 @@ export const MAX_WIDGET_ITEMS = 16;
 const MAX_TITLE = 60;
 const cut = (s: string, n = MAX_TITLE) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-/** An emoji that is safe to show: the kind's own, chosen from the safe title (never from the item's free text). */
-const safeIcon = (title: string, kind: string, origin: AgendaItem["origin"]) => iconFor(title, kind as Parameters<typeof iconFor>[1], origin);
+/** The picture's name (the app's own pixel icons, day-clock/pixel-icons.ts) that is safe to show: the kind's own, chosen from the safe title (never from the item's free text). */
+const safeIcon = (title: string, kind: string, source: AgendaItem["origin"]) =>
+  pixelKey(iconFor(title, kind as Parameters<typeof iconFor>[1], source)) ?? "calendar";
 
 function kindOf(i: AgendaItem): WidgetKind {
   if (i.origin === "shift") return "shift";
@@ -127,7 +129,10 @@ export async function widgetDay(scope: UserScope, user: { timezone: string; pref
   }
 
   // to-dos: up to three open ones due soonest (to-dos and assignments only, each tickable)
-  const [tasks, assigns] = [await listTasks(scope, { status: "open", topLevelOnly: true, limit: 50 }), await listAssignments(scope, tz, { view: "open", limit: 50, now })];
+  const [tasks, assigns] = [
+    await listTasks(scope, { status: "open", topLevelOnly: true, limit: 50 }),
+    await listAssignments(scope, tz, { view: "open", limit: 50, now }),
+  ];
   const rows = [
     ...tasks.map((t) => ({ id: `task:${t.id}`, dueAt: t.dueAt, text: widgetWords({ origin: "task", title: t.title }, moneyLock).title })),
     ...assigns.map((a) => {

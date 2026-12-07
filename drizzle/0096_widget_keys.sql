@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS "live_activity_tokens" (
 	"user_id" uuid NOT NULL,
 	"device" text NOT NULL,
 	"kind" text NOT NULL,
-	"activity_key" text DEFAULT '' NOT NULL,
+	"activity_ref" text DEFAULT '' NOT NULL,
 	"token" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -32,7 +32,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "widget_keys_hash_uq" ON "widget_keys" USING btree ("key_hash");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "widget_keys_user_idx" ON "widget_keys" USING btree ("user_id");--> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "live_tokens_uq" ON "live_activity_tokens" USING btree ("user_id","device","kind","activity_key");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "live_tokens_uq" ON "live_activity_tokens" USING btree ("user_id","device","kind","activity_ref");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "live_tokens_user_idx" ON "live_activity_tokens" USING btree ("user_id");--> statement-breakpoint
 DO $$ BEGIN
  CREATE POLICY "owner_isolation" ON "widget_keys" AS PERMISSIVE FOR ALL TO public USING (user_id = nullif(current_setting('app.user_id', true), '')::uuid) WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '')::uuid);

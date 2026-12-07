@@ -1,3 +1,4 @@
+import { WidgetStageLoader } from "@/components/widget/widget-stage-loader";
 import { aiAllowed } from "@/lib/ai-consent";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
@@ -57,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     >
       {announcement && <AnnouncementBanner a={announcement} />}
       {children}
+      <WidgetStageLoader />
     </AppShell>
   );
 }

@@ -1823,7 +1823,7 @@ export const widgetKeys = pgTable(
 
 /**
  * Live Activity tokens the phone registers (push-to-start, and one per running activity). Sealed at rest like a device token.
- * `activityKey` is "" for the push-to-start token. Never exported, never logged.
+ * `activityRef` is "" for the push-to-start token. Never exported, never logged.
  */
 export const liveActivityTokens = pgTable(
   "live_activity_tokens",
@@ -1832,15 +1832,15 @@ export const liveActivityTokens = pgTable(
     userId: userRef(),
     device: text("device").notNull(),
     kind: text("kind").notNull(),
-    activityKey: text("activity_key").notNull().default(""),
+    activityRef: text("activity_ref").notNull().default(""),
     token: sealedText("token").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("live_tokens_uq").on(t.userId, t.device, t.kind, t.activityKey), index("live_tokens_user_idx").on(t.userId), ownerPolicy()],
+  (t) => [uniqueIndex("live_tokens_uq").on(t.userId, t.device, t.kind, t.activityRef), index("live_tokens_user_idx").on(t.userId), ownerPolicy()],
 );
 
-export type JarvisRunOutcome ="ok" | "error" | "cancelled" | "step_limit";
+export type JarvisRunOutcome = "ok" | "error" | "cancelled" | "step_limit";
 
 /**
  * One row per Jarvis turn: what it cost and how it went. Metadata only (no

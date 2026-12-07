@@ -7626,8 +7626,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "activity_key": {
-          "name": "activity_key",
+        "activity_ref": {
+          "name": "activity_ref",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -7677,7 +7677,7 @@
               "nulls": "last"
             },
             {
-              "expression": "activity_key",
+              "expression": "activity_ref",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

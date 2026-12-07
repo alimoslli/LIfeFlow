@@ -14,7 +14,7 @@ import { SESSION_COOKIE } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/client";
 import { sessions } from "@/server/db/schema";
 import { withUser } from "@/server/db/with-user";
-import { revokeWidgetKeys } from "@/server/services/widget-keys";
+import { revokeWidgetKeyById, revokeWidgetKeys } from "@/server/services/widget-keys";
 import {
   AuthError,
   changePassword,
@@ -204,6 +204,18 @@ export async function saveNotificationPrefsAction(_p: ActionState, fd: FormData)
       const notifications = notificationPrefsSchema.parse({ ...notificationPrefs(u.preferences), reminders: on("reminders"), stars: on("stars") });
       await updatePreferences(getDb(), u.id, { notifications });
       return "Notification settings saved.";
+    },
+    { revalidate: ["/settings/notifications"] },
+  );
+}
+
+/** Settings > Notifications > "Widget on this phone": that phone's widget key stops working (its widget shows "Open Skylings"). */
+export async function removeWidgetAction(id: string): Promise<ActionState> {
+  return mutate(
+    "widget.key_removed",
+    async (s) => {
+      await revokeWidgetKeyById(s, id);
+      return "Widget removed from that phone.";
     },
     { revalidate: ["/settings/notifications"] },
   );

@@ -672,7 +672,12 @@ const norm = (e: string) => e.replace(/️/g, "").trim();
 /** The picture's coloured paths (one per colour, merged runs), or null for an emoji we haven't drawn. */
 export function pixelPaths(emoji: string): Paths | null {
   const key = OF[norm(emoji)];
-  if (!key) return null;
+  return key ? pixelPathsOfKey(key) : null;
+}
+
+/** The same by the picture's own name. */
+export function pixelPathsOfKey(key: string): Paths | null {
+  if (!ART[key]) return null;
   const hit = cache.get(key);
   if (hit) return hit;
   const by = new Map<string, string>();
@@ -743,3 +748,12 @@ export function iconSvgInto(parent: Element, emoji: string, cx: number, cy: numb
   parent.appendChild(s);
   return s;
 }
+
+/** The drawn picture's name for an emoji ("calendar", "work"), or null for one we haven't drawn. The iPhone widget names its icons by this. */
+export const pixelKey = (emoji: string): string | null => OF[norm(emoji)] ?? null;
+
+/** The emoji a drawn picture stands for (the engine's items carry emoji), by its name. */
+export const emojiOfKey = (key: string): string | null => Object.keys(OF).find((e) => OF[e] === key) ?? null;
+
+/** Every drawn picture's name (the widget's icon pictures are made from these). */
+export const PIXEL_KEYS = Object.keys(ART);

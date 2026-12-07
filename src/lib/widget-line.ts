@@ -51,7 +51,6 @@ const TERM_WORDS = new RegExp(String.raw`\b${TERM}\s*'?(?:19|20)?\d{2}\b|\b(?:19
 export function cleanCourseName(name: string | null | undefined): string {
   let t = (name ?? "")
     .normalize("NFKC")
-    // eslint-disable-next-line no-misleading-character-class
     .replace(/[​-‏‪-‮⁠-⁤﻿]/g, "")
     .replace(/\s+/g, " ")
     .trim();

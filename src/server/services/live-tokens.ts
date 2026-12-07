@@ -13,7 +13,14 @@ const TOKEN_RE = /^[0-9a-fA-F]{20,400}$/;
 export const liveTokenSchema = z.union([
   z.object({ device: z.string().trim().regex(DEVICE_RE), pushToStartToken: z.string().trim().regex(TOKEN_RE) }).strict(),
   z
-    .object({ device: z.string().trim().regex(DEVICE_RE), activityId: z.string().trim().regex(/^[A-Za-z0-9-]{1,64}$/), updateToken: z.string().trim().regex(TOKEN_RE) })
+    .object({
+      device: z.string().trim().regex(DEVICE_RE),
+      activityId: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{1,64}$/),
+      updateToken: z.string().trim().regex(TOKEN_RE),
+    })
     .strict(),
 ]);
 
@@ -23,12 +30,15 @@ export const MAX_LIVE_TOKENS = 20;
 export async function saveLiveToken(scope: UserScope, input: z.infer<typeof liveTokenSchema>) {
   const row =
     "pushToStartToken" in input
-      ? { kind: "start", activityKey: "", token: input.pushToStartToken.toLowerCase() }
-      : { kind: "update", activityKey: input.activityId, token: input.updateToken.toLowerCase() };
+      ? { kind: "start", activityRef: "", token: input.pushToStartToken.toLowerCase() }
+      : { kind: "update", activityRef: input.activityId, token: input.updateToken.toLowerCase() };
   await scope.tx
     .insert(liveActivityTokens)
     .values({ userId: scope.userId, device: input.device, ...row })
-    .onConflictDoUpdate({ target: [liveActivityTokens.userId, liveActivityTokens.device, liveActivityTokens.kind, liveActivityTokens.activityKey], set: { token: row.token } });
+    .onConflictDoUpdate({
+      target: [liveActivityTokens.userId, liveActivityTokens.device, liveActivityTokens.kind, liveActivityTokens.activityRef],
+      set: { token: row.token },
+    });
   const mine = await scope.tx
     .select({ id: liveActivityTokens.id })
     .from(liveActivityTokens)
@@ -52,6 +62,11 @@ export async function removeLiveActivity(scope: UserScope, device: string, activ
   await scope.tx
     .delete(liveActivityTokens)
     .where(
-      and(eq(liveActivityTokens.userId, scope.userId), eq(liveActivityTokens.device, device), eq(liveActivityTokens.kind, "update"), eq(liveActivityTokens.activityKey, activityId)),
+      and(
+        eq(liveActivityTokens.userId, scope.userId),
+        eq(liveActivityTokens.device, device),
+        eq(liveActivityTokens.kind, "update"),
+        eq(liveActivityTokens.activityRef, activityId),
+      ),
     );
 }

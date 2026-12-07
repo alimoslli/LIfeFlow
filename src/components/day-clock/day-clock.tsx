@@ -20,6 +20,7 @@ import { LOOK_STOP, SHOW_STOP } from "@/lib/today-stop";
 import { blockForEditAction } from "@/app/(app)/_today/actions";
 import { BlockSheet, type Block } from "@/app/(app)/plan/block-editor";
 import "./day-clock.css";
+import { WIDGET_CHANGED } from "@/lib/native-widget";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
 /**
@@ -31,7 +32,10 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 /** The same action the stop card's Done runs (a to-do, an assignment or a hand-in), so a tick from anywhere is one rule on the server. */
 export function flipClockItem(it: Pick<ClockItem, "origin" | "ref">) {
   const ref = it.ref ?? "";
-  return it.origin === "assignment" ? toggleAssignmentAction(ref) : it.origin === "event" ? toggleHandInAction(ref) : toggleTaskAction(ref);
+  const done = it.origin === "assignment" ? toggleAssignmentAction(ref) : it.origin === "event" ? toggleHandInAction(ref) : toggleTaskAction(ref);
+  // the iPhone widget (if there is one) is made again after a tick
+  void done.then(() => window.dispatchEvent(new Event(WIDGET_CHANGED)));
+  return done;
 }
 
 export function DayClock({

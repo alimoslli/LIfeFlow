@@ -43,7 +43,15 @@ export async function DELETE(req: Request) {
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
     await enforceRateLimit(`live-token:${user.id}`, 60, 3600);
-    const parsed = z.object({ device: z.string().trim().regex(DEVICE_RE), activityId: z.string().trim().regex(/^[A-Za-z0-9-]{1,64}$/) }).safeParse(await bodyOf(req));
+    const parsed = z
+      .object({
+        device: z.string().trim().regex(DEVICE_RE),
+        activityId: z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z0-9-]{1,64}$/),
+      })
+      .safeParse(await bodyOf(req));
     if (!parsed.success) throw new HttpError(400, "Invalid token");
     await withUser(user.id, (s) => removeLiveActivity(s, parsed.data.device, parsed.data.activityId));
     return NextResponse.json({ ok: true }, { headers: { "cache-control": "no-store" } });

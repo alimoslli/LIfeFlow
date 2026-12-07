@@ -15,7 +15,11 @@ const walk = (dir: string): string[] =>
   });
 const files = walk(ROOT);
 const rel = (p: string) => path.relative(ROOT, p).split(path.sep).join("/");
-const using = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, "utf8"))).map(rel).sort();
+const using = (re: RegExp) =>
+  files
+    .filter((f) => re.test(readFileSync(f, "utf8")))
+    .map(rel)
+    .sort();
 
 describe("the widget key's reach", () => {
   it("is resolved only by the widget auth helper (and the service that owns it)", () => {
@@ -54,6 +58,7 @@ describe("the widget key's reach", () => {
       "server/services/live-tokens.ts", // reuses the device-name pattern
       "server/services/native-push.ts", // revokes with the phones
       "server/services/widget-keys.ts",
+      "app/(app)/settings/notifications/page.tsx", // lists the phones with a widget key
       "proxy.ts", // lets the three routes answer without a cookie
       "server/db/schema.ts",
       "lib/native-widget.ts", // the web glue names the key's prefix in a comment only
