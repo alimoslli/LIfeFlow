@@ -29,7 +29,7 @@ ent = group.files.find { |f| f.path == "App.entitlements" } || group.new_file("A
 priv = group.files.find { |f| f.path == "PrivacyInfo.xcprivacy" } || group.new_file("PrivacyInfo.xcprivacy")
 app.resources_build_phase.add_file_reference(priv, true) unless app.resources_build_phase.files_references.include?(priv)
 
-%w[NativeAuthPlugin.swift NativeAccountPlugin.swift NativePushPlugin.swift NativeHealthPlugin.swift NativeWidgetPlugin.swift MainViewController.swift].each do |name|
+%w[NativeAuthPlugin.swift NativeAccountPlugin.swift NativePushPlugin.swift NativeHealthPlugin.swift NativeWidgetPlugin.swift NativeLivePlugin.swift MainViewController.swift].each do |name|
   ref = group.files.find { |f| f.path == name } || group.new_file(name)
   app.source_build_phase.add_file_reference(ref, true) unless app.source_build_phase.files_references.include?(ref)
 end
@@ -42,16 +42,23 @@ shared = project.main_group["Shared"] || project.main_group.new_group("Shared", 
 file = lambda do |g, name|
   g.files.find { |f| f.path == name } || g.new_file(name)
 end
-widget_swift = file.call(wgroup, "SkylingsWidget.swift")
+WIDGET_FILES = %w[SkylingsWidget.swift DayLogic.swift HomeViews.swift LockViews.swift LiveActivityWidget.swift Intents.swift].freeze
+SHARED_FILES = %w[WidgetShared.swift WidgetModels.swift WidgetStore.swift WidgetAPI.swift LiveShared.swift].freeze # in BOTH targets
 file.call(wgroup, "Info.plist")
 file.call(wgroup, "SkylingsWidget.entitlements")
 widget_priv = file.call(wgroup, "PrivacyInfo.xcprivacy")
 assets = wgroup.files.find { |f| f.path == "Assets.xcassets" } || wgroup.new_file("Assets.xcassets")
-widget_shared = file.call(shared, "WidgetShared.swift")
-widget.add_file_references([widget_swift, widget_shared]) unless widget.source_build_phase.files_references.include?(widget_swift)
+add_source = lambda do |target, ref|
+  target.source_build_phase.add_file_reference(ref, true) unless target.source_build_phase.files_references.include?(ref)
+end
+WIDGET_FILES.each { |n| add_source.call(widget, file.call(wgroup, n)) }
+SHARED_FILES.each do |n|
+  ref = file.call(shared, n)
+  add_source.call(widget, ref)
+  add_source.call(app, ref)
+end
 widget.resources_build_phase.add_file_reference(assets, true) unless widget.resources_build_phase.files_references.include?(assets)
 widget.resources_build_phase.add_file_reference(widget_priv, true) unless widget.resources_build_phase.files_references.include?(widget_priv)
-app.source_build_phase.add_file_reference(widget_shared, true) unless app.source_build_phase.files_references.include?(widget_shared)
 
 app_cfg = app.build_configurations.first.build_settings
 widget.build_configurations.each do |c|
