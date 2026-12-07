@@ -69,7 +69,7 @@ test("offline: cached pages still open, changes save on the phone and sync when 
       (await queryAsUser<{ title: string; status: string }>(email, "select title, status from tasks order by title")).map((t) => `${t.title}:${t.status}`),
     )
     .toEqual(["Buy milk:todo", "Read chapter 4:done"]);
-  await expect(page.getByRole("link", { name: /Buy milk/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Buy milk/ })).toBeVisible();
 });
 
 test("install prompt with iPhone steps, and notification settings", async ({ page }) => {
