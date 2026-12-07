@@ -37,12 +37,12 @@ test("offline: cached pages still open, changes save on the phone and sync when 
   await openQuickAdd(page);
   await page.getByRole("dialog", { name: "Quick add" }).getByLabel("What do you need to do?").fill("Read chapter 4");
   await page.getByRole("dialog", { name: "Quick add" }).getByRole("button", { name: "Add to-do" }).click();
-  await expect(page.getByRole("link", { name: /Read chapter 4/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Read chapter 4/ })).toBeVisible();
   for (const path of ["/money", "/", "/tasks"]) await page.goto(path);
 
   await context.setOffline(true);
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: /Read chapter 4/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Read chapter 4/ })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "You're offline" })).toBeVisible();
 
   // Tick it and add another, both offline.
@@ -69,7 +69,7 @@ test("offline: cached pages still open, changes save on the phone and sync when 
       (await queryAsUser<{ title: string; status: string }>(email, "select title, status from tasks order by title")).map((t) => `${t.title}:${t.status}`),
     )
     .toEqual(["Buy milk:todo", "Read chapter 4:done"]);
-  await expect(page.getByRole("link", { name: /Buy milk/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Buy milk/ })).toBeVisible();
 });
 
 test("install prompt with iPhone steps, and notification settings", async ({ page }) => {

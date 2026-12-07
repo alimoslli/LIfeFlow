@@ -1082,6 +1082,20 @@ html[data-typing="true"] .lf-tabbar {
     transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.2s;
 }
+/* Under the phone dock the page fades into the background: content may scroll under the floating dock, but no line
+   reads half under it (COO, 2026-12-07). Above page content, below the bars (Today's chat bar is z-30, the dock z-40). */
+.lf-dock-fade {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  height: calc(var(--tabbar-space) + 0.75rem);
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--bg) 0%, transparent), var(--bg) 2rem);
+}
+html[data-typing="true"] .lf-dock-fade {
+  opacity: 0;
+}
 /* Minimum 44×44 touch target (Apple HIG / WCAG 2.5.5) without changing how the control looks. */
 .tap {
   position: relative;

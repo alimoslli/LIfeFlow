@@ -76,7 +76,8 @@ test("an import from another AI saves only what's ticked", async ({ page }) => {
   await page.getByRole("button", { name: "Save 5 items" }).click();
   await expect(page).toHaveURL(/\/goals\?view=done&imported=2\.1\.1/);
   await expect(page.getByRole("status")).toContainText("Imported 2 about you, 1 milestone, 1 goal");
-  await expect(page.getByRole("region", { name: "2022" })).toContainText("Graduated from Lincoln High");
+  // Done is one list of risen suns now (the new Goals page), not year groups
+  await expect(page.getByRole("region", { name: "Reached" })).toContainText("Graduated from Lincoln High");
   await expect(page.getByText("Learned to drive")).toHaveCount(0);
   expect(await queryAsUser<{ status: string; category: string }>(email, "select status, category from memories order by category")).toEqual([
     { status: "active", category: "fact" },
@@ -89,9 +90,10 @@ test("an import from another AI saves only what's ticked", async ({ page }) => {
   await page.getByLabel("When", { exact: true }).fill("May 2023");
   await page.getByLabel("Kind", { exact: true }).selectOption("travel");
   await page.getByRole("button", { name: "Add milestone" }).click();
-  await expect(page.getByRole("region", { name: "May 2023" })).toContainText("Moved to Atlanta");
-  await expect(page.getByRole("region", { name: "May 2023" })).toContainText("Travel");
+  // the milestone keeps its month and its kind on its sun (Done is one list now, not month groups)
+  await expect(page.getByRole("region", { name: "Reached" }).getByRole("button", { name: /Moved to Atlanta.*May 2023.*Travel/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Goals" }).getByRole("link", { name: "Aiming for" }).click();
   await expect(page).toHaveURL(/\/goals$/);
-  await expect(page.getByRole("button", { name: /^Get a 3.5 GPA/ })).toBeVisible();
+  // the imported goal is the only one, so it is the closest goal on the climb
+  await expect(page.getByRole("region", { name: "Closest goal" })).toContainText("Get a 3.5 GPA");
 });

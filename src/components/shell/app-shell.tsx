@@ -262,6 +262,8 @@ export function AppShell({
             </div>
           </div>
 
+          {/* Under the floating dock the page fades into the background, so no line reads half under it (COO, 2026-12-07) */}
+          <div aria-hidden className={cn("lf-dock-fade md:hidden", settingUp && "hidden")} />
           {/* Phone dock: Today, the skyling, Money, School and one door to everything else. The skyling has its own tab
               again on every page (owner, 2026-11-10: "a small icon of him on all other pages that smoothly connects and
               be able to continue a chat"); Today has its own chat bar. */}

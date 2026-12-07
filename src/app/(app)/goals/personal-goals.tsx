@@ -31,6 +31,17 @@ export function PersonalGoals({ goals, checkins }: { goals: Goal[]; checkins: Ch
         return (
           <li key={g.id}>
             <Card className="p-4">
+              {/* a countable goal's sheet leads with +1, the thing people open it for (COO, 2026-12-06), in reach on a 375 x 667 phone */}
+              {measured && !done && (
+                <ActionButton
+                  action={stepPersonalGoalAction.bind(null, g.id, g.progress + 1)}
+                  title={`One more for "${g.title}"`}
+                  cheer={g.target != null && g.progress + 1 >= g.target ? { size: "big", label: "Goal reached!" } : { size: "small" }}
+                  className="lf-sb lf-sb-sun mb-3 w-full justify-center"
+                >
+                  +1
+                </ActionButton>
+              )}
               <div className="flex items-center gap-3">
                 <ActionButton
                   action={setPersonalGoalDoneAction.bind(null, g.id, !done)}
@@ -50,16 +61,6 @@ export function PersonalGoals({ goals, checkins }: { goals: Goal[]; checkins: Ch
                     {g.targetDate ? ` · by ${formatDateStr(g.targetDate, "MMM d")}` : ""}
                   </p>
                 </div>
-                {measured && !done && (
-                  <ActionButton
-                    action={stepPersonalGoalAction.bind(null, g.id, g.progress + 1)}
-                    title={`One more for "${g.title}"`}
-                    cheer={g.target != null && g.progress + 1 >= g.target ? { size: "big", label: "Goal reached!" } : { size: "small" }}
-                    className="lf-sb lf-sb-app lf-sb-sm shrink-0"
-                  >
-                    +1
-                  </ActionButton>
-                )}
               </div>
               {measured && <Progress value={Math.min(100, (g.progress / g.target!) * 100)} className="mt-3" />}
               {checkins.get(g.id)?.[0] && (

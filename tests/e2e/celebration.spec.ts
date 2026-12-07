@@ -18,16 +18,22 @@ test("reaching a goal brings the milestone sun, one more toward a goal brings a 
   await page.getByRole("button", { name: "Add goal" }).click();
   await expect(page.getByText("0 of 2 books")).toBeVisible();
 
+  // a goal's card, and its "one more", are one tap deeper: in its sheet
+  await page
+    .getByRole("button", { name: /Read 2 books/ })
+    .first()
+    .click();
+  const card = page.getByRole("dialog", { name: "Read 2 books" });
   // one more, not there yet: a star, with no "+1" under it (owner, 2026-11-16)
-  await page.getByRole("button", { name: 'One more for "Read 2 books"' }).click();
+  await card.getByRole("button", { name: 'One more for "Read 2 books"' }).click();
   const layer = page.locator("body > div[aria-hidden=true]").filter({ has: page.locator("canvas") });
   await expect(layer.locator("canvas")).toHaveCount(1);
   await expect(layer.getByText("+1", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("1 of 2 books")).toBeVisible();
+  await expect(card.getByText("1 of 2 books")).toBeVisible();
   await expect(layer).toHaveCount(0, { timeout: 6000 });
 
   // the last one reaches the goal: the sun, with its tag
-  await page.getByRole("button", { name: 'One more for "Read 2 books"' }).click();
+  await card.getByRole("button", { name: 'One more for "Read 2 books"' }).click();
   await expect(layer.getByText("Goal reached!")).toBeVisible();
   const sun = layer.locator("canvas").first();
   await expect(sun).toHaveAttribute("width", "47");
@@ -43,7 +49,11 @@ test("with reduced motion the celebration is a still picture that fades, not a d
   await page.getByRole("button", { name: "Goal", exact: true }).click();
   await page.getByLabel("Goal", { exact: true }).fill("Finish the essay");
   await page.getByRole("button", { name: "Add goal" }).click();
-  await page.getByRole("button", { name: 'Mark "Finish the essay" done' }).click();
+  await page
+    .getByRole("button", { name: /Finish the essay/ })
+    .first()
+    .click();
+  await page.getByRole("dialog", { name: "Finish the essay" }).getByRole("button", { name: 'Mark "Finish the essay" done' }).click();
   const layer = page.locator("body > div[aria-hidden=true]").filter({ has: page.locator("canvas") });
   await expect(layer.getByText("Goal reached!")).toBeVisible();
   // no confetti squares, only the picture and its tag

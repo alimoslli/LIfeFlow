@@ -13,7 +13,19 @@ async function addGoal(page: Page, title: string) {
   await page.getByRole("button", { name: "Goal", exact: true }).click();
   await page.getByLabel("Goal", { exact: true }).fill(title);
   await page.getByRole("button", { name: "Add goal" }).click();
-  await expect(page.getByRole("button", { name: `Mark "${title}" done` })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(title) }).first()).toBeVisible();
+}
+
+/** A goal's card opens in its sheet; the tick that says it is reached is in there. */
+async function reach(page: Page, title: string) {
+  await page
+    .getByRole("button", { name: new RegExp(title) })
+    .first()
+    .click();
+  await page
+    .getByRole("dialog", { name: title })
+    .getByRole("button", { name: `Mark "${title}" done` })
+    .click();
 }
 
 // Owner, 2026-11-11: the skyling's cloud. Stars from what you finish unlock the small things, suns only from the big
@@ -34,15 +46,15 @@ test("the skyling's cloud: a goal reached is a sun (and plays the sun), a to-do 
   // a goal reached: the sun plays, and a sun lands on the cloud (the balloon)
   await page.goto("/goals");
   await addGoal(page, "Run a 5K");
-  await page.getByRole("button", { name: 'Mark "Run a 5K" done' }).click();
+  await reach(page, "Run a 5K");
   expect(await nextCel(page)).toEqual(["big"]);
 
   // suns are for the big things: after two today, the next goal reached is a star, not the sun
   await addGoal(page, "Call grandma");
-  await page.getByRole("button", { name: 'Mark "Call grandma" done' }).click();
+  await reach(page, "Call grandma");
   expect(await nextCel(page)).toEqual(["big"]);
   await addGoal(page, "Clean my room");
-  await page.getByRole("button", { name: 'Mark "Clean my room" done' }).click();
+  await reach(page, "Clean my room");
   expect(await nextCel(page)).toEqual(["small"]);
 
   // a to-do ticked is a star
