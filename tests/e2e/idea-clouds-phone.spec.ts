@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { COMPOSER, queryAsUser, signUp } from "./helpers";
+import { COMPOSER, middayZone, queryAsUser, setZone, signUp } from "./helpers";
+
+// The evening has its own tips and the server reads the real clock: browser and account sit where it is midday now.
+const TZ = middayZone();
+test.use({ timezoneId: TZ });
 
 /**
  * Idea clouds (owner, 2026-11-10): under the skyling in the empty chat (and beside a laptop's bar on Today; never on a
@@ -12,6 +16,7 @@ const ANY = new RegExp(`^(${FOR_ANYONE.map((s) => s.replace(/[?.]/g, "\\$&")).jo
 
 test("idea clouds: short, from real data, a tap fills the box and sends nothing", async ({ page }) => {
   const email = await signUp(page, "Cleo Cloud");
+  await setZone(email, TZ);
 
   // Today on a phone has no idea clouds (owner, 2026-11-16, item 2): its middle is the skyling's one note
   await page.goto("/");
