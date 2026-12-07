@@ -11,14 +11,25 @@ import "./globals.css";
 import "@/components/skylings/skylings.css";
 import { isShellAgent } from "@/lib/shell-route";
 import { VISIT_SCRIPT } from "@/lib/chat-session";
+import { appUrl, siteUrl } from "@/lib/site-host";
+import { requestHostClass } from "@/server/site-request";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 // Day Sky (v3): a soft, warm serif for titles.
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"] });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.APP_URL || "https://lifeflowweb.com"),
+/** The address pages are measured against: the website's on the website, the app's everywhere else (SITE_HOST off: today's single address). */
+export async function generateMetadata(): Promise<Metadata> {
+  const cls = await requestHostClass();
+  return {
+    ...baseMetadata,
+    metadataBase: new URL(cls === "site" || cls === "www" ? siteUrl() : appUrl()),
+    ...(cls === "app" || cls === "hq" ? { robots: { index: false, follow: false } } : {}),
+  };
+}
+
+const baseMetadata: Metadata = {
   title: { default: "LifeFlow", template: "%s · LifeFlow" },
   description:
     "LifeFlow puts your calendar, tasks, schedules, money, goals, habits and health on one calm sky, with a little skyling who keeps an eye on your day.",

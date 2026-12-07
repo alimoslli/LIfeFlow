@@ -1,4 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
+import { appUrl } from "@/lib/site-host";
 import { assistantProfile } from "@/lib/assistant";
 import { adminEmails } from "../auth/admin";
 import type { Database } from "../db/client";
@@ -43,7 +44,7 @@ export async function sendYoureInEmails(db: Database, ids: string[], deps: Youre
     const env = deps.env ?? process.env;
     const cfg = deps.config === undefined ? emailConfig(env) : deps.config;
     if (!cfg || !ids.length) return { sent };
-    const url = `${(env.APP_URL?.trim() || "https://lifeflowweb.com").replace(/\/$/, "")}/`;
+    const url = `${appUrl(env)}/`;
     const admins = adminEmails(env);
     const people = await db
       .select({ id: users.id, name: users.name, email: users.email, prefs: users.preferences, tz: users.timezone })
