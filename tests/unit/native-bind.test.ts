@@ -242,3 +242,40 @@ describe("the services start once the page is signed in, without a reload", () =
     resetNativeServicesForTests();
   });
 });
+
+describe("sign-out stops the services, so the next person starts afresh", () => {
+  it("A starts once, signs out (nothing left running), B signs in: bind with B, started once", async () => {
+    const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
+    stopNativeServices();
+    responses["GET /api/native/account"] = () => Response.json({ account: A });
+    ensureNativeServices();
+    await settle();
+    expect(calls).toContain(`account.bind:{"account":"${A}"}`);
+
+    stopNativeServices();
+    calls = [];
+    fetched = [];
+    responses["GET /api/native/account"] = () => Response.json({ account: B });
+    ensureNativeServices();
+    await settle();
+    expect(calls).toContain(`account.bind:{"account":"${B}"}`);
+    expect(fetched.filter((f) => f === "GET /api/native/account").length).toBe(1);
+    expect(fetched.filter((f) => f === "GET /api/widget/next").length).toBe(1);
+    stopNativeServices();
+  });
+});
+
+describe("no account check on the signed-out pages", () => {
+  it("on sign-in, sign-up and the waitlist nothing is asked; on an app page it is", async () => {
+    const { ensureNativeServices, stopNativeServices } = await import("@/lib/native-bind");
+    stopNativeServices();
+    responses["GET /api/native/account"] = () => Response.json({ account: null });
+    for (const p of ["/login", "/signup", "/waitlist", "/forgot-password"]) ensureNativeServices(p);
+    await settle();
+    expect(fetched).not.toContain("GET /api/native/account");
+    ensureNativeServices("/");
+    await settle();
+    expect(fetched).toContain("GET /api/native/account");
+    stopNativeServices();
+  });
+});

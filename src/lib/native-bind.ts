@@ -60,13 +60,19 @@ export function startNativeServices(onDone?: (started: boolean) => void): () => 
 let running: (() => void) | null = null;
 let starting = false;
 
+/** Signed-out pages: nobody to start anything for, so no account check runs there (each check can wait on the phone for seconds). */
+const SIGNED_OUT_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", "/welcome", "/waitlist", "/app-return"];
+const onSignedOutPage = (path: string) => SIGNED_OUT_PAGES.some((p) => path === p || path.startsWith(`${p}/`));
+
 /**
- * Starts the services once the page is really signed in, and only once. Safe to call on every page change and every return to the app:
+ * Starts the services once the page is really signed in, and only once. Called on every page change and every return to the app:
  * signing in lands on Today without reloading the page, so starting only when the page first loaded (signed out) left the widget,
  * the notification token and Apple Health's sync off until the app was closed and opened again (owner's device run, 2026-12-07).
+ * Never on the sign-in, sign-up and waitlist pages, where nobody is signed in.
  */
-export function ensureNativeServices(): void {
+export function ensureNativeServices(path?: string): void {
   if (!isNativeApp() || running || starting) return;
+  if (onSignedOutPage(path ?? window.location?.pathname ?? "")) return;
   starting = true;
   const stop = startNativeServices((started) => {
     starting = false;
@@ -74,9 +80,15 @@ export function ensureNativeServices(): void {
   });
 }
 
-/** For tests: forget that the services started. */
-export function resetNativeServicesForTests() {
+/**
+ * On sign-out (a navigation, not a reload): stop everything started for that account, so the next person's sign-in runs the full
+ * account check, tells the app who they are and starts afresh for them, instead of finding the last account's services still running.
+ */
+export function stopNativeServices(): void {
   running?.();
   running = null;
   starting = false;
 }
+
+/** For tests: forget that the services started. */
+export const resetNativeServicesForTests = stopNativeServices;

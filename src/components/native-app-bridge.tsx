@@ -23,6 +23,6 @@ export function NativeAppBridge() {
     };
   }, []);
   // Every page change, until they are running: signing in moves to Today without reloading this page.
-  useEffect(() => ensureNativeServices(), [pathname]);
+  useEffect(() => ensureNativeServices(pathname), [pathname]);
   return null;
 }
