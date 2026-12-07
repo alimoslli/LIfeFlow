@@ -5,6 +5,7 @@ import type { Database } from "./db/client";
 import { users } from "./db/schema";
 import { withJobLock } from "./db/job-lock";
 import { HttpError } from "./http";
+import { isShellAgent } from "@/lib/shell-route";
 
 /**
  * LifeFlow Pro (ADR 0018). Free: everything you enter yourself, Jarvis with a daily
@@ -82,12 +83,19 @@ export const PRO_FEATURES = {
   voice: "Voice",
 } as const;
 
-// Known risk, left as it is on purpose (COO, 2026-12-07; QA review of the no-waitlist-in-the-app change): while billing is
-// unset everyone counts as Pro. Once Stripe is set, a free account inside the iPhone app that picks Google, Microsoft, Canvas
-// or the bank in setup is sent to the Plan page (or gets a 402), and the Plan page goes back to Settings in the app: a dead
-// end. The paywall in the app is planned only as Apple in-app purchase (owner, 2026-11-21); whether these stay free in the
-// app until then is the owner's decision. Decide it before setting the Stripe settings.
 export const isPro = (user: Pick<SessionUser, "plan" | "accountKind">, cfg = billingConfig()) => !cfg || user.plan === "pro" || user.accountKind === "demo";
+
+/**
+ * Free inside the iPhone app until Apple in-app purchase exists (owner, 2026-12-07: "Keep them free in the app for now").
+ * Connecting these is a Pro feature on the web; inside the app (user agent `LifeFlowApp`, lib/shell-route.ts) it is free,
+ * so a new tester's setup never hits a paywall the app can't sell through. Once connected, syncing never checks the plan.
+ * A user agent can be faked: a browser faking it connects for free. Accepted for TestFlight, like the waitlist; this goes
+ * when in-app purchase ships. Texting, voice and the message allowance are unchanged.
+ */
+export const FREE_IN_APP = ["google", "microsoft", "canvas", "bank"] as const;
+export type FreeInApp = (typeof FREE_IN_APP)[number];
+export const canConnect = (user: Pick<SessionUser, "plan" | "accountKind">, what: FreeInApp, userAgent: string | null | undefined, cfg = billingConfig()) =>
+  isPro(user, cfg) || (FREE_IN_APP.includes(what) && isShellAgent(userAgent));
 
 /** Throws a 402 with a plain message when a Pro feature is used on the free plan. */
 export function requirePro(user: Pick<SessionUser, "plan" | "accountKind">, feature: keyof typeof PRO_FEATURES) {

@@ -1,5 +1,5 @@
 /**
- * Headquarters on its own address (owner's yes, 2026-12-01): hq.lifeflowweb.com. Pure rules, shared by the proxy and the
+ * Headquarters on its own address (owner's yes, 2026-12-01): a host of its own, `hq.<domain>`. Pure rules, shared by the proxy and the
  * pages. `HQ_HOST` unset means nothing here applies and the app works exactly as before.
  */
 
@@ -15,8 +15,22 @@ export function hqHostFrom(env: Record<string, string | undefined> = process.env
   return h === main ? null : h;
 }
 
-/** The request's host header, lower case. */
-export const cleanHost = (host: string | null | undefined) => (host ?? "").trim().toLowerCase();
+/**
+ * The request's host: the `host` header first, `x-forwarded-host` only when there is no host (decided 2026-12-07). Vercel routes on
+ * `host`, so it cannot be pointed at this project from outside the project's own domains; its documentation
+ * (https://vercel.com/docs/headers/request-headers, read 2026-12-07) says x-forwarded-host is "identical to the host header" but
+ * does not say a client-sent value is replaced, so it is never preferred. Every host decision reads it through this one function.
+ */
+export const hostHeaderOf = (h: { get(name: string): string | null }): string | null => h.get("host") ?? h.get("x-forwarded-host");
+
+/** A host header value, lower case: the first of a comma list, one trailing dot and :80/:443 dropped. */
+export const cleanHost = (host: string | null | undefined) =>
+  (host ?? "")
+    .split(",")[0] // a proxy chain may send "a, b": the first is the client-facing one
+    .trim()
+    .toLowerCase()
+    .replace(/:(80|443)$/, "")
+    .replace(/\.$/, ""); // "app.example.com." is the same host
 
 /** `https://hq.example.com` (plain http for localhost, which is only ever local testing). */
 export function hqOrigin(hqHost: string): string {
@@ -50,7 +64,8 @@ export function hostRule(opts: {
     return null;
   }
   if (pathname === "/") return signedIn ? { kind: "rewrite", path: "/hq" } : { kind: "redirect", path: HQ_SIGN_IN };
-  if (under(pathname, "/hq")) return signedIn ? { kind: "pass" } : { kind: "redirect", path: HQ_SIGN_IN };
+  // /admin* moved here with the domain split (owner, 2026-12-07); each admin page and action still calls requireAdmin() itself.
+  if (under(pathname, "/hq") || under(pathname, "/admin")) return signedIn ? { kind: "pass" } : { kind: "redirect", path: HQ_SIGN_IN };
   if (under(pathname, HQ_SIGN_IN) || under(pathname, "/api/hq-auth") || under(pathname, "/api/hq") || under(pathname, "/_next") || pathname === "/api/errors")
     return { kind: "pass" };
   return { kind: "notfound" };

@@ -2315,6 +2315,17 @@ export const hqGoal = pgTable("hq_goal", {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Growth page records (migration 0095): one row per thing, `key` = "store" (where the App Store listing stands), "ai_check" (the last
+ * monthly check of what AI tools say about us) or "reading:<step>" (one number read from Search Console, visit counting or
+ * App Store Connect, with its period). Owner operations data, no RLS, reached only through services/hq-growth.ts.
+ */
+export const hqGrowth = pgTable("hq_growth", {
+  key: text("key").primaryKey(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: updatedAt(),
+});
+
 /** What Duet (the Chief of Staff, in the Claude app) passed to the COO, copied in by the COO from the shared doc. */
 export const HQ_NOTE_SOURCES = ["ali", "duet"] as const;
 export const HQ_NOTE_STATUSES = ["passed", "built", "waiting"] as const;

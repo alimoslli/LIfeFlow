@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/site-host";
 import Link from "next/link";
 import { LEGAL_EFFECTIVE_DATE, legalDetails, PRIVACY_UPDATED_DATE } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "How LifeFlow collects, uses, protects and deletes your information." };
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  alternates: { canonical: "/privacy" },
+  title: "Privacy Policy",
+  description: "How LifeFlow collects, uses, protects and deletes your information.",
+};
 
 export default function PrivacyPolicy() {
   const l = legalDetails();

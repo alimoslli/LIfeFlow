@@ -80,3 +80,10 @@ export async function signInToHqWithPasskey() {
   const response = await run(() => startAuthentication({ optionsJSON: options }));
   return post<{ ok: true; next: string }>("/api/hq-auth/verify", { response });
 }
+
+/** On Headquarters' own address, after signing in through the hand-off: add the passkey for the new ID (owner only; /api/hq-auth). */
+export async function addPasskeyForHq() {
+  const { options } = await post<{ options: Parameters<typeof startRegistration>[0]["optionsJSON"] }>("/api/hq-auth/register-options");
+  const response = await run(() => startRegistration({ optionsJSON: options }));
+  return post<{ ok: true; passkey: { id: string; name: string } }>("/api/hq-auth/register-verify", { response });
+}

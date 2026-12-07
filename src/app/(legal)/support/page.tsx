@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/site-host";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Support", description: "How to reach us and how to delete your Skylings account." };
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  alternates: { canonical: "/support" },
+  title: "Support",
+  description: "How to reach us and how to delete your Skylings account.",
+};
 
 const SUPPORT_EMAIL = "support@skylingsapp.com";
 
