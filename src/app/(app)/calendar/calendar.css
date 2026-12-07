@@ -1,0 +1,147 @@
+/* The Calendar by weeks (week-view.tsx): one week a screen, weeks side by side and snapping. Plain rows on the page's sky,
+   no boxes and no shine; colours come from the theme tokens, so the dark sky works the same. */
+.lf-weeks {
+  display: flex;
+  margin-inline: -1.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.lf-weeks::-webkit-scrollbar {
+  display: none;
+}
+.lf-weeks-panel {
+  min-width: 0;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding-inline: 1.25rem;
+}
+@media (min-width: 640px) {
+  .lf-weeks {
+    margin-inline: -2rem;
+  }
+  .lf-weeks-panel {
+    padding-inline: 2rem;
+  }
+}
+.lf-week {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.lf-week-days {
+  display: flex;
+  flex-direction: column;
+}
+.lf-week-day {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  transition: background-color 0.15s;
+}
+.lf-week-day:hover {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.lf-week-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.lf-week-things {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+}
+.lf-week-thing {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+/* today glows like the sun */
+.lf-week-today {
+  border-radius: 0.875rem;
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--sun) 16%, transparent);
+}
+.lf-week-past {
+  opacity: 0.5;
+}
+.lf-week-done > span:nth-child(2) {
+  text-decoration: line-through;
+}
+.lf-week-fold {
+  min-width: 0;
+}
+/* the fold's own row: the same on a phone and a laptop (min-h-11 keeps the global disclosure style off), our pixel caret */
+.lf-week-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
+  font-size: 0.875rem;
+  list-style: none;
+  cursor: pointer;
+}
+.lf-week-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.lf-week-caret {
+  transform: rotate(180deg);
+  transition: transform 0.2s;
+}
+.lf-week-fold[open] .lf-week-caret {
+  transform: rotate(270deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-week-caret {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-week-day {
+    transition: none;
+  }
+}
+/* at night, gold over the dark blue turns grey: today is a light glow instead, its name in the sun's ink */
+:root[data-theme="dark"] .lf-week-today {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lf-week-today {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+}
+/* by day "Today" stays in the text colour (the sun's ink on the gold glow is under 4.5:1); at night it takes the sun's ink */
+:root[data-theme="dark"] .lf-week-today .lf-week-name > :first-child {
+  color: var(--sun-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lf-week-today .lf-week-name > :first-child {
+    color: var(--sun-ink);
+  }
+}
+/* the day sheet's title takes focus so no row opens with a ring; a title isn't a control, so it shows none */
+.lf-sheet-title:focus-visible {
+  outline: none;
+}
+
+/* a name wraps to a second line at large text sizes rather than being cut mid-word (it is already shortened at a word) */
+.lf-week-thing-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
