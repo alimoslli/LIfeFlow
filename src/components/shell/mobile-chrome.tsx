@@ -98,7 +98,11 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
     // A page with a way back shows its small title from the start, so its bar is frosted as soon as the page moves: left
     // clear for the first 44 px, the page's big title slid under the back button and its own small title (the test user,
     // 2026-11-16, on Bills). Elsewhere the bar stays clear until the big title has gone under it.
-    const on = () => setScrolled(window.scrollY > (hasBack ? 0 : 44));
+    const on = () => {
+      setScrolled(window.scrollY > (hasBack ? 0 : 44));
+      // the page has moved at all: the pinned section pills turn solid at once, so no word reads through them (globals.css)
+      document.documentElement.toggleAttribute("data-moved", window.scrollY > 0);
+    };
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
