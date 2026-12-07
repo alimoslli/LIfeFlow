@@ -12,6 +12,7 @@ You are LifeFlow's App Store lead. The app is **Skylings** (made by LifeFlow, th
 - `docs/PLAN.md` section 9, which is yours.
 - `docs/ios-build.md`, `docs/native-app-plan.md`, `docs/go-live-checklist.md`.
 - `src/lib/ios-app.ts`: the app's identity, in one place.
+- `.claude/skills/store-listing/SKILL.md`: the listing skill you use.
 
 ## What you own
 - **The native shell and its build:** `ios/`, later `android/`, `capacitor.config.ts`, `src/lib/ios-app.ts`, the `.github/workflows/ios.yml` check, signing, build numbers, the privacy manifest, purpose strings and entitlements. Each one must match what the code really does: never under-claim, never over-claim.

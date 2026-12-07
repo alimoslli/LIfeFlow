@@ -74,3 +74,14 @@ These skills were written for a generic creator. Wherever a skill disagrees with
 | [viral-hook-writer](viral-hook-writer/SKILL.md) | Write scroll-stopping hooks for a short-form video (the first 1-3 seconds). |
 | [virality](virality/SKILL.md) |  |
 | [x-thread-strategy](x-thread-strategy/SKILL.md) |  |
+
+## Getting found (search and the store)
+
+| Skill | What it's for | Who uses it |
+| --- | --- | --- |
+| [store-listing](../../../.claude/skills/store-listing/SKILL.md) | The App Store listing: name, subtitle, keywords, text, captions | App Store lead |
+| [search-pages](../../../.claude/skills/search-pages/SKILL.md) | Search basics for the website and the move to skylingsapp.com | Marketer, with LF Main's builders |
+| [ai-answers](../../../.claude/skills/ai-answers/SKILL.md) | Being named and described correctly in AI answer tools | Marketer |
+| [direct-answers](../../../.claude/skills/direct-answers/SKILL.md) | Pages that answer a question in the first sentence | Marketer |
+
+These load in every chat from `.claude/skills/`, and this README's house rules apply to them too.
