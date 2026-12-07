@@ -2,7 +2,7 @@
 
 The app is a Capacitor shell (`ios/`) that loads the live site (the one setting is `CAP_SERVER_URL`, default https://lifeflowweb.com until skylingsapp.com is live; then set it to https://skylingsapp.com). Its identity lives in ONE file, `src/lib/ios-app.ts` (name Skylings, bundle id `com.skylingsapp.app`, and both hosts skylingsapp.com and lifeflowweb.com for universal links and passkeys; LifeFlow is the company name). After changing it, run `ruby ios/scripts/configure.rb` and `npx cap sync ios`; a test fails if the Xcode project, Info.plist or entitlements disagree. The bundle id cannot change after the first upload.
 
-CI (`.github/workflows/ios.yml`) compiles the app for the simulator, unsigned, on every push to an `ios/*` branch. It proves it builds; it does not sign or upload.
+CI (`.github/workflows/ios.yml`) compiles the app for the simulator, unsigned, on every push to an `ios/*` branch. It proves it builds; it does not sign or upload. Known gap: CI runs Xcode 26 (`macos-26`) while the owner builds with Xcode 27.2, which is stricter (it refused the pods' iOS 14.0 target and the script sandbox; both fixed at `7e4d0320`). A green CI run doesn't prove his Xcode will build it.
 
 ## One-time, on your MacBook
 
