@@ -16,7 +16,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".html"))) {
       const cs = getComputedStyle(e);
       const bgEl = e.closest("[data-bg]") || (() => { const d = document.createElement("i"); d.setAttribute("data-bg", "#403d73"); return d; })();
       let bg = bgEl ? rgb(bgEl.getAttribute("data-bg").startsWith("#") ? "rgb(" + [1, 3, 5].map((i) => parseInt(bgEl.getAttribute("data-bg").length === 4 ? bgEl.getAttribute("data-bg")[(i + 1) / 2].repeat(2) : bgEl.getAttribute("data-bg").slice(i, i + 2), 16)).join(",") + ")" : bgEl.getAttribute("data-bg")) : [255, 255, 255];
-      const fg = rgb(cs.color);
+      const fgA = cs.color.match(/[\d.]+/g).map(Number); const al = (fgA[3] ?? 1) * parseFloat(cs.opacity); const fg = [0,1,2].map((i) => fgA[i] * al + bg[i] * (1 - al));
       const L1 = lum(fg), L2 = lum(bg);
       const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
       const op = parseFloat(cs.opacity);

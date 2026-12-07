@@ -94,16 +94,221 @@ ok   ok   fit  8.8:1 14pt  Chemistry at 11:30 AM
 ok   ok   fit  9.8:1 76pt  10:20
 ok   ok   fit  6.2:1 14pt  Calculus
 ok   ok   fit  6.2:1 12pt  Until 10:50 AM
-ok   ok   fit  6.2:1 12pt  Then Chemistry 11:30
+ok   ok   fit  5.4:1 12pt  Then Chemistry 11:30
 ok   ok   fit  6.2:1 14pt  Today
 ok   ok   fit  6.2:1 12pt  3 left to do
-ok   ok   fit  6.2:1 12pt  Next: shift 1:00 PM
+ok   ok   fit  5.4:1 12pt  Next: shift 1:00 PM
 ok   ok   fit  7.3:1 16pt  Tuesday, December 8
 ok   ok   fit  8.8:1 14pt  Lab report due 11:59 PM
 ok   ok   fit  9.8:1 76pt  9:41
 ok   ok   fit  6.2:1 14pt  Lab report
 ok   ok   fit  6.2:1 12pt  Due 11:59 PM
-ok   ok   fit  6.2:1 12pt  Tomorrow: Chem lab
+ok   ok   fit  5.4:1 12pt  Tomorrow: Chem lab
 ok   ok   fit  6.2:1 14pt  Tomorrow
 ok   ok   fit  6.2:1 12pt  Chem lab 9:00 AM
-ok   ok   fit  6.2:1 12pt  Then Calculus 10:00
+ok   ok   fit  5.4:1 12pt  Then Calculus 10:00
+## 06-lock-screen-round2.html
+ok   ok   fit  6:1 17pt  Tuesday, December 8
+ok   ok   fit  6:1 14pt  Chemistry at 11:30 AM
+ok   ok   fit  5.7:1 88pt  10:20
+ok   ok   fit  6:1 15pt  Chemistry
+ok   ok   fit  4.6:1 15pt  11:30
+ok   ok   fit  4.6:1 11pt  11:30
+ok   ok   fit  4.6:1 11pt  1 PM
+ok   ok   fit  6:1 11pt  11:30
+ok   ok   fit  13.3:1 17pt  Tuesday, December 8
+ok   ok   fit  13.3:1 14pt  Lab report due 11:59 PM
+ok   ok   fit  12.4:1 88pt  9:05
+ok   ok   fit  13.3:1 30pt  11:59
+ok   ok   fit  9.3:1 13pt  PM
+ok   ok   fit  13.3:1 13pt  Lab report
+ok   ok   fit  9.3:1 11pt  Tomorrow 9 AM
+ok   ok   fit  13.3:1 18pt  11:59
+ok   ok   fit  9.3:1 11pt  PM
+ok   ok   fit  6:1 11pt  11:30
+ok   ok   fit  6:1 18pt  11:30
+ok   ok   fit  4.6:1 11pt  AM
+ok   ok   fit  6:1 15pt  Chemistry
+ok   ok   fit  4.6:1 15pt  11:30
+ok   ok   fit  4.6:1 11pt  11:30
+ok   ok   fit  4.6:1 11pt  1 PM
+ok   ok   fit  6:1 30pt  11:30
+ok   ok   fit  4.6:1 13pt  AM
+ok   ok   fit  6:1 13pt  Chemistry
+ok   ok   fit  4.6:1 11pt  Then Shift 1 PM
+ok   ok   fit  6:1 15pt  Calculus
+ok   ok   fit  4.6:1 13pt  until 10:50 AM
+ok   ok   fit  6:1 14pt  Chemistry at 11:30 AM
+ok   ok   fit  6:1 14pt  Off at 9:00 PM
+ok   ok   fit  6:1 14pt  Lab report due 11:59 PM
+ok   ok   fit  13.3:1 11pt  11:59
+ok   ok   fit  13.3:1 18pt  11:59
+ok   ok   fit  9.3:1 11pt  PM
+ok   ok   fit  13.3:1 15pt  Lab report
+ok   ok   fit  9.3:1 15pt  11:59
+ok   ok   fit  9.3:1 11pt  11:59
+ok   ok   fit  13.3:1 30pt  11:59
+ok   ok   fit  9.3:1 13pt  PM
+ok   ok   fit  13.3:1 13pt  Lab report
+ok   ok   fit  9.3:1 11pt  Tomorrow 9 AM
+ok   ok   fit  13.3:1 15pt  Target shift
+ok   ok   fit  9.3:1 13pt  until 9:00 PM
+ok   ok   fit  13.3:1 14pt  Lab report at 11:59 PM
+ok   ok   fit  13.3:1 14pt  Off at 9:00 PM
+ok   ok   fit  13.3:1 14pt  Lab report due 11:59 PM
+## 07-small-widget-round2.html
+ok   ok   fit  7.9:1 17pt  Calculus
+ok   ok   fit  7.9:1 13pt  10:00 AM
+ok   ok   fit  5.8:1 11pt  in 24 min
+ok   ok   fit  5.8:1 11pt  in 24 min
+ok   ok   fit  5.8:1 15pt  Calculus
+ok   ok   fit  7.9:1 32pt  10:00
+ok   ok   fit  5.8:1 15pt  AM
+ok   ok   fit  15.1:1 17pt  Lab report
+ok   ok   fit  15.1:1 13pt  11:59 PM
+ok   ok   fit  10.3:1 11pt  in 2 h 54 min
+ok   ok   fit  10.3:1 11pt  in 2 h 54 min
+ok   ok   fit  10.3:1 15pt  Lab report
+ok   ok   fit  15.1:1 32pt  11:59
+ok   ok   fit  10.3:1 15pt  PM
+## 08-medium-widget.html
+ok   ok   fit  5.9:1 13pt  Next
+ok   ok   fit  8:1 20pt  Chemistry
+ok   ok   fit  8:1 30pt  11:30
+ok   ok   fit  5.9:1 15pt  AM
+ok   ok   fit  8:1 13pt  Shift
+ok   ok   fit  5.9:1 13pt  1:00 PM
+ok   ok   fit  8:1 13pt  Lab report
+ok   ok   fit  5.9:1 13pt  11:59 PM
+ok   ok   fit  10.3:1 13pt  Next
+ok   ok   fit  15.1:1 20pt  Lab report
+ok   ok   fit  15.1:1 30pt  11:59
+ok   ok   fit  10.3:1 15pt  PM
+## 09-large-widget-round2.html
+ok   ok   fit  6:1 11pt  NEXT
+ok   ok   fit  8.2:1 17pt  Target shift
+ok   ok   fit  6:1 17pt  1:00 PM
+ok   ok   fit  6:1 11pt  8 AM
+ok   ok   fit  6:1 11pt  12 PM
+ok   ok   fit  6:1 11pt  4 PM
+ok   ok   fit  6:1 11pt  8 PM
+ok   ok   fit  8.2:1 17pt  Email Prof. Lee
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Print lab report
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Return library book
+ok   ok   fit  6:1 13pt  Wed
+ok   ok   fit  5.5:1 11pt  NEXT
+ok   ok   fit  7.4:1 17pt  Study group
+ok   ok   fit  5.5:1 17pt  12:30 PM
+ok   ok   fit  5.5:1 11pt  8 AM
+ok   ok   fit  5.5:1 11pt  12 PM
+ok   ok   fit  5.5:1 11pt  4 PM
+ok   ok   fit  5.5:1 11pt  8 PM
+ok   ok   fit  7.4:1 17pt  Study group overlaps your shift
+ok   ok   fit  5.5:1 13pt  12:30 to 1:30 PM and 1:00 to 9:00 PM
+ok   ok   fit  11.4:1 17pt  Fix it
+## 10-live-activity-round2.html
+ok   ok   fit  6.7:1 16pt  Tuesday, December 8
+ok   ok   fit  9.2:1 72pt  2:30
+ok   ok   fit  9.2:1 13pt  Target shift
+ok   ok   fit  13.1:1 26pt  Off at 9:00 PM
+ok   ok   fit  13.1:1 13pt  Then: Lab report due 11:59 PM
+ok   ok   fit  9.2:1 13pt  2 h 59 min free after work
+ok   ok   fit  13.1:1 26pt  Shift done!
+ok   ok   fit  9.2:1 13pt  Target shift is over. Nice work.
+ok   ok   fit  11.4:1 13pt  Tap to catch your star
+ok   ok   fit  6.7:1 16pt  Tuesday, December 8
+ok   ok   fit  9.2:1 72pt  10:20
+ok   ok   fit  9.2:1 13pt  Calculus
+ok   ok   fit  13.1:1 26pt  Until 10:50 AM
+ok   ok   fit  13.1:1 13pt  Next: Chemistry at 11:30 AM
+ok   ok   fit  9.2:1 13pt  40 min between classes
+ok   ok   fit  19.2:1 11pt  Off 9 PM
+ok   ok   fit  19.2:1 11pt  Til 10:50
+ok   ok   fit  12.4:1 13pt  Target shift
+ok   ok   fit  19.2:1 17pt  Off 9:00 PM
+ok   ok   fit  19.2:1 13pt  Then: Lab report due 11:59 PM
+## 11-small-flip-and-step.html
+ok   ok   fit  8.1:1 17pt  Chemistry
+ok   ok   fit  8.1:1 13pt  11:30 AM
+ok   ok   fit  5.9:1 11pt  in 30 min
+ok   ok   fit  8.1:1 15pt  Chemistry
+ok   ok   fit  5.9:1 12pt  11:30 AM · next
+ok   ok   fit  8.1:1 15pt  Chemistry
+ok   ok   fit  5.9:1 12pt  11:30 AM · next
+ok   ok   fit  8.1:1 15pt  Chemistry
+ok   ok   fit  5.9:1 12pt  11:30 AM
+ok   ok   fit  8.1:1 15pt  Target shift
+ok   ok   fit  5.9:1 12pt  1:00 PM
+## 12-large-flip-and-step.html
+ok   ok   fit  6:1 11pt  NEXT
+ok   ok   fit  8.2:1 17pt  Target shift
+ok   ok   fit  6:1 17pt  1:00 PM
+ok   ok   fit  6:1 11pt  8 AM
+ok   ok   fit  6:1 11pt  12 PM
+ok   ok   fit  6:1 11pt  4 PM
+ok   ok   fit  6:1 11pt  8 PM
+ok   ok   fit  8.2:1 17pt  Email Prof. Lee
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Print lab report
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Return library book
+ok   ok   fit  6:1 13pt  Wed
+ok   ok   fit  6:1 11pt  10
+ok   ok   fit  6:1 11pt  11:30
+ok   ok   fit  8.2:1 11pt  Now
+ok   ok   fit  6:1 11pt  1p
+ok   ok   fit  6:1 11pt  11:59
+ok   ok   fit  6:1 11pt  NEXT
+ok   ok   fit  8.2:1 17pt  Target shift
+ok   ok   fit  6:1 17pt  1:00 PM
+ok   ok   fit  6:1 11pt  8 AM
+ok   ok   fit  6:1 11pt  12 PM
+ok   ok   fit  6:1 11pt  4 PM
+ok   ok   fit  6:1 11pt  8 PM
+ok   ok   fit  8.2:1 17pt  Email Prof. Lee
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Print lab report
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Return library book
+ok   ok   fit  6:1 13pt  Wed
+ok   ok   fit  6:1 11pt  NEXT
+ok   ok   fit  8.2:1 17pt  Target shift
+ok   ok   fit  6:1 17pt  1:00 PM
+ok   ok   fit  6:1 11pt  8 AM
+ok   ok   fit  6:1 11pt  12 PM
+ok   ok   fit  6:1 11pt  4 PM
+ok   ok   fit  6:1 11pt  8 PM
+ok   ok   fit  8.2:1 17pt  Email Prof. Lee
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Print lab report
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Return library book
+ok   ok   fit  6:1 13pt  Wed
+ok   ok   fit  6:1 11pt  STOP
+ok   ok   fit  8.2:1 17pt  Target shift
+ok   ok   fit  6:1 17pt  1:00 PM
+ok   ok   fit  6:1 11pt  8 AM
+ok   ok   fit  6:1 11pt  12 PM
+ok   ok   fit  6:1 11pt  4 PM
+ok   ok   fit  6:1 11pt  8 PM
+ok   ok   fit  8.2:1 17pt  Email Prof. Lee
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Print lab report
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Return library book
+ok   ok   fit  6:1 13pt  Wed
+ok   ok   fit  6:1 11pt  THEN
+ok   ok   fit  8.2:1 17pt  Lab report
+ok   ok   fit  6:1 17pt  11:59 PM
+ok   ok   fit  6:1 11pt  8 AM
+ok   ok   fit  6:1 11pt  12 PM
+ok   ok   fit  6:1 11pt  4 PM
+ok   ok   fit  6:1 11pt  8 PM
+ok   ok   fit  8.2:1 17pt  Email Prof. Lee
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Print lab report
+ok   ok   fit  6:1 13pt  Today
+ok   ok   fit  8.2:1 17pt  Return library book
+ok   ok   fit  6:1 13pt  Wed

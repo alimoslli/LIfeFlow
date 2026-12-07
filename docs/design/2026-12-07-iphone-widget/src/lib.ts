@@ -90,3 +90,12 @@ h1{font-size:22px;font-weight:700;margin-bottom:4px}
 .flex{display:flex}.col{display:flex;flex-direction:column}.ac{align-items:center}.jb{justify-content:space-between}
 .tag{font-size:11px;font-weight:600;color:#46546e;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
 `;
+
+import { MONO } from "@/components/pixel/art";
+/** A one-colour pixel icon (art.ts MONO) in the given colour. */
+export function mono(name: keyof typeof MONO, pt: number, color: string, flip = false) {
+  const rows = MONO[name] as readonly string[];
+  let d = "";
+  rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== ".") d += `M${x} ${y}h1v1h-1z`; });
+  return `<svg width="${pt}" height="${pt}" viewBox="0 0 16 16" shape-rendering="crispEdges" style="display:block;flex:none;${flip ? "transform:scaleX(-1)" : ""}"><path fill="${color}" d="${d}"/></svg>`;
+}
