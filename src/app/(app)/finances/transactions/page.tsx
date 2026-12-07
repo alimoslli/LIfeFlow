@@ -16,14 +16,7 @@ import { listAccounts } from "@/server/services/finance/accounts";
 import { listCategories } from "@/server/services/finance/categories";
 import { TRANSACTION_KINDS, queryTransactions } from "@/server/services/finance/transactions";
 import { cashflowTotals } from "@/server/services/finance/totals";
-import {
-  applyRuleAction,
-  deleteRuleAction,
-  deleteTransactionAction,
-  importCsvAction,
-  tidyTransactionsAction,
-  updateTransactionAction,
-} from "../actions";
+import { applyRuleAction, deleteRuleAction, deleteTransactionAction, importCsvAction, tidyTransactionsAction, updateTransactionAction } from "../actions";
 import { listCategoryRules } from "@/server/services/finance/categorize";
 import { RulesSheet } from "./rules-sheet";
 import { CategoryOptions, ImportCsvDialog } from "../forms";

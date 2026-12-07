@@ -51,7 +51,6 @@ const CATEGORY: Record<MilestoneCategory, { label: string; icon: IconLike }> = {
   personal: { label: "Personal", icon: pixel("star") },
 };
 
-
 const STREAK_UNIT = { daily: "days", weekly: "weeks", weekends: "weekends", payday: "paydays" } as const;
 
 export default async function GoalsPage({ searchParams }: { searchParams: Promise<{ view?: string; imported?: string }> }) {

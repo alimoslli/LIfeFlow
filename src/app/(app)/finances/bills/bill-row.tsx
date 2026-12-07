@@ -165,34 +165,34 @@ export function BillForm({ action, today, onSuccess }: { action: FormAct; today:
   return (
     <ActionForm action={action} onSuccess={onSuccess}>
       <Field label="Name" htmlFor="r-name">
-            <Input id="r-name" name="name" required placeholder="Spotify" />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount ($)" htmlFor="r-amt">
-              <Input id="r-amt" name="amount" inputMode="decimal" required placeholder="11.99" />
-            </Field>
-            <Field label="Type" htmlFor="r-kind">
-              <Select id="r-kind" name="kind" defaultValue="bill">
-                <option value="bill">Bill</option>
-                <option value="subscription">Subscription</option>
-                <option value="income">Paycheck</option>
-                <option value="other">Other</option>
-              </Select>
-            </Field>
-            <Field label="Repeats" htmlFor="r-freq">
-              <Select id="r-freq" name="frequency" defaultValue="monthly">
-                <option value="weekly">Weekly</option>
-                <option value="biweekly">Every 2 weeks</option>
-                <option value="monthly">Monthly</option>
-                <option value="quarterly">Quarterly</option>
-                <option value="yearly">Yearly</option>
-              </Select>
-            </Field>
-            <Field label="Next due" htmlFor="r-next">
-              <Input id="r-next" name="nextDueDate" type="date" defaultValue={today} />
-            </Field>
-          </div>
-          <SubmitButton className="self-end">Add</SubmitButton>
+        <Input id="r-name" name="name" required placeholder="Spotify" />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Amount ($)" htmlFor="r-amt">
+          <Input id="r-amt" name="amount" inputMode="decimal" required placeholder="11.99" />
+        </Field>
+        <Field label="Type" htmlFor="r-kind">
+          <Select id="r-kind" name="kind" defaultValue="bill">
+            <option value="bill">Bill</option>
+            <option value="subscription">Subscription</option>
+            <option value="income">Paycheck</option>
+            <option value="other">Other</option>
+          </Select>
+        </Field>
+        <Field label="Repeats" htmlFor="r-freq">
+          <Select id="r-freq" name="frequency" defaultValue="monthly">
+            <option value="weekly">Weekly</option>
+            <option value="biweekly">Every 2 weeks</option>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="yearly">Yearly</option>
+          </Select>
+        </Field>
+        <Field label="Next due" htmlFor="r-next">
+          <Input id="r-next" name="nextDueDate" type="date" defaultValue={today} />
+        </Field>
+      </div>
+      <SubmitButton className="self-end">Add</SubmitButton>
     </ActionForm>
   );
 }

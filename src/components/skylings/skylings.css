@@ -233,6 +233,12 @@
     padding: 0;
     border-radius: 0.875rem;
     color: #ffd77a;
+    /* the night ink with a thin pale ring inside its edge, so it still reads on Today's night sky and in dark mode */
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      inset 0 0 0 1px rgb(143 182 255 / 0.32),
+      0 0 0 1px rgb(10 20 40 / 0.5),
+      0 14px 30px -14px rgb(19 33 61 / 0.8);
     transition: transform 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
   }
   .lf-add:hover {

@@ -184,7 +184,20 @@ export async function whatUsersSee(page: Page): Promise<string> {
   });
 }
 
-/** Opens the quick-add sheet (Jarvis → Capture, Add buttons). Retries until the page has hydrated. */
+/**
+ * The add control's sheet, opened from the top bar and pointed at one kind ("todo", "event", "goal", "spend", "bill", "course", "assignment",
+ * "shift", "milestone"). The page may not have hydrated at the first tap, so it taps until the sheet is up.
+ */
+export async function addByHand(page: Page, kind: string) {
+  const sheet = page.getByRole("dialog", { name: "Bring it in" });
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await page.locator("[data-add-slot]").click({ timeout: 3_000 });
+    await expect(sheet).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await sheet.locator(`[data-add-kind="${kind}"]`).click();
+}
+
+/** Opens the quick-add sheet (the add sheet hands a to-do over to it; → Capture, Add buttons). Retries until the page has hydrated. */
 export async function openQuickAdd(page: Page) {
   const sheet = page.getByRole("dialog", { name: "Quick add" });
   // A sheet that was just saved is still fading out for a moment and counts as visible; filling it then loses the field when it is

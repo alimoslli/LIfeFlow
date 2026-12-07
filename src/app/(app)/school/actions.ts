@@ -53,7 +53,9 @@ export async function createAssignmentAction(_p: ActionState, fd: FormData): Pro
       pointsPossible: formNum(f.pointsPossible),
     });
     if (r.status === "duplicate") throw new ServiceError("That assignment already exists for this course and date.", "conflict");
-    const message = f.dueDate ? `Assignment saved, due ${formatDateStr(f.dueDate, "EEE, MMM d")}.` : "Assignment saved with no due date. Tap it any time to add one.";
+    const message = f.dueDate
+      ? `Assignment saved, due ${formatDateStr(f.dueDate, "EEE, MMM d")}.`
+      : "Assignment saved with no due date. Tap it any time to add one.";
     return { message, added: { kind: "assignment" as const, id: r.assignment.id, title: r.assignment.title } };
   });
 }

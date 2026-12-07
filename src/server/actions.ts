@@ -66,7 +66,8 @@ export async function mutate(
     );
     if (done.user) proactiveAfterMutation(name, done.user);
     for (const p of opts.revalidate ?? ["/"]) revalidatePath(p, "layout");
-    if (message && typeof message === "object") return { ok: true, message: message.message, undo: message.undo, sun: message.sun, added: message.added, at: Date.now() };
+    if (message && typeof message === "object")
+      return { ok: true, message: message.message, undo: message.undo, sun: message.sun, added: message.added, at: Date.now() };
     return { ok: true, message: message || undefined, at: Date.now() };
   } catch (e) {
     unstable_rethrow(e);

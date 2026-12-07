@@ -42,8 +42,10 @@ test("Transactions: the picture says it in one line, Find or filter opens the fi
   await page.goto("/finances/transactions");
   await expect(page.getByTestId("came-and-went-line")).toHaveText("Nothing has landed yet this month.");
   await expect(scene).toContainText("$0.00");
-  // adding stays reachable
-  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+  // adding stays reachable: the add control puts a transaction first
+  await page.locator("[data-add-slot]").click();
+  await expect(page.getByRole("dialog", { name: "Bring it in" }).locator("[data-add-kind]").first()).toHaveAttribute("data-add-kind", "spend");
+  await page.keyboard.press("Escape");
   // one link opens the search and filters in the sheet
   await page.getByRole("button", { name: /Find or filter/ }).click();
   const sheet = page.getByRole("dialog", { name: "Find or filter" });

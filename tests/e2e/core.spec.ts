@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { askJarvis, COMPOSER, queryAsUser, signUp } from "./helpers";
+import { addByHand, askJarvis, COMPOSER, queryAsUser, signUp } from "./helpers";
 
 test("sign up, reach the day clock, and manage a task end to end", async ({ page }) => {
   const email = await signUp(page);
@@ -57,7 +57,7 @@ test("Jarvis saves assignments and tasks that then appear in School and Tasks", 
   await signUp(page, "Riley Park");
   // A course to attach work to.
   await page.goto("/school");
-  await page.getByRole("button", { name: "Add course" }).first().click();
+  await addByHand(page, "course");
   await page.getByLabel("Course name").fill("Introduction to Psychology");
   await page.getByLabel("Code").fill("PSY 101");
   await page.getByRole("dialog").getByRole("button", { name: "Add course" }).click();
@@ -175,7 +175,7 @@ test("every calendar block opens its editor: change an event right from the day'
   await page.goto("/calendar");
   await page.locator('[data-testid="weeks"] a[aria-current="date"]:visible').click();
   const day = page.getByRole("region", { name: "Selected day" });
-  await day.getByRole("button", { name: "Event", exact: true }).click();
+  await addByHand(page, "event");
   const add = page.getByRole("dialog", { name: "New event" });
   await add.getByLabel("Title", { exact: true }).fill("Dentist");
   await add.getByLabel("Start", { exact: true }).fill("15:00");
