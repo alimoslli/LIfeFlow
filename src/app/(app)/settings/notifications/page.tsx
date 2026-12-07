@@ -11,6 +11,7 @@ import { withCurrentUser } from "@/server/auth/current-user";
 import { apnsConfig } from "@/server/integrations/apns";
 import { jarvisSettings } from "@/server/services/proactive/engine";
 import { listSubscriptions, notificationPrefs, pushConfig } from "@/server/services/push";
+import { listNativeDevices } from "@/server/services/native-push";
 import { removeDeviceAction, saveNotificationPrefsAction } from "../actions";
 import { ThisDevice } from "./this-device";
 import { SettingsHeader } from "../settings-header";
@@ -18,9 +19,11 @@ import { SettingsHeader } from "../settings-header";
 export const metadata: Metadata = { title: "Notifications" };
 
 export default async function NotificationSettings() {
-  const { prefs, devices, tz, pushes } = await withCurrentUser(async (s, u) => ({
+  const { prefs, devices, phones, tz, pushes } = await withCurrentUser(async (s, u) => ({
     prefs: notificationPrefs(u.preferences),
     devices: await listSubscriptions(s),
+    // phones with the App Store app, by when they were added and last checked in (never the token)
+    phones: (await listNativeDevices(s)).map((p) => ({ id: p.id, createdAt: p.createdAt, lastSeenAt: p.lastSeenAt })),
     tz: u.timezone,
     pushes: pushSummary(
       nameAtStart(assistantProfile(u.preferences, u.timezone).name),
@@ -67,10 +70,21 @@ export default async function NotificationSettings() {
 
       <Card className="p-6">
         <h2 className="mb-1 text-[0.9375rem] font-semibold">Devices</h2>
-        {devices.length === 0 ? (
+        {devices.length === 0 && phones.length === 0 ? (
           <p className="text-sm text-muted">No devices yet.</p>
         ) : (
           <ul className="lf-rows *:px-3">
+            {phones.map((p) => (
+              <li key={p.id} className="flex min-h-14 items-center gap-3 py-2">
+                <PixelIcon name="bell" className="h-6 w-6" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[0.9375rem]">iPhone app</span>
+                  <span className="block text-xs text-muted">
+                    Added {formatIn(p.createdAt, tz, "MMM d")} · last opened {formatIn(p.lastSeenAt, tz, "MMM d, h:mm a")}
+                  </span>
+                </span>
+              </li>
+            ))}
             {devices.map((d) => (
               <li key={d.id} className="flex min-h-14 items-center gap-3 py-2">
                 <PixelIcon name="bell" className="h-6 w-6" />
