@@ -1,14 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { PasskeyCancelled, addPasskeyForHq, passkeysSupported } from "@/components/auth/passkey-client";
 
 export function AddHqPasskey() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [unsupported, setUnsupported] = useState(false);
-  useEffect(() => setUnsupported(!passkeysSupported()), []); // after hydration, so the first paint matches the server
+  // false on the server and during hydration, the real answer after: the first paint matches the server
+  const unsupported = useSyncExternalStore(
+    () => () => {},
+    () => !passkeysSupported(),
+    () => false,
+  );
   const go = async () => {
     setBusy(true);
     setError(null);
