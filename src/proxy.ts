@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HQ_SIGN_IN, hostRule, hqHostFrom } from "@/lib/hq-host";
+import { HQ_SIGN_IN, hostHeaderOf, hostRule, hqHostFrom } from "@/lib/hq-host";
 import { isShellAgent, shellRoute } from "@/lib/shell-route";
+import { noindexHost, siteConfigFrom, siteRule } from "@/lib/site-host";
 
 /**
  * Optimistic redirect for signed-out visitors. This only checks that a
@@ -45,14 +46,61 @@ const PUBLIC = [
   "/api/inbox/email",
   "/offline",
   "/sw.js",
+  "/robots.txt", // the route answers per host (404 while SITE_HOST is off)
+  "/sitemap.xml",
 ];
 
 export function proxy(req: NextRequest) {
+  const res = route(req);
+  // The app and Headquarters are never indexed (SITE_HOST on; the website and the old address are not in this).
+  if (noindexHost(hostHeaderOf(req.headers), siteConfigFrom(), process.env.VERCEL_ENV === "production")) res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return res;
+}
+
+function route(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
+  const host = hostHeaderOf(req.headers);
+  // The domain split (SITE_HOST, owner 2026-12-07): the website, the app and the old address each answer for their own paths.
+  // Unset, none of this runs. Redirect targets are built from configuration and this request's own path and query only.
+  const site = siteRule({
+    cfg: siteConfigFrom(),
+    host,
+    method: req.method,
+    pathname,
+    search: req.nextUrl.search,
+    signedIn: req.cookies.has("bf_session"),
+    production: process.env.VERCEL_ENV === "production",
+  });
+  if (site) {
+    if (site.kind === "notfound") return new NextResponse("Not found", { status: 404 });
+    if (site.kind === "redirect-external") {
+      const r = NextResponse.redirect(site.url, site.status);
+      if (site.byCookie) {
+        r.headers.set("Cache-Control", "no-store");
+        r.headers.set("Vary", "Cookie");
+      }
+      return r;
+    }
+    if (site.kind === "redirect") {
+      const url = req.nextUrl.clone();
+      url.pathname = site.path;
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    // The website: no session is read, and it is not the app (no splash). The front page is the landing page.
+    const headers = new Headers(req.headers);
+    headers.set("x-lf-landing", "1");
+    if (pathname === "/") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/landing";
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
+    return NextResponse.next({ request: { headers } });
+  }
   // Headquarters on its own address (HQ_HOST, owner 2026-12-01): there only HQ's paths exist. Unset, none of this runs.
   const rule = hostRule({
     hqHost: hqHostFrom(),
-    host: req.headers.get("x-forwarded-host") ?? req.headers.get("host"),
+    host,
     pathname,
     search: req.nextUrl.search,
     signedIn: req.cookies.has("bf_session"),

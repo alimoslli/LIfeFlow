@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hostRule, hqHostFrom, hqOrigin } from "@/lib/hq-host";
-import { relyingParty } from "@/server/auth/passkeys";
+import { relyingParty, RelyingPartyConfigError } from "@/server/auth/passkeys";
 
 const HQ = "hq.lifeflowweb.com";
 const rule = (host: string, pathname: string, signedIn = true, hqHost: string | null = HQ, search = "") =>
@@ -36,20 +36,14 @@ describe("the HQ host", () => {
       expect(rule(HQ, p, false), p).toEqual({ kind: "pass" });
     }
   });
+  it("serves Admin too, signed in, and sends a signed-out visitor to the sign-in screen (owner, 2026-12-07)", () => {
+    for (const p of ["/admin", "/admin/people", "/admin/hq/settings"]) {
+      expect(rule(HQ, p, true), p).toEqual({ kind: "pass" });
+      expect(rule(HQ, p, false), p).toEqual({ kind: "redirect", path: "/hq-sign-in" });
+    }
+  });
   it("answers a plain 404 to everything else, signed in or not", () => {
-    for (const p of [
-      "/login",
-      "/landing",
-      "/admin",
-      "/admin/people",
-      "/settings",
-      "/api/auth/passkey/verify",
-      "/api/jarvis/chat",
-      "/hqx",
-      "/hq-handoff",
-      "/api/hqx",
-      "/api/errorsx",
-    ]) {
+    for (const p of ["/login", "/landing", "/settings", "/api/auth/passkey/verify", "/api/jarvis/chat", "/hqx", "/hq-handoff", "/api/hqx", "/api/errorsx"]) {
       expect(rule(HQ, p, true), p).toEqual({ kind: "notfound" });
       expect(rule(HQ, p, false), p).toEqual({ kind: "notfound" });
     }
@@ -85,5 +79,13 @@ describe("a wrong HQ_HOST", () => {
     expect(hqHostFrom({ HQ_HOST: "lifeflowweb.com", APP_URL: "https://lifeflowweb.com" })).toBeNull();
     expect(hqHostFrom({ HQ_HOST: "hq.lifeflowweb.com", APP_URL: "https://lifeflowweb.com" })).toBe("hq.lifeflowweb.com");
     expect(hqHostFrom({ HQ_HOST: "https://hq.lifeflowweb.com" })).toBeNull();
+  });
+  it("refuse loudly when the HQ address is not the rpID or under it (every HQ passkey would fail)", () => {
+    const bad = { APP_URL: "https://app.skylingsapp.com", HQ_HOST: "hq.skylingsapp.com" }; // rpID falls back to app.skylingsapp.com
+    expect(() => relyingParty("https://x/", bad)).toThrow(RelyingPartyConfigError);
+    expect(() => relyingParty("https://x/", { ...bad, WEBAUTHN_RP_ID: "lifeflowweb.com" })).toThrow(/WEBAUTHN_RP_ID/);
+    expect(() => relyingParty("https://x/", { ...bad, WEBAUTHN_RP_ID: "notskylingsapp.com" })).toThrow(RelyingPartyConfigError);
+    expect(relyingParty("https://x/", { ...bad, WEBAUTHN_RP_ID: "skylingsapp.com" }).rpID).toBe("skylingsapp.com");
+    expect(relyingParty("https://x/", { ...bad, HQ_HOST: "app.skylingsapp.com" }).origins).toHaveLength(1); // HQ_HOST equal to the app is ignored
   });
 });

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { hqRoomMessages, type HqRole, type HqRoomChat } from "../db/schema";
 import { EMPLOYEES, employee, isHqRole } from "../hq/team";
+import { hqHostFrom, hqOrigin } from "@/lib/hq-host";
 import { normalizePhone, sendSms, toSmsText, validTwilioRequest } from "../integrations/twilio";
 import { rateLimit } from "../rate-limit";
 import { postOwnerMessage, type RoomMessage } from "./hq-room";
@@ -30,6 +31,8 @@ export type HqWhatsappConfig = {
   /** The owner's own WhatsApp number, E.164: the only one taken in and the only one written to. */
   owner: string;
   appUrl: string;
+  /** Where Twilio's webhook lives and what its signature covers: Headquarters' own address when HQ_HOST is set (the app address 404s /api/hq), else APP_URL. */
+  webhookBase: string;
 };
 
 /** The webhook Twilio calls. The signature covers this exact address. */
@@ -59,7 +62,8 @@ export function hqWhatsappConfig(env: Record<string, string | undefined> = proce
   // HQ's number is its own: never the one app users text their skyling on (that door is /api/sms/inbound).
   const appNumbers = [env.TWILIO_PHONE_NUMBER, env.TWILIO_WHATSAPP_NUMBER].map((v) => normalizePhone(strip(v)));
   if (appNumbers.includes(from)) return null;
-  return { accountSid, authToken, from, owner, appUrl };
+  const hq = hqHostFrom(env);
+  return { accountSid, authToken, from, owner, appUrl, webhookBase: hq ? hqOrigin(hq) : appUrl };
 }
 
 /** What an "@name" may say for each head: its title, squashed, plus the short names he'd type. */
@@ -111,7 +115,7 @@ export async function takeWhatsappMessage(
   signature: string | null,
   opts: { now?: Date; wake?: typeof wakeFor } = {},
 ): Promise<TakeResult> {
-  if (!validTwilioRequest(cfg.authToken, `${cfg.appUrl}${WHATSAPP_PATH}`, params, signature)) return { status: "dropped" };
+  if (!validTwilioRequest(cfg.authToken, `${cfg.webhookBase}${WHATSAPP_PATH}`, params, signature)) return { status: "dropped" };
   // Only WhatsApp, only from his number, only to this business number, only for this Twilio account.
   if (!same(params.From ?? "", `whatsapp:${cfg.owner}`) || !same(params.To ?? "", `whatsapp:${cfg.from}`)) return { status: "dropped" };
   if (params.AccountSid && !same(params.AccountSid, cfg.accountSid)) return { status: "dropped" };

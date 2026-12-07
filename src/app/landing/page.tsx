@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/site-host";
 import { ownsNight } from "@/lib/companions";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,6 +25,8 @@ import { DEFAULT_LAUNCH } from "@/lib/launch";
  * #about), and its buttons say "Join the waitlist" while the owner's waitlist switch is on.
  */
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  alternates: { canonical: "/" },
   title: { absolute: "Skylings: your whole week on one sky" },
 };
 

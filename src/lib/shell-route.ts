@@ -16,7 +16,7 @@ export const isShellAgent = (userAgent: string | null | undefined): boolean => !
 export const inShellApp = (): boolean => typeof navigator !== "undefined" && isShellAgent(navigator.userAgent);
 
 const MARKETING = ["/landing", "/about"];
-const INTERNAL = ["/admin", "/hq"];
+const INTERNAL = ["/admin", "/hq", "/hq-handoff", "/hq-sign-in"];
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
 export type ShellRoute = { kind: "redirect"; path: string } | { kind: "notfound" } | null;

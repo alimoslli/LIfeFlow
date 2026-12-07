@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/site-host";
 import Link from "next/link";
 import { LEGAL_EFFECTIVE_DATE, legalDetails } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Terms of Use", description: "The terms for using Skylings." };
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  alternates: { canonical: "/terms" },
+  title: "Terms of Use",
+  description: "The terms for using Skylings.",
+};
 
 export default function TermsOfUse() {
   const l = legalDetails();

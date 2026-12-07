@@ -15,7 +15,7 @@ import { chatUrl, employee } from "./team";
  * Later clicks: the task's own chat. A link can't type into an existing chat, so the page copies the next prompt first.
  */
 export const DESK_REPO = "alimoslli/LIfeFlow";
-/** The cloud environment desk chats start in: it holds HQ_URL and the HQ key (a network secret for lifeflowweb.com). */
+/** The cloud environment desk chats start in: it holds HQ_URL and the HQ key (a network secret for the company address). */
 export const DESK_ENVIRONMENT = "LifeFlow";
 export const CLAUDE_CODE_WEB = "https://claude.ai/code";
 export const CLAUDE_CODE_APP = "https://claude.ai/code/new";

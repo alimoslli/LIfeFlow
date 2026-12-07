@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { appUrl } from "@/lib/site-host";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -56,10 +57,10 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
   }
 
   const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
+  const host = h.get("host") ?? h.get("x-forwarded-host") ?? "localhost";
   const proto = h.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https");
   // Production always uses the site's own address (APP_URL), never whatever host a request names.
-  const origin = process.env.APP_URL?.trim().replace(/\/$/, "") || (process.env.VERCEL_ENV === "production" ? "https://lifeflowweb.com" : `${proto}://${host}`);
+  const origin = process.env.APP_URL?.trim().replace(/\/$/, "") || (process.env.VERCEL_ENV === "production" ? appUrl() : `${proto}://${host}`);
   const link = `${origin}/?invite=${await inviteCodeFor(db, user.id)}`;
   // In the owner's preview the counts are real; only the admin's own place is an example (they hold none), shown as the last place.
   const place = w.place ?? (preview ? Math.max(w.waiting, 1) : null);

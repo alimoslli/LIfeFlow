@@ -31,7 +31,6 @@ describe("admin gate", () => {
       [
         "src/app/(auth)/actions.ts",
         "src/app/api/hq-auth/[step]/route.ts", // HQ's own sign-in: only an owner gets a session there
-        "src/app/(app)/settings/doors-data.ts",
         "src/server/auth/admin.ts",
         "src/server/auth/hq-handoff.ts", // mints and takes the owner's one-time handoff
         "src/server/auth/oauth.ts",

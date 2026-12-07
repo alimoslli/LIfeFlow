@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { LEGACY_SITE } from "@/lib/ios-app";
 import type { CSSProperties } from "react";
 import {
   BriefcaseBusiness,
@@ -25,7 +26,7 @@ import "./building.css";
 
 export const CEO_LINE = "I'm CEO, Bitch.";
 export const CEO_NAME = "Ali Moslli";
-export const CEO_SITE = "lifeflowweb.com";
+export const CEO_SITE: string = LEGACY_SITE;
 
 /**
  * The headquarters building (owner, 2026-11-07: "the more headquarters building design, keeping the brand and the simplicity"):
