@@ -75,6 +75,37 @@ struct OptLink<Content: View>: View {
     }
 }
 
+/// A stop's pixel icon from the App Group, pixels kept sharp; a small plain dot in the text colour when there is none.
+struct StopIcon: View {
+    let key: String
+    let color: Color
+    var white = false
+    var size: CGFloat = 16
+
+    var body: some View {
+        if let url = WidgetStore.iconURL(key, white: white), let img = UIImage(contentsOfFile: url.path) {
+            Image(uiImage: img).resizable().interpolation(.none).scaledToFit().frame(width: size, height: size)
+        } else {
+            Circle().fill(color).frame(width: 6, height: 6).frame(width: size, height: size)
+        }
+    }
+}
+
+/// A chevron drawn as a plain shape (never a system icon).
+struct Chevron: Shape {
+    let pointsLeft: Bool
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let tipX = pointsLeft ? r.minX : r.maxX
+        let backX = pointsLeft ? r.maxX : r.minX
+        p.move(to: CGPoint(x: backX, y: r.minY))
+        p.addLine(to: CGPoint(x: tipX, y: r.midY))
+        p.addLine(to: CGPoint(x: backX, y: r.maxY))
+        return p
+    }
+}
+
 struct RoundStep: View {
     let direction: Int
     let diameter: CGFloat
@@ -84,7 +115,8 @@ struct RoundStep: View {
         Button(intent: StepIntent(direction: direction)) {
             ZStack {
                 Circle().fill(Color.white.opacity(0.88))
-                Image(systemName: direction < 0 ? "chevron.left" : "chevron.right").font(.system(size: diameter * 0.4, weight: .bold)).foregroundStyle(Color(hex: 0x0F1A2A))
+                Chevron(pointsLeft: direction < 0).stroke(Color(hex: 0x0F1A2A), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .frame(width: diameter * 0.22, height: diameter * 0.38)
             }
             .frame(width: diameter, height: diameter)
         }
@@ -189,7 +221,7 @@ struct MediumNextView: View {
                 Spacer(minLength: 2)
                 ForEach(following) { it in
                     HStack(spacing: 8) {
-                        Image(systemName: DayLogic.symbol(it.kind)).font(.system(size: 13)).foregroundStyle(p.ink).frame(width: 18)
+                        StopIcon(key: it.icon, color: p.ink, size: 24)
                         Text(it.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1).privacySensitive()
                         Spacer(minLength: 4)
                         Text(DayLogic.clock(it.startsAt, tz: entry.day?.tz)).font(.system(size: 13)).foregroundStyle(p.muted).lineLimit(1).privacySensitive()
@@ -265,6 +297,7 @@ struct LargeNextView: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(w.head).font(.system(size: 13)).foregroundStyle(p.muted)
+                    if let i = w.index, let day = entry.day { StopIcon(key: day.items[i].icon, color: p.ink, size: 24) }
                     Text(w.title).font(.system(size: 17, weight: .bold)).foregroundStyle(p.ink).lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
                     Text(w.time).font(.system(size: 17)).foregroundStyle(p.ink).lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
                     Spacer(minLength: 0)

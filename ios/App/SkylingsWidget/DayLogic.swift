@@ -91,16 +91,6 @@ enum DayLogic {
         return Words(head: "All clear", title: "Nothing else today", time: "", softDate: nil, index: nil)
     }
 
-    static func symbol(_ kind: String) -> String {
-        switch kind {
-        case "class": return "book.fill"
-        case "shift": return "briefcase.fill"
-        case "assignment", "due": return "doc.text.fill"
-        case "task": return "checkmark.circle"
-        default: return "calendar"
-        }
-    }
-
     /// The moments the picture changes honestly: now, every 15 minutes, each start and end ahead, and when a step runs out.
     static func entries(day: WidgetDay?, ui: WidgetUIState, ticks: [String: Bool], now: Date) -> [DayEntry] {
         var moments: Set<TimeInterval> = [now.timeIntervalSince1970]

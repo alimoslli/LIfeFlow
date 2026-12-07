@@ -65,7 +65,10 @@ struct LockRectangularView: View {
         if let day = entry.day, let c = DayLogic.current(day, at: entry.date), let end = day.items[c].endsAt {
             let it = day.items[c]
             VStack(alignment: .leading, spacing: 2) {
-                Text(it.title).font(.system(size: 15, weight: .bold)).lineLimit(1).privacySensitive()
+                HStack(spacing: 4) {
+                    StopIcon(key: it.icon, color: .white, white: true, size: 16)
+                    Text(it.title).font(.system(size: 15, weight: .bold)).lineLimit(1).privacySensitive()
+                }
                 Text(DayLogic.timeText(it, at: entry.date, tz: day.tz)).font(.system(size: 13)).lineLimit(1).privacySensitive()
                 ProgressView(timerInterval: it.startsAt...max(end, it.startsAt.addingTimeInterval(1)), countsDown: false) {
                     EmptyView()
@@ -80,6 +83,7 @@ struct LockRectangularView: View {
             let w = DayLogic.words(entry)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if let i = w.index, let day = entry.day { StopIcon(key: day.items[i].icon, color: .white, white: true, size: 16) }
                     Text(w.title).font(.system(size: 15, weight: .bold)).lineLimit(1).privacySensitive()
                     Text(w.time).font(.system(size: 13)).lineLimit(1).privacySensitive()
                 }

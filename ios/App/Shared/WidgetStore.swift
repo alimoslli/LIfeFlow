@@ -150,6 +150,12 @@ enum WidgetStore {
         return FileManager.default.fileExists(atPath: u.path) ? u : nil
     }
 
+    /// The pixel icon the web page handed over for a stop's icon key (nil: the view draws a small dot).
+    static func iconURL(_ key: String, white: Bool) -> URL? {
+        guard let name = loadManifest()?.iconName(key, white: white), let u = frameURL(name), FileManager.default.fileExists(atPath: u.path) else { return nil }
+        return u
+    }
+
     /// Replaces the whole set at once: written to `frames-new/`, then swapped in.
     static func replaceFrames(manifest: Data, files: [(name: String, data: Data)]) -> Bool {
         guard let root = containerURL else { return false }

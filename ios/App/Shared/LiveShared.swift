@@ -10,6 +10,7 @@ struct SkylingsActivityAttributes: ActivityAttributes {
         var then: String?
         var skylingKey: String
         var ended: Bool
+        var icon: String? // the stop's icon key, drawn from the App Group's pixel icons
     }
 
     var kind: String // "class" or "shift"

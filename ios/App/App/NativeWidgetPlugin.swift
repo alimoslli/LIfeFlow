@@ -89,7 +89,7 @@ public class NativeWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             files.append((name, data))
         }
-        guard manifest.frames.allSatisfy({ seen.contains($0.name) }) else {
+        guard manifest.frames.allSatisfy({ seen.contains($0.name) }), (manifest.icons ?? []).allSatisfy({ seen.contains($0.name) }) else {
             call.reject("A frame file is missing")
             return
         }
