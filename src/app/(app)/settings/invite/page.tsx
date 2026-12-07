@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { Card } from "@/components/ui/surface";
 import { requireUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
-import { inviteCodeFor, invitedCount } from "@/server/services/invites";
+import { inviteCodeFor, invitedCount, inviteLink } from "@/server/services/invites";
 import { friendCounts } from "@/server/services/waitlist";
 import { SettingsHeader } from "../settings-header";
 import { InviteShare } from "./invite-share";
@@ -21,7 +21,7 @@ export default async function InvitePage() {
   const proto = h.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https");
   // The site's own address (APP_URL), never whatever host a request names; only a local run without APP_URL reads the host.
   const origin = process.env.APP_URL?.trim() || process.env.VERCEL_ENV === "production" ? appUrl() : `${proto}://${host}`;
-  const link = `${origin}/?invite=${code}`;
+  const link = inviteLink(code, origin);
   return (
     <div className="flex flex-col gap-5">
       <SettingsHeader title="Invite and feedback" />

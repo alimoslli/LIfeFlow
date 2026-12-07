@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, count, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { users } from "../db/schema";
+import { siteConfigFrom, siteUrl } from "@/lib/site-host";
 
 /**
  * Invite links: each person gets one link (/?invite=<code>). Someone who signs up
@@ -17,6 +18,17 @@ const CODE_RE = /^[a-z0-9]{6,16}$/;
 export function validInviteCode(code: string | null | undefined): string | null {
   const clean = (code ?? "").trim().toLowerCase();
   return CODE_RE.test(clean) ? clean : null;
+}
+
+/**
+ * The link a person shares: `<origin>/?invite=<code>`. With the domain split on (SITE_HOST) the origin is the website, which sends
+ * the code on to the app's sign-up; otherwise `fallbackOrigin` (today's address). A code that fails the shape check is dropped:
+ * the link is the bare origin, and the bad value is never put in it.
+ */
+export function inviteLink(code: string | null | undefined, fallbackOrigin: string, env: Record<string, string | undefined> = process.env): string {
+  const origin = siteConfigFrom(env) ? siteUrl(env) : fallbackOrigin.replace(/\/+$/, "");
+  const clean = validInviteCode(code);
+  return clean ? `${origin}/?invite=${clean}` : origin;
 }
 
 export function newInviteCode() {
