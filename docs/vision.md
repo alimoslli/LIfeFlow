@@ -435,6 +435,12 @@ Decided by the owner (2026-11-05, research round 2):
      - **No simulators** ("what if I added $X a month"). Dev states one concrete plan from real data, or "just track it".
      - **No daily "how did you work toward your goals?" prompt.** Progress comes from the data; when something can't be known, Dev asks one short question at the right moment.
 
+12. **Apple Health and the AI (owner, 2026-12-06).** Behaviour stays as it is, and we say it truthfully.
+   - The skyling may read Health data when it helps, including when someone says they are tired.
+   - It reaches the model only through the `get_health_summary` tool, never the prompt or context.
+   - Nobody adds a path that puts Health values into the prompt, a notification, an insight sent to a model, or a background job without the owner's yes (`tests/unit/health-to-model-guard.test.ts`).
+   - Said plainly on the privacy page and at the moment of connecting (both Apple Health cards).
+
 ## 16. The honest hard parts
 
 - **Accuracy today:** subscription detection misses some of the owner's real subscriptions. Fix it before building on it.
