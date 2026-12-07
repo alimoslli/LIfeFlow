@@ -82,6 +82,11 @@ export const PRO_FEATURES = {
   voice: "Voice",
 } as const;
 
+// Known risk, left as it is on purpose (COO, 2026-12-07; QA review of the no-waitlist-in-the-app change): while billing is
+// unset everyone counts as Pro. Once Stripe is set, a free account inside the iPhone app that picks Google, Microsoft, Canvas
+// or the bank in setup is sent to the Plan page (or gets a 402), and the Plan page goes back to Settings in the app: a dead
+// end. The paywall in the app is planned only as Apple in-app purchase (owner, 2026-11-21); whether these stay free in the
+// app until then is the owner's decision. Decide it before setting the Stripe settings.
 export const isPro = (user: Pick<SessionUser, "plan" | "accountKind">, cfg = billingConfig()) => !cfg || user.plan === "pro" || user.accountKind === "demo";
 
 /** Throws a 402 with a plain message when a Pro feature is used on the free plan. */
