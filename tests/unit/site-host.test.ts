@@ -226,7 +226,29 @@ describe("the content security policy", () => {
   });
 });
 
+describe("encoded paths", () => {
+  it("never slip past the internal-tool 404s on the website, the app host or an unknown host in production", () => {
+    for (const p of ["/%68q", "/%61dmin", "/hq%2Fpasskey", "/api/%68q/report"]) {
+      expect(rule(SITE, p, { signedIn: true }), `site ${p}`).toEqual({ kind: "notfound" });
+      expect(rule(APP, p, { signedIn: true }), `app ${p}`).toEqual({ kind: "notfound" });
+      expect(siteRule({ cfg: CFG, host: "x.vercel.app", pathname: p, signedIn: true, production: true }), `other ${p}`).toEqual({ kind: "notfound" });
+    }
+  });
+  it("hide the hand-off from the website and unknown hosts, but not from the app host where it lives", () => {
+    expect(rule(SITE, "/%68q-handoff", { signedIn: true })).toEqual({ kind: "notfound" });
+    expect(siteRule({ cfg: CFG, host: "x.vercel.app", pathname: "/%68q-handoff", signedIn: true, production: true })).toEqual({ kind: "notfound" });
+    expect(rule(APP, "/%68q-handoff", { signedIn: true })).toBeNull();
+  });
+  it("keep the redirect target as the request wrote it", () => {
+    expect(rule(LEGACY_SITE, "/tasks%20x", { search: "?a=1" })).toEqual(to(`https://${APP}/tasks%20x?a=1`));
+  });
+});
+
 describe("the HQ host (hostRule, switch on)", () => {
+  it("lets the unauthenticated sign-in API through (signed out)", () => {
+    for (const p of ["/api/hq-auth/options", "/api/hq-auth/verify", "/api/hq-auth/handoff", "/api/hq-auth/register-options"])
+      expect(hostRule({ hqHost: HQ, host: HQ, pathname: p, signedIn: false }), p).toEqual({ kind: "pass" });
+  });
   const hq = (p: string, signedIn = true) => hostRule({ hqHost: HQ, host: HQ, pathname: p, signedIn });
   it("serves /hq*, /admin*, /api/hq/* and /hq-sign-in, and nothing else", () => {
     for (const p of ["/hq", "/hq/team", "/admin", "/admin/app", "/api/hq/report", "/hq-sign-in", "/api/hq-auth/verify"])

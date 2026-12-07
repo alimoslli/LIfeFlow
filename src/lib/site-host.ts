@@ -59,6 +59,15 @@ export type SiteDecision =
   | { kind: "redirect-external"; url: string; status: 307 | 308 }
   | { kind: "notfound" };
 
+/** The path decoded once; one that cannot be decoded is read as it is (and the router will not find it either). */
+function safeDecode(p: string): string {
+  try {
+    return decodeURIComponent(p);
+  } catch {
+    return p;
+  }
+}
+
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 const underAny = (pathname: string, bases: readonly string[]) => bases.some((b) => under(pathname, b));
 
@@ -102,12 +111,15 @@ export function siteRule(opts: {
   /** Production (VERCEL_ENV): a host that is none of ours (a *.vercel.app alias) is treated as the app host, so it never serves internal tools. */
   production?: boolean;
 }): SiteDecision | null {
-  const { cfg, pathname } = opts;
+  const { cfg } = opts;
   if (!cfg) return null;
+  // Matching reads the path once decoded ("/%68q" is "/hq" to the router); the redirect target keeps the path as it came.
+  const raw = opts.pathname;
+  const pathname = safeDecode(raw);
   const search = opts.search ?? "";
   const method = (opts.method ?? "GET").toUpperCase();
   const readOnly = method === "GET" || method === "HEAD";
-  const at = (host: string) => `${originOf(host)}${pathname}${search}`;
+  const at = (host: string) => `${originOf(host)}${raw}${search}`;
   const cls = classifyHost(opts.host, cfg);
   // An address that is none of ours, in production, never hands the owner over to Headquarters.
   if (cls === "other" && opts.production && under(pathname, "/hq-handoff")) return { kind: "notfound" };
