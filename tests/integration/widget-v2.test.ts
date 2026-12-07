@@ -346,6 +346,8 @@ describe("the day payload", () => {
     );
     await m.run((s) => createAssignment(s, TZ, { courseId: course.id, title: "Lab report on blood tests", dueDate: "2026-12-07", dueTime: "23:59" }));
     await m.run((s) => createTask(s, TZ, { title: "Pick up my meds at CVS", dueDate: "2026-12-08" }));
+    await m.run((s) => createTask(s, TZ, { title: "Email Prof. Lee", dueDate: "2026-12-09" }));
+    await m.run((s) => createEvent(s, TZ, { title: "Study group", date: "2026-12-07", startTime: "15:00", endTime: "16:00", kind: "personal" }));
     await m.run((s) => createEvent(s, TZ, { title: "Chem lab", date: "2026-12-08", startTime: "09:00", endTime: "10:00", kind: "class", courseId: course.id }));
     const user = { timezone: TZ, preferences: { ...m.user.preferences, ...prefs } };
     return { m, day: await m.run((s) => widgetDay(s, user, NOW)), user };
@@ -390,7 +392,10 @@ describe("the day payload", () => {
       "MATH-2413",
     ])
       expect(text).not.toContain(bad);
-    expect(day.todos.map((t) => t.title)).toContain("To-do");
+    expect(day.todos.map((t) => t.title)).toContain("To-do"); // the medicine one is only its kind
+    // a plain to-do and a plain event are said as they are (owner, 2026-12-07)
+    expect(day.todos.map((t) => t.title)).toContain("Email Prof. Lee");
+    expect(day.items.map((i) => i.title)).toContain("Study group");
     expect(day.items.map((i) => i.title)).toContain("Class"); // the health course is only its kind
   });
 
@@ -400,6 +405,8 @@ describe("the day payload", () => {
     const text = JSON.stringify(day);
     expect(text).not.toContain("Calculus");
     expect(text).not.toContain("Physics");
+    expect(text).not.toContain("Email Prof");
+    expect(text).not.toContain("Study group");
     for (const i of day.items) expect(["Class", "Something", "Assignment", "To-do", "Work shift"]).toContain(i.title);
     for (const t of day.todos) expect(["To-do", "Assignment"]).toContain(t.title);
     expect(day.clash?.headline ?? "").not.toContain("Calculus");

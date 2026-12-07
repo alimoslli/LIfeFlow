@@ -9,8 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import "@/components/desktop/desktop.css";
-import { DayClock } from "@/components/day-clock/day-clock";
+import { ClockBox } from "@/components/widget/clock-box";
 import { drawCompanion } from "@/components/day-clock/companion";
 import type { ClockUi, DayClockHandle } from "@/components/day-clock/engine";
 import { pixelPathsOfKey } from "@/components/day-clock/pixel-icons";
@@ -35,12 +34,15 @@ import {
   type Size,
 } from "@/lib/widget-frames";
 
-export type RenderedSet = { manifest: FramesManifest; files: { name: string; base64: string }[] };
+/** A picture the page could not draw itself, for the phone's own code to take of /widget-frame (the native fallback). */
+export type NativeFrame = { name: string; path: string; width: number; height: number; scale: number };
+export type RenderedSet = { manifest: FramesManifest; files: { name: string; base64: string }[]; native: NativeFrame[] };
+
+/** How many moments the phone draws for each size and face when the web view cannot (each is a page load). */
+export const NATIVE_MOMENTS = 8;
 export type RenderDay = DayLike & { skyling: { key: string } };
 
 const KEEP = /(^|[\s,{])(:root|html|body|\*)|dc-|lf-desk|wf-hide|@keyframes|lf-px/;
-const HIDE_ALWAYS = ".dc-badge,.dc-badge-t,.dc-sub,.dc-hit,.dc-tiles,.dc-pinbar,.dc-hint,.dc-foot,.dc-hap,.dc-back";
-const HIDE_WORDS = ".dc-n-t,.dc-n-n,.dc-now-t,.dc-w-tag,.dc-rim-t,.dc-dome text:not(.dc-badge-t)";
 const CHUNK = 12;
 const ABORT_AFTER_MS = 120_000;
 
@@ -147,6 +149,7 @@ export function WidgetFrameStage() {
         if (add(iconName(key, false), iconPng(key, false)) && add(iconName(key, true), iconPng(key, true))) icons.push({ key, name: iconName(key, false) });
       }
       let full = false;
+      let blocked = false; // the web view refused to give a picture back (a tainted canvas): the phone draws them instead
       for (let at = 0; at < minutes.length && !full; at += CHUNK) {
         const chunk = minutes.slice(at, at + CHUNK);
         for (const size of SIZES) {
@@ -175,8 +178,13 @@ export function WidgetFrameStage() {
               const wrap = box.current!.querySelector<HTMLElement>(".lf-desk-window")!;
               const png = await elementToPng(wrap, w * k, h * k, FRAME_SCALE / k, KEEP);
               const name = frameName(size, face, minute);
+              if (!png) {
+                blocked = true;
+                full = true;
+                break;
+              }
               if (!add(name, png)) {
-                if (png) full = true;
+                full = true;
                 continue;
               }
               frames.push({ face, size, at: frameInstant(day, minute), name });
@@ -185,8 +193,29 @@ export function WidgetFrameStage() {
         }
       }
       setSpec(null);
+      if (!frames.length && blocked) {
+        // the same frame list, drawn by the phone from /widget-frame (the same clock, the same box)
+        const native: NativeFrame[] = [];
+        for (const minute of minutes.slice(0, NATIVE_MOMENTS)) {
+          for (const size of SIZES) {
+            for (const face of FACES) {
+              const at = frameInstant(day, minute);
+              const name = frameName(size, face, minute);
+              frames.push({ face, size, at, name });
+              native.push({
+                name,
+                path: `/widget-frame?face=${face}&size=${size}&at=${encodeURIComponent(at)}`,
+                width: FRAME_POINTS[size].w,
+                height: FRAME_POINTS[size].h,
+                scale: FRAME_SCALE,
+              });
+            }
+          }
+        }
+        return { manifest: { v: 1, asOf: day.asOf, frames, icons }, files, native };
+      }
       if (!frames.length) return null;
-      return { manifest: { v: 1, asOf: day.asOf, frames, icons }, files };
+      return { manifest: { v: 1, asOf: day.asOf, frames, icons }, files, native: [] };
     };
     return () => {
       runner = null;
@@ -195,31 +224,30 @@ export function WidgetFrameStage() {
 
   if (!spec) return null;
   const k = FRAME_LAYOUT[spec.size];
-  const w = FRAME_POINTS[spec.size].w * k;
-  const h = FRAME_POINTS[spec.size].h * k;
-  const hide = HIDE_ALWAYS + (spec.size === "large" ? "" : `,${HIDE_WORDS}`);
   return createPortal(
     <div
       ref={box}
       aria-hidden="true"
       className="wf-stage"
-      style={{ position: "fixed", left: -10000, top: 0, width: w, height: h, pointerEvents: "none", overflow: "hidden", zIndex: -1 }}
+      style={{
+        position: "fixed",
+        left: -10000,
+        top: 0,
+        width: FRAME_POINTS[spec.size].w * k,
+        height: FRAME_POINTS[spec.size].h * k,
+        pointerEvents: "none",
+        overflow: "hidden",
+        zIndex: -1,
+      }}
     >
-      <style>{`.wf-hide :is(${hide}){display:none!important}`}</style>
-      <div className="dc-today lf-desk-window wf-hide" data-view="box" style={{ width: w, height: h, position: "relative", overflow: "hidden" }}>
-        <div className="lf-desk-body" style={{ width: w, height: h }}>
-          <DayClock
-            key={`${spec.size}-${spec.face}`}
-            data={spec.data}
-            mode="full"
-            companion={spec.companion}
-            bleed
-            panel
-            onControls={(c) => (ctl.current = c)}
-            onUi={(u) => (ui.current = u)}
-          />
-        </div>
-      </div>
+      <ClockBox
+        key={`${spec.size}-${spec.face}`}
+        size={spec.size}
+        data={spec.data}
+        companion={spec.companion}
+        onControls={(c) => (ctl.current = c)}
+        onUi={(u) => (ui.current = u)}
+      />
     </div>,
     document.body,
   );

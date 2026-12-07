@@ -5,7 +5,7 @@ import { resolveSkyling } from "@/lib/skyling-now";
 import { iconFor } from "@/lib/day-clock";
 import { pixelKey } from "@/components/day-clock/pixel-icons";
 import { isDueEvent, pickNextUp, type NextUpItem } from "@/lib/next-up";
-import { widgetWords } from "@/lib/widget-line";
+import { ownTitle, widgetWords } from "@/lib/widget-line";
 import { eq } from "drizzle-orm";
 import { users, type UserPreferences } from "../db/schema";
 import type { UserScope } from "../db/with-user";
@@ -76,6 +76,7 @@ function safeItem(i: AgendaItem, moneyLock: boolean): Safe {
   let safeTitle = w.title;
   if (i.origin === "shift") safeTitle = shiftWords(w.title);
   else if (i.origin === "assignment") safeTitle = w.subtitle ? `${w.subtitle} assignment` : "Assignment";
+  else if (i.origin === "task" || (i.origin === "event" && i.kind !== "class")) safeTitle = ownTitle(i.title, moneyLock) ?? w.title;
   return { ...i, safeTitle: cut(safeTitle) };
 }
 
@@ -134,7 +135,7 @@ export async function widgetDay(scope: UserScope, user: { timezone: string; pref
     await listAssignments(scope, tz, { view: "open", limit: 50, now }),
   ];
   const rows = [
-    ...tasks.map((t) => ({ id: `task:${t.id}`, dueAt: t.dueAt, text: widgetWords({ origin: "task", title: t.title }, moneyLock).title })),
+    ...tasks.map((t) => ({ id: `task:${t.id}`, dueAt: t.dueAt, text: ownTitle(t.title, moneyLock) ?? "To-do" })),
     ...assigns.map((a) => {
       const w = widgetWords({ origin: "assignment", title: a.title, courseName: a.course.name }, moneyLock);
       return { id: `assignment:${a.id}`, dueAt: a.dueAt, text: w.subtitle ? `${w.subtitle} assignment` : "Assignment" };

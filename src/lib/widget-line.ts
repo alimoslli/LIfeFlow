@@ -96,6 +96,26 @@ type WidgetItem = {
  * course, anything new) and everything with the Money lock on is only its kind and its time. A denylist of private words would never be
  * complete, so the item's own title is never a candidate.
  */
+/** Words that point at a place: a title that carries one is never said (a home screen is seen by others). */
+const PLACE = [
+  /@/,
+  /\b(at|near|inside|outside)\s+(the\s+|my\s+|a\s+)?(?!\d{1,2}(:\d{2})?\s*(am|pm)?\b)\S/i,
+  /\b\d{1,5}\s+[a-z]+(\s+[a-z]+)?\s+(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|ct|court|pl|place)\b/i,
+  /\b(apt|apartment|suite|unit|room|house|home|building|bldg|hall|campus|floor|address|downtown|airport|station)\b/i,
+];
+
+/**
+ * A to-do's or event's own title, when it is plainly ordinary (owner's yes, 2026-12-07: "real names"): not money, not health (the checks
+ * above), no place, never with the Money lock on, short. Otherwise null and the caller says the kind only.
+ */
+export function ownTitle(title: string | null | undefined, moneyLock: boolean): string | null {
+  if (moneyLock || !plainTitle(title)) return null;
+  const t = fold(title!);
+  if (PLACE.some((re) => re.test(t))) return null;
+  const clean = title!.normalize("NFKC").replace(/\s+/g, " ").trim();
+  return clean.length > 40 ? `${clean.slice(0, 39).trimEnd()}\u2026` : clean;
+}
+
 export function widgetWords(item: WidgetItem, moneyLock: boolean): { title: string; subtitle: string | null } {
   const generic = { title: genericTitle(item.origin, item.kind), subtitle: null };
   if (moneyLock) return generic;

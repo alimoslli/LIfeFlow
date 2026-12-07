@@ -38,7 +38,7 @@ describe("the page's side of the widget", () => {
   it("draws the widget's pictures from the real engine, with the count bubbles hidden, and sends the face and every icon", () => {
     const render = code("src/lib/widget-render.tsx");
     expect(render).toContain("DayClock");
-    expect(render).toContain(".dc-badge,.dc-badge-t");
+    expect(code("src/components/widget/clock-box.tsx")).toContain(".dc-badge,.dc-badge-t");
     expect(render).toContain('"face.png"');
     expect(render).toContain('"face-white.png"');
     expect(render).toContain("iconName(key, true)");

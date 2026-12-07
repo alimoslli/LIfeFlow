@@ -162,7 +162,7 @@ function route(req: NextRequest): NextResponse {
   const headers = new Headers(req.headers);
   headers.set("x-lf-path", pathname);
   // LifeFlow for Mac's windows are see-through and never show the opening screen (ADR 0036)
-  if (pathname.startsWith("/desktop/")) headers.set("x-lf-landing", "1");
+  if (pathname.startsWith("/desktop/") || pathname === "/widget-frame") headers.set("x-lf-landing", "1");
   return NextResponse.next({ request: { headers } });
 }
 

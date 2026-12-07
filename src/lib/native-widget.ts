@@ -100,7 +100,18 @@ async function refreshDay(p: Plugin, withFrames: boolean) {
   localStorage.setItem(FRAMES_AT, String(Date.now())); // set first: a failed drawing is not tried again in a loop
   const { renderWidgetSet } = await import("@/lib/widget-render");
   const set = await renderWidgetSet(day as never);
-  if (set) await p.setFrames({ manifest: set.manifest, files: set.files });
+  if (!set) return;
+  if (set.native.length) {
+    // the web view would not hand a drawing back (WebKit taints a canvas that holds an SVG foreignObject): the phone takes the same pictures
+    // of /widget-frame itself, and the manifest and the faces and icons (plain canvas, never tainted) follow
+    const live = nativePlugin("NativeWidget") as Plugin | undefined;
+    try {
+      await live?.renderFrames({ origin: window.location.origin, frames: set.native });
+    } catch {
+      return; // the widget keeps what it has and draws its plain sky
+    }
+  }
+  await p.setFrames({ manifest: set.manifest, files: set.files });
 }
 
 /** The person took the widget off this phone in Settings: nothing is made for it until they turn it on again. */
