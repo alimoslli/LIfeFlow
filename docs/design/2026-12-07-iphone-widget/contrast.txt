@@ -1,0 +1,109 @@
+## 01-live-activity-shift.html
+ok   ok   fit  7.3:1 16pt  Tuesday, December 8
+ok   ok   fit  9.8:1 72pt  2:30
+ok   ok   fit  13.9:1 15pt  Target shift · off at 9:00 PM
+ok   ok   fit  7.8:1 11pt  1 PM
+ok   ok   fit  7.8:1 11pt  9 PM
+ok   ok   fit  13.9:1 13pt  Then: Lab report due 11:59 PM
+ok   ok   fit  10.2:1 13pt  2 h 59 min free after work
+ok   ok   fit  13.9:1 20pt  Shift done!
+ok   ok   fit  10.2:1 13pt  Target shift is over. Nice work.
+ok   ok   fit  11.4:1 13pt  Tap to catch your star
+ok   ok   fit  9.8:1 15pt  2:30
+ok   ok   fit  9.8:1 13pt  100%
+ok   ok   fit  21:1 11pt  Off 9 PM
+ok   ok   fit  9.8:1 15pt  2:30
+ok   ok   fit  9.8:1 13pt  100%
+ok   ok   fit  9.8:1 15pt  2:30
+ok   ok   fit  9.8:1 13pt  100%
+ok   ok   fit  21:1 13pt  Target shift
+ok   ok   fit  21:1 15pt  Off at 9:00 PM
+ok   ok   fit  7.8:1 11pt  1 PM
+ok   ok   fit  7.8:1 11pt  9 PM
+ok   ok   fit  21:1 13pt  Then: Lab report due 11:59 PM, 2 h 59 min free
+ok   ok   fit  9.8:1 15pt  2:30
+ok   ok   fit  9.8:1 13pt  100%
+ok   ok   fit  15.3:1 15pt  Shift done!
+ok   ok   fit  21:1 15pt  Tap to catch your star
+## 02-live-activity-class.html
+ok   ok   fit  7.3:1 16pt  Tuesday, December 8
+ok   ok   fit  9.8:1 72pt  10:20
+ok   ok   fit  13.9:1 15pt  Calculus until 10:50 AM
+ok   ok   fit  7.8:1 11pt  10:00 AM
+ok   ok   fit  7.8:1 11pt  10:50 AM
+ok   ok   fit  13.9:1 13pt  Next: Chemistry at 11:30 AM
+ok   ok   fit  10.2:1 13pt  40 min between classes
+ok   ok   fit  9.8:1 15pt  10:20
+ok   ok   fit  9.8:1 13pt  100%
+ok   ok   fit  21:1 11pt  Til 10:50
+ok   ok   fit  9.8:1 15pt  10:20
+ok   ok   fit  9.8:1 13pt  100%
+ok   ok   fit  9.8:1 15pt  10:20
+ok   ok   fit  9.8:1 13pt  100%
+ok   ok   fit  21:1 13pt  Calculus
+ok   ok   fit  21:1 15pt  Until 10:50 AM
+ok   ok   fit  7.8:1 11pt  10:00 AM
+ok   ok   fit  7.8:1 11pt  10:50 AM
+ok   ok   fit  21:1 13pt  Next: Chemistry at 11:30 AM, 40 min between classes
+## 03-small-widget.html
+ok   ok   fit  10.4:1 15pt  Calculus
+ok   ok   fit  10.4:1 14pt  10:00 AM
+ok   ok   fit  7.7:1 11pt  in 24 min
+ok   ok   fit  10.5:1 15pt  Chemistry
+ok   ok   fit  10.5:1 14pt  11:30 AM
+ok   ok   fit  7.8:1 11pt  in 1 h 10 min
+ok   ok   fit  16.6:1 11pt  Catch
+ok   ok   fit  16.6:1 15pt  Lab report
+ok   ok   fit  16.6:1 14pt  Due 11:59 PM
+ok   ok   fit  12.2:1 11pt  in 2 h 54 min
+ok   ok   fit  16.6:1 15pt  Chem lab
+ok   ok   fit  16.6:1 14pt  Tomorrow 9:00 AM
+ok   ok   fit  12.2:1 11pt  first thing tomorrow
+## 04-large-widget.html
+ok   ok   fit  7.9:1 11pt  10 AM
+ok   ok   fit  7.9:1 11pt  11:30
+ok   ok   fit  7.9:1 11pt  1 PM
+ok   ok   fit  7.9:1 11pt  11:59 PM
+ok   ok   fit  10.7:1 11pt  Catch your star
+ok   ok   fit  7.8:1 11pt  NEXT
+ok   ok   fit  10.7:1 15pt  Target shift
+ok   ok   fit  7.9:1 13pt  1:00 PM · in 50 min
+ok   ok   fit  6.4:1 13pt  Talk
+ok   ok   fit  9:1 15pt  Email Prof. Lee
+ok   ok   fit  6.6:1 13pt  Today
+ok   ok   fit  9:1 15pt  Print lab report
+ok   ok   fit  6.6:1 13pt  Today
+ok   ok   fit  9:1 15pt  Return library book
+ok   ok   fit  6.6:1 13pt  Wed
+ok   ok   fit  7.9:1 11pt  2 more things later today
+ok   ok   fit  8.4:1 11pt  10 AM
+ok   ok   fit  8.4:1 11pt  11:30
+ok   ok   fit  8.4:1 11pt  12:30
+ok   ok   fit  8.4:1 11pt  1 PM
+ok   ok   fit  8.4:1 11pt  11:59 PM
+ok   ok   fit  8.3:1 11pt  NEXT
+ok   ok   fit  11.4:1 15pt  Study group
+ok   ok   fit  8.4:1 13pt  12:30 PM · in 20 min
+ok   ok   fit  6.4:1 13pt  Talk
+ok   ok   fit  9:1 15pt  Study group overlaps your shift
+ok   ok   fit  6.6:1 13pt  12:30 to 1:30 PM and 1:00 to 9:00 PM
+ok   ok   fit  11.4:1 17pt  Fix it
+## 05-lock-screen-widgets.html
+ok   ok   fit  7.3:1 16pt  Tuesday, December 8
+ok   ok   fit  8.8:1 14pt  Chemistry at 11:30 AM
+ok   ok   fit  9.8:1 76pt  10:20
+ok   ok   fit  6.2:1 14pt  Calculus
+ok   ok   fit  6.2:1 12pt  Until 10:50 AM
+ok   ok   fit  6.2:1 12pt  Then Chemistry 11:30
+ok   ok   fit  6.2:1 14pt  Today
+ok   ok   fit  6.2:1 12pt  3 left to do
+ok   ok   fit  6.2:1 12pt  Next: shift 1:00 PM
+ok   ok   fit  7.3:1 16pt  Tuesday, December 8
+ok   ok   fit  8.8:1 14pt  Lab report due 11:59 PM
+ok   ok   fit  9.8:1 76pt  9:41
+ok   ok   fit  6.2:1 14pt  Lab report
+ok   ok   fit  6.2:1 12pt  Due 11:59 PM
+ok   ok   fit  6.2:1 12pt  Tomorrow: Chem lab
+ok   ok   fit  6.2:1 14pt  Tomorrow
+ok   ok   fit  6.2:1 12pt  Chem lab 9:00 AM
+ok   ok   fit  6.2:1 12pt  Then Calculus 10:00
