@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PasskeyCancelled, addPasskeyForHq, passkeysSupported } from "@/components/auth/passkey-client";
 
 export function AddHqPasskey() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unsupported, setUnsupported] = useState(false);
+  useEffect(() => setUnsupported(!passkeysSupported()), []); // after hydration, so the first paint matches the server
   const go = async () => {
     setBusy(true);
     setError(null);
@@ -24,7 +26,7 @@ export function AddHqPasskey() {
         <button
           type="button"
           onClick={go}
-          disabled={busy || (typeof window !== "undefined" && !passkeysSupported())}
+          disabled={busy || unsupported}
           className="min-h-12 rounded-full bg-[linear-gradient(var(--hq-talk-a),var(--hq-talk-b))] px-6 text-base font-semibold text-[var(--hq-ink)] disabled:opacity-60"
         >
           Add a passkey for Headquarters
