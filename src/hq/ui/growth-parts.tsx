@@ -15,11 +15,11 @@ function StepValue({ s }: { s: StepNumber }) {
     return (
       <>
         <span className="hq-step-big">{num(s.value)}</span>
-        <span className="hq-step-sub">{[s.what, s.period].filter(Boolean).join(" · ")}</span>
+        {s.what && <span className="hq-step-unit">{s.what}</span>}
       </>
     );
-  if (s.connect) return <span className="hq-step-none">Not connected yet</span>;
-  return <span className="hq-step-sub">{s.waiting}</span>;
+  if (s.connect) return <span className="hq-step-none">Not connected</span>;
+  return <span className="hq-step-none">Waiting</span>;
 }
 
 export function Journey({ journey }: { journey: GrowthJourney }) {
@@ -36,18 +36,18 @@ export function Journey({ journey }: { journey: GrowthJourney }) {
                 </span>
                 <span className="hq-step-name">
                   <b>{STEP_LABEL[s.step]}</b>
-                  <small>{STEP_HELP[s.step]}</small>
+                  <small>{[STEP_HELP[s.step], s.value != null ? s.period : null].filter(Boolean).join(" · ")}</small>
                 </span>
                 <span className="hq-step-val">
                   <StepValue s={s} />
                 </span>
               </summary>
               <div className="hq-step-more">
+                {s.waiting && <p>{s.waiting}</p>}
                 {s.detail.map((d) => (
                   <p key={d}>{d}</p>
                 ))}
-                {s.connect && <p>{s.connect}</p>}
-                {s.detail.length === 0 && !s.connect && <p>{s.waiting}</p>}
+                {s.connect && <p>Not connected yet. {s.connect}</p>}
               </div>
             </details>
           </li>

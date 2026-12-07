@@ -217,7 +217,7 @@ export async function growthJourney(db: Database, now: Date): Promise<GrowthJour
           ...base,
           step: "cameback",
           value: own.r1,
-          what: `of ${own.e1} came back after day 1`,
+          what: `of ${own.e1}`,
           period: "all time",
           detail: [
             own.e7 === 0 ? "Day 7: nobody has been signed up for a week yet." : `Day 7: ${pct(own.r7, own.e7)} came back after a week.`,

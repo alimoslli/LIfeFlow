@@ -43,13 +43,17 @@ export default async function HqGrowth() {
       </header>
       <PageTabs page="growth" needs={home.ok ? home.data.needsCount : 0} />
       <div className="hq-one-main hq-growth">
-        <h1 className="hq-h1">Growth</h1>
-        <p className="hq-lead">How people find Skylings, and what happens next. A step with no number says what connects it.</p>
-        {journey.ok ? <Journey journey={journey.data} /> : <p className="hq-card hq-small">{FAILED}</p>}
-        {moves.ok ? <Moves moves={moves.data} /> : <p className="hq-card hq-small">{FAILED}</p>}
-        {store.ok ? <StoreCard store={store.data.store} recorded={store.data.recorded} /> : <p className="hq-card hq-small">{FAILED}</p>}
-        {ai.ok ? <AiCheckCard check={ai.data} /> : <p className="hq-card hq-small">{FAILED}</p>}
-        <SkillsCard />
+        <div className="hq-g-wide">
+          <h1 className="hq-h1">Growth</h1>
+          <p className="hq-lead">How people find Skylings, and what happens next. A step with no number says what connects it.</p>
+        </div>
+        <div className="hq-g-wide">{journey.ok ? <Journey journey={journey.data} /> : <p className="hq-card hq-small">{FAILED}</p>}</div>
+        <div className="hq-g-col">{moves.ok ? <Moves moves={moves.data} /> : <p className="hq-card hq-small">{FAILED}</p>}</div>
+        <div className="hq-g-col">
+          {store.ok ? <StoreCard store={store.data.store} recorded={store.data.recorded} /> : <p className="hq-card hq-small">{FAILED}</p>}
+          {ai.ok ? <AiCheckCard check={ai.data} /> : <p className="hq-card hq-small">{FAILED}</p>}
+          <SkillsCard />
+        </div>
       </div>
     </div>
   );

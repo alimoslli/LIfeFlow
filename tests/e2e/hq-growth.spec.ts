@@ -71,6 +71,39 @@ for (const [name, viewport, touch] of [
     await page.goto("/hq/growth");
     await expect(page.getByTestId("journey")).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
+    // rows read left to right: no status or number wraps, the words sit at the left and the status at the right edge
+    const lines = await page.evaluate(() => {
+      const out: { cls: string; lines: number }[] = [];
+      for (const el of document.querySelectorAll(".hq-growth .hq-step-none, .hq-growth .hq-step-big, .hq-growth .hq-step-unit, .hq-growth .hq-move-status")) {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        out.push({ cls: el.className, lines: r.getClientRects().length });
+      }
+      return out;
+    });
+    expect(lines.length).toBeGreaterThan(10);
+    expect(lines.filter((l) => l.lines !== 1)).toEqual([]);
+    for (const sel of [".hq-store-name", ".hq-move-name b", ".hq-step-name b"]) {
+      const gap = await page
+        .locator(sel)
+        .first()
+        .evaluate((e) => e.getBoundingClientRect().left - e.closest("li")!.getBoundingClientRect().left);
+      expect(gap, sel).toBeLessThan(80);
+    }
+    const left = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+    const st = await left(".hq-move-status");
+    const mv = await page.locator(".hq-move").first().boundingBox();
+    expect(st.x + st.width).toBeGreaterThan(mv!.x + mv!.width - 24);
+    if (!touch) {
+      // two columns like the Office: the moves on the left, the store beside them
+      const moves = (await page.getByTestId("moves").boundingBox())!;
+      const store = (await page.getByTestId("store").boundingBox())!;
+      expect(store.x).toBeGreaterThan(moves.x + moves.width - 4);
+      expect(Math.abs(store.y - moves.y)).toBeLessThan(40);
+      // the journey is one row of seven
+      const ys = await page.locator(".hq-step").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(new Set(ys).size).toBe(1);
+    }
     await page.getByRole("navigation", { name: "Headquarters pages" }).getByRole("link", { name: "Team" }).click();
     await page.waitForURL(/\/hq\/team$/);
     await page.getByRole("navigation", { name: "Headquarters pages" }).getByRole("link", { name: "Growth" }).click();
