@@ -139,3 +139,38 @@ What happens: the skyling looks up the person's connected Health numbers when it
 **Review notes** carry the core sentence (section 5).
 
 **Before submission:** a legal read on rule 5.1.3 (health data to a third-party AI provider: is "only to answer you, never for advertising or training" within 5.1.3(i)'s "improving health management"?), next to the 5.1.1(ix) read. Checklist items 11 and 12.
+
+## 9. Pre-order for the launch (owner's ask, 2026-12-07; nothing set in App Store Connect)
+
+Sources, opened 2026-12-07 (neither page shows a "last updated" date): [Offering apps and games for pre-order](https://developer.apple.com/app-store/pre-orders/) and [App Store Connect Help: publish for pre-order](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/publish-for-pre-order). Lines marked *(help page, summarised)* come from a summary of the long help page, not a word-for-word read; check them in the console before relying on them.
+
+**What it needs before it can go live**
+- The app must pass App Review first: "Once your app has been submitted and reviewed by App Review, you can publish your pre-order." The pre-order uses the version that is "Ready for Distribution" or "Pre-Order Ready for Distribution" *(help page, summarised)*. So the reviewed build is the build people get on release day: anything the app needs (section 6, rule 4.2) must already be in it.
+- Window for a brand-new app: release "2 to 180 days after the pre-order is published". The date can be moved during the pre-order, staying within 180 days of the first publication *(help page, summarised)*; the app can also be released early.
+- First version and price: pre-orders work for "brand-new apps that have never been published on the App Store", and "both free and paid apps" are eligible *(help page, summarised)*. Our plan (free download, subscriptions inside) fits; the subscriptions need setting up and reviewing with that version.
+- It is set in App Store Connect › Pricing and Availability, by hand only (not through the API).
+
+**What people see and get**
+- A limited product page with "Expected <date>" (full date when under 180 days away) and the pre-order button.
+- On release day the app "will automatically download onto their devices", with a notice. Paid pre-orders are charged only on release day (not relevant to a free download).
+- People can cancel their pre-order themselves; if we remove it, it goes within 24 hours and nobody gets it.
+
+**What works during the pre-order**
+- The App Store pre-order badge and links to the product page in our marketing, so skylingsapp.com can send people to it. (A Smart App Banner isn't mentioned on either page.)
+- Apple Ads can promote the pre-order.
+- App Analytics counts pre-orders by date, region and source; Sales and Trends lists pre-orders and cancellations.
+- Custom product pages and product page tests: Apple names these for **existing** apps' pre-order pages only, so we should not plan on them for our first pre-order.
+- Search: pre-orders "are also discoverable in search results". Neither page says pre-orders count towards charts or ranking on release day, so we don't claim that.
+
+**What it changes in our plan (order of work)**
+1. TestFlight builds until the device checklist passes (section 4 of `docs/ios-build.md`), including the app-feel fixes LF Main owns: the app opens as the app, Today doesn't scroll, fixed bars, sign-up inside the app.
+2. The move to skylingsapp.com (LF Main's one spec) **before** we submit: the reviewed build is what ships, and its server address, sign-in domains and passkeys are bound to the domain.
+3. Legal read on rule 5.1.1(ix) (finance and health apps from a legal entity; the LLC isn't formed) and on 5.1.3, the demo account and review notes, screenshots, the App Privacy answers, and the store name (section 1).
+4. Submit version 1.0 for review (owner's yes), with the subscriptions if they launch on day one.
+5. Once approved: publish the pre-order with a release date (owner's yes), point skylingsapp.com's buttons at it, and promote.
+6. Release day: the app downloads to everyone who pre-ordered.
+
+**Recommended timeline (dates are the owner's to choose)**
+- Submit for review: ______ (after steps 1 to 3; allow a few days for review and any fixes).
+- Pre-order goes live: ______ (the day it's approved).
+- Release day: ______. Recommendation: 4 to 6 weeks after the pre-order goes live. That is long enough for the website, socials and campus outreach to collect pre-orders, and short enough to keep the excitement; the rule allows 2 to 180 days.
