@@ -45,7 +45,7 @@ export function AddSlot({ kind }: { kind: AddKind }) {
         haptic("light");
         window.dispatchEvent(new CustomEvent<AddOpen>(ADD_OPEN, { detail: { kind } }));
       }}
-      className="lf-sb lf-sb-ink lf-add mr-1 shrink-0"
+      className="lf-sb lf-sb-ink lf-add shrink-0"
     >
       <PixelIcon name="plus" className="h-4 w-4" />
     </button>
