@@ -13,6 +13,8 @@ import { revokeRememberedDevices } from "@/server/auth/remembered-devices";
 import { SESSION_COOKIE } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/client";
 import { sessions } from "@/server/db/schema";
+import { withUser } from "@/server/db/with-user";
+import { revokeWidgetKeys } from "@/server/services/widget-keys";
 import {
   AuthError,
   changePassword,
@@ -82,6 +84,7 @@ export async function signOutOthersAction(): Promise<ActionState> {
       .delete(sessions)
       .where(and(eq(sessions.userId, u.id), ne(sessions.id, createHash("sha256").update(token).digest("hex"))));
     await revokeRememberedDevices(getDb(), u.id);
+    await withUser(u.id, (sc) => revokeWidgetKeys(sc));
     return "Signed out of all other sessions.";
   });
 }

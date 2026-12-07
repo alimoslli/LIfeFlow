@@ -39,6 +39,38 @@ export function plainTitle(title: string | null | undefined): boolean {
   return !MONEY.some((re) => re.test(t)) && !HEALTH.some((re) => re.test(t));
 }
 
+const TERM = "(?:fall|spring|summer|winter|autumn|term|semester|sem|quarter|trimester)";
+const TERM_IN_BRACKETS = new RegExp(String.raw`[(\[][^)\]]*(?:${TERM}|\b(?:19|20)\d{2}\b|\bsec(?:tion)?\b)[^)\]]*[)\]]`, "gi");
+const TERM_WORDS = new RegExp(String.raw`\b${TERM}\s*'?(?:19|20)?\d{2}\b|\b(?:19|20)\d{2}\s*${TERM}\b`, "gi");
+
+/**
+ * A course's own name without what the registrar added (owner, 2026-12-07): "MATH-2413-001 Calculus I (Fall 2026)" is "Calculus I".
+ * The code at the front, the section, the term and a trailing section number are cut; a level at the end (I, II, III, IV, 1, 2, 3)
+ * stays. Nothing left, or mostly digits, is "Class". Pure; the privacy checks (`plainTitle`) are separate and still apply.
+ */
+export function cleanCourseName(name: string | null | undefined): string {
+  let t = (name ?? "")
+    .normalize("NFKC")
+    // eslint-disable-next-line no-misleading-character-class
+    .replace(/[​-‏‪-‮⁠-⁤﻿]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  t = t.replace(TERM_IN_BRACKETS, " ").replace(TERM_WORDS, " ");
+  t = t.replace(/\b(?:section|sect|sec)\.?\s*#?\s*[a-z0-9-]+\b/gi, " ");
+  // the code at the front: "MATH-2413-001", "CS 101", "BIO 105L", "ECON.257"
+  t = t.replace(/^\s*[A-Za-z]{2,6}[\s.-]?\d{2,4}[A-Za-z]?(?:[\s.-]+\d{1,3}[A-Za-z]?)?(?=$|[\s:–—-])/, " ");
+  t = t.replace(/(?:^|\s)[-–—:|]+(?=\s|$)/g, " ");
+  t = t.replace(/(?<=\S)\s+0\d{2}$|(?<=[A-Za-z])-\d{2,3}$/g, ""); // a trailing section number
+  t = t
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "");
+  const letters = (t.match(/\p{L}/gu) ?? []).length;
+  const digits = (t.match(/\d/g) ?? []).length;
+  if (!t || letters < 2 || digits > letters) return "Class";
+  return t.length > 40 ? `${t.slice(0, 39).trimEnd()}…` : t;
+}
+
 /** The words for a thing whose title is not said: its kind only. */
 export function genericTitle(origin: "event" | "shift" | "assignment" | "task", kind?: string | null): string {
   if (origin === "shift") return "Work · Work"; // read by the note as "Work shift"
@@ -68,9 +100,9 @@ type WidgetItem = {
 export function widgetWords(item: WidgetItem, moneyLock: boolean): { title: string; subtitle: string | null } {
   const generic = { title: genericTitle(item.origin, item.kind), subtitle: null };
   if (moneyLock) return generic;
-  if (item.origin === "event" && item.kind === "class" && plainTitle(item.courseName)) return { title: item.courseName!.trim(), subtitle: null };
+  if (item.origin === "event" && item.kind === "class" && plainTitle(item.courseName)) return { title: cleanCourseName(item.courseName), subtitle: null };
   if (item.origin === "shift" && plainTitle(item.employerName)) return { title: `Work · ${item.employerName!.trim()}`, subtitle: null };
   // "Calculus Assignment due tonight 11:59 PM": the course's name, then the plain word, never the assignment's own title
-  if (item.origin === "assignment" && plainTitle(item.courseName)) return { title: "Assignment", subtitle: item.courseName!.trim() };
+  if (item.origin === "assignment" && plainTitle(item.courseName)) return { title: "Assignment", subtitle: cleanCourseName(item.courseName) };
   return generic;
 }

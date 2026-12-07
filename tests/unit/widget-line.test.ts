@@ -36,8 +36,8 @@ describe("names that may be said (the second check, on a course's or a job's nam
 
 describe("the widget says only what a record of its own names (an allowlist)", () => {
   it("a class meeting says its course's name, never the event's own title", () => {
-    expect(widgetWords({ origin: "event", kind: "class", title: "Pay rent $1200", courseName: "CS 1301" }, false)).toEqual({
-      title: "CS 1301",
+    expect(widgetWords({ origin: "event", kind: "class", title: "Pay rent $1200", courseName: "CS 1301 Data Structures" }, false)).toEqual({
+      title: "Data Structures",
       subtitle: null,
     });
     expect(widgetWords({ origin: "event", kind: "class", title: "Calculus" }, false).title).toBe("Class"); // no course linked: its title is free text

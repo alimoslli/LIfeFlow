@@ -15,6 +15,7 @@ import { lockQueue } from "./waitlist";
 import { fingerprintAdminLogEmail, forgetFriend } from "./referrals";
 import { seedDefaultCategories } from "./finance/categories";
 import { audit } from "./audit";
+import { revokeWidgetKeys } from "./widget-keys";
 import { DeletionBlockedError, revokeOutsideAccess, type CleanupDeps } from "./account-cleanup";
 
 export const signupSchema = z.object({
@@ -261,6 +262,8 @@ export async function changePassword(db: Database, userId: string, current: stri
     await revokeRememberedDevices(tx as unknown as Database, userId);
     await tx.delete(loginChallenges).where(eq(loginChallenges.userId, userId));
   });
+  // a widget key made before the change stops working (the open phone makes a new one the next time the app opens)
+  await withUser(userId, (s) => revokeWidgetKeys(s), db);
 }
 
 /** The typed confirmation every account deletion asks for (Settings and the lock screen read it the same way). */

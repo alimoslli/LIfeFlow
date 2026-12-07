@@ -142,7 +142,13 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   // The pointer passing over it and a trackpad or mouse wheel scrolling past it move nothing (owner, 2026-12-02: "very hard to navigate").
   const PRESS_ONLY = root.dataset.pressOnly === "true";
   const TOP = PRESS_ONLY && BLEED ? PANEL_TOP : 0;
-  const nowOf = (tz: string, today: string) => opts.example?.now ?? nowMinutes(tz, today);
+  // `data-frozen-now` (minutes from the start of today) holds the clock still at one moment: the iPhone widget's frames are this same
+  // engine drawn at chosen times (src/lib/widget-render.tsx). Nothing else sets it, so the app's own clock reads the device's time.
+  const frozenNow = () => {
+    const f = root.dataset.frozenNow;
+    return f !== undefined && f !== "" && Number.isFinite(+f) ? +f : null;
+  };
+  const nowOf = (tz: string, today: string) => opts.example?.now ?? frozenNow() ?? nowMinutes(tz, today);
   let FACE: SkyFace = { tag: "", text: "", stats: [] };
   // The wheel: the time on top is now while it follows, or wherever it was turned to.
   const drawSky = () => opts.sky({ p: S.p, now: S.now, view: S.follow ? S.now : S.view, data, items: DATED, face: FACE, geo: skyGeo() });
