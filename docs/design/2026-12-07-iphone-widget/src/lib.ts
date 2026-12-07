@@ -99,3 +99,12 @@ export function mono(name: keyof typeof MONO, pt: number, color: string, flip = 
   rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== ".") d += `M${x} ${y}h1v1h-1z`; });
   return `<svg width="${pt}" height="${pt}" viewBox="0 0 16 16" shape-rendering="crispEdges" style="display:block;flex:none;${flip ? "transform:scaleX(-1)" : ""}"><path fill="${color}" d="${d}"/></svg>`;
 }
+
+/** A skyling cropped to its own pixels (shadow left out), so it can be centred exactly: returns the svg and its size in points. */
+export function tight(key: CompanionKey, pose: Pose, minute: number, cell: number, rows: [number, number] = [0, 22], cols: [number, number] = [0, 23], frame = 0) {
+  const px = pixels(info(key), pose, frame, isNight(minute, key), false).filter(([x, y, c]) => !c.startsWith("rgba") && y >= rows[0] && y <= rows[1] && x >= cols[0] && x <= cols[1]);
+  const x0 = Math.min(...px.map((p) => p[0])), x1 = Math.max(...px.map((p) => p[0])), y0 = Math.min(...px.map((p) => p[1])), y1 = Math.max(...px.map((p) => p[1]));
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const rects = px.map(([x, y, c]) => `<rect x="${x - x0}" y="${y - y0}" width="1" height="1" fill="${c}"/>`).join("");
+  return { svg: `<svg width="${w * cell}" height="${h * cell}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" style="display:block;flex:none">${rects}</svg>`, w: w * cell, h: h * cell };
+}

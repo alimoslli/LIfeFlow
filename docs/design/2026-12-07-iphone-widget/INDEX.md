@@ -39,6 +39,8 @@ Not confirmed: the Dynamic Island's own pill width (126 pt drawn here is the cam
 
 # Round 2 (2026-12-07, later): look like real iOS widgets, with the wheel and the timeline back
 
+> Superseded by Round 3 below: pictures 06 to 12 were replaced in place, and the schematic gauge ring described in this section is gone (the widgets now use renders of the app's real engine). The notes on flip and step still hold.
+
 The owner's note: round 1 read like a web page shrunk down (cards inside cards, chips, boxed rows) and the Lock Screen boxes were bland. Round 1 (01 to 05) is kept; round 2 is 06 to 12.
 
 ## What changed in the approach
@@ -71,3 +73,49 @@ Spinning or dragging isn't possible in an iPhone widget; flip and step are what 
 ## Round 2 checks
 - Contrast: every word is measured in `contrast.txt` against its background (Lock Screen text is white at its opacity blended with the wallpaper's lightest part under the widget); lowest 4.6:1, all at least 11 pt, nothing cut off or overlapping in the final pass. Only "Skylings" or the skyling's name, no money or health words, pixel icons only, the night is the moonlit blue.
 - Generator: `src/lib.ts` (shared), `pages.ts` and `pages2.ts` (round 1), `pages3.ts` (round 2), `shot.mjs`, `run.sh`.
+
+
+# Round 3 (2026-12-07, later): the app's REAL wheel and timeline, and a polish pass
+
+Pictures 06 to 12 are replaced in place. 01 to 05 (round 1) are unchanged.
+
+## The wheel and the timeline are now the app's own
+The owner: "the timeline and wheel aren't the same from the app". The earlier gauge ring and arc were my drawings, so they are gone. I bundled the real day clock (`src/components/day-clock/day-clock.tsx`, `engine.ts`, `sky.ts`, `companion.ts`, `pixel-icons.ts`, mounted as the Mac box mounts it, with only the router, server actions, toast and sheets stubbed) into a page with esbuild and rendered it in Chrome with the clock set to each moment (`src/real/build.mjs`, `harness.tsx`, `shoot.mjs`, `renders.mjs`; the renders and their page colours are in `src/real/renders/`). Everything that is sky, clouds, stars, the wheel and its sun path, the coloured dots on the horizon, the stop icons, the "+1" piles, the open line with its hill and valley, the "now" pill, the skyling and its pose is the engine itself, not a copy.
+- Small (158 x 158): the top 100 pt is a render at 2x its CSS size, shown at half size (the engine needs about 190 css px of height to fit the skyling above the wheel, which a small widget does not have), so every skyling pixel is a whole point at 2x. Both faces are real: the closed wheel (07 top row) and the open line (07 bottom row). The engine's own small text (stop labels, the line's day names, the "Today" word of the closed sky, the Today button and day names) is hidden at that scale because it would be about 6 pt; the words are the widget's native text under the horizon.
+- Medium (338 x 158): the left 140 x 158 is the engine rendered at its own size (its minimum wheel radius is 70, so it just fits). Right: native text.
+- Large (338 x 354): the top 338 x 176 is the engine at 1x (its own stop labels, the "+1" badge, the real sky). The open line (face 2) is the real line. Step frames are the real wheel rendered with the clock set to the stop's time (the app would render the engine "turned" to that time, which is what its own turn does).
+- Lock Screen (06): too small for the engine, so a faithful simplification, said exactly: the closed wheel's arc over its horizon line with its dots (the colour dots are white at the vibrant opacities), the stops as dots on the arc, the skyling's face at the top (white version), the filled arc to now; the open line's gentle hill with the stops as dots and the skyling's face on it. Not simplified: the real skyling pixels and the real stop icons. Simplified: no sky colours (vibrant mode has none), no clouds or stars, no sun-path orange (white instead), no pile badges, the time scale (one arc 6 AM to midnight).
+- Live Activity (10): not the engine; the progress fill uses the app's sun-path orange (#f5a524) and the skyling is the real pixel sprite. The Dynamic Island is system black.
+- Rain: the engine draws rain only for a storm cloud with a real reason; the clash picture uses the engine's real surprised skyling (the `clash` prop) and no rain.
+
+## Light and dark
+The app follows the system theme, so the day widgets are the light theme (the engine's frosted ground, dark ink #0f1a2a) and the night ones the dark theme (the moonlit blue family). Text sits on the colour the render ends in (sampled, `src/real/bg.py`), never on the sky.
+
+## What the critique found, and what I did (picture by picture, each widget looked at alone at 3x)
+The first Round 3 pass was my own gauge-based widgets, which I looked at before the owner's correction; the list below covers both the polish asks and what I found.
+- Lock circular 1 (day ring): the face was not centred by its pixels, the ticks differed in length and spacing, the gap was not guaranteed at 6 o'clock. Now: the face is cropped to its own pixels and centred on the circle's middle (`tight()`), and the ring is replaced by the mini wheel (the app's arc) with all stop dots the same size. The arc's large-arc flag was wrong at first (a flat dome) and was fixed.
+- Lock rectangular 1: labels not centred under their dots, the face low and left of the line. Now: labels are centred by a transform on the dot's x, the face stands on the line at its start (its boots on the line), the title and line share the left edge (12 pt), baselines of name and time match.
+- Lock rectangular 2: the little wheel at the right was a smudge and overlapped "PM". Now a clean 44 pt ring with the next stop's icon, and the big time is 28 pt so nothing touches.
+- Lock circular 3: the time overlapped the arc. Now the arc sits above its horizon and the time sits below it.
+- Lock inline: the glyph was 12 pt next to 14 pt text; now 24 pt pixel glyphs (whole multiples) with the same left edge.
+- Small: stop icons crowded the left of the ring and the text ran into the wheel (round 2). Now the engine's own wheel is full width on top, text under the horizon on one left edge (16 pt); two type sizes (15 and 11); the long "in 1 h 10 min" line had been cut off and now fits.
+- Medium: "Lab report", "Chem lab" and times were cut off; the wheel was clipped. Now the wheel is rendered at its own minimum size, rows have a flexible name column, three sizes (28, 17, 13), equal 28 pt row spacing.
+- Large: the white ring around the skyling (a knob and a tap ripple) is gone. Arrows are vertically centred on the arc's middle and mirror each other, both circles 40 pt with 44 pt targets, aligned to the 16 pt margin; the Talk button sits on the same 16 pt top inset and the same right margin; "Next", the list and its tick circles share one left edge; hairlines start at the text, not the circle; stop times use one format ("1:00 PM"); only sizes 17, 13 and the engine's own labels; the clash state drops the duplicate "Next" line and keeps one capsule button.
+- Everywhere: one corner radius for all home widgets (22 pt), a 16 pt content margin, equal row spacing, icons at whole multiples (24 or 12 pt for the 12 x 12 icons, 2x for faces on Lock Screen, 1x for markers), no inner cards or chips, the same skyling size within a widget (the small widget's wheel necessarily draws it smaller than the large one's, because the engine scales it to the wheel).
+- Live Activity (10): the knob was not centred on the progress line. Now the skyling is centred on the end of the fill with its boots on the line, the title, big phrase and "Then" lines share the left edge, and the Island's top row is vertically centred. Compact and expanded use the same sprite.
+- Contrast: muted text on the dark ground was 4.4:1; now at least 4.6:1 everywhere (contrast.txt), all text 11 pt or more.
+
+## Known limits of Round 3
+- In the large widget's timeline face the glass Talk button covers the line's top-right corner (the engine draws stops there). If that matters, the line face could be rendered 56 pt narrower on the right.
+- The engine's own text under 11 pt is hidden in the small widget. Medium and large show it at its real size.
+- Step frames use the engine with the clock set to the stop (a turned wheel is that); a "look" frame on the line uses the engine's own `look()`.
+- Tinted, clear and Liquid Glass styles were not redrawn.
+
+## For the builder: SwiftUI cannot run our canvas JS
+Two ways to get the app's look into a widget:
+- (a) Port the drawing to SwiftUI. The engine is about 2,000 lines plus `sky.ts` (1,200), the skyling sprite code and the icon art. Each part would be rewritten and kept in step with every later change to the web look.
+- (b) Have the app render the wheel and line images with the real engine in its web view and hand them to the widget through the App Group, one image per state (face, time, step frame, day or night). This is how these pictures were made (a headless page with the real engine).
+My view: (b) is the only way to keep it identical, and it keeps the look from drifting when the sky changes. Costs: the widget shows pictures made when the app last ran, so the app (or a background refresh, which Apple limits) must pre-render the frames the widget may need (now, plus a few steps each way, both faces, at 2x and 3x) and refresh them; flip and step then just pick the next stored image and its text, with no network. Render at 3x for 3x phones (these pictures use 2x). If the app has not run for a while the widget should show its last image with the plain "Open Skylings" state, not a wrong time. Use (a) only for the Lock Screen's simplified wheel and line (small, drawn from numbers), which is easy to port and needs no pictures.
+
+## How to re-render
+`node src/real/build.mjs && node src/real/renders.mjs && python3 src/real/bg.py` (from the repo root; needs Chrome) renders the engine, then `sh src/run.sh <dir>` makes the pictures. `src/solo.mjs` renders every widget alone at 3x for a close look.

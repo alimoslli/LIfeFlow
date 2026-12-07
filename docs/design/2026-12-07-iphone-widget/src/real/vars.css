@@ -1,0 +1,130 @@
+
+/* LifeFlow design tokens, in the Day Sky palette on the v3 branch (owner, 2026-11-09: "no purple"): clear-sky blue for
+   what you can tap, the sun's amber for now and highlights, navy for the night and for ink. The real sky behind it all
+   (components/sky) changes with the hour.
+   Theme: follows the device unless the user picks one (html[data-theme]). */
+:root {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-2: #eef2f7;
+  --surface-3: #e3e9f1;
+  --border: #e3e9f1;
+  --border-strong: #c9d3e0;
+  --text: #0f1a2a;
+  --text-2: #36435a;
+  --muted: #5f6b7d;
+  /* Official mark palette: moss glass, soft sage highlights, and warm cream. */
+  --brand-moss: #285b45;
+  --brand-sage: #84a990;
+  --brand-mist: #dce9d9;
+  --brand-cream: #f8f2e7;
+  --accent: #2468c4;
+  --accent-hover: #1d58a8;
+  --accent-soft: #e3eefb;
+  --accent-text: #ffffff;
+  /* Feature cards ("Up next", Money): a clear day sky in light, the night sky in dark. */
+  --hero: #1f63bd;
+  --hero-text: #ffffff;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --warning: #9a5806;
+  --warning-soft: #fdf1dc;
+  --success: #12704a;
+  --success-soft: #e3f3ea;
+  --info: #2d5a9e;
+  --info-soft: #e7eef9;
+  --ring: #2468c466;
+  --shadow: 0 1px 2px rgb(15 26 42 / 0.04), 0 8px 24px -6px rgb(15 26 42 / 0.1);
+  --shadow-lift: 0 2px 4px rgb(15 26 42 / 0.04), 0 18px 40px -12px rgb(15 26 42 / 0.22);
+  /* Chart series (validated pair: CVD ΔE 24.7, contrast >= 3:1) */
+  --series-income: #2a78d6;
+  --series-spend: #eb6834;
+  /* Day Sky: the sun (and the words that go with it), the night */
+  --sun: #f5a524;
+  --sun-ink: #b45309;
+  --night: #07101f;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #152643;
+    --surface: #1e3150;
+    --surface-2: #263b5d;
+    --surface-3: #30466b;
+    --border: #30466b;
+    --border-strong: #41608e;
+    --text: #eef3fb;
+    --text-2: #c8d3e4;
+    --muted: #a1aec2;
+    --accent: #7db3f2;
+    --accent-hover: #9cc6f6;
+    --accent-soft: #233f68;
+    --accent-text: #06101f;
+    --hero: #1f4479;
+    --hero-text: #eef3fb;
+    --danger: #ff9a8e;
+    --danger-soft: #3d1c19;
+    --warning: #f0bb6c;
+    --warning-soft: #362817;
+    --success: #7fdcab;
+    --success-soft: #16322a;
+    --info: #9ec2f5;
+    --info-soft: #273a57;
+    --ring: #7db3f266;
+    /* Shadows don't read on dark backgrounds; a hairline ring separates surfaces instead. */
+    --shadow: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-lift: 0 0 0 1px rgb(255 255 255 / 0.1), 0 18px 40px -12px rgb(0 0 0 / 0.7);
+    --series-income: #3987e5;
+    --series-spend: #d95926;
+    --sun: #f7b955;
+    --sun-ink: #ffc56b;
+    --night: #10203c;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #152643;
+  --surface: #1e3150;
+  --surface-2: #263b5d;
+  --surface-3: #30466b;
+  --border: #30466b;
+  --border-strong: #41608e;
+  --text: #eef3fb;
+  --text-2: #c8d3e4;
+  --muted: #a1aec2;
+  --accent: #7db3f2;
+  --accent-hover: #9cc6f6;
+  --accent-soft: #233f68;
+  --accent-text: #06101f;
+  --hero: #1f4479;
+  --hero-text: #eef3fb;
+  --danger: #ff9a8e;
+  --danger-soft: #3d1c19;
+  --warning: #f0bb6c;
+  --warning-soft: #362817;
+  --success: #7fdcab;
+  --success-soft: #16322a;
+  --info: #9ec2f5;
+  --info-soft: #273a57;
+  --ring: #7db3f266;
+  /* Shadows don't read on dark backgrounds; a hairline ring separates surfaces instead. */
+  --shadow: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lift: 0 0 0 1px rgb(255 255 255 / 0.1), 0 18px 40px -12px rgb(0 0 0 / 0.7);
+  --series-income: #3987e5;
+  --series-spend: #d95926;
+  --sun: #f7b955;
+  --sun-ink: #ffc56b;
+  --night: #10203c;
+  color-scheme: dark;
+}
+
+/* Text size (Settings → Profile & appearance). Sizes are in rem, so text and spacing grow together. */
+:root[data-text="large"] {
+  font-size: 112.5%;
+}
+:root[data-text="xlarge"] {
+  font-size: 125%;
+}
+
