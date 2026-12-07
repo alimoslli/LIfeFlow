@@ -6,19 +6,27 @@ cd ~/Skylings-build && git checkout main && git pull && npm ci && CAP_SERVER_URL
 ```
 In Xcode: pick **Ali's iPhone** at the top, Product › **Clean Build Folder**, then **▶ Run**.
 
-**2. Check, in order** (each line: what you do → what you should see):
-1. Sign out, close the app fully, open it → the **sign-in screen**, not the website (no "Join the waitlist", no five skylings).
-2. Sign in with email → **Today**. Press firmly on a button → no website preview pops up.
-3. Tap **Google** (with your account) → a clear message that two-step accounts use email or a passkey (not "didn't work").
-4. **Health** page → one-tap **Connect Apple Health**; steps show.
-5. **Settings › Notifications** → your phone is listed as **"iPhone app"** under Devices. "Send test" says iPhone notifications aren't available yet until the APNs key is added (owner list, item 2); after that, a test arrives.
-6. **Widget**: open Today, wait 10 seconds, go home, remove the Skylings widget and add it again (long-press empty space › + › Skylings) → it shows your **next thing**.
-7. **Face ID**: on the sign-in screen tap Sign in with Face ID → the passkey sheet appears. If nothing appears, check iPhone Settings › Passwords › search "lifeflow": no passkey there means none was ever made (make one in Settings › Security on the website).
-8. **Today doesn't scroll**: on Today, drag up and down → nothing moves; the sky and the timeline stay full size. On Money or Settings, drag → only the content scrolls; the top bar and tabs stay put (they turn solid when content passes under them), and the screen doesn't stretch past its edges.
-9. **The edges**: the top bar sits under the Dynamic Island and the clock, nothing hidden; the bottom tabs sit above the home bar. Turn the phone sideways on Money → nothing goes under the camera.
-10. **The keyboard**: on Today tap the chat bar and type → the bar rides up with the keyboard, nothing hides behind it, and the screen doesn't zoom in.
-11. **If merged** (the sign-up work): sign out, tap to create an account → you sign up and go straight into setup inside the app, with no waitlist page.
+**2. Check, in the order you meet things** (what you do → what you should see):
 
-Only your phone can prove 8 to 10 (the real screen edges, the iPhone's own keyboard, and that the app tells the site it is the app); the cloud tests can't.
+*Opening*
+1. Sign out, close the app fully, open it → the **sign-in screen**: Apple, Face ID, Google, then email. No website, no "Join the waitlist", no Home Screen ask.
+
+*A new person* (use a fresh email you can read)
+2. Create an account from the sign-in screen → straight into **setup inside the app**; no waitlist page, no plan or price.
+3. Go through setup → each step fits the screen with nothing to scroll; typing in a box doesn't zoom the screen.
+4. At the end it asks about notifications → it's the **iPhone's own dialog**; tap Allow.
+
+*Your own account* (sign out, sign in with email)
+5. **Today** → drag up and down: nothing moves, the sky and timeline stay full size.
+6. **Money** and **To-dos** → only the content scrolls; the top bar and tabs stay put, and nothing stretches past the edges.
+7. On Today, tap the chat bar and type → the bar rides up with the keyboard and nothing hides behind it.
+8. Press firmly on a button → no website preview.
+9. **Google** → a clear message that two-step accounts use email or a passkey.
+10. **Health** → one-tap Connect Apple Health; steps show.
+11. **Settings › Notifications** → your phone is listed as **"iPhone app"**. "Send test" says iPhone notifications aren't available yet until the APNs key is added (owner list, item 2).
+12. **Widget**: open Today, wait 10 seconds, go home, remove the widget and add it again (long-press empty space › + › Skylings) → it shows your **next thing**.
+13. **Face ID** on the sign-in screen → the passkey sheet. If nothing appears: iPhone Settings › Passwords › search "lifeflow"; no passkey there means none was ever made.
+
+**Only a real phone can prove** these (the cloud tests can't): the screen edges around the Dynamic Island and home bar, upright and sideways; the iPhone's own notification dialog and its token reaching us (check 11); passkeys and Sign in with Apple inside the app; Google through the system sheet; no zoom when typing; no rubber-band stretch.
 
 Send the App Store chat one message: the numbers that failed, with a screenshot each.
