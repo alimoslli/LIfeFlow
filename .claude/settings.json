@@ -133,6 +133,24 @@
             "command": "cat .claude/hooks/perch-in-short.txt"
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat docs/CURRENT.md"
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat docs/CURRENT.md"
+          }
+        ]
       }
     ],
     "StopFailure": [
@@ -147,6 +165,7 @@
     ]
   },
   "env": {
-    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "75"
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "75",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "533000"
   }
 }
