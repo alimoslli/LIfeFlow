@@ -58,6 +58,35 @@ describe("native plugins over the app's own bridge (no @capacitor/core on the pa
   });
 });
 
+describe("the plugin stand-in never calls the phone by accident", () => {
+  it("answers no symbol, toJSON, constructor or $$typeof", () => {
+    const { nativePromise } = realBridge(["NativeWidget"]);
+    const w = nativePlugin("NativeWidget") as unknown as Record<string | symbol, unknown>;
+    expect(w[Symbol.iterator]).toBeUndefined();
+    expect(w.toJSON).toBeUndefined();
+    expect(w.constructor).toBeUndefined();
+    expect(w.$$typeof).toBeUndefined();
+    expect(JSON.stringify(w)).toBe("{}");
+    expect(nativePromise).not.toHaveBeenCalled();
+  });
+
+  it("has no addListener when the bridge has none", () => {
+    realBridge(["NativePush"]);
+    delete (window as unknown as { Capacitor: { addListener?: unknown } }).Capacitor.addListener;
+    expect(nativePlugin("NativePush")!.addListener).toBeUndefined();
+  });
+
+  it("uses registerPlugin when the page has it", () => {
+    const plugin = { status: vi.fn() };
+    (window as unknown as { Capacitor: unknown }).Capacitor = {
+      isNativePlatform: () => true,
+      isPluginAvailable: (n: string) => n === "NativeHealth",
+      registerPlugin: () => plugin,
+    };
+    expect(nativePlugin("NativeHealth")).toBe(plugin);
+  });
+});
+
 describe("the App Store app counts as installed", () => {
   it("is standalone by its user agent, so it is never asked to add itself to the Home Screen", async () => {
     vi.stubGlobal("navigator", {

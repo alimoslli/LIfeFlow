@@ -17,6 +17,8 @@ const cap = (): CapacitorGlobal | undefined => (typeof window === "undefined" ? 
 
 export const isNativeApp = () => !!cap()?.isNativePlatform?.();
 type NativePlugin = Record<string, (...a: unknown[]) => Promise<unknown>>;
+/** Keys that JavaScript itself, JSON and React read on any object; answering them would send a call to the phone. */
+const NOT_METHODS = new Set(["then", "toJSON", "constructor", "$$typeof", "valueOf", "toString"]);
 
 /**
  * A native plugin's methods. The site loads inside the app from the web, so it has only the bridge the app injects, not
@@ -32,7 +34,7 @@ export const nativePlugin = (name: string): NativePlugin | undefined => {
   const listen = c.addListener;
   return new Proxy({} as NativePlugin, {
     get: (_t, method) => {
-      if (typeof method !== "string" || method === "then") return undefined; // never a thenable: `await plugin` must not call native
+      if (typeof method !== "string" || NOT_METHODS.has(method)) return undefined; // never a thenable, JSON or React element: those must not call native
       if (method === "addListener")
         return listen ? async (event: unknown, fn: unknown) => listen(name, String(event), fn as (e: Record<string, unknown>) => void) : undefined;
       return (options?: unknown) => call(name, method, (options ?? {}) as Record<string, unknown>);
