@@ -1291,9 +1291,8 @@ input[type="checkbox"].lf-switch:focus-visible {
     z-index: 29;
     margin-inline: -1.25rem;
     padding-inline: 0.375rem;
-    transition: background 0.2s;
   }
-  main:has(.lf-appbar-scrolled) .lf-placetabs {
+  html[data-moved] .lf-placetabs {
     background: var(--bg);
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
     backdrop-filter: blur(20px) saturate(1.4);

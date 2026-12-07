@@ -33,7 +33,10 @@ async function underPills(page: Page) {
       const y = Math.min(r.bottom, n.bottom) - Math.max(r.top, n.top);
       if (x > 1 && y > 1) hits.push((el.textContent ?? "").trim().slice(0, 40));
     }
-    return { missing: false as const, sticky: getComputedStyle(nav).position, hits };
+    // the pills' own background: once pinned under the top bar (the app's fixed frame, COO 2026-12-07) they must be solid
+    const bg = getComputedStyle(nav).backgroundColor;
+    const alpha = bg === "transparent" ? 0 : /rgba?\(([^)]+)\)/.test(bg) ? Number(bg.match(/rgba?\(([^)]+)\)/)![1].split(",")[3] ?? 1) : 1;
+    return { missing: false as const, sticky: getComputedStyle(nav).position, hits, solid: alpha >= 0.999 };
   });
 }
 
@@ -46,12 +49,13 @@ test("School's pills never sit over the Due heading or a class's title while scr
   await expect(page.getByRole("link", { name: "Notes" }).first()).toBeVisible();
   for (const y of [0, 120, 260, 420]) {
     await page.evaluate((top) => window.scrollTo(0, top), y);
+    // a scroll's own event, as a finger's, before looking
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const r = await underPills(page);
     expect(r.missing).toBe(false);
-    if (!r.missing) {
-      expect(r.sticky).not.toBe("sticky");
-      expect(r.hits, `words under the pills at scroll ${y}`).toEqual([]);
-    }
+    // the pills stay pinned under the top bar (the app's fixed frame, COO 2026-12-07); words may pass under them only while
+    // they are solid, so nothing reads through (the students' complaint, 2026-11-16)
+    if (!r.missing && r.hits.length) expect(r.solid, `words read through the pills at scroll ${y}: ${r.hits.join(", ")}`).toBe(true);
   }
 
   await page
@@ -61,8 +65,10 @@ test("School's pills never sit over the Due heading or a class's title while scr
   await expect(page.getByRole("heading", { name: "Human Anatomy" })).toBeVisible();
   for (const y of [0, 60, 160, 320]) {
     await page.evaluate((top) => window.scrollTo(0, top), y);
+    // a scroll's own event, as a finger's, before looking
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const r = await underPills(page);
-    if (!r.missing) expect(r.hits, `words under the pills at scroll ${y}`).toEqual([]);
+    if (!r.missing && r.hits.length) expect(r.solid, `words read through the pills at scroll ${y}: ${r.hits.join(", ")}`).toBe(true);
   }
 });
 
