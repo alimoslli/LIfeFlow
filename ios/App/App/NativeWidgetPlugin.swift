@@ -15,6 +15,7 @@ public class NativeWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setKey", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setDay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setFrames", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "renderFrames", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
     ]
 
@@ -89,16 +90,39 @@ public class NativeWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             files.append((name, data))
         }
-        guard manifest.frames.allSatisfy({ seen.contains($0.name) }), (manifest.icons ?? []).allSatisfy({ seen.contains($0.name) }) else {
-            call.reject("A frame file is missing")
-            return
-        }
         guard WidgetStore.replaceFrames(manifest: manifestData, files: files) else {
             call.reject("Could not keep the frames")
             return
         }
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
+    }
+
+    /// { origin, frames: [{ name, path, width, height, scale }] }: draws each page (`/widget-frame...`) offscreen in a web view that shares the
+    /// session, and stages the pictures in frames-new/. The page then calls setFrames({ manifest, files: [] }) to swap them in.
+    @objc func renderFrames(_ call: CAPPluginCall) {
+        guard let origin = call.getString("origin"), let host = WidgetStore.cleanHost(origin), host == WidgetStore.loadHost(),
+              let list = call.getArray("frames", JSObject.self), list.count <= FrameRenderer.maxFrames else {
+            call.reject("Bad frames")
+            return
+        }
+        var specs: [FrameRenderer.Spec] = []
+        for f in list {
+            guard let name = f["name"] as? String, FramesManifest.safeName(name), name != "manifest.json", let path = f["path"] as? String,
+                  path.hasPrefix("/widget-frame"), PushCenter.safePath(path) != nil, let w = (f["width"] as? NSNumber)?.doubleValue,
+                  let h = (f["height"] as? NSNumber)?.doubleValue, let s = (f["scale"] as? NSNumber)?.doubleValue, (20...1200).contains(w),
+                  (20...1200).contains(h), (1...3).contains(s) else {
+                call.reject("Bad frame")
+                return
+            }
+            specs.append(.init(name: name, path: path, width: w, height: h, scale: s))
+        }
+        let user = bridge?.config.appendedUserAgentString
+        let anchor = bridge?.webView
+        Task { @MainActor in
+            let n = await FrameRenderer.render(host: host, specs: specs, userAgent: user, anchor: anchor)
+            call.resolve(["ok": n == specs.count, "rendered": n])
+        }
     }
 
     /// On sign-out: the widgets go back to asking to open the app, and nothing of the person stays in the App Group or the Keychain.

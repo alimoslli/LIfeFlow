@@ -76,17 +76,29 @@ enum WidgetStore {
         return cleanHost(h)
     }
 
-    /// A universal link on the person's own host: a path starting with a single "/".
+    /// What a tap on a widget opens: `skylings://open?path=<url-encoded path>`. The app takes only a path that starts with a single "/" and
+    /// loads it on the saved host; nothing else travels in the link. (An https link would open Safari: the link file doesn't list these paths.)
     static func link(_ path: String) -> URL? {
-        guard let host = loadHost(), path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains("\\") else { return nil }
-        return URL(string: "https://\(host)\(path)")
+        guard loadHost() != nil, path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains("\\"),
+              let enc = path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        return URL(string: "skylings://open?path=\(enc)")
     }
 
     static func stopLink(_ id: String) -> URL? {
-        var c = URLComponents()
-        c.queryItems = [URLQueryItem(name: "stop", value: id)]
-        return link("/today?" + (c.percentEncodedQuery ?? ""))
+        guard let enc = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        return link("/today?stop=\(enc)")
     }
+
+    /// The path a `skylings://open` link carries, when it is a plain path on our own site; nil for anything else.
+    static func pathFromOpenLink(_ url: URL) -> String? {
+        guard url.scheme == "skylings", url.host == "open", let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let raw = items.first(where: { $0.name == "path" })?.value, raw.count <= 500, raw.hasPrefix("/"), !raw.hasPrefix("//"), !raw.contains("\\"),
+              !raw.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f }) else { return nil }
+        return raw
+    }
+
+    /// Where the renderer stages pictures before they are swapped in.
+    static var stagingDir: URL? { containerURL?.appendingPathComponent("frames-new", isDirectory: true) }
 
     // MARK: day, face, ticks
 
@@ -162,11 +174,15 @@ enum WidgetStore {
         let fm = FileManager.default
         let fresh = root.appendingPathComponent("frames-new", isDirectory: true)
         let old = root.appendingPathComponent("frames-old", isDirectory: true)
-        try? fm.removeItem(at: fresh)
         do {
+            // Files already staged in frames-new (by the native renderer) are kept; the manifest's files must all be there.
             try fm.createDirectory(at: fresh, withIntermediateDirectories: true)
             for f in files { try f.data.write(to: fresh.appendingPathComponent(f.name), options: .atomic) }
             try manifest.write(to: fresh.appendingPathComponent("manifest.json"), options: .atomic)
+            if let m = FramesManifest.parse(manifest) {
+                let names = m.frames.map(\.name) + (m.icons ?? []).map(\.name)
+                guard names.allSatisfy({ fm.fileExists(atPath: fresh.appendingPathComponent($0).path) }) else { throw CocoaError(.fileNoSuchFile) }
+            }
             try? fm.removeItem(at: old)
             if fm.fileExists(atPath: framesDir.path) { try fm.moveItem(at: framesDir, to: old) }
             try fm.moveItem(at: fresh, to: framesDir)
