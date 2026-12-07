@@ -1,6 +1,6 @@
 require_relative '../../node_modules/@capacitor/ios/scripts/pods_helpers'
 
-platform :ios, '14.0'
+platform :ios, '17.4' # the app's minimum (src/lib/ios-app.ts, configure.rb); Xcode 27 refuses pods below its supported range
 use_frameworks!
 
 # workaround to avoid Xcode caching of Pods that requires
@@ -21,4 +21,10 @@ end
 
 post_install do |installer|
   assertDeploymentTarget(installer)
+  # Each pod's own podspec still says 14.0, which Xcode 27 treats as an error: build every pod for the app's minimum.
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '17.4'
+    end
+  end
 end
