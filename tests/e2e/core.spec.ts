@@ -169,28 +169,29 @@ test("testers can send feedback from Settings", async ({ page }) => {
   expect(await queryAsUser(email, "select kind, message from feedback")).toEqual([{ kind: "idea", message: "Let me pick the color of each class." }]);
 });
 
-test("every calendar block opens its editor: change an event right from Plan", async ({ page }) => {
+test("every calendar block opens its editor: change an event right from the day's sheet", async ({ page }) => {
   await signUp(page, "Cal Editor");
   await page.goto("/calendar");
-  await page.getByRole("button", { name: "Event", exact: true }).click();
+  await page.locator('[data-testid="weeks"] a[aria-current="date"]:visible').click();
+  const day = page.getByRole("region", { name: "Selected day" });
+  await day.getByRole("button", { name: "Event", exact: true }).click();
   const add = page.getByRole("dialog", { name: "New event" });
   await add.getByLabel("Title", { exact: true }).fill("Dentist");
   await add.getByLabel("Start", { exact: true }).fill("15:00");
   await add.getByLabel("End", { exact: true }).fill("16:00");
   await add.getByRole("button", { name: "Add event" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(add).toBeHidden();
 
-  await page.goto("/plan");
-  await page.getByRole("button", { name: /Dentist/ }).click();
+  await day.getByRole("button", { name: /Dentist/ }).click();
   const sheet = page.getByRole("dialog", { name: "Event" });
   await sheet.getByLabel("Title", { exact: true }).fill("Dentist checkup");
   await sheet.getByLabel("Place", { exact: true }).fill("Main St clinic");
   await sheet.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: /Dentist checkup/ })).toBeVisible();
-  await expect(page.getByText("Main St clinic")).toBeVisible();
+  await expect(day.getByRole("button", { name: /Dentist checkup/ })).toBeVisible();
+  await expect(day.getByText("Main St clinic")).toBeVisible();
 
-  await page.getByRole("button", { name: /Dentist checkup/ }).click();
+  await day.getByRole("button", { name: /Dentist checkup/ }).click();
   page.once("dialog", (d) => d.accept());
   await page.getByRole("dialog", { name: "Event" }).getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByRole("button", { name: /Dentist checkup/ })).toHaveCount(0);
+  await expect(day.getByRole("button", { name: /Dentist checkup/ })).toHaveCount(0);
 });

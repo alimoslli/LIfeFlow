@@ -1,4 +1,5 @@
 import { AssistantName } from "@/components/assistant-name";
+import { isShellAgent } from "@/lib/shell-route";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -27,7 +28,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const u = await requireUser();
   const pro = isPro(u);
   // Inside the App Store app, subscriptions must go through Apple, so the web checkout isn't offered there.
-  const inApp = ((await headers()).get("user-agent") ?? "").includes("LifeFlowApp");
+  const inApp = isShellAgent((await headers()).get("user-agent"));
   return (
     <div className="flex flex-col gap-5">
       <SettingsHeader title="Plan" />

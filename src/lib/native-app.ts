@@ -4,12 +4,43 @@
  */
 import { IOS_ASSOCIATED_HOSTS, IOS_RETURN_PATH } from "@/lib/ios-app";
 
-type CapacitorGlobal = { isNativePlatform?: () => boolean; isPluginAvailable?: (name: string) => boolean; registerPlugin?: (name: string) => object };
+type CapacitorGlobal = {
+  isNativePlatform?: () => boolean;
+  isPluginAvailable?: (name: string) => boolean;
+  registerPlugin?: (name: string) => object;
+  /** What the app itself injects into every page (native-bridge.js): no registerPlugin, which lives in @capacitor/core. */
+  nativePromise?: (plugin: string, method: string, options?: Record<string, unknown>) => Promise<unknown>;
+  addListener?: (plugin: string, event: string, fn: (e: Record<string, unknown>) => void) => { remove?: () => void };
+  PluginHeaders?: { name?: string }[];
+};
 const cap = (): CapacitorGlobal | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor);
 
 export const isNativeApp = () => !!cap()?.isNativePlatform?.();
-export const nativePlugin = (name: string) =>
-  cap()?.isPluginAvailable?.(name) ? (cap()?.registerPlugin?.(name) as Record<string, (...a: unknown[]) => Promise<unknown>>) : undefined;
+type NativePlugin = Record<string, (...a: unknown[]) => Promise<unknown>>;
+/** Keys that JavaScript itself, JSON and React read on any object; answering them would send a call to the phone. */
+const NOT_METHODS = new Set(["then", "toJSON", "constructor", "$$typeof", "valueOf", "toString"]);
+
+/**
+ * A native plugin's methods. The site loads inside the app from the web, so it has only the bridge the app injects, not
+ * @capacitor/core: plugins are found in `PluginHeaders` (which the app fills for every registered plugin) and called with
+ * `nativePromise`. registerPlugin is still used when present (a page that bundles core, and the tests' stand-in).
+ */
+export const nativePlugin = (name: string): NativePlugin | undefined => {
+  const c = cap();
+  if (!c) return undefined;
+  if (c.registerPlugin && c.isPluginAvailable?.(name)) return c.registerPlugin(name) as NativePlugin;
+  const call = c.nativePromise;
+  if (!call || !c.PluginHeaders?.some((h) => h?.name === name)) return undefined;
+  const listen = c.addListener;
+  return new Proxy({} as NativePlugin, {
+    get: (_t, method) => {
+      if (typeof method !== "string" || NOT_METHODS.has(method)) return undefined; // never a thenable, JSON or React element: those must not call native
+      if (method === "addListener")
+        return listen ? async (event: unknown, fn: unknown) => listen(name, String(event), fn as (e: Record<string, unknown>) => void) : undefined;
+      return (options?: unknown) => call(name, method, (options ?? {}) as Record<string, unknown>);
+    },
+  });
+};
 
 const VERIFIER_KEY = "lf-app-verifier";
 const b64url = (b: ArrayBuffer | Uint8Array) =>
@@ -35,7 +66,7 @@ export async function startGoogleInSheet(path: string) {
     const r = (await auth.start({ url: url.toString(), host: window.location.hostname, path: IOS_RETURN_PATH })) as { url?: string };
     const code = codeFromReturnUrl(r?.url ?? "");
     if (code) await finishSheetSignIn(code);
-    else window.location.replace("/login?error=google-failed");
+    else window.location.replace(`/login?error=${reasonFromReturnUrl(r?.url ?? "")}`);
   } catch {
     localStorage.removeItem(VERIFIER_KEY); // closed by the person
   }
@@ -50,6 +81,18 @@ export function codeFromReturnUrl(href: string): string | null {
     return c && /^[A-Za-z0-9_-]{20,100}$/.test(c) ? c : null;
   } catch {
     return null;
+  }
+}
+
+/** Why the sheet ended without a code (the server's /app-return?error=...), as the sign-in page's message key; anything else is a plain failure. */
+export function reasonFromReturnUrl(href: string): "google-two-step" | "google-link" | "google-failed" {
+  try {
+    const u = new URL(href);
+    if (u.protocol !== "https:" || !knownHost(u.hostname) || u.pathname !== IOS_RETURN_PATH) return "google-failed";
+    const e = u.searchParams.get("error");
+    return e === "two-step" ? "google-two-step" : e === "link" ? "google-link" : "google-failed";
+  } catch {
+    return "google-failed";
   }
 }
 
