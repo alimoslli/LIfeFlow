@@ -12,6 +12,12 @@ export const IOS_RETURN_PATH = "/app-return";
 
 /** The sites the app's universal links and passkeys cover: the new home first, and the current one until the move is done. */
 export const IOS_ASSOCIATED_HOSTS = ["skylingsapp.com", "lifeflowweb.com"] as const;
+/**
+ * The old address (owner, 2026-12-07: forwarding for ONE year, the length of its registration). The only place this name is written in `src`;
+ * `LEGACY_HOSTS` is what the host rules treat as legacy, `LEGACY_SITE` is today's address when no APP_URL is set.
+ */
+export const LEGACY_SITE = "lifeflowweb.com";
+export const LEGACY_HOSTS: readonly string[] = [LEGACY_SITE, `www.${LEGACY_SITE}`];
 /** Where a bank's OAuth sign-in returns (set PLAID_REDIRECT_URI to this on the live host and register it in Plaid's dashboard). */
 export const IOS_PLAID_REDIRECT_PATH = "/plaid-oauth";
 

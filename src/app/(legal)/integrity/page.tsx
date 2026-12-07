@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/site-host";
 import Link from "next/link";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  alternates: { canonical: "/integrity" },
   title: "Academic integrity",
   description: "How LifeFlow's skyling helps students learn without doing their graded work.",
 };

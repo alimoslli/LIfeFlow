@@ -52,12 +52,13 @@ test("signed in in the app: the front door is Today, the marketing pages come ba
   }
 });
 
-test("the owner's Headquarters and Admin doors show on the web but never in the app", async ({ browser }) => {
+test("Settings has no door to Headquarters or Admin, for the owner on the web or in the app (owner, 2026-12-07)", async ({ browser }) => {
   const web = await owner(browser, WEB);
   const wp = web.pages()[0];
   await wp.goto("/settings");
-  await expect(wp.getByRole("link", { name: /Headquarters/ })).toBeVisible();
-  await expect(wp.getByRole("link", { name: /^Admin/ })).toBeVisible();
+  await expect(wp.getByRole("link", { name: /Privacy and your data/ })).toBeVisible();
+  await expect(wp.getByRole("link", { name: /Headquarters/ })).toHaveCount(0);
+  await expect(wp.getByRole("link", { name: /^Admin/ })).toHaveCount(0);
   const cookies = await web.cookies();
 
   const app = await browser.newContext(SHELL);

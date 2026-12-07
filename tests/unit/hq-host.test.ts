@@ -36,20 +36,14 @@ describe("the HQ host", () => {
       expect(rule(HQ, p, false), p).toEqual({ kind: "pass" });
     }
   });
+  it("serves Admin too, signed in, and sends a signed-out visitor to the sign-in screen (owner, 2026-12-07)", () => {
+    for (const p of ["/admin", "/admin/people", "/admin/hq/settings"]) {
+      expect(rule(HQ, p, true), p).toEqual({ kind: "pass" });
+      expect(rule(HQ, p, false), p).toEqual({ kind: "redirect", path: "/hq-sign-in" });
+    }
+  });
   it("answers a plain 404 to everything else, signed in or not", () => {
-    for (const p of [
-      "/login",
-      "/landing",
-      "/admin",
-      "/admin/people",
-      "/settings",
-      "/api/auth/passkey/verify",
-      "/api/jarvis/chat",
-      "/hqx",
-      "/hq-handoff",
-      "/api/hqx",
-      "/api/errorsx",
-    ]) {
+    for (const p of ["/login", "/landing", "/settings", "/api/auth/passkey/verify", "/api/jarvis/chat", "/hqx", "/hq-handoff", "/api/hqx", "/api/errorsx"]) {
       expect(rule(HQ, p, true), p).toEqual({ kind: "notfound" });
       expect(rule(HQ, p, false), p).toEqual({ kind: "notfound" });
     }

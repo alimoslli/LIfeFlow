@@ -3,7 +3,7 @@
   "name": "LifeFlow HQ",
   "short_name": "HQ",
   "description": "Headquarters: the team's room, and the one thing that needs you.",
-  "start_url": "/",
+  "start_url": "/hq",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

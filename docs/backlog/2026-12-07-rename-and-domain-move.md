@@ -8,7 +8,7 @@ Sources read: CLAUDE.md (first ground rule), `docs/research/2026-12-07-getting-f
 
 - The marketing, legal and support pages live at `skylingsapp.com`. The app lives at `app.skylingsapp.com`. The company's internal tools (HQ and Admin) live at their own address and are gone from the customer app's address.
 - The sign-in providers, the email and the iPhone app all use those addresses.
-- `lifeflowweb.com` keeps answering for at least one year: pages redirect (marketing to the website, app pages to the app), the universal-link file keeps answering, nothing a person already holds breaks without a way back.
+- `lifeflowweb.com` keeps forwarding for ONE year, the length of its registration (owner, 2026-12-07): pages redirect (marketing to the website, app pages to the app), the universal-link file keeps answering, nothing a person already holds breaks without a way back.
 - The words say "Skylings" (and "Skylings by LifeFlow" where the company is named) in one planned pass, not piecemeal.
 - Out of scope: the LLC, new pages beyond the approved front door, a changed bundle ID (`com.skylingsapp.app` is permanent), renaming the repo or code names.
 
@@ -32,10 +32,10 @@ Five stages and one later clean-up. Only stage 3 needs a new app build, and with
 | 1 | Code ready: the host split (website, app, HQ, legacy) behind a switch that is off, like `HQ_HOST`; robots, sitemap, canonical; tests. | No | Yes |
 | 2 | The flip: `APP_URL` to the app host, `SITE_HOST` on, `HQ_HOST` on, redirects on, webhooks repointed, Change of Address. | No (but build 1 is partly broken afterwards, see 3.8) | Yes, on the day build 2 reaches testers |
 | 3 | Build 2: `CAP_SERVER_URL` is the app host, the new host in associated domains and in the Health plugin's allowed list. | Yes | This is build 2 |
-| 4 | The words, in one pass (app, emails, push, legal, store, marketing, the front door's bridge). | No for the web; store text is App Store Connect | Yes, at least a week after stage 2 |
+| 4 | The words, in one pass (app, emails, push, legal, store, marketing, the front door's bridge). Decided 2026-12-07: the words go now, as their own pass, before and independent of the flip; addresses stay lifeflowweb.com until the flip. | No for the web; store text is App Store Connect | Yes, independent of stage 2 |
 | Later | "Skylings by LifeFlow" company page; drop lifeflowweb.com only after a year, with a build. | Dropping the old host from the entitlement needs a build | No |
 
-Why this order: Google says do not change the domain, the URLs and the design in the same week. So the flip (stage 2) keeps today's words, and the words (stage 4) follow once the redirects settle. The front door's header button and bottom bar are part of stage 4 (they need the new name and the store link). With no search history, doing both together would cost little (decision 3), but the safe order costs only a week.
+Why this order: Google says do not change the domain, the URLs and the design in the same week. The owner then decided (2026-12-07) that the words go now, as their own pass (branch `claude/rename-words`), before and independent of the flip; the addresses stay lifeflowweb.com until the flip. The front door's header button and bottom bar are part of stage 4 (they need the new name and the store link). With no search history, doing both together would cost little (decision 3), but the safe order costs only a week.
 
 Why the root name is NOT used for the app (argued once, since the owner chose the split): a separate app host lets the website be cached, indexed and changed freely while the app stays private, `noindex` and cookie-clean; marketing pages never carry a session; and a later app move (a new region, a new brand) changes one host. The cost is one more name in DNS, in every provider's console and in the iPhone entitlement. That is small, and it is the owner's approved picture, so the spec follows it.
 
@@ -142,6 +142,16 @@ A normal builder mission, with the QA review before it merges (it touches sign-i
 
 Rollback: every switch is off by default; revert the commit.
 
+**Stage 1 as built (branch `claude/domain-stage1`, 2026-12-07).** All behind `SITE_HOST` (and `HQ_HOST`); unset, every request, page and file behaves as before (robots.txt and sitemap.xml answer 404 while it is off).
+- `src/lib/site-host.ts` (pure): `siteConfigFrom` (the switch: a plain host, `APP_URL` set, a different host from the app), `classifyHost` (site, www, app, hq, legacy, other), `siteRule`, `robotsFor`, `sitemapFor`, `noindexHost`, and `appUrl()` / `siteUrl()` (`SITE_URL`, falling back to `APP_URL`, then today's address). The legacy list is `LEGACY_HOSTS` in `src/lib/ios-app.ts`, the only place the old name is written in `src` (a test scans). `src/proxy.ts` runs it first, adds `X-Robots-Tag: noindex, nofollow` on the app and HQ hosts, and serves the website with no session rules (the front page is the landing page, no splash). Redirect targets come only from configuration plus the request's own path and query.
+- HQ host (`hostRule`): now also passes `/admin*` (signed out goes to `/hq-sign-in`; each admin page and action still calls `requireAdmin()`). It serves `/hq*`, `/admin*`, `/api/hq/*`, `/hq-sign-in`, `/api/hq-auth/*` and its own icons and manifest, and 404s everything else (the link file, `/hq-handoff`, the app).
+- HQ's own identity: on the HQ host `/manifest.webmanifest` is the HQ manifest (`src/hq/ui/hq-manifest.ts`: "LifeFlow HQ", short name "HQ", `/hq/*` icons, start address `/hq`), the same as `public/hq/manifest-own.webmanifest`. Passkey sign-in is the existing `/hq-sign-in` and `/api/hq-auth/*` and the one-time hand-off; under rpID `skylingsapp.com` the origins are the app host and the HQ host only (tested). A passkey added in Settings, Security on the app host also works on the HQ host. `/hq-handoff` stays on the app host as the owner-only fallback named on HQ's sign-in screen (it needs `requireAdmin()` and a full two-step session; it is not linked from anywhere in the app).
+- The Settings doors to Headquarters and Admin are gone from the customer app on every device.
+- Page metadata: `metadataBase` is the website's address on the website and the app's elsewhere; the legal pages and the front page carry a canonical on the website's address; the app and HQ hosts say noindex in the page too.
+- Service worker: registered only by `PwaClient`, mounted only in the app shell (a test fails otherwise). The website host sends `/sw.js` to the app host.
+- Not code (1.7, 1.8): listed for the owner and LF App Store in the stage 1 report: the Mac app address config, `VAPID_SUBJECT` and `LEGAL_CONTACT_EMAIL`, and the stage 0 consoles.
+- Known limits: the website still links the app's web manifest (`<link rel=manifest>` is added by the file convention); Chrome's install offer from the website host is unproven; `rpName` stays "LifeFlow" until stage 4.
+
 ### Stage 2: the flip (web and server; before build 2 reaches testers; at a quiet hour)
 
 Do this when the COO has the owner and a builder on call, with nobody mid sign-in, and on the same day build 2 is uploaded to TestFlight (see 3.8). In this order:
@@ -180,7 +190,7 @@ Rollback (the first weeks): unset `SITE_HOST` and `HQ_HOST`, put `APP_URL` back,
 
 Rollback: do not release build 2 further; the server side does not depend on it. A fixed build goes up as build 3.
 
-### Stage 4: the words (one planned job, at least a week after stage 2)
+### Stage 4: the words (one planned job; decided 2026-12-07: now, before and independent of the flip; addresses stay lifeflowweb.com until the flip)
 
 See section 6. It includes the front door's bridge (owner's yes, 2026-12-07): "Get the app" in the website's header and the bottom bar, with "Download on the App Store" as the main action on every device, and "Use it in your browser" (the app host) on the laptop card. The listing link exists only once the listing does; until then the iPhone frame says "Coming to the App Store" with the waitlist, as approved.
 Rollback: revert the commit (web). Store text is edited in App Store Connect.
@@ -188,7 +198,7 @@ Rollback: revert the commit (web). Store text is edited in App Store Connect.
 ### Later
 
 - "Skylings by LifeFlow": a small public company page on the website (who makes it, the LLC when it exists, contact). It needs the owner's picture yes. The front page already holds About; this is a footer line and a page.
-- After at least a year (only if Search Console shows the old pages gone and the old host gets almost no traffic): consider dropping the lifeflowweb.com entries from the entitlement (needs a build; old installs would lose universal links and passkeys there). The default is to keep them. Keep renewing lifeflowweb.com: if it lapses, someone else can answer our old links.
+- lifeflowweb.com forwards for ONE year, the length of its registration (owner, 2026-12-07). Dated note, 2026-12-07: decide on renewal two months before it lapses. What breaks if it goes: old links (reset, confirm and "your sky is ready" emails already sent, bookmarks, Shortcuts and the cloud chats' `HQ_URL` if not moved), the link file at that host (old universal links and passkeys there), and anyone still on build 1 (its address and entitlement name only the old host). Dropping the old entries from the entitlement needs a build. If it lapses, someone else can answer our old links, so renew or accept that.
 
 ## 4. What breaks for existing accounts, and how to soften it
 
@@ -208,7 +218,7 @@ Honest list. Today the app is on TestFlight and the owner's test accounts, so th
 
 4.5 The installed Home Screen web app (the old PWA). Its origin is lifeflowweb.com. The icon keeps opening that host, which redirects to the app host and may show inside a browser-like frame instead of full screen (not verified; check on an iPhone). Softening: a one-line note shown only where the page runs standalone on a legacy host, "Add Skylings to your Home Screen again", pointing to the iPhone app as the better home.
 
-4.6 Email links already sent. Reset, confirm and "your sky is ready" links point to `lifeflowweb.com/<app path>`. The path and query survive the 308 to the app host, and tokens belong to the account, not the host, so they work. Cookies set before the redirect (a login challenge, an OAuth state) do not follow: someone in the middle of a sign-in at the moment of the flip must restart. Old emails sit in inboxes for years, which is why lifeflowweb.com has to stay for good, not only a year.
+4.6 Email links already sent. Reset, confirm and "your sky is ready" links point to `lifeflowweb.com/<app path>`. The path and query survive the 308 to the app host, and tokens belong to the account, not the host, so they work. Cookies set before the redirect (a login challenge, an OAuth state) do not follow: someone in the middle of a sign-in at the moment of the flip must restart. Old emails sit in inboxes for years; with forwarding for one year only (owner, 2026-12-07), emails sent before the flip stop working when the old name lapses unless it is renewed (see Later).
 
 4.7 Bank and Gmail connections belong to the account, not the host. Plaid's and Google's tokens keep working. Only a re-connect needs the new redirect URIs, which stage 0 added.
 
@@ -222,7 +232,7 @@ Honest list. Today the app is on TestFlight and the owner's test accounts, so th
 
 ## 5. Redirects and the link file, in one place
 
-- lifeflowweb.com stays live for at least a year and ideally for as long as we own it. Marketing pages: 308, one hop, same path and query, to the website. App pages: 308 to the app host. `/hq` and `/admin`: 307 to the HQ host. API paths, callbacks, webhooks, crons and the well-known files answer in place.
+- lifeflowweb.com forwards for one year (its registration; owner, 2026-12-07). Marketing pages: 308, one hop, same path and query, to the website. App pages: 308 to the app host. `/hq` and `/admin`: 307 to the HQ host. API paths, callbacks, webhooks, crons and the well-known files answer in place.
 - `/.well-known/apple-app-site-association` answers 200 JSON on every host the app or a link can touch: `skylingsapp.com` (passkeys), `app.skylingsapp.com` (universal links), `lifeflowweb.com` (old links and old builds). Apple refuses a redirect there.
 - `www.skylingsapp.com` redirects to `skylingsapp.com`. One canonical address per page.
 - No `noindex` or robots block on the website or the legacy host. Only the app and HQ hosts are `noindex`.
@@ -279,17 +289,19 @@ Stage 4: `tests/e2e/landing.spec.ts` and `assistant-name.spec.ts` (they fail on 
 - A name missed in one console (the app host in Google, Apple, Microsoft or Plaid) means a sign-in or bank return that fails with a redirect error. 2.3 tests each one by hand.
 - Resend's From domain and Apple's relay list must both be ready before the From address changes, or hidden-email users stop getting mail.
 - Google's verification review (not yet done) is where branding changes cost the most; fold the domains into that submission.
-- Letting `lifeflowweb.com` lapse would hand old email links, old bookmarks and the old universal link to a stranger.
+- Letting `lifeflowweb.com` lapse (it is kept ONE year, owner 2026-12-07) would hand old email links, old bookmarks and the old universal link to a stranger. Decide on renewal two months before it lapses.
 - The proxy now makes more decisions per request. The rule is pure and tested like `hq-host`, and each host's list is short.
 - Not confirmed here: the exact console button names; Bing Site Move; whether wildcard `applinks` entries work; build 1's bridge after a cross-host redirect; how an old Home Screen web app opens after a redirect; whether Chrome offers the web-app install from the app host when the visit starts on the website; whether Resend sends from a subdomain; whether Google's branding change re-triggers verification.
 
-## 10. Decisions for the owner (yes or no)
+## 10. Decided (owner, 2026-12-07)
 
-1. Move now, before build 2 and App Review, in the stages above? (Recommended yes.)
-2. Passkeys: rpID `skylingsapp.com` (covers `app.` and `hq.`), so everyone adds their passkey again, instead of keeping the old rpID through related origins? (Recommended yes.)
-3. Words one week or more AFTER the flip (safe order, recommended), or in the same week (faster, a little more search wobble, which at zero history costs little)?
-4. Keep `lifeflowweb.com` for at least one year, renewed, with its redirects and link file answering? (Recommended yes; renew it for several years.)
-5. HQ and Admin address: `hq.skylingsapp.com` (recommended), so internal tools leave the customer app's address and share the passkey ID? The alternative, `hq.lifeflowweb.com` (the company's name), needs a second passkey ID in the code and keeps lifeflowweb.com as more than a redirect. `HQ_HOST` is built but has never been switched on, so there is no existing HQ address to keep.
+1. Move now, before build 2 and App Review, in the stages above: yes.
+2. Passkeys: the new rpID `skylingsapp.com` (covers `app.` and `hq.`); people add their passkey again.
+3. Words: decided 2026-12-07: the words go now, as their own pass, before and independent of the flip; addresses stay lifeflowweb.com until the flip.
+4. lifeflowweb.com: forwarding for ONE year only (its registration), then decide on renewal two months before it lapses.
+5. HQ: `hq.skylingsapp.com`. In the owner's words: "a different website that I can open and add to my home screen ... that I can open and fully operate Skylings and LifeFlow on", not something inside the customer app, not hidden doors on his account. So: it has its own web-app manifest (name "LifeFlow HQ", short name "HQ", its own icon, opens at `/hq`), its own passkey / Face ID sign-in (`/hq-sign-in`), Settings in the customer app shows no door to Headquarters or Admin on any device, and `/hq` and `/admin` are not found on the app host or the website.
+
+Until the switches are set, nothing changes: the owner still reaches `/hq` and `/admin` by typing them on today's host.
 
 Not in this list because they follow from the approved picture: the website at skylingsapp.com and the app at app.skylingsapp.com (owner, 2026-12-07).
 
