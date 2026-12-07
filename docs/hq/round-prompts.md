@@ -85,7 +85,7 @@ f. End: `checkin --status idle --phase round_end --summary "Pass: <one line on w
 ```
 
 ## The COO's chat and tasks (2026-11-07)
-The COO runs on Opus in the **LF COO** chat `session_01Mhcz6DL7P1jhw4V8cnh4pE` (LifeFlow environment, LIfeFlow repo only). HQ maps it as the COO with migration 0051.
+The COO runs in the **LF COO** chat `session_01Mhcz6CpRgw64RFP5Uibw5a` (a fresh chat since 2026-12-07; the earlier one was `session_01Mhcz6DL7P1jhw4V8cnh4pE`) (LifeFlow environment, LIfeFlow repo only). HQ maps it as the COO with migration 0051.
 
 Tasks bound to it (`persistent_session_id`), all enabled:
 - the COO's pass: `trig_01T1eJqtH137c1U6LZiufLjF`;
