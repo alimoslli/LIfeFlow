@@ -148,11 +148,12 @@ export function syncWidgetWhenOpen(): () => void {
     void refreshAll(p);
   };
   document.addEventListener("visibilitychange", onVisible);
-  window.addEventListener(WIDGET_CHANGED, onChanged);
+  const canListen = typeof window.addEventListener === "function";
+  if (canListen) window.addEventListener(WIDGET_CHANGED, onChanged);
   return () => {
     window.clearInterval(timer);
     document.removeEventListener("visibilitychange", onVisible);
-    window.removeEventListener(WIDGET_CHANGED, onChanged);
+    if (canListen) window.removeEventListener(WIDGET_CHANGED, onChanged);
   };
 }
 
