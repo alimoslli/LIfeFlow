@@ -9,7 +9,7 @@ test("sign up, reach the day clock, and manage a task end to end", async ({ page
   await page.goto("/tasks");
   await page.getByLabel("To-do title").fill("Renew parking permit");
   await page.getByRole("button", { name: "Add to-do" }).click();
-  await expect(page.getByRole("status").filter({ hasText: 'Added "Renew parking permit"' })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: 'I put "Renew parking permit" on your to-dos.' })).toBeVisible();
   // the add line on Today gives it today, so it is one of today's stars
   await expect(page.getByRole("button", { name: /^Renew parking permit/ })).toBeVisible();
 
@@ -173,8 +173,7 @@ test("testers can send feedback from Settings", async ({ page }) => {
 test("every calendar block opens its editor: change an event right from the day's sheet", async ({ page }) => {
   await signUp(page, "Cal Editor");
   await page.goto("/calendar");
-  await page.locator('[data-testid="weeks"] a[aria-current="date"]:visible').click();
-  const day = page.getByRole("region", { name: "Selected day" });
+  // the add control puts an event on today; the day's sheet then holds it
   await addByHand(page, "event");
   const add = page.getByRole("dialog", { name: "New event" });
   await add.getByLabel("Title", { exact: true }).fill("Dentist");
@@ -182,6 +181,8 @@ test("every calendar block opens its editor: change an event right from the day'
   await add.getByLabel("End", { exact: true }).fill("16:00");
   await add.getByRole("button", { name: "Add event" }).click();
   await expect(add).toBeHidden();
+  await page.locator('[data-testid="weeks"] a[aria-current="date"]:visible').click();
+  const day = page.getByRole("region", { name: "Selected day" });
 
   await day.getByRole("button", { name: /Dentist/ }).click();
   const sheet = page.getByRole("dialog", { name: "Event" });

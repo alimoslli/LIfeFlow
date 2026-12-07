@@ -21,6 +21,8 @@ const WHERE: Record<AddedKind, string> = {
 
 /** One short first-person line, in the skyling's voice. The title is the person's own words, cut so a long one stays one line. */
 export function landedWords(a: Added): string {
+  // a shift has no name of its own to say back
+  if (a.kind === "shift") return "I added your shift.";
   const t = a.title.trim().length > 48 ? `${a.title.trim().slice(0, 47)}…` : a.title.trim();
   return `I put "${t}" on ${WHERE[a.kind]}.`;
 }

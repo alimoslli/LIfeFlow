@@ -41,7 +41,8 @@ describe("the add control", () => {
 
 describe("the landed line", () => {
   it("is the skyling's own first-person words for every kind, no raw ids, one line", () => {
-    for (const kind of ADDED_KINDS) {
+    expect(landedWords({ kind: "shift", id: "x", title: "A shift" })).toBe("I added your shift.");
+    for (const kind of ADDED_KINDS.filter((k) => k !== "shift")) {
       const t = landedWords({ kind, id: "00000000-0000-4000-8000-000000000000", title: "Lab report" });
       expect(t).toMatch(/^I put "Lab report" on your /);
       expect(t).not.toMatch(/assistant|companion|jarvis|undo/i);
