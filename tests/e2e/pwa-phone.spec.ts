@@ -8,7 +8,7 @@ async function waitForServiceWorker(page: Page) {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20_000 });
 }
 
-test("manifest: id, colors, shortcuts with icons, and screenshots that exist", async ({ page, request }) => {
+test("manifest: id, colors, shortcuts with icons that exist", async ({ page, request }) => {
   const res = await request.get("/manifest.webmanifest");
   expect(res.ok()).toBe(true);
   const m = await res.json();
@@ -18,8 +18,8 @@ test("manifest: id, colors, shortcuts with icons, and screenshots that exist", a
     ["Add to-do", "/tasks?add=todo"],
     ["Log spending", "/money?add=spending"],
   ]);
-  expect(m.screenshots.map((s: { form_factor: string }) => s.form_factor).sort()).toEqual(["narrow", "narrow", "wide"]);
-  const files = [...m.icons, ...m.shortcuts.flatMap((s: { icons: unknown[] }) => s.icons), ...m.screenshots].map((i: { src: string }) => i.src);
+  expect(m.screenshots).toBeUndefined();
+  const files = [...m.icons, ...m.shortcuts.flatMap((s: { icons: unknown[] }) => s.icons)].map((i: { src: string }) => i.src);
   for (const src of files) expect((await request.get(src)).status(), src).toBe(200);
 
   // The home-screen shortcut opens the right sheet.
