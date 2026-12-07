@@ -17,10 +17,13 @@
    in…" need (260px); only a very small window scrolls. */
 @media (max-width: 767px) {
   .dc-today {
-    --mid: clamp(6rem, calc(100svh - 600px), 12rem);
+    /* in the iPhone app the page reaches under the status area and the home bar (their safe areas): the numbers below
+       were set for a browser, so the screen's own insets come off too, or Today scrolls (owner's iPhone run, 2026-12-07) */
+    --dc-insets: calc(var(--lf-inset-top) + max(0px, var(--lf-inset-bottom) - 0.75rem));
+    --mid: clamp(6rem, calc(100svh - 600px - var(--dc-insets)), 12rem);
   }
   .dc {
-    height: clamp(260px, calc(100svh - 300px - var(--mid)), 720px);
+    height: clamp(260px, calc(100svh - 300px - var(--mid) - var(--dc-insets, 0px)), 720px);
   }
 }
 .dc-middle {

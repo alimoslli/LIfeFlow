@@ -1018,13 +1018,18 @@ html[data-lf-moment="goldie"] .lf-splash-birds {
   --lf-inset-top: env(safe-area-inset-top, 0px);
   --lf-inset-left: env(safe-area-inset-left, 0px);
   --lf-inset-right: env(safe-area-inset-right, 0px);
+  --lf-inset-bottom: env(safe-area-inset-bottom, 0px);
   /* Room for the floating tab bar (≈62px) plus its gap and the home-indicator safe area. */
-  --tabbar-space: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.875rem + 1.75rem);
+  --tabbar-space: calc(max(0.75rem, var(--lf-inset-bottom)) + 3.875rem + 1.75rem);
   --kb: 0px;
+}
+html,
+body {
+  /* no rubber band: the bars never move with an overscroll (owner's iPhone run, 2026-12-07) */
+  overscroll-behavior-y: none;
 }
 html {
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
   scroll-padding-bottom: var(--tabbar-space);
 }
 button,
@@ -1260,6 +1265,25 @@ input[type="checkbox"].lf-switch:focus-visible {
 .lf-placetabs {
   max-width: none;
   margin-inline: -0.875rem;
+}
+/* On a phone the tabs stay put under the top bar while the page scrolls (owner's iPhone run, 2026-12-07: "the top bar,
+   the horizon tabs and the dock move with the scroll"); once the page has moved they take the bar's frosted glass. The
+   wider margin and matching padding keep the first word where it was. */
+@media (max-width: 767px) {
+  .lf-placetabs {
+    position: sticky;
+    top: calc(var(--lf-inset-top) + 3rem);
+    z-index: 29;
+    margin-inline: -1.25rem;
+    padding-inline: 0.375rem;
+    transition: background 0.2s;
+  }
+  main:has(.lf-appbar-scrolled) .lf-placetabs {
+    background: color-mix(in oklab, var(--bg) 78%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow: 0 1px 0 color-mix(in oklab, var(--text) 8%, transparent);
+  }
 }
 .lf-horizon > a,
 .lf-horizon > button {
