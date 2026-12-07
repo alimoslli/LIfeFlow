@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionUser } from "@/server/auth/current-user";
 import { authUrl, googleConfig, newOAuthState, OAUTH_COOKIE, redirectUriFor } from "@/server/integrations/google";
 import { enforceRateLimit, errorResponse, HttpError } from "@/server/http";
-import { isPro } from "@/server/billing";
+import { canConnect } from "@/server/billing";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   try {
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
-    if (!isPro(user)) return NextResponse.redirect(new URL("/settings/plan?need=google", req.url));
+    if (!canConnect(user, "google", req.headers.get("user-agent"))) return NextResponse.redirect(new URL("/settings/plan?need=google", req.url));
     const cfg = googleConfig();
     if (!cfg) return NextResponse.redirect(new URL("/settings/integrations?google=not_configured", req.url));
     // Google returns to APP_URL; starting on another host (e.g. a preview URL) would lose the session and state cookie there.
