@@ -112,19 +112,22 @@ for (const size of [
   { name: "phone", viewport: { width: 390, height: 844 } },
   { name: "narrow laptop window", viewport: { width: 990, height: 1100 } },
 ]) {
-  for (const when of ["now", "1:05 AM", "8:10 PM"] as const) {
+  for (const when of ["noon", "1:05 AM", "8:10 PM"] as const) {
     test(`timeline words never lie across the horizon, get cut off or touch: ${size.name}, ${when}`, async ({ browser }) => {
+      // Slow work, not a wait: it starts a seeding script, then scrolls the line stop by stop twice. About 14 s on a quiet machine,
+      // so the 60 s default leaves too little when the machine is busy.
+      test.setTimeout(180_000);
       const context = await browser.newContext({ viewport: size.viewport, isMobile: size.name === "phone", hasTouch: size.name === "phone" });
       const page = await context.newPage();
       const email = await signUp(page, "Label Lee");
       execFileSync("npx", ["tsx", "--conditions=react-server", "scripts/dev/seed-clock-look.ts", email, "--busy"], {
         env: { ...process.env, DATABASE_URL: E2E_DB },
       });
-      if (when !== "now") {
-        // the same day at another hour, in the account's own zone (the day clock reads that zone, not the browser's): the
-        // night's low line and the evening's line near the horizon
+      {
+        // The same day at a fixed hour, in the account's own zone (the day clock reads that zone, not the browser's): midday, the
+        // night's low line and the evening's line near the horizon. Never the hour the suite happens to run at.
         const { rows } = await pool.query<{ timezone: string }>("select timezone from users where email = $1", [email.toLowerCase()]);
-        const [h, m] = when === "1:05 AM" ? [1, 5] : [20, 10];
+        const [h, m] = when === "noon" ? [12, 0] : when === "1:05 AM" ? [1, 5] : [20, 10];
         await page.clock.setFixedTime(localInstant(rows[0].timezone, h, m));
       }
       await page.goto("/");

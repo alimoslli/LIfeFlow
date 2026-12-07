@@ -116,7 +116,7 @@ test("shifts: blank form can't create a shift, edit and delete work, past shifts
   await sheet.getByRole("button", { name: /^Date/ }).click();
   await page
     .getByRole("dialog", { name: "Date" })
-    .getByRole("button", { name: /^Today/ })
+    .getByRole("button", { name: /^Tomorrow/ })
     .click();
   await sheet.getByRole("button", { name: /^Starts/ }).click();
   await page.getByRole("dialog", { name: "Starts" }).getByRole("button", { name: "8:00 AM" }).click();
@@ -124,6 +124,14 @@ test("shifts: blank form can't create a shift, edit and delete work, past shifts
   await page.getByRole("dialog", { name: "Ends" }).getByRole("button", { name: "12:00 PM" }).click();
   await sheet.getByRole("button", { name: "Add shift" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Shift added." })).toBeVisible();
+  // The shift is tomorrow, so it is still ahead at any hour the suite runs (a shift already over shows "Needs hours" instead of its
+  // times, and the server's own clock decides that, so the browser's clock can't hold it). Work shows one week at a time and tomorrow can
+  // be next week (on a Sunday): open the week the shift is in.
+  const [{ day: shiftWeekDay }] = await queryAsUser(
+    email,
+    "select to_char(starts_at at time zone (select timezone from users limit 1), 'YYYY-MM-DD') as day from work_shifts",
+  );
+  await page.goto(`/work?week=${shiftWeekDay}`);
 
   // Edit it: move the end to 1 PM (the week's shifts are one tap deeper, under "Change a shift").
   const change = page.locator("details", { has: page.getByText("Change a shift") });
