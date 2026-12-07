@@ -16,7 +16,13 @@ export function hqHostFrom(env: Record<string, string | undefined> = process.env
 }
 
 /** The request's host header, lower case. */
-export const cleanHost = (host: string | null | undefined) => (host ?? "").trim().toLowerCase();
+export const cleanHost = (host: string | null | undefined) =>
+  (host ?? "")
+    .split(",")[0] // a proxy chain may send "a, b": the first is the client-facing one
+    .trim()
+    .toLowerCase()
+    .replace(/:(80|443)$/, "")
+    .replace(/\.$/, ""); // "app.example.com." is the same host
 
 /** `https://hq.example.com` (plain http for localhost, which is only ever local testing). */
 export function hqOrigin(hqHost: string): string {

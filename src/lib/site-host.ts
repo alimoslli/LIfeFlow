@@ -82,6 +82,7 @@ const LEGACY_IN_PLACE = [
   "/api",
   "/sw.js",
   "/manifest.webmanifest",
+  "/sitemap.xml",
   "/robots.txt",
   "/offline",
   ...ASSETS,
@@ -98,6 +99,8 @@ export function siteRule(opts: {
   pathname: string;
   search?: string;
   signedIn: boolean;
+  /** Production (VERCEL_ENV): a host that is none of ours (a *.vercel.app alias) is treated as the app host, so it never serves internal tools. */
+  production?: boolean;
 }): SiteDecision | null {
   const { cfg, pathname } = opts;
   if (!cfg) return null;
@@ -105,7 +108,10 @@ export function siteRule(opts: {
   const method = (opts.method ?? "GET").toUpperCase();
   const readOnly = method === "GET" || method === "HEAD";
   const at = (host: string) => `${originOf(host)}${pathname}${search}`;
-  switch (classifyHost(opts.host, cfg)) {
+  const cls = classifyHost(opts.host, cfg);
+  // An address that is none of ours, in production, never hands the owner over to Headquarters.
+  if (cls === "other" && opts.production && under(pathname, "/hq-handoff")) return { kind: "notfound" };
+  switch (cls === "other" && opts.production ? "app" : cls) {
     case "www":
       return { kind: "redirect-external", url: at(cfg.siteHost), status: 308 };
     case "site": {
@@ -144,10 +150,10 @@ export function siteRule(opts: {
 }
 
 /** Hosts whose every response says "do not index" (X-Robots-Tag). The website and the old address are never in it. */
-export const noindexHost = (host: string | null | undefined, cfg: SiteConfig | null): boolean => {
+export const noindexHost = (host: string | null | undefined, cfg: SiteConfig | null, production = false): boolean => {
   if (!cfg) return false;
   const c = classifyHost(host, cfg);
-  return c === "app" || c === "hq";
+  return c === "app" || c === "hq" || (c === "other" && production);
 };
 
 /** robots.txt per host, or null for "no file" (the switch is off). The app host never says `Disallow: /`: a page Google cannot fetch cannot show its noindex. */

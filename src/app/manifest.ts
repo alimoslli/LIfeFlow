@@ -2,6 +2,9 @@ import type { MetadataRoute } from "next";
 import { onHqHost } from "@/server/auth/hq-request";
 import { hqManifest } from "@/hq/ui/hq-manifest";
 
+// Read per request: Headquarters' address gets its own manifest.
+export const dynamic = "force-dynamic";
+
 /** Lets phones install LifeFlow to the home screen and open it full-screen like a native app. */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   // Headquarters' own address installs as Headquarters, never as the customer app (owner, 2026-12-07).

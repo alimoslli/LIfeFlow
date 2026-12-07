@@ -1,12 +1,24 @@
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { adminFor } from "@/server/auth/admin";
+import { currentAdmin } from "@/server/auth/require-admin";
 import { clientIp, startSession } from "@/server/auth/current-user";
 import { takeHqHandoff } from "@/server/auth/hq-handoff";
 import { onHqHost } from "@/server/auth/hq-request";
 import { setChallengeCookie, takeChallengeCookie } from "@/server/auth/passkey-http";
-import { finishPasskeyAuthentication, PasskeyError, relyingParty, startPasskeyAuthentication } from "@/server/auth/passkeys";
+import {
+  finishPasskeyAuthentication,
+  finishPasskeyRegistration,
+  PasskeyError,
+  passkeyNameFrom,
+  relyingParty,
+  startPasskeyAuthentication,
+  startPasskeyRegistration,
+} from "@/server/auth/passkeys";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
+import { passkeys } from "@/server/db/schema";
 import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/server/http";
 import { audit } from "@/server/services/audit";
@@ -21,6 +33,7 @@ const NEUTRAL = "That passkey couldn't be verified.";
  * Headquarters' own sign-in (owner's yes, 2026-12-01). Only answers on the HQ address (HQ_HOST); anywhere else it is a 404.
  *   POST /api/hq-auth/options  → challenge for Face ID
  *   POST /api/hq-auth/verify   → checks the passkey, and only an owner gets a session (a passkey is the full two steps)
+ *   POST /api/hq-auth/register-options and /register-verify  the owner, signed in here, adds a passkey for the new ID (owner-only, never anyone else)
  *   POST /api/hq-auth/handoff  → takes the one-time handoff from the main address (form post) and starts an HQ session
  */
 export async function POST(req: Request, { params }: { params: Promise<{ step: string }> }) {
@@ -44,7 +57,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
       // A fresh HQ-host session that did the full two steps on the main address (the handoff refuses one that skipped them).
       await startSession(taken.userId);
       await withUser(taken.userId, (s) => audit(s, "user", "auth.login", undefined, { ip, method: "hq-handoff" }));
-      return NextResponse.redirect(new URL("/", hqOrigin(hq)), 303);
+      // No passkey yet for this ID: add one now (the owner's first visit after the domain move); otherwise straight in.
+      const have = await db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, taken.userId)).limit(1);
+      return NextResponse.redirect(new URL(have.length ? "/" : "/hq/passkey", hqOrigin(hq)), 303);
     }
     assertSameOrigin(req);
     const rp = relyingParty(req.url);
@@ -53,6 +68,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
       const { options, token, expiresAt } = await startPasskeyAuthentication(db, rp, "passkey-login");
       await setChallengeCookie("passkey-login", token, expiresAt);
       return NextResponse.json({ options });
+    }
+    if (step === "register-options" || step === "register-verify") {
+      // Only the owner's own HQ session (full two steps, an admin): the same check as every admin page.
+      const admin = await currentAdmin();
+      if (!admin) throw new HttpError(404, "Not found");
+      await enforceRateLimit(`hq-passkey-register:${admin.id}`, 20, 3600);
+      if (step === "register-options") {
+        const { options, token, expiresAt } = await startPasskeyRegistration(db, admin.id, rp);
+        await setChallengeCookie("passkey-register", token, expiresAt);
+        return NextResponse.json({ options });
+      }
+      const body = (await req.json().catch(() => null)) as { response?: RegistrationResponseJSON } | null;
+      if (!body?.response?.id) throw new HttpError(400, "Invalid request");
+      const token = await takeChallengeCookie("passkey-register");
+      let row;
+      try {
+        row = await finishPasskeyRegistration(db, admin.id, token, body.response, rp, passkeyNameFrom((await headers()).get("user-agent")));
+      } catch (e) {
+        if (e instanceof PasskeyError) throw new HttpError(400, e.message);
+        throw e;
+      }
+      await withUser(admin.id, (s) => audit(s, "user", "auth.passkey_added", undefined, { name: row.name, door: "hq" }));
+      return NextResponse.json({ ok: true, passkey: row });
     }
     if (step === "verify") {
       await enforceRateLimit(`hq-passkey-verify:ip:${ip}`, 30, 900);

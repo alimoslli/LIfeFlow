@@ -28,7 +28,7 @@ describe("inside the iPhone app", () => {
   });
 
   it("answers not found for the internal tools, signed in or not", () => {
-    for (const p of ["/admin", "/admin/people", "/hq", "/hq/team"]) {
+    for (const p of ["/admin", "/admin/people", "/hq", "/hq/team", "/hq/passkey", "/hq-handoff", "/hq-sign-in"]) {
       expect(shellRoute(p, true)).toEqual({ kind: "notfound" });
       expect(shellRoute(p, false)).toEqual({ kind: "notfound" });
     }

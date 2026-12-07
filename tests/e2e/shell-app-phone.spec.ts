@@ -33,7 +33,7 @@ test("signed out in the app: the front door, /landing and /about go to sign-in, 
     await expect(page, path).toHaveURL(/\/login$/);
     await expect(page.getByText("Join the waitlist")).toHaveCount(0);
   }
-  for (const path of ["/admin", "/hq"]) expect((await page.goto(path))?.status(), path).toBe(404);
+  for (const path of ["/admin", "/hq", "/hq/passkey", "/hq-handoff", "/hq-sign-in"]) expect((await page.goto(path))?.status(), path).toBe(404);
   // the same front door in a browser on the web is still the website
   const web = await (await browser.newContext(WEB)).newPage();
   await web.goto("/");
@@ -68,7 +68,7 @@ test("Settings has no door to Headquarters or Admin, for the owner on the web or
   await expect(ap.getByRole("link", { name: /Privacy and your data/ })).toBeVisible();
   await expect(ap.getByRole("link", { name: /Headquarters/ })).toHaveCount(0);
   await expect(ap.getByRole("link", { name: /^Admin/ })).toHaveCount(0);
-  for (const path of ["/admin", "/hq"]) expect((await ap.goto(path))?.status(), path).toBe(404);
+  for (const path of ["/admin", "/hq", "/hq/passkey", "/hq-handoff", "/hq-sign-in"]) expect((await ap.goto(path))?.status(), path).toBe(404);
 });
 
 // The owner's iPhone run (2026-12-07): Today scrolled and the bars moved with the page. Inside the app the web view is the

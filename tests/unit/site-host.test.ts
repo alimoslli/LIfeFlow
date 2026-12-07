@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { hostRule } from "@/lib/hq-host";
+import { cleanHost, hostRule } from "@/lib/hq-host";
+import { contentSecurityPolicy } from "@/lib/csp";
 import { LEGACY_HOSTS, LEGACY_SITE } from "@/lib/ios-app";
 import { appUrl, noindexHost, robotsFor, siteConfigFrom, siteRule, siteUrl, sitemapFor, type SiteConfig } from "@/lib/site-host";
 import { relyingParty } from "@/server/auth/passkeys";
@@ -170,6 +171,7 @@ describe("the old address", () => {
       "/sw.js",
       "/manifest.webmanifest",
       "/robots.txt",
+      "/sitemap.xml",
       "/_next/static/a.js",
       "/brand/a.png",
       "/icons/a.png",
@@ -178,6 +180,49 @@ describe("the old address", () => {
   });
   it("never redirects a POST", () => {
     for (const p of ["/login", "/", "/privacy", "/hq", "/api/sms/inbound"]) expect(rule(OLD, p, { method: "POST" }), p).toBeNull();
+  });
+});
+
+describe("an address that is none of ours, in production", () => {
+  const prod = (host: string, pathname: string, o: { method?: string; signedIn?: boolean } = {}) =>
+    siteRule({ cfg: CFG, host, pathname, method: o.method, signedIn: o.signedIn ?? true, production: true });
+  it("never serves the internal tools, the agents' API or the hand-off", () => {
+    for (const p of ["/hq", "/hq/team", "/admin", "/admin/people", "/api/hq/report", "/api/hq-auth/options", "/hq-handoff"])
+      expect(prod("lifeflow-abc.vercel.app", p), p).toEqual({ kind: "notfound" });
+  });
+  it("is noindex and treated like the app host for the rest", () => {
+    expect(noindexHost("lifeflow-abc.vercel.app", CFG, true)).toBe(true);
+    expect(prod("lifeflow-abc.vercel.app", "/about")).toEqual(to(`https://${SITE}/about`));
+    expect(prod("lifeflow-abc.vercel.app", "/tasks")).toBeNull();
+  });
+  it("leaves preview deploys and local runs alone", () => {
+    expect(rule("lifeflow-git-x.vercel.app", "/hq")).toBeNull();
+    expect(rule("localhost:3225", "/admin")).toBeNull();
+    expect(noindexHost("lifeflow-git-x.vercel.app", CFG)).toBe(false);
+  });
+});
+
+describe("host matching", () => {
+  it("takes the first of a list, drops a trailing dot and the default ports, lower case", () => {
+    expect(cleanHost("app.skylingsapp.com.")).toBe(APP);
+    expect(cleanHost("app.skylingsapp.com:443")).toBe(APP);
+    expect(cleanHost("APP.skylingsapp.com.:443")).toBe(APP);
+    expect(cleanHost("app.skylingsapp.com:80")).toBe(APP);
+    expect(cleanHost("app.skylingsapp.com, evil.example")).toBe(APP);
+    expect(cleanHost("localhost:3225")).toBe("localhost:3225");
+    expect(cleanHost(null)).toBe("");
+    expect(rule("hq.skylingsapp.com.:443", "/hq")).toBeNull();
+    expect(rule("app.skylingsapp.com.", "/hq")).toEqual({ kind: "notfound" });
+    expect(rule("app.skylingsapp.com, evil.example", "/admin")).toEqual({ kind: "notfound" });
+  });
+});
+
+describe("the content security policy", () => {
+  it("allows forms to the site, and to Headquarters' own address only when HQ_HOST is set (the hand-off)", () => {
+    expect(contentSecurityPolicy({})).toContain("form-action 'self';");
+    expect(contentSecurityPolicy({ HQ_HOST: HQ })).toContain(`form-action 'self' https://${HQ};`);
+    expect(contentSecurityPolicy({ HQ_HOST: "https://evil.example/x" })).toContain("form-action 'self';");
+    expect(contentSecurityPolicy({ HQ_HOST: HQ })).toContain("frame-ancestors 'none'");
   });
 });
 

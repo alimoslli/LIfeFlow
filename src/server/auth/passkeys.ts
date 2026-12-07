@@ -125,7 +125,8 @@ export async function finishPasskeyRegistration(
     result = await verifyRegistrationResponse({
       response,
       expectedChallenge: ch.challenge,
-      expectedOrigin: rp.origin,
+      // the site, or Headquarters' own address (rpID covers both): never any other origin
+      expectedOrigin: rp.origins,
       expectedRPID: rp.rpID,
       requireUserVerification: true,
     });

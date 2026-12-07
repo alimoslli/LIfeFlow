@@ -53,7 +53,8 @@ const PUBLIC = [
 export function proxy(req: NextRequest) {
   const res = route(req);
   // The app and Headquarters are never indexed (SITE_HOST on; the website and the old address are not in this).
-  if (noindexHost(req.headers.get("x-forwarded-host") ?? req.headers.get("host"), siteConfigFrom())) res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (noindexHost(req.headers.get("x-forwarded-host") ?? req.headers.get("host"), siteConfigFrom(), process.env.VERCEL_ENV === "production"))
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
   return res;
 }
 
@@ -62,7 +63,15 @@ function route(req: NextRequest): NextResponse {
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
   // The domain split (SITE_HOST, owner 2026-12-07): the website, the app and the old address each answer for their own paths.
   // Unset, none of this runs. Redirect targets are built from configuration and this request's own path and query only.
-  const site = siteRule({ cfg: siteConfigFrom(), host, method: req.method, pathname, search: req.nextUrl.search, signedIn: req.cookies.has("bf_session") });
+  const site = siteRule({
+    cfg: siteConfigFrom(),
+    host,
+    method: req.method,
+    pathname,
+    search: req.nextUrl.search,
+    signedIn: req.cookies.has("bf_session"),
+    production: process.env.VERCEL_ENV === "production",
+  });
   if (site) {
     if (site.kind === "notfound") return new NextResponse("Not found", { status: 404 });
     if (site.kind === "redirect-external") return NextResponse.redirect(site.url, site.status);
