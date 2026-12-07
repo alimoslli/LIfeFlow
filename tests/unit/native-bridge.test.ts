@@ -57,3 +57,23 @@ describe("native plugins over the app's own bridge (no @capacitor/core on the pa
     expect(nativePlugin("NativeHealth")).toBeUndefined();
   });
 });
+
+describe("the App Store app counts as installed", () => {
+  it("is standalone by its user agent, so it is never asked to add itself to the Home Screen", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 LifeFlowApp",
+    });
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    const { standalone } = await import("@/lib/push-client");
+    expect(standalone()).toBe(true);
+  });
+
+  it("Safari on an iPhone is not installed", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
+    });
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    const { standalone } = await import("@/lib/push-client");
+    expect(standalone()).toBe(false);
+  });
+});
