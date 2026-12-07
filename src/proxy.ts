@@ -46,6 +46,15 @@ const PUBLIC = [
   "/sw.js",
 ];
 
+/** The website's own pages, which the App Store app must never show. */
+const WEBSITE_ONLY = ["/", "/landing", "/about"];
+/** Where the App Store app goes instead of a website page, or null to carry on. */
+export function websiteInApp(pathname: string, ua: string | null, signedIn: boolean): string | null {
+  if (!/LifeFlowApp/.test(ua ?? "") || !WEBSITE_ONLY.includes(pathname)) return null;
+  if (!signedIn) return "/login";
+  return pathname === "/" ? null : "/";
+}
+
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   // Headquarters on its own address (HQ_HOST, owner 2026-12-01): there only HQ's paths exist. Unset, none of this runs.
@@ -76,6 +85,15 @@ export function proxy(req: NextRequest) {
       return NextResponse.next({ request: { headers } });
     }
     return NextResponse.next();
+  }
+  // The App Store app is the app, never the website (owner, 2026-12-06): signed out, its front page, landing and about pages go
+  // to sign-in; signed in, "/" is Today already and the website's pages go there. Its user agent carries "LifeFlowApp".
+  const inAppTo = websiteInApp(pathname, req.headers.get("user-agent"), req.cookies.has("bf_session"));
+  if (inAppTo) {
+    const url = req.nextUrl.clone();
+    url.pathname = inAppTo;
+    url.search = "";
+    return NextResponse.redirect(url);
   }
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
   if (!req.cookies.has("bf_session")) {

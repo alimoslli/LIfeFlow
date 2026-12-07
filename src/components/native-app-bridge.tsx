@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { listenForAppUrls } from "@/lib/native-app";
-import { startNativeServices } from "@/lib/native-bind";
+import { ensureNativeServices } from "@/lib/native-bind";
 import { listenForPushOpens } from "@/lib/native-push";
 
 /**
@@ -11,9 +12,22 @@ import { listenForPushOpens } from "@/lib/native-push";
  * that is (lib/native-bind.ts). Renders nothing; on the web it does nothing.
  */
 export function NativeAppBridge() {
+  const pathname = usePathname();
   useEffect(() => {
-    const stops = [listenForAppUrls(), listenForPushOpens((path) => window.location.assign(path)), startNativeServices()];
-    return () => stops.forEach((s) => s());
+    const stops = [listenForAppUrls(), listenForPushOpens((path) => window.location.assign(path))];
+    const onVisible = () => document.visibilityState === "visible" && ensureNativeServices(window.location.pathname, "return");
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stops.forEach((s) => s());
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
+  // Once on load (wherever it loads: signed out, that's the cleanup), then on page changes until they are running: signing in moves to
+  // Today without reloading this page.
+  const loaded = useRef(false);
+  useEffect(() => {
+    ensureNativeServices(pathname, loaded.current ? "nav" : "load");
+    loaded.current = true;
+  }, [pathname]);
   return null;
 }

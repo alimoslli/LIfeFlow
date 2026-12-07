@@ -14,6 +14,8 @@ const ERRORS: Record<string, string> = {
   "google-unavailable": "Sign in with Google isn't available yet. Use your email and password.",
   "google-expired": "That Sign in with Google attempt expired. Please try again.",
   "google-failed": "Sign in with Google didn't work. Please try again, or use your email and password.",
+  "google-two-step": "This account uses two-step sign-in, so Google can't sign it in here. Use your email and password or a passkey.",
+  "google-link": "That email already has an account. Sign in with your email and password, then link Google in Settings.",
   "rate-limited": "Too many attempts. Please wait a few minutes and try again.",
 };
 

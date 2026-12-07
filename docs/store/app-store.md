@@ -139,3 +139,76 @@ What happens: the skyling looks up the person's connected Health numbers when it
 **Review notes** carry the core sentence (section 5).
 
 **Before submission:** a legal read on rule 5.1.3 (health data to a third-party AI provider: is "only to answer you, never for advertising or training" within 5.1.3(i)'s "improving health management"?), next to the 5.1.1(ix) read. Checklist items 11 and 12.
+
+## 9. Pre-order for the launch (owner's ask, 2026-12-07; nothing set in App Store Connect)
+
+Sources, opened 2026-12-07 (neither page shows a "last updated" date): [Offering apps and games for pre-order](https://developer.apple.com/app-store/pre-orders/) and [App Store Connect Help: publish for pre-order](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/publish-for-pre-order). Lines marked *(help page, summarised)* come from a summary of the long help page, not a word-for-word read; check them in the console before relying on them.
+
+**What it needs before it can go live**
+- The app must pass App Review first: "Once your app has been submitted and reviewed by App Review, you can publish your pre-order." The pre-order uses the version that is "Ready for Distribution" or "Pre-Order Ready for Distribution" *(help page, summarised)*. So the reviewed build is the build people get on release day: anything the app needs (section 6, rule 4.2) must already be in it.
+- Window for a brand-new app: release "2 to 180 days after the pre-order is published". The date can be moved during the pre-order, staying within 180 days of the first publication *(help page, summarised)*; the app can also be released early.
+- First version and price: pre-orders work for "brand-new apps that have never been published on the App Store", and "both free and paid apps" are eligible *(help page, summarised)*. Our plan (free download, subscriptions inside) fits; the subscriptions need setting up and reviewing with that version.
+- It is set in App Store Connect › Pricing and Availability, by hand only (not through the API).
+
+**What people see and get**
+- A limited product page with "Expected <date>" (full date when under 180 days away) and the pre-order button.
+- On release day the app "will automatically download onto their devices", with a notice. Paid pre-orders are charged only on release day (not relevant to a free download).
+- People can cancel their pre-order themselves; if we remove it, it goes within 24 hours and nobody gets it.
+
+**What works during the pre-order**
+- The App Store pre-order badge and links to the product page in our marketing, so skylingsapp.com can send people to it. (A Smart App Banner isn't mentioned on either page.)
+- Apple Ads can promote the pre-order.
+- App Analytics counts pre-orders by date, region and source; Sales and Trends lists pre-orders and cancellations.
+- Custom product pages and product page tests: Apple names these for **existing** apps' pre-order pages only, so we should not plan on them for our first pre-order.
+- Search: pre-orders "are also discoverable in search results". Neither page says pre-orders count towards charts or ranking on release day, so we don't claim that.
+
+**What it changes in our plan (order of work)**
+1. TestFlight builds until the device checklist passes (section 4 of `docs/ios-build.md`), including the app-feel fixes LF Main owns: the app opens as the app, Today doesn't scroll, fixed bars, sign-up inside the app.
+2. The move to skylingsapp.com (LF Main's one spec) **before** we submit: the reviewed build is what ships, and its server address, sign-in domains and passkeys are bound to the domain.
+3. Legal read on rule 5.1.1(ix) (finance and health apps from a legal entity; the LLC isn't formed) and on 5.1.3, the demo account and review notes, screenshots, the App Privacy answers, and the store name (section 1).
+4. Submit version 1.0 for review (owner's yes), with the subscriptions if they launch on day one.
+5. Once approved: publish the pre-order with a release date (owner's yes), point skylingsapp.com's buttons at it, and promote.
+6. Release day: the app downloads to everyone who pre-ordered.
+
+**Recommended timeline (dates are the owner's to choose)**
+- Submit for review: ______ (after steps 1 to 3; allow a few days for review and any fixes).
+- Pre-order goes live: ______ (the day it's approved).
+- Release day: ______. Recommendation: 4 to 6 weeks after the pre-order goes live. That is long enough for the website, socials and campus outreach to collect pre-orders, and short enough to keep the excitement; the rule allows 2 to 180 days.
+
+## 10. App Store Connect fields: final drafts (type these in only on the owner's yes)
+
+**App Information**
+- Name: per section 1 (owner's choice; working name "Skylings Ai", write "AI" if kept). Subtitle: `Class schedule, shifts, budget`.
+- Category: Productivity (primary), Education (secondary). Content rights: the app shows no third-party content it doesn't have rights to (answer "No").
+- Age rating: answer the questionnaire truthfully: no violence, sexual content, profanity, drugs, alcohol, gambling, horror, contests or mature themes; "Unrestricted Web Access" No; "User-Generated Content shared with others" No; medical or treatment information No (the skyling never diagnoses). The app has a free-text chat with an AI that answers anything within its rules, and our Terms say 13 and older, so expect a 13+ rating; where the form offers a higher minimum, choose 13+ to match the Terms.
+
+**App Privacy** (matches `ios/App/App/PrivacyInfo.xcprivacy`; for every type: Collected, Linked to the user, Not used for tracking, purpose App Functionality only). "Do you or your partners use data for tracking?" No.
+| Group | Types |
+|---|---|
+| Contact Info | Name, Email Address, Phone Number (only if they add a texting number) |
+| Health & Fitness | Health, Fitness (only after they connect Apple Health) |
+| Financial Info | Other Financial Info (bank accounts and transactions through Plaid) |
+| User Content | Emails or Text Messages, Photos or Videos, Audio Data, Other User Content |
+| Identifiers | User ID, Device ID (the notification token) |
+| Diagnostics | Crash Data, Other Diagnostic Data (scrubbed error reports) |
+Not collected: location, contacts, browsing history, search history, purchases, advertising data, sensitive info beyond the above. The health-to-AI sentence (section 8) is on the privacy page; App Store Connect has no box for it.
+
+**Version 1.0**
+- Promotional text and description: section 5 (keep "Apple Health" and widget lines only if the device checklist passes).
+- Keywords: section 1 (without words already in the name and subtitle).
+- Support URL `https://lifeflowweb.com/support`, Marketing URL `https://lifeflowweb.com`, Privacy URL `https://lifeflowweb.com/privacy` (all become skylingsapp.com after the move; change them in the same visit).
+- Copyright: `2026 LifeFlow` (the LLC's legal name once formed).
+- App Review Information: sign-in required Yes, the demo account's email and password (typed here only, never in the repo), contact name, phone and `support@skylingsapp.com`, and these notes:
+  > Skylings plans a student's week: classes, shifts, due dates and money. Use the demo account above; its data is made up and its bank is Plaid's sandbox. The microphone is used only when you start a voice chat; the camera and photos only when you choose a picture of a schedule or receipt. Apple Health is read-only and only after the person taps Connect Apple Health; when the skyling needs those numbers to help, it looks them up and sends them to the AI service that powers it only to write that answer, never for advertising or training. Notifications are asked for once. Account deletion: Settings › Privacy & data › Delete account. Subscriptions are not sold in this version.
+- Screenshots (iPhone only; the app is iPhone-only, so no iPad set): 6.9-inch display, 1320 × 2868 portrait, 3 to 10, from the demo account on a real phone after the device checklist passes. Shot list: 1 Today's sky with the next thing; 2 the week opened as a line; 3 asking the skyling one sentence and the saved answer; 4 Money's Available now; 5 School's Due; 6 the home-screen widget; 7 Apple Health on the Health page. Status bar clean (full battery, no notifications). Captions follow the `store-listing` skill.
+- "iPhone and iPad Apps on Apple Silicon Macs": off for the first review (section 7).
+
+## 11. Only the owner can do these before we submit (exact clicks)
+
+1. **Store name** (section 1): App Store Connect › Apps › Skylings Ai › App Information › Name. Decide AI in or out; then type it.
+2. **APNs key** (without it no notification reaches a phone): developer.apple.com › Account › Certificates, IDs & Profiles › **Keys** › **+** › name "Skylings push" › tick **Apple Push Notifications service (APNs)** › Configure: environment **Sandbox & Production** › Save › Continue › Register › **Download** the .p8 file (only once; keep it safe) and note the **Key ID**. Then vercel.com › project lifeflow › Settings › **Environment Variables**, Production: `APNS_KEY_ID` (the Key ID), `APNS_TEAM_ID` = `3PMK69C5D6`, `APNS_PRIVATE_KEY` (open the .p8 in TextEdit and paste all of it), `APNS_BUNDLE_ID` = `com.skylingsapp.app`; Save, then Deployments › the latest › Redeploy. Never paste the key into a chat.
+3. **Demo account for App Review**: confirm which account (the seeded demo account, `scripts/seed-demo.ts`) and set its password; type both only into App Store Connect › the version › App Review Information.
+4. **Legal reads** before submitting: rule 5.1.1(ix) (finance and health apps "should be submitted by a legal entity"; the account is personal and the LLC isn't formed) and rule 5.1.3 (health data to an AI provider, section 8). Decide: form the LLC and move the developer account to it first, or submit as an individual and accept the risk.
+5. **Agreements**: App Store Connect › **Business** › accept the latest Apple Developer Program License Agreement; before any subscription, the **Paid Apps** agreement with tax and bank details.
+6. **Pre-order dates** (section 9): the release date, chosen when Apple approves the build.
+7. **Submit** (his yes through the COO): the version page › **Add for Review** › Submit. Then, once approved, Pricing and Availability › pre-order on with the date.
