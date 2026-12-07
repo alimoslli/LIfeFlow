@@ -187,6 +187,9 @@ export async function whatUsersSee(page: Page): Promise<string> {
 /** Opens the quick-add sheet (Jarvis → Capture, Add buttons). Retries until the page has hydrated. */
 export async function openQuickAdd(page: Page) {
   const sheet = page.getByRole("dialog", { name: "Quick add" });
+  // A sheet that was just saved is still fading out for a moment and counts as visible; filling it then loses the field when it is
+  // removed ("element was detached from the DOM"). Open the next one only once the last is gone.
+  await expect(sheet).toBeHidden();
   await expect(async () => {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("lf:quick-add", { detail: "todo" })));
     await expect(sheet).toBeVisible({ timeout: 1000 });

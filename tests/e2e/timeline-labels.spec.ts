@@ -73,6 +73,20 @@ async function scrollLineTo(page: Page, x: number) {
   );
 }
 
+/**
+ * `problems`, once the picture has settled. A word cut off by the window's side is a fault only if it stays that way: the engine
+ * fades it a frame after the scroll, and on a busy machine the page can be read in between. A fault that is still there after
+ * a second and a half is reported, so a word that really stays cut off still fails.
+ */
+async function settledProblems(page: Page): Promise<string[]> {
+  let found = await problems(page);
+  for (let i = 0; i < 10 && found.length; i++) {
+    await page.waitForTimeout(150);
+    found = await problems(page);
+  }
+  return found;
+}
+
 async function walkTheLine(page: Page) {
   const clock = page.getByTestId("day-clock");
   await expect(clock).toHaveAttribute("data-ready", "true");
@@ -98,12 +112,12 @@ async function walkTheLine(page: Page) {
     return el.scrollWidth - el.clientWidth;
   });
   // where it opens, then the whole line a window's half at a time
-  found.push(...(await problems(page)));
+  found.push(...(await settledProblems(page)));
   const step = Math.max(120, Math.floor((page.viewportSize()?.width ?? 390) / 2));
   for (let x = 0; x <= max; x += step) {
     await scrollLineTo(page, x);
     await page.waitForTimeout(60);
-    found.push(...(await problems(page)));
+    found.push(...(await settledProblems(page)));
   }
   return [...new Set(found)];
 }
@@ -119,7 +133,7 @@ async function walkTheLine2(page: Page) {
   for (let x = 0; x <= max; x += step) {
     await scrollLineTo(page, x);
     await page.waitForTimeout(40);
-    found.push(...(await problems(page)));
+    found.push(...(await settledProblems(page)));
   }
   return [...new Set(found)];
 }

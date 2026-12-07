@@ -22,9 +22,6 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   await sheet.getByLabel("What do you need to do?").fill("Buy lab goggles");
   await sheet.getByRole("button", { name: "Add to-do" }).click();
   await expect(page.getByRole("status").filter({ hasText: 'Added "Buy lab goggles"' })).toBeVisible();
-  // Let the first sheet finish closing before opening the next: while it fades out it still counts as visible, and filling it
-  // then loses the field when it is removed ("element was detached from the DOM").
-  await expect(sheet).toBeHidden();
   await openQuickAdd(page);
   await sheet.getByLabel("What do you need to do?").fill("Call the bank");
   await sheet.getByRole("button", { name: "Add to-do" }).click();

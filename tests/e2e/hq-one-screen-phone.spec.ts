@@ -191,7 +191,8 @@ test("a desk opens that person as a sheet with their private chat; Close comes b
   await page.getByRole("button", { name: "Back to Headquarters" }).click();
   await page.waitForURL(/\/hq\/team$/);
   await expect(page.getByTestId("person-sheet")).toHaveCount(0);
-  expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(40);
+  // the page puts the scroll back a moment after the sheet is gone (on a busy machine a frame or two later), so look until it has
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(40);
   expect(y).toBeGreaterThan(0);
   expect(await spoken(page)).toEqual([]);
 });
