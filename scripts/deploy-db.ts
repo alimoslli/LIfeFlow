@@ -9,5 +9,7 @@ import { execSync } from "node:child_process";
 if (process.env.VERCEL_ENV === "preview") {
   console.log("Preview build: skipping migrations, memory encryption and demo seeding (only production deploys change the database).");
 } else {
-  execSync("tsx scripts/migrate.ts && tsx scripts/encrypt-memories.ts && tsx scripts/seed-demo.ts --from-env", { stdio: "inherit" });
+  execSync("tsx scripts/migrate.ts && tsx scripts/encrypt-memories.ts && tsx scripts/seed-demo.ts --from-env && tsx scripts/seed-growth.ts", {
+    stdio: "inherit",
+  });
 }

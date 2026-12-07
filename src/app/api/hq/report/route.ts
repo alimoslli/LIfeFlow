@@ -20,6 +20,7 @@ import {
   type HqActor,
 } from "@/server/services/hq";
 import { addDuetNote, clearGoal, finishDuetNote, setGoal } from "@/server/services/hq-home";
+import { recordAiCheck, recordReading, recordStoreItem } from "@/server/services/hq-growth";
 import { createContent, recordMetrics, updateContent } from "@/server/services/hq-marketing";
 import { holdRoomMessage, postAgentMessage, releaseRoomMessage, RoomForbidden, roomSender } from "@/server/services/hq-room";
 import { hqWhatsappConfig, relayToWhatsapp, type HqWhatsappConfig } from "@/server/services/hq-whatsapp";
@@ -46,6 +47,8 @@ const body = z.discriminatedUnion("type", [
   z.object({ type: z.literal("import"), seed: z.unknown() }),
   z.object({ type: z.literal("sessions"), sessions: z.array(z.unknown()).max(100, "Too many chats in one sync (max 100).") }),
   z.object({ type: z.literal("content"), id: z.string().optional() }).passthrough(),
+  // The Growth page (2026-12-07): the App Store lead's listing status, numbers read from Search Console or App Store Connect, and the monthly AI check.
+  z.object({ type: z.literal("growth"), kind: z.enum(["store", "reading", "ai_check"]) }).passthrough(),
   z.object({ type: z.literal("metrics"), rows: z.array(z.unknown()).max(200, "Too many readings in one call (max 200).") }),
   // Headquarters room messages (Track 1 step 1): the sender comes from the key, never from the body.
   z.object({ type: z.literal("say") }).passthrough(),
@@ -124,7 +127,7 @@ export async function POST(req: Request) {
     if (!parsed.success)
       throw new HttpError(
         400,
-        "Unknown or missing type (checkin, mission, approval, activity, brief, content, metrics, say, room, goal, note, spend, import).",
+        "Unknown or missing type (checkin, mission, approval, activity, brief, content, growth, metrics, say, room, goal, note, spend, import).",
       );
     const b = parsed.data as Record<string, unknown> & { type: string };
     let sessionId: string | null = null;
@@ -197,6 +200,13 @@ export async function POST(req: Request) {
           // The chat doing the work is recorded; an agent can never approve (updateContent refuses it).
           if (typeof id === "string" && id) return NextResponse.json({ ok: true, id: (await updateContent(db, actor, id, rest as never)).id });
           return NextResponse.json({ ok: true, id: (await createContent(db, actor, { ...rest, sessionId } as never)).id });
+        }
+        case "growth": {
+          const { type: _t, kind, sessionId: _s, ...rest } = b;
+          if (kind === "store") await recordStoreItem(db, rest);
+          else if (kind === "reading") await recordReading(db, rest);
+          else await recordAiCheck(db, rest);
+          return NextResponse.json({ ok: true });
         }
         case "metrics":
           return NextResponse.json({ ok: true, ...(await recordMetrics(db, actor, b.rows as never)) });

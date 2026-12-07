@@ -15,6 +15,9 @@
  *   HQ runs it), and refuses if the task changed since the owner read it and tapped Start.
  * goal set "<text>" --target N [--now N] [--next "<next step>"] | goal clear: this week's goal on HQ's Home (hidden when none).
  * note add --said "<words>" --source ali|duet --status passed|built|waiting | note done <id>: what Duet passed to the COO.
+ * growth store --item name|subtitle|keywords|screenshots|testflight|review|preorder [--state S] [--value "..."] [--note "..."]: the App Store lead's listing status on HQ's Growth page.
+ * growth reading --step found|visits|pageviews|downloads --value N --period "last 28 days" --date YYYY-MM-DD [--what "search clicks"]: a number read from Search Console or App Store Connect.
+ * growth aicheck --date YYYY-MM-DD --prompts 15 --tool chatgpt=3[:2] (named[:correct]; once per tool) [--note "..."] [--file docs/research/...]: the monthly AI check, run by hand.
  * mission update <id> --claim: this chat takes the mission (a desk task's first prompt sends it; ADR 0029 addendum 2).
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -421,6 +424,60 @@ export function buildRequest(
         },
       };
     }
+    case "growth store": {
+      const num = (k: string) => one(p, k);
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "growth",
+          kind: "store",
+          item: need("item"),
+          ...(num("state") ? { state: num("state") } : {}),
+          ...(num("value") ? { value: num("value") } : {}),
+          ...(num("note") ? { note: num("note") } : {}),
+        },
+      };
+    }
+    case "growth reading": {
+      const value = Number(need("value"));
+      if (!Number.isInteger(value) || value < 0) throw new Error("--value must be a whole number, 0 or more");
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "growth",
+          kind: "reading",
+          step: need("step"),
+          value,
+          period: need("period"),
+          asOf: need("date"),
+          ...(one(p, "what") ? { what: one(p, "what") } : {}),
+        },
+      };
+    }
+    case "growth aicheck": {
+      const prompts = Number(need("prompts"));
+      const tools = (p.flags.tool ?? []).map((t) => {
+        const m = /^([a-z]+)=(\d+)(?::(\d+))?$/.exec(t);
+        if (!m) throw new Error(`--tool needs tool=named or tool=named:correct, got "${t}"`);
+        return { tool: m[1], named: Number(m[2]), ...(m[3] !== undefined ? { correct: Number(m[3]) } : {}) };
+      });
+      if (!tools.length) throw new Error("Missing --tool name=number");
+      return {
+        method: "POST" as const,
+        path: "/api/hq/report",
+        body: {
+          type: "growth",
+          kind: "ai_check",
+          ranOn: need("date"),
+          prompts,
+          tools,
+          ...(one(p, "note") ? { note: one(p, "note") } : {}),
+          ...(one(p, "file") ? { file: one(p, "file") } : {}),
+        },
+      };
+    }
     case "goal clear":
       return { method: "POST" as const, path: "/api/hq/report", body: { type: "goal", action: "clear" } };
     case "note add": {
@@ -626,7 +683,7 @@ export function buildRequest(
     }
     default:
       throw new Error(
-        `Unknown command "${cmd}". Try checkin, mission add|update, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, spend reserve|settle|release, inbox, import.`,
+        `Unknown command "${cmd}". Try checkin, mission add|update, growth store|reading|aicheck, approval, activity, brief, errors, content add|update, metrics, say, room hold|release, spend reserve|settle|release, inbox, import.`,
       );
   }
 }
@@ -643,7 +700,8 @@ async function main() {
   const argv = process.argv.slice(2);
   const p = parseArgs(argv);
   const [a, b] = p.positional;
-  const cmd = a === "mission" || a === "content" || a === "room" || a === "spend" || a === "goal" || a === "note" ? `${a} ${b ?? ""}`.trim() : a;
+  const cmd =
+    a === "mission" || a === "content" || a === "room" || a === "spend" || a === "goal" || a === "note" || a === "growth" ? `${a} ${b ?? ""}`.trim() : a;
   const quiet = !!p.flags.quiet;
   const rawBase = process.env.HQ_URL?.trim();
   const base = safeHqBase(rawBase);
