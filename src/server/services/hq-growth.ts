@@ -190,7 +190,7 @@ export async function growthJourney(db: Database, now: Date): Promise<GrowthJour
     ...base,
     step: "signups",
     value: own.signups,
-    what: "accounts",
+    what: own.signups === 1 ? "account" : "accounts",
     period: "all time",
     detail: [`${own.week} in the last 7 days.`, `${own.waiting} on the waitlist, ${own.letIn} let in.`],
   };
