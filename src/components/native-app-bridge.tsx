@@ -1,8 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { listenForAppUrls } from "@/lib/native-app";
-import { startNativeServices } from "@/lib/native-bind";
+import { ensureNativeServices } from "@/lib/native-bind";
 import { listenForPushOpens } from "@/lib/native-push";
 
 /**
@@ -11,9 +12,17 @@ import { listenForPushOpens } from "@/lib/native-push";
  * that is (lib/native-bind.ts). Renders nothing; on the web it does nothing.
  */
 export function NativeAppBridge() {
+  const pathname = usePathname();
   useEffect(() => {
-    const stops = [listenForAppUrls(), listenForPushOpens((path) => window.location.assign(path)), startNativeServices()];
-    return () => stops.forEach((s) => s());
+    const stops = [listenForAppUrls(), listenForPushOpens((path) => window.location.assign(path))];
+    const onVisible = () => document.visibilityState === "visible" && ensureNativeServices();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stops.forEach((s) => s());
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
+  // Every page change, until they are running: signing in moves to Today without reloading this page.
+  useEffect(() => ensureNativeServices(), [pathname]);
   return null;
 }

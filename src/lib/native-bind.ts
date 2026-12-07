@@ -26,13 +26,16 @@ export async function currentAccount(): Promise<string | null | undefined> {
   }
 }
 
-export function startNativeServices(): () => void {
-  if (!isNativeApp()) return () => {};
+export function startNativeServices(onDone?: (started: boolean) => void): () => void {
+  if (!isNativeApp()) {
+    onDone?.(false);
+    return () => {};
+  }
   let dead = false;
   let stops: (() => void)[] = [];
   void (async () => {
     const account = await currentAccount();
-    if (dead || account === undefined) return;
+    if (dead || account === undefined) return onDone?.(false);
     const plugin = nativePlugin("NativeAccount") as Record<string, (o?: Record<string, unknown>) => Promise<unknown>> | undefined;
     // A different account (or none) is signed in: this phone's notification token comes off the server first, before the app forgets anything,
     // because the earlier account's notices would otherwise reach the next person's lock screen. It needs no session; if the server doesn't
@@ -42,13 +45,38 @@ export function startNativeServices(): () => void {
     try {
       await plugin?.bind(account ? { account } : {});
     } catch {
-      return; // can't tell the app: start nothing it might then send for the wrong account
+      return onDone?.(false); // can't tell the app: start nothing it might then send for the wrong account
     }
-    if (dead || !account) return;
+    if (dead || !account) return onDone?.(false);
     stops = [syncNativePush(), syncAppleHealthWhenOpen(), syncWidgetWhenOpen()];
+    onDone?.(true);
   })();
   return () => {
     dead = true;
     stops.forEach((s) => s());
   };
+}
+
+let running: (() => void) | null = null;
+let starting = false;
+
+/**
+ * Starts the services once the page is really signed in, and only once. Safe to call on every page change and every return to the app:
+ * signing in lands on Today without reloading the page, so starting only when the page first loaded (signed out) left the widget,
+ * the notification token and Apple Health's sync off until the app was closed and opened again (owner's device run, 2026-12-07).
+ */
+export function ensureNativeServices(): void {
+  if (!isNativeApp() || running || starting) return;
+  starting = true;
+  const stop = startNativeServices((started) => {
+    starting = false;
+    if (started) running = stop;
+  });
+}
+
+/** For tests: forget that the services started. */
+export function resetNativeServicesForTests() {
+  running?.();
+  running = null;
+  starting = false;
 }

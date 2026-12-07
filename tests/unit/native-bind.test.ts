@@ -218,3 +218,27 @@ describe("a phone leaves its account when the account changes, and a removal the
     expect(calls.filter((c) => c.startsWith("health."))).toEqual([]); // Health was never asked
   });
 });
+
+describe("the services start once the page is signed in, without a reload", () => {
+  it("signed out at first: nothing; after signing in (a page change): starts; then never twice", async () => {
+    const { ensureNativeServices, resetNativeServicesForTests } = await import("@/lib/native-bind");
+    resetNativeServicesForTests();
+    responses["GET /api/native/account"] = () => Response.json({ account: null });
+    ensureNativeServices();
+    await settle();
+    expect(fetched).not.toContain("GET /api/widget/next");
+
+    responses["GET /api/native/account"] = () => Response.json({ account: A });
+    ensureNativeServices();
+    await settle();
+    expect(fetched).toContain("GET /api/widget/next");
+    expect(calls).toContain("health.sync");
+
+    const widgetCalls = fetched.filter((f) => f === "GET /api/widget/next").length;
+    ensureNativeServices();
+    ensureNativeServices();
+    await settle();
+    expect(fetched.filter((f) => f === "GET /api/widget/next").length).toBe(widgetCalls);
+    resetNativeServicesForTests();
+  });
+});
