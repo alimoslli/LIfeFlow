@@ -43,6 +43,13 @@ test.describe("in the app", () => {
     expect(rec.rows[0].n).toBe(1);
   });
 
+  test("no plan or price in the app: the Plan page goes back to Settings", async ({ page }) => {
+    await signUp(page, "Pia Plan", { ai: false });
+    await page.goto("/settings/plan?need=google");
+    await page.waitForURL((u) => u.pathname === "/settings");
+    await expect(page.getByText(/Upgrade to Pro|\$\d/)).toHaveCount(0);
+  });
+
   test("under 13 still locks in the app", async ({ page }) => {
     const email = await signUp(page, "Kid Example", { onboarding: "stay", ai: false });
     await page.goto("/");

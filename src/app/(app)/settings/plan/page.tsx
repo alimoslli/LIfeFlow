@@ -1,7 +1,8 @@
 import { AssistantName } from "@/components/assistant-name";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { isShellAgent } from "@/lib/shell-route";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/surface";
 import { requireUser } from "@/server/auth/current-user";
@@ -22,12 +23,13 @@ const PRO = [
 
 /** Free vs Pro, with one button. Payments and cancelling happen on Stripe's pages. */
 export default async function PlanPage({ searchParams }: { searchParams: Promise<{ upgraded?: string; need?: string }> }) {
+  // Inside the App Store app there is no plan or price (subscriptions must go through Apple; owner, 2026-12-07): the page
+  // itself goes back to Settings, so nothing (a "needs Pro" redirect included) lands on it. The browser is unchanged.
+  if (isShellAgent((await headers()).get("user-agent"))) redirect("/settings");
   if (!billingConfig()) notFound();
   const sp = await searchParams;
   const u = await requireUser();
   const pro = isPro(u);
-  // Inside the App Store app, subscriptions must go through Apple, so the web checkout isn't offered there.
-  const inApp = ((await headers()).get("user-agent") ?? "").includes("LifeFlowApp");
   return (
     <div className="flex flex-col gap-5">
       <SettingsHeader title="Plan" />
@@ -50,15 +52,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             Free keeps everything you add yourself, plus {FREE_JARVIS_PER_DAY} messages with <AssistantName /> a day.
           </p>
         )}
-        {inApp && !pro ? (
-          <p className="mt-5 text-sm text-text-2">Upgrading isn&apos;t available in the app yet.</p>
-        ) : (
-          <form action={pro ? manageBillingAction : upgradeAction} className="mt-5">
-            <Button type="submit" className="w-full">
-              {pro ? "Manage or cancel" : "Upgrade to Pro"}
-            </Button>
-          </form>
-        )}
+        <form action={pro ? manageBillingAction : upgradeAction} className="mt-5">
+          <Button type="submit" className="w-full">
+            {pro ? "Manage or cancel" : "Upgrade to Pro"}
+          </Button>
+        </form>
       </Card>
     </div>
   );
