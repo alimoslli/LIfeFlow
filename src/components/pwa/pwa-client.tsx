@@ -2,6 +2,7 @@
 import { disconnectAppleHealth } from "@/lib/native-health";
 import { standalone } from "@/lib/push-client";
 import { clearWidget } from "@/lib/native-widget";
+import { stopNativeServices } from "@/lib/native-bind";
 import { removeNativePush } from "@/lib/native-push";
 import { clearResumeToken } from "@/lib/plaid-resume";
 import { useRouter } from "next/navigation";
@@ -253,7 +254,9 @@ async function clearSavedPages() {
  * Changes still waiting are sent first when there is a connection.
  */
 export async function clearOfflineData() {
-  // inside the iPhone app: this phone leaves this account (notifications, Apple Health key) before the session ends
+  // inside the iPhone app: stop what runs for this account first (the widget's timer, the token listener), so the next person who signs
+  // in without a reload gets the full account check and a fresh start; then this phone leaves this account before the session ends
+  stopNativeServices();
   await removeNativePush();
   await disconnectAppleHealth();
   await clearWidget();
