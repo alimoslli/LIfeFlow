@@ -964,8 +964,10 @@ export function JarvisChat({
               />
               {/* Before Allow (or when the skyling isn't available) these two could only be greyed out, and at Extra large text they
                   squeezed the placeholder onto three lines; they come with the permission. */}
-              {!busy && canSend && <ScreenLookButton disabled={refreshing} />}
-              {!busy && canSend && <VoiceButton assistantName={assistantName} disabled={refreshing} onStart={() => setTalking(true)} />}
+              <span className={canSend ? "contents" : "hidden"}>
+                {!busy && <ScreenLookButton disabled={!canSend || refreshing} />}
+                {!busy && <VoiceButton assistantName={assistantName} disabled={!canSend || refreshing} onStart={() => setTalking(true)} />}
+              </span>
               {busy ? (
                 <button type="button" onClick={stop} className="lf-chip-night h-11 w-11 shrink-0 rounded-[0.875rem]" aria-label="Stop">
                   <Square className="h-3.5 w-3.5" />
