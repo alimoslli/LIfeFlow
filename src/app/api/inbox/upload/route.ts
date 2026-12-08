@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { todayIn } from "@/lib/dates";
 import { getSessionUser } from "@/server/auth/current-user";
+import { moneyLocked } from "@/server/auth/money-lock";
+import { MONEY_LOCKED_LINE } from "@/server/auth/money-writes";
 import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/server/http";
 import { sniffMime } from "@/server/uploads";
@@ -16,6 +18,8 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
+    // the inbox files bills, spends and paychecks: while Money is locked it files nothing (auth/money-writes.ts)
+    if (await moneyLocked(user)) throw new HttpError(403, MONEY_LOCKED_LINE);
     await enforceRateLimit(`inbox-upload:${user.id}`, 30, 3600);
     const form = await req.formData();
     const text = String(form.get("text") ?? "").slice(0, 20_000);

@@ -18,6 +18,7 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
+    // no lock check here: the link token (checked) already proved an unlocked moment, and the bank window can outlast the lock's wait
     const parsed = body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Invalid request");
     await enforceRateLimit(`plaid-exchange:${user.id}`, 10, 600);

@@ -8,6 +8,8 @@ import { withCurrentUser } from "./auth/current-user";
 import type { UserScope } from "./db/with-user";
 import { audit } from "./services/audit";
 import { ServiceError } from "./services/errors";
+import { moneyLocked } from "./auth/money-lock";
+import { isMoneyWrite, MONEY_LOCKED_LINE } from "./auth/money-writes";
 import { plainValidation } from "@/lib/validation-message";
 import type { Added } from "@/lib/added";
 
@@ -67,6 +69,8 @@ export async function mutate(
     const done: { user?: SessionUser } = {};
     const message = await withCurrentUser(
       async (scope, user) => {
+        // money writes respect the Money lock (money-writes.ts)
+        if (isMoneyWrite(name) && (await moneyLocked(user))) throw new ServiceError(MONEY_LOCKED_LINE, "forbidden");
         const m = await fn(scope, user);
         await audit(scope, "user", name);
         done.user = user;

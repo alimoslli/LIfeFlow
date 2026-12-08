@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/server/auth/current-user";
+import { moneyLocked } from "@/server/auth/money-lock";
+import { isMoneyWrite, MONEY_LOCKED_LINE } from "@/server/auth/money-writes";
 import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/server/http";
 import { audit } from "@/server/services/audit";
@@ -23,11 +25,17 @@ export async function POST(req: Request) {
     // Changes belong to the account that made them: never apply them to another one.
     if (body.data.userId && body.data.userId !== user.id) throw new HttpError(409, "These changes were made in a different account.");
     const results: ReplayResult[] = [];
+    let locked: boolean | null = null; // asked once, only when a money change is in the batch
     for (const raw of body.data.ops) {
       const op = offlineOpSchema.safeParse(raw);
       const id = typeof (raw as { id?: unknown })?.id === "string" ? (raw as { id: string }).id : "unknown";
       if (!op.success) {
         results.push({ id, status: "failed", error: "Invalid change" });
+        continue;
+      }
+      // money writes respect the Money lock (auth/money-writes.ts); the phone keeps the change and sends it again once Money is unlocked
+      if (isMoneyWrite(op.data.kind) && (locked ??= await moneyLocked(user))) {
+        results.push({ id: op.data.id, status: "failed", error: MONEY_LOCKED_LINE, retryable: true });
         continue;
       }
       try {

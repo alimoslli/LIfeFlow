@@ -39,7 +39,8 @@ export async function settingsDoors(): Promise<SettingsDoors> {
     ...(billingConfig() && !inShell ? [{ href: "/settings/plan", icon: "star", label: "Plan" } satisfies Door] : []),
     ...(smsConfig() ? [{ href: "/settings/text", icon: "chat", label: `Text ${d.assistant}` } satisfies Door] : []),
     { href: "/settings/data", icon: "shield", label: "Privacy and your data", detail: "Download, bring back or delete" },
-    { href: "/settings/mac", icon: "today", label: "On your Mac", detail: "Your skyling and day box on your desktop" },
+    // the Mac app's own switches mean nothing inside the iPhone app
+    ...(inShell ? [] : [{ href: "/settings/mac", icon: "today", label: "On your Mac", detail: "Your skyling and day box on your desktop" } satisfies Door]),
     { href: "/settings/invite", icon: "gift", label: "Invite and feedback", detail: "Share your link, or tell us what to fix" },
   ];
   return { name: d.name, email: d.email, doors };
