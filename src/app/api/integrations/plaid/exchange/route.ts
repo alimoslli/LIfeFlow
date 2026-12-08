@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/server/auth/current-user";
-import { moneyLocked } from "@/server/auth/money-lock";
-import { MONEY_LOCKED_LINE } from "@/server/auth/money-writes";
 import { withPlaidSyncLock } from "@/server/db/job-lock";
 import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError } from "@/server/http";
@@ -20,8 +18,7 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUser();
     if (!user) throw new HttpError(401, "Not signed in");
-    // connecting or syncing a bank is a money write: refused while Money is locked (auth/money-writes.ts)
-    if (await moneyLocked(user)) throw new HttpError(403, MONEY_LOCKED_LINE);
+    // no lock check here: the link token (checked) already proved an unlocked moment, and the bank window can outlast the lock's wait
     const parsed = body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Invalid request");
     await enforceRateLimit(`plaid-exchange:${user.id}`, 10, 600);

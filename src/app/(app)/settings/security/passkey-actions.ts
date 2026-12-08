@@ -10,7 +10,7 @@ import { SESSION_COOKIE, setMoneyUnlockedAt } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/client";
 import { updatePreferences } from "@/server/services/accounts";
 import { ServiceError } from "@/server/services/errors";
-import { MONEY_LOCK_IDLE_CHOICES } from "@/server/auth/money-lock";
+import { MONEY_LOCK_DEFAULT_IDLE, MONEY_LOCK_IDLE_CHOICES } from "@/server/auth/money-lock";
 
 const asService = async <T>(fn: () => Promise<T>) => {
   try {
@@ -64,6 +64,10 @@ export async function setMoneyLockAction(_p: ActionState, fd: FormData): Promise
       const was = u.preferences?.moneyLock?.enabled === true;
       if (enabled && !(await listPasskeys(getDb(), u.id)).length) throw new ServiceError("Add a passkey (Face ID or Touch ID) first. The lock uses it.");
       if (was && !enabled && (await moneyLocked(u))) throw new ServiceError("Unlock Money with Face ID first, then turn the lock off.");
+      // a longer wait is a weaker lock: a locked session can't lengthen it (shortening is always fine)
+      const wasIdle = u.preferences?.moneyLock?.idleMinutes ?? MONEY_LOCK_DEFAULT_IDLE;
+      if (was && enabled && idle > wasIdle && (await moneyLocked(u)))
+        throw new ServiceError("Unlock Money with Face ID first, then change how long it stays open.");
       await updatePreferences(getDb(), u.id, { moneyLock: { enabled, idleMinutes: idle } });
       // Turning it on counts as an unlock for this session, so it doesn't lock the moment it's saved.
       if (enabled && !was) await setMoneyUnlockedAt(getDb(), (await cookies()).get(SESSION_COOKIE)?.value ?? "", new Date());

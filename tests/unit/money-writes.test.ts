@@ -22,9 +22,16 @@ function mutateNames() {
 
 /** Words that mean money in an action name. Personal goals (goal.personal.*) are not money. */
 /** Reviewed: changing the Money lock's own settings is a security setting with its own passkey check, not a money write. */
-const NOT_MONEY = new Set(["money.lock_settings"]);
+const NOT_MONEY = new Set([
+  "money.lock_settings", // its own check: turning it off or lengthening the wait needs an unlock (passkey-actions.ts)
+  "paycheck.create", // Work is outside the lock
+  "goal.milestone_seen", // a background celebration marker, not a change the person makes
+  "inbox.sender_add", // which addresses may forward mail: not money
+  "inbox.sender_verify",
+  "inbox.sender_remove",
+]);
 const LOOKS_LIKE_MONEY =
-  /^(transaction|recurring|subscription|account|holding|paycheck|category_rule|budget|bill|goal(?!\.personal)|money|finance|plaid|integration\.plaid)/;
+  /^(inbox|transaction|recurring|subscription|account|holding|paycheck|category_rule|budget|bill|goal(?!\.personal)|money|finance|plaid|integration\.plaid)/;
 
 describe("every money write is on the Money lock's list (auth/money-writes.ts)", () => {
   it("a mutate name that looks like money is a money write", () => {
@@ -44,7 +51,7 @@ describe("every money write is on the Money lock's list (auth/money-writes.ts)",
       "goal.delete",
       "account.plaid.excluded",
       "subscription.cancelled",
-      "paycheck.create",
+      "inbox.answer_question",
     ])
       expect(isMoneyWrite(n), n).toBe(true);
   });
@@ -57,7 +64,7 @@ describe("every money write is on the Money lock's list (auth/money-writes.ts)",
   });
 
   it("every user-facing bank route checks the lock", () => {
-    for (const r of ["exchange", "sync", "link-token"])
-      expect(readFileSync(`src/app/api/integrations/plaid/${r}/route.ts`, "utf8"), r).toContain("moneyLocked(user)");
+    for (const r of ["integrations/plaid/sync", "integrations/plaid/link-token", "inbox/upload"])
+      expect(readFileSync(`src/app/api/${r}/route.ts`, "utf8"), r).toContain("moneyLocked(user)");
   });
 });
