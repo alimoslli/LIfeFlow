@@ -1,4 +1,6 @@
 "use client";
+import { useSyncExternalStore } from "react";
+import { inShellApp } from "@/lib/shell-route";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import { ActionButton, ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/ui/button";
@@ -10,6 +12,12 @@ type Connection = { host: string | null; status: string; lastSynced: string | nu
 
 /** Canvas, read-only: the Calendar Feed link (works for every student) or, where the school allows it, an access token. */
 export function CanvasCard({ connection }: { connection: Connection | null }) {
+  // Inside the iPhone app Canvas just opens (in Safari); "in a web browser" is only for the website. The server draws the website's words.
+  const inApp = useSyncExternalStore(
+    () => () => {},
+    inShellApp,
+    () => false,
+  );
   return (
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
@@ -51,7 +59,7 @@ export function CanvasCard({ connection }: { connection: Connection | null }) {
         <div className="mt-4 flex flex-col gap-4">
           <ActionForm action={connectCanvasFeedAction}>
             <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-text-2">
-              <li>Open Canvas in a web browser and go to Calendar.</li>
+              <li>{inApp ? "Open Canvas and go to Calendar." : "Open Canvas in a web browser and go to Calendar."}</li>
               <li>Choose Calendar Feed (bottom of the right side) and copy the link.</li>
               <li>Paste it here. Skylings only reads your due dates and class events.</li>
             </ol>
