@@ -22,6 +22,19 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.skylingsapp.app.open</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>skylings</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Skylings uses the microphone when you talk to your skyling by voice. Nothing is recorded unless you start a voice chat.</string>
 	<key>NSCameraUsageDescription</key>

@@ -72,8 +72,14 @@ describe("the sign-in return and what the shell allows", () => {
     expect(codeFromReturnUrl(`https://skylingsapp.com/app-return?code=short`)).toBeNull();
   });
 
-  it("registers no custom URL scheme (any app could claim it) and has the push entitlement", () => {
-    expect(read("ios/App/App/Info.plist")).not.toContain("CFBundleURLSchemes");
+  it("registers no custom URL scheme for sign-in (any app could claim it), only the widget's skylings://open, and has the push entitlement", () => {
+    const plist = read("ios/App/App/Info.plist");
+    // the one scheme is the widget's tap link: it carries a plain path only and never a code or token (see AppDelegate and WidgetStore.pathFromOpenLink)
+    expect([...plist.matchAll(/<key>CFBundleURLSchemes<\/key>\s*<array>([\s\S]*?)<\/array>/g)].map((m) => m[1].replace(/\s+/g, ""))).toEqual([
+      "<string>skylings</string>",
+    ]);
+    expect(read("ios/App/App/AppDelegate.swift")).toContain("pathFromOpenLink");
+    expect(read("ios/App/Shared/WidgetStore.swift")).not.toMatch(/code=|token=|"code"|"token"/);
     expect(read("ios/App/App/App.entitlements")).toContain("aps-environment");
     expect(read("ios/App/App/NativeAuthPlugin.swift")).toContain(".https(host:");
     expect(read("ios/App/App/NativeAuthPlugin.swift")).not.toMatch(/callbackURLScheme/);

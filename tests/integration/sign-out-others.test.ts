@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { isRememberedDevice, rememberDevice } from "@/server/auth/remembered-devices";
-import { createSession, validateSession } from "@/server/auth/sessions";
-import { signOutOtherSessions } from "@/server/auth/sign-out-others";
+import { createSession, hashSessionToken, validateSession } from "@/server/auth/sessions";
+import { signOutOtherSessions } from "@/server/services/accounts";
 import { closeDb, getDb } from "@/server/db/client";
 import { healthTokens, nativePushDevices } from "@/server/db/schema";
 import { withUser } from "@/server/db/with-user";
@@ -32,7 +32,7 @@ describe("a password change and 'sign out others' end what the iPhone app holds 
   it("only this session stays; remembered phones, every phone's notifications and the app's Health key go; the person's own key stays", async () => {
     const { u, here, there, device, app, mine } = await twoPhones();
     expect(await isRememberedDevice(getDb(), u.user.id, device)).toBe(true);
-    await signOutOtherSessions(getDb(), u.user.id, here.token);
+    await signOutOtherSessions(getDb(), u.user.id, hashSessionToken(here.token));
 
     expect(await validateSession(getDb(), here.token)).not.toBeNull();
     expect(await validateSession(getDb(), there.token)).toBeNull();
@@ -52,7 +52,7 @@ describe("a password change and 'sign out others' end what the iPhone app holds 
 
   it("this phone can register again afterwards", async () => {
     const { u, here } = await twoPhones();
-    await signOutOtherSessions(getDb(), u.user.id, here.token);
+    await signOutOtherSessions(getDb(), u.user.id, hashSessionToken(here.token));
     await u.run((s) => saveNativeDevice(s, { token: tok(71), platform: "ios", environment: "production" }));
     const devices = await u.run((s) => s.tx.select().from(nativePushDevices).where(eq(nativePushDevices.userId, u.user.id)));
     expect(devices).toHaveLength(1);

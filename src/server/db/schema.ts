@@ -1792,6 +1792,54 @@ export const healthTokens = pgTable(
   (t) => [uniqueIndex("health_tokens_hash_uq").on(t.tokenHash), index("health_tokens_user_idx").on(t.userId)],
 );
 
+/**
+ * The iPhone widget's own key (`lfw_...`, hash only; migration 0096). It can do three things and nothing else: read the day's
+ * widget payload, tick a to-do, and remove itself. One live key per phone (`device`, an install id the app made). It is found by its
+ * hash before any user context exists, through the narrow "key_lookup" policy (only the row whose hash this transaction names).
+ */
+export const widgetKeys = pgTable(
+  "widget_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userRef(),
+    device: text("device").notNull(),
+    keyHash: text("key_hash").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: tstz("last_used_at"),
+    revokedAt: tstz("revoked_at"),
+  },
+  (t) => [
+    uniqueIndex("widget_keys_hash_uq").on(t.keyHash),
+    index("widget_keys_user_idx").on(t.userId),
+    ownerPolicy(),
+    pgPolicy("key_lookup", {
+      as: "permissive",
+      for: "all",
+      using: sql`key_hash = nullif(current_setting('app.widget_key_hash', true), '')`,
+      withCheck: sql`key_hash = nullif(current_setting('app.widget_key_hash', true), '')`,
+    }),
+  ],
+);
+
+/**
+ * Live Activity tokens the phone registers (push-to-start, and one per running activity). Sealed at rest like a device token.
+ * `activityRef` is "" for the push-to-start token. Never exported, never logged.
+ */
+export const liveActivityTokens = pgTable(
+  "live_activity_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userRef(),
+    device: text("device").notNull(),
+    kind: text("kind").notNull(),
+    activityRef: text("activity_ref").notNull().default(""),
+    token: sealedText("token").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("live_tokens_uq").on(t.userId, t.device, t.kind, t.activityRef), index("live_tokens_user_idx").on(t.userId), ownerPolicy()],
+);
+
 export type JarvisRunOutcome = "ok" | "error" | "cancelled" | "step_limit";
 
 /**
