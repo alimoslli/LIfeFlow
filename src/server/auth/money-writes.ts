@@ -1,0 +1,24 @@
+/**
+ * Money writes respect the Money lock (COO, 2026-12-08, a pre-approved security fix): a lock that can be written through isn't a lock.
+ * `mutate` refuses these action names while Money is locked in this session, with one plain sentence and nothing else about the lock.
+ * Plaid syncs and crons are not user writes and never pass through here. A new money action must be listed (tests/unit/money-writes.test.ts
+ * fails on a `mutate` name that looks like money and isn't).
+ */
+export const MONEY_LOCKED_LINE = "Unlock Money to change this.";
+
+/** Every action that writes money: transactions, bills and subscriptions, accounts and holdings, money goals and budgets, pay, category rules. */
+const MONEY_PREFIXES = ["transaction.", "recurring.", "subscription.", "account.", "holding.", "paycheck.", "category_rule.", "budget."];
+const MONEY_NAMES = new Set([
+  "goal.create",
+  "goal.update",
+  "goal.archive",
+  "goal.contribution",
+  "goal.milestone_seen",
+  "goal.delete", // a money goal to the trash (trashAction names it `${kind}.delete`; personal goals are goal.personal.*)
+  "integration.plaid.disconnected",
+]);
+
+export const isMoneyWrite = (name: string) => MONEY_NAMES.has(name) || MONEY_PREFIXES.some((p) => name.startsWith(p));
+
+/** Trash kinds that hold money (their delete and restore are money writes). */
+export const MONEY_TRASH_KINDS = new Set(["transaction", "goal", "budget"]);

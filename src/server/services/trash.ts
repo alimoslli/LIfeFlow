@@ -110,6 +110,16 @@ function revive(table: Table, row: Record<string, unknown>) {
 const TABLES: Table[] = Object.values(SPECS).flatMap((s) => [s.table, ...(s.children ?? []).map((c) => c.table)]);
 
 /** Puts everything back exactly as it was (same ids). */
+/** The kinds of these trash entries (the person's own; unknown ids are left out). */
+export async function trashKinds(scope: UserScope, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await scope.tx
+    .select({ kind: trash.kind })
+    .from(trash)
+    .where(and(inArray(trash.id, ids), eq(trash.userId, scope.userId)));
+  return rows.map((r) => r.kind);
+}
+
 export async function restoreFromTrash(scope: UserScope, trashId: string) {
   const [entry] = await scope.tx
     .select()
