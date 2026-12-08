@@ -4,9 +4,7 @@ import { useRouter } from "next/navigation";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 import type { PixelName } from "@/components/pixel/art";
 import { Sheet } from "@/components/ui/sheet";
-import type { ActionState } from "@/server/actions";
 import { EditableBlock, type Block } from "../plan/block-editor";
-import { EventDialog } from "./event-dialog";
 
 export type SheetThing = {
   key: string;
@@ -31,9 +29,6 @@ export function DaySheet({
   things,
   skyHref,
   closeHref,
-  defaultDate,
-  courses,
-  addAction,
 }: {
   weekday: string;
   date: string;
@@ -41,9 +36,6 @@ export function DaySheet({
   things: SheetThing[];
   skyHref: string | null;
   closeHref: string;
-  defaultDate: string;
-  courses: { id: string; name: string; code: string | null }[];
-  addAction: (p: ActionState, fd: FormData) => Promise<ActionState>;
 }) {
   const router = useRouter();
   return (
@@ -77,18 +69,14 @@ export function DaySheet({
             ))}
           </ul>
         )}
-        <div className="flex items-center justify-between gap-3 pt-1">
-          {skyHref ? (
+        {skyHref && (
+          <div className="flex items-center gap-3 pt-1">
             <Link href={skyHref} className="tap flex items-center gap-2 text-sm font-medium">
               <PixelIcon name="today" className="h-4 w-4" />
               See this day on your sky
             </Link>
-          ) : (
-            <span />
-          )}
-          {/* until the one add control ships in the top bar (picture v6-8), the day keeps its own way to add an event */}
-          <EventDialog action={addAction} defaultDate={defaultDate} courses={courses} />
-        </div>
+          </div>
+        )}
       </section>
     </Sheet>
   );

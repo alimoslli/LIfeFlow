@@ -27,7 +27,7 @@ test("quick add stays open when the last sheet's close note arrives late", async
     );
   });
   await quickAddTodo(page, "First errand");
-  await expect(page.getByRole("status").filter({ hasText: 'Added "First errand"' })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: 'I put "First errand" on your to-dos.' })).toBeVisible();
   await openQuickAdd(page);
   const sheet = page.getByRole("dialog", { name: "Quick add" });
   const box = sheet.getByLabel("What do you need to do?");
@@ -36,5 +36,5 @@ test("quick add stays open when the last sheet's close note arrives late", async
   await expect(sheet).toBeVisible();
   await expect(box).toHaveValue("Second errand");
   await sheet.getByRole("button", { name: "Add to-do" }).click();
-  await expect(page.getByRole("status").filter({ hasText: 'Added "Second errand"' })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: 'I put "Second errand" on your to-dos.' })).toBeVisible();
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { queryAsUser, signUp } from "./helpers";
+import { addByHand, queryAsUser, signUp } from "./helpers";
 
 /** Set SHOTS=<dir> to save phone screenshots of each view. */
 const shot = async (page: Page, name: string) => {
@@ -52,7 +52,7 @@ test("Goals: the closest goal on top, Aiming for and Done in one page, both add 
   await expect(page.getByTestId("goal-line-ray")).toHaveCount(0);
 
   // + Goal opens the form; saving closes it and the goal appears
-  await page.getByRole("button", { name: "Goal", exact: true }).click();
+  await addByHand(page, "goal");
   const add = page.getByRole("dialog", { name: "Add a goal" });
   await add.getByLabel("Goal", { exact: true }).fill("Save for Lisbon");
   await add.getByRole("button", { name: "Add goal" }).click();
@@ -71,7 +71,7 @@ test("Goals: the closest goal on top, Aiming for and Done in one page, both add 
   await shot(page, "goals-done");
 
   // + Milestone opens its form
-  await page.getByRole("button", { name: "Milestone", exact: true }).click();
+  await addByHand(page, "milestone");
   const ms = page.getByRole("dialog", { name: "Add a milestone" });
   await ms.getByLabel("What happened", { exact: true }).fill("Ran my first mile");
   await ms.getByRole("button", { name: "Add milestone" }).click();

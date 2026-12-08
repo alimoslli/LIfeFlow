@@ -1,15 +1,12 @@
-import { AssistantName } from "@/components/assistant-name";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton, ActionForm } from "@/components/action-form";
 import { PixelIcon, pixel, type IconLike } from "@/components/pixel/pixel-icon";
 import { SubmitButton } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { Card } from "@/components/ui/surface";
 import { GoalClimb, GoalLine, type ClimbGoal } from "@/components/goals/climb";
 import { HorizonHead } from "@/components/money/horizon";
 import { SegmentedNav } from "@/components/ui/segmented-nav";
-import { SkylingIcon } from "@/components/skylings/sprite";
 import { formatDateStr, todayIn } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -23,16 +20,16 @@ import { recentCheckins } from "@/server/services/goal-checkins";
 import { listHabits } from "@/server/services/habits";
 import { lifeTimeline, whenLabel, type TimelineItem } from "@/server/services/milestones";
 import { listPersonalGoals } from "@/server/services/personal-goals";
-import { AskJarvisButton, CelebrateGoal } from "../money/money-client";
+import { CelebrateGoal } from "../money/money-client";
 import { checkHabitAction } from "../habits/actions";
 import { HabitsSection } from "../habits/habits-section";
-import { createMilestoneAction, deleteMilestoneAction, updateMilestoneAction } from "../milestones/actions";
+import { deleteMilestoneAction, updateMilestoneAction } from "../milestones/actions";
 import { closestAim } from "./closest";
 import { shareOf } from "@/lib/goal-climb";
 import "@/components/goals/goals.css";
-import { AddSheet, GoalSheet } from "./goal-sheet";
-import { MoneyGoalCard, NewMoneyGoal } from "./money-goal-card";
-import { NewPersonalGoal, PersonalGoals } from "./personal-goals";
+import { GoalSheet } from "./goal-sheet";
+import { MoneyGoalCard } from "./money-goal-card";
+import { PersonalGoals } from "./personal-goals";
 
 export const metadata: Metadata = { title: "Goals" };
 
@@ -53,10 +50,6 @@ const CATEGORY: Record<MilestoneCategory, { label: string; icon: IconLike }> = {
   family: { label: "Family", icon: pixel("person") },
   personal: { label: "Personal", icon: pixel("star") },
 };
-
-const TELL_STORY =
-  "I want to tell you about milestones in my life. Ask me one short question at a time about things I've done (school, work, moves, trips, achievements), and add each one to my milestones with the year.";
-const PLAN_GOAL = "Help me set a goal. Ask me one question at a time about what I want to reach, then create it.";
 
 const STREAK_UNIT = { daily: "days", weekly: "weeks", weekends: "weekends", payday: "paydays" } as const;
 
@@ -92,44 +85,6 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
   });
   const year = Number(d.today.slice(0, 4));
 
-  const add = done ? (
-    <AddSheet label="Milestone" title="Add a milestone">
-      <Card className="p-5">
-        <ActionForm action={createMilestoneAction} cheer={{ size: "big", label: "Milestone!" }} className="flex flex-col gap-3">
-          <Field label="What happened" htmlFor="ms-title">
-            <Input id="ms-title" name="title" required maxLength={200} placeholder="Graduated from high school" />
-          </Field>
-          <div className="flex gap-3">
-            <Field label="When" htmlFor="ms-when" className="flex-1">
-              <Input id="ms-when" name="when" maxLength={40} placeholder="2022 or May 2022" />
-            </Field>
-            <Field label="Kind" htmlFor="ms-cat" className="flex-1">
-              <Select id="ms-cat" name="category" defaultValue="personal">
-                {MILESTONE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY[c].label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <SubmitButton>Add milestone</SubmitButton>
-        </ActionForm>
-      </Card>
-      <AskJarvisButton prompt={TELL_STORY}>
-        <SkylingIcon className="h-5 w-5" /> Tell <AssistantName /> your story
-      </AskJarvisButton>
-    </AddSheet>
-  ) : (
-    <AddSheet label="Goal" title="Add a goal">
-      <NewPersonalGoal />
-      {!locked && <NewMoneyGoal accounts={d.accounts} />}
-      <AskJarvisButton prompt={PLAN_GOAL}>
-        <SkylingIcon className="h-5 w-5" /> Plan a goal with <AssistantName />
-      </AskJarvisButton>
-    </AddSheet>
-  );
-
   return (
     <div className="ms-page mx-auto max-w-[640px] lg:max-w-[720px]">
       {!done && d.money.find((g) => g.milestoneToCelebrate) && (
@@ -141,15 +96,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
         />
       )}
       <h1 className="sr-only font-display text-[2.375rem] leading-tight font-medium tracking-tight lg:not-sr-only lg:mb-2">Goals</h1>
-      {/* the add control is coming to the top bar (owner's pictures); until it ships the page keeps its own, quietly */}
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <SegmentedNav label="Goals" items={VIEWS} active={done ? "done" : "aiming"} />
-        </div>
-        <div className="flex min-h-[3.25rem] items-center" data-testid="goals-add">
-          {add}
-        </div>
-      </div>
+      <SegmentedNav label="Goals" items={VIEWS} active={done ? "done" : "aiming"} />
 
       {done ? <DoneView d={d} year={year} imported={imported} /> : <AimingView d={d} locked={locked} />}
     </div>

@@ -17,6 +17,7 @@ export function PinCard({
   onClose,
   onSaved,
   cheer,
+  onLanded,
   className,
   testid = "pin-card",
 }: {
@@ -27,6 +28,11 @@ export function PinCard({
   onSaved?: (what: "saved" | "undone") => void;
   /** A star for what was added. Omitted: nothing plays here (the Mac app plays it next to the skyling instead). */
   cheer?: () => void;
+  /**
+   * The add sheet's way: when the save lands, the card closes and this says what was added (`message`) with an `undo` that takes back exactly
+   * that, so the skyling can say it in its own words with a real Undo (owner, 2026-12-06). Omitted: the card shows its own landed step.
+   */
+  onLanded?: (message: string, undo: () => Promise<boolean>) => void;
   className?: string;
   testid?: string;
 }) {
@@ -48,10 +54,20 @@ export function PinCard({
       setPhase("ask");
       return setError(r?.error ?? "That didn't save. Try again.");
     }
+    cheer?.();
+    if (onLanded) {
+      const token = r.undo ?? null;
+      onLanded(r.message ?? "Added.", async () => {
+        const u = token ? await undoPinAction(token).catch(() => null) : null;
+        onSaved?.("undone");
+        return !!u?.ok;
+      });
+      onSaved?.("saved");
+      return onClose();
+    }
     setMessage(r.message ?? "Added.");
     setToken(r.undo ?? null);
     setPhase("saved");
-    cheer?.();
     onSaved?.("saved");
   }
   async function undo() {

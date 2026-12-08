@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUp } from "./helpers";
+import { addByHand, signUp } from "./helpers";
 
 /**
  * What's due is a section of School, not a page of its own (owner's page map, 2026-11-10): the next 7 days by default
@@ -11,14 +11,14 @@ test("School shows what's due under the classes; the old Due link lands on it", 
   await signUp(page, "Maya Torres");
 
   await page.goto("/school");
-  await page.getByRole("button", { name: "Add course" }).first().click();
+  await addByHand(page, "course");
   const course = page.getByRole("dialog", { name: "Add a course" });
   await course.getByLabel("Course name").fill("Intro to Biology");
   await course.getByLabel("Code").fill("BIO 110");
   await course.getByRole("button", { name: "Add course" }).click();
   await expect(course).toBeHidden();
 
-  await page.getByRole("button", { name: "Add assignment" }).first().click();
+  await addByHand(page, "assignment");
   const add = page.getByRole("dialog", { name: "Add an assignment" });
   await add.getByLabel("Title").fill("Lab report 3");
   // two days out: inside "Next 7 days" on every day of the week (in the calendar week it fell into next week on a Saturday
@@ -56,12 +56,12 @@ test("an empty Next 7 days says what is still open and leads to it", async ({ pa
   test.setTimeout(120_000);
   await signUp(page, "Maya Torres");
   await page.goto("/school");
-  await page.getByRole("button", { name: "Add course" }).first().click();
+  await addByHand(page, "course");
   const course = page.getByRole("dialog", { name: "Add a course" });
   await course.getByLabel("Course name").fill("Intro to Biology");
   await course.getByRole("button", { name: "Add course" }).click();
   await expect(course).toBeHidden();
-  await page.getByRole("button", { name: "Add assignment" }).first().click();
+  await addByHand(page, "assignment");
   const add = page.getByRole("dialog", { name: "Add an assignment" });
   await add.getByLabel("Title").fill("Final paper");
   // two weeks out: never in the next 7 days

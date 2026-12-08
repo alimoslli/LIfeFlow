@@ -55,7 +55,8 @@ export async function createShiftAction(_p: ActionState, fd: FormData): Promise<
       notes: f.notes,
     });
     const n = await shiftOverlaps(s, shift);
-    return n ? `Shift added. Heads up: it overlaps ${n} other shift${n === 1 ? "" : "s"}.` : "Shift added.";
+    const message = n ? `Shift added. Heads up: it overlaps ${n} other shift${n === 1 ? "" : "s"}.` : "Shift added.";
+    return { message, added: { kind: "shift" as const, id: shift.id, title: "A shift" } };
   });
 }
 

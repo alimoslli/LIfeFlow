@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { queryAsUser, signUp } from "./helpers";
+import { addByHand, queryAsUser, signUp } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -10,7 +10,7 @@ async function nextCel(page: Page) {
 }
 
 async function addGoal(page: Page, title: string) {
-  await page.getByRole("button", { name: "Goal", exact: true }).click();
+  await addByHand(page, "goal");
   await page.getByLabel("Goal", { exact: true }).fill(title);
   await page.getByRole("button", { name: "Add goal" }).click();
   await expect(page.getByRole("button", { name: new RegExp(title) }).first()).toBeVisible();
