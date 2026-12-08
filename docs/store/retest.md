@@ -24,6 +24,7 @@ In Xcode: pick **Ali's iPhone** at the top, Product › **Clean Build Folder**, 
 9. **Google** → a clear message that two-step accounts use email or a passkey.
 10. **Health** → one-tap Connect Apple Health; steps show.
 11. **Settings › Notifications** → your phone is listed as **"iPhone app"**; "Send test" → a notification **arrives on the phone**. "Widget on this phone" is listed too.
+11b. **After a password change**: Settings › Security, change your password in the app, then Settings › Notifications › **Send test** right away → it still arrives on this phone.
 12. **Widgets (new)**: open Today and wait 30 seconds (it draws the wheel pictures). Go home, remove the old Skylings widget, then add the new ones (long-press empty space › + › Skylings): **small, medium and large**.
     - They show **your real wheel** with your skyling and what's next with its time.
     - Tap the wheel → it **flips to the timeline**; tap again → back.

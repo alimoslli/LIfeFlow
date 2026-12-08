@@ -23,6 +23,8 @@ type Common = {
   /** Hovering makes every skyling on the page cheer. */
   cheer?: boolean;
   loading?: boolean;
+  /** A long label wraps onto a second line instead of being cut (the first-run note, at Extra large text). */
+  wrap?: boolean;
   className?: string;
   children: ReactNode;
 };
@@ -51,11 +53,11 @@ function classes({ variant = "sun", size = "md", day, className }: Common) {
   return cn("lf-sb", `lf-sb-${variant}`, size === "sm" && "lf-sb-sm", day && "lf-sb-day", className);
 }
 
-function Inner({ chip = true, skyling = "ray", loading, variant = "sun", children }: Common) {
+function Inner({ chip = true, skyling = "ray", loading, variant = "sun", wrap, children }: Common) {
   const showChip = chip && variant !== "glass";
   return (
     <>
-      <span className="min-w-0 truncate">{children}</span>
+      <span className={cn("min-w-0", wrap ? "py-1.5" : "truncate")}>{children}</span>
       {(showChip || loading) && (
         <span className="lf-sb-chip" aria-hidden>
           {loading ? (
@@ -74,8 +76,8 @@ function Inner({ chip = true, skyling = "ray", loading, variant = "sun", childre
 
 /** The new button (first-run pages): a real <button>. */
 export const SkyButton = forwardRef<HTMLButtonElement, Common & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">>(function SkyButton(props, ref) {
-  const { variant, size, chip, skyling, day, cheer, loading, className, children, disabled, onPointerDown, onPointerEnter, ...rest } = props;
-  const look = { variant, size, chip, skyling, day, cheer, loading, className, children };
+  const { variant, size, chip, skyling, day, cheer, loading, wrap, className, children, disabled, onPointerDown, onPointerEnter, ...rest } = props;
+  const look = { variant, size, chip, skyling, day, cheer, loading, wrap, className, children };
   return (
     <button
       ref={ref}

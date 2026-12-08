@@ -13,9 +13,19 @@ import type { Added } from "@/lib/added";
 
 /** `undo` is a trash id: the toast's Undo button restores it. */
 /** `sun`: the action earned a sun on the skyling's cloud, so a "big" cheer plays the sun (otherwise a star). */
-export type ActionState = { ok: boolean; error?: string; message?: string; undo?: string; sun?: boolean; added?: Added; at: number } | null;
+/** `phonesReset`: every phone's notification registration and the app's Apple Health key were removed (a password change, sign out others), so this phone registers again at once. */
 /** `added`: a thing the person just put on their sky; the skyling says so in its own words and Undo takes exactly that back (`undoAddedAction`). */
-export type MutationResult = string | void | { message?: string; undo?: string; sun?: boolean; added?: Added };
+export type ActionState = {
+  ok: boolean;
+  error?: string;
+  message?: string;
+  undo?: string;
+  sun?: boolean;
+  phonesReset?: boolean;
+  added?: Added;
+  at: number;
+} | null;
+export type MutationResult = string | void | { message?: string; undo?: string; sun?: boolean; phonesReset?: boolean; added?: Added };
 
 /** FormData → plain object; blank strings become undefined. */
 export function formObject(fd: FormData): Record<string, string | undefined> {
@@ -67,7 +77,15 @@ export async function mutate(
     if (done.user) proactiveAfterMutation(name, done.user);
     for (const p of opts.revalidate ?? ["/"]) revalidatePath(p, "layout");
     if (message && typeof message === "object")
-      return { ok: true, message: message.message, undo: message.undo, sun: message.sun, added: message.added, at: Date.now() };
+      return {
+        ok: true,
+        message: message.message,
+        undo: message.undo,
+        sun: message.sun,
+        phonesReset: message.phonesReset,
+        added: message.added,
+        at: Date.now(),
+      };
     return { ok: true, message: message || undefined, at: Date.now() };
   } catch (e) {
     unstable_rethrow(e);

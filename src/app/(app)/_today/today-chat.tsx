@@ -9,6 +9,7 @@ import { currentChat, forgetChat, joinNewVisit, onChatChanged, rememberChat, set
 import { setAiConsentAction } from "@/app/(app)/settings/actions";
 import { undoChatToolsAction } from "@/app/(app)/jarvis/actions";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
+import { SkylingSprite } from "@/components/skylings/sprite";
 import { cheerSkylings } from "@/components/skylings/night";
 import { skylingDoes } from "@/components/skylings/activity";
 import { OFFER_REPLIES, offersToAct, UNDOABLE_TOOLS } from "@/components/jarvis/suggestions";
@@ -73,7 +74,7 @@ const SERVER: State = { reply: null, conversationId: null, busy: false, owner: n
  * last person's words). Rendered once on Today, so it covers the bar on a phone and the one under the wheel on a laptop.
  */
 export function TodayOwner({ userId }: { userId: string }) {
-  const { tz } = useShell();
+  const { tz, skyling } = useShell();
   useLayoutEffect(() => {
     if (state.owner !== userId) set({ owner: userId, reply: null });
   }, [userId]);
@@ -255,6 +256,7 @@ export function PlanWeekLink({ className }: { className?: string }) {
 /** Under the bar: the answer, what was saved, its buttons, and the way into the whole chat. */
 export function TodayReplyCard({ name, refresh, fill = false }: { name: string; refresh: () => void; fill?: boolean }) {
   const { reply, conversationId, busy } = useTodayChat();
+  const { skyling } = useShell();
   if (!reply) return null;
   const saved = reply.tools.filter((t) => t.status === "ok" && savesSomething(t.name));
   const canUndo = (name?: string) => !!name && (UNDOABLE_TOOLS as readonly string[]).includes(name);
@@ -284,7 +286,14 @@ export function TodayReplyCard({ name, refresh, fill = false }: { name: string; 
     >
       <div className="flex shrink-0 items-center gap-3">
         {/* what you asked, unless it's in the middle of Today, where there's no room to say it twice */}
-        {fill ? <span className="flex-1" /> : <p className="min-w-0 flex-1 truncate text-xs text-muted">You: {reply.question}</p>}
+        {fill ? (
+          <span className="flex min-w-0 flex-1 items-center gap-2" data-testid="reply-skyling">
+            <SkylingSprite companion={skyling} className="h-7 w-7 shrink-0" />
+            <span className="text-[0.6875rem] font-bold tracking-[0.14em] text-sun-ink uppercase">{name}</span>
+          </span>
+        ) : (
+          <p className="min-w-0 flex-1 truncate text-xs text-muted">You: {reply.question}</p>
+        )}
         {conversationId && (
           <Link href="/jarvis" prefetch={false} className="shrink-0 text-sm font-medium text-accent">
             Open the chat
@@ -448,7 +457,7 @@ export function TodayMiddle({
   /** The day's shift, or "No work today" on a usual work day (services/next-up.ts `workTodayLine`). */
   work?: string | null;
   /** The skyling's one note: a link, a question it sends, or words it puts in the bar. */
-  note: { text: string; href?: string; prompt?: string; fill?: string; attention?: boolean } | null;
+  note: { text: string; href?: string; prompt?: string; fill?: string; attention?: boolean; label?: string } | null;
   /** "Plan my week →" under the note (Sundays, services/planner/week.ts `planWeekToday`). */
   planWeek?: boolean;
   /** Something that must come first (the birthday question). */
@@ -457,7 +466,7 @@ export function TodayMiddle({
   const router = useRouter();
   const { reply } = useTodayChat();
   // the chat this visit is in, read from the cookie (lib/chat-session.ts): a new visit starts without one
-  const { tz } = useShell();
+  const { tz, skyling } = useShell();
   // the bar carries on the app's chat; a new window joins the open chat or starts fresh (lib/chat-session.ts)
   useEffect(() => {
     let alive = true;
@@ -475,31 +484,64 @@ export function TodayMiddle({
   const refresh = () => router.refresh();
   if (reply) return <TodayReplyCard name={name} refresh={refresh} fill />;
   if (children) return <div className="h-full overflow-y-auto">{children}</div>;
+  const action = note ? (note.href || note.prompt ? (note.label ?? "Show me") : null) : null;
+  const act = () => {
+    if (!note) return;
+    if (note.href) showStop(note.href) || router.push(note.href);
+    else if (note.prompt) void askOnToday(note.prompt, refresh);
+    else fillBar(note.fill ?? note.text);
+  };
   return (
-    // centred when it fits, from the top and scrolling when it doesn't, so the note and the brief are never cut (test students p0001 and p2047)
-    <div className="flex h-full flex-col items-center justify-center-safe gap-3 overflow-y-auto overscroll-contain px-1 py-1">
+    // the skyling's own words at the bar (owner's yes, 2026-12-06, picture 9a): its picture, one line, a quieter line, one
+    // quiet action. Sits at the bar's top edge; from the top and scrolling when it doesn't fit, so nothing is cut
+    <div className="flex h-full flex-col items-stretch justify-end-safe gap-2 overflow-y-auto overscroll-contain px-4 py-1">
       {note && (
-        <section aria-label={note.attention ? "Heads up" : "From your skyling"} className="contents">
-          <button
-            type="button"
-            data-testid="assistant-line"
-            onClick={() =>
-              note.href ? showStop(note.href) || router.push(note.href) : note.prompt ? void askOnToday(note.prompt, refresh) : fillBar(note.fill ?? note.text)
-            }
-            className="line-clamp-3 min-h-11 max-w-[22rem] shrink-0 text-center text-[0.9375rem] leading-snug font-medium text-text"
-          >
-            {note.text}
-          </button>
+        <section
+          aria-label={note.attention ? "Heads up" : "From your skyling"}
+          className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1"
+          data-today-note
+        >
+          <div className="flex min-w-[11rem] flex-1 items-center gap-3">
+            <SkylingSprite companion={skyling} className="h-11 w-11 shrink-0" />
+            <div className="min-w-0 flex-1 text-left">
+              <span data-testid="ask-skyling" className="block text-[0.6875rem] font-bold tracking-[0.14em] text-sun-ink uppercase">
+                {name}
+              </span>
+              <button
+                type="button"
+                data-testid="assistant-line"
+                onClick={act}
+                className="line-clamp-3 min-h-11 w-full text-left text-[0.9375rem] leading-snug font-medium text-text"
+              >
+                {note.text}
+              </button>
+              {work && (
+                <p className="text-sm leading-snug text-muted" data-testid="work-today">
+                  {work}
+                </p>
+              )}
+              {brief && (
+                <p className="text-sm leading-snug text-muted" data-testid="morning-brief">
+                  <span className="font-medium">Morning brief:</span> {brief}
+                </p>
+              )}
+            </div>
+          </div>
+          {action && (
+            <button type="button" onClick={act} className="lf-sb lf-sb-app lf-sb-sm shrink-0">
+              {action}
+            </button>
+          )}
         </section>
       )}
       {planWeek && <PlanWeekLink />}
-      {work && (
-        <p className="max-w-[22rem] shrink-0 text-center text-sm font-medium text-text-2" data-testid="work-today">
+      {!note && work && (
+        <p className="shrink-0 text-center text-sm font-medium text-text-2" data-testid="work-today">
           {work}
         </p>
       )}
-      {brief && (
-        <p className="max-w-[22rem] shrink-0 text-center text-sm text-text-2" data-testid="morning-brief">
+      {!note && brief && (
+        <p className="shrink-0 text-center text-sm text-text-2" data-testid="morning-brief">
           <span className="font-medium">Morning brief:</span> {brief}
         </p>
       )}
