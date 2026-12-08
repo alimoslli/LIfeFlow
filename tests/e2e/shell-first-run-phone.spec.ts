@@ -46,7 +46,8 @@ const fieldSizes = (page: Page) =>
       .map((e) => ({ what: e.getAttribute("name") ?? e.getAttribute("aria-label") ?? e.tagName, size: parseFloat(getComputedStyle(e).fontSize) })),
   );
 
-const NO_HOME_SCREEN = /Add to Home Screen|your Home Screen|Home Screen/i;
+// an ask to install the website (inside the iPhone app it is already installed); the widget card's "your day on the home screen" is not one
+const NO_HOME_SCREEN = /Add to Home Screen|to your Home Screen/i;
 
 test("sign-in and sign-up in the app: no website around them, the terms stay, and the fields never zoom", async ({ page }) => {
   await insets(page);
