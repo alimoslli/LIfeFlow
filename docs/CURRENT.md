@@ -1,6 +1,6 @@
 # What is true now (read this first; it wins over anything older)
 
-The COO keeps this page current. Every chat reads it at start and right after it compacts (a hook prints it). When an older note, plan line, picture, branch or memory disagrees with this page, this page is right and the older thing is out of date. Never bring back anything listed under "Retired". Last updated 2026-12-07 by the LF COO.
+The COO keeps this page current. Every chat reads it at start and right after it compacts (a hook prints it). When an older note, plan line, picture, branch or memory disagrees with this page, this page is right and the older thing is out of date. Never bring back anything listed under "Retired". Last updated 2026-12-08 by the LF COO.
 
 ## The product and the company
 - The app is **Skylings**. The characters are **skylings** (lower case): Dawn, Ray, Goldie, Twinkle, Dreamy, or the name the person gave theirs. **LifeFlow** is only the company ("Skylings by LifeFlow", legal lines, "LifeFlow HQ"). The naming rule is in `docs/marketing/WORDS.md`: "Ray noticed", "your skylings noticed", "Skylings" only for the product, never "the app noticed".
@@ -22,6 +22,14 @@ The COO keeps this page current. Every chat reads it at start and right after it
 - Inside the iPhone app it opens as the app, never the website; Today fits the screen and never scrolls; bars stay put.
 - Calendar is by weeks (option C). To-dos are stars under day tabs; Goals is the climb to a flag.
 - Approved and still to build, in order: the add control in the top bar and its sheet, Today's small touches, Bills, Notifications, Updates, Recap (Recap needs its rules first). The iPhone widget v2 (the owner's pictures of 2026-12-07) is being built by LF App Store.
+
+## How we spend (owner, 2026-12-08: "this is not free money")
+- One builder at a time per chat. Builders and helpers run on Sonnet; Opus only for qa-security reviews of money, security or data.
+- One full e2e run per change; a second only for money or security changes or a failure. No repeat runs for timing flakes.
+- The COO's scheduled light passes are off until the weekly limit resets. A usage warning means stop starting new work and tell the COO.
+
+## Next focus (owner, 2026-12-08)
+- The day wheel and the timeline: how they work and how the data shows on them. A read-only review comes first; fixes go ahead, changes to how it looks wait for the owner's yes.
 
 ## Retired (never bring these back)
 - The old smooth sun with two dots, and any logo other than the pixel sun.
