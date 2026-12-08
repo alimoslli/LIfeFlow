@@ -4,6 +4,7 @@ import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { UserScope } from "@/server/db/with-user";
 import { series } from "@/server/db/series";
 import { assignments, habitChecks, habits, healthSamples, promises, tasks } from "@/server/db/schema";
+import { isStale } from "@/lib/overdue-check";
 import { getAgenda, type AgendaItem } from "./calendar";
 import { isDueEvent } from "@/lib/next-up";
 import { holidaysBetween, isDayOff } from "@/lib/holidays";
@@ -95,7 +96,10 @@ export async function dayClockData(scope: UserScope, tz: string, now = new Date(
   // Far out, routine is noise: a class every week or a daily event shows in the week only.
   const times = new Map<string, number>();
   for (const a of ahead) if (a.repeats) times.set(a.id, (times.get(a.id) ?? 0) + 1);
-  const items = [...agenda, ...ahead.filter((a) => !a.repeats || (times.get(a.id) ?? 0) < 3)].map((a) => toClockItem(a, tz, today));
+  // an assignment two days past due that nobody ticked has left the sky: the skyling asks about it (lib/overdue-check.ts)
+  const items = [...agenda, ...ahead.filter((a) => !a.repeats || (times.get(a.id) ?? 0) < 3)]
+    .filter((a) => !(a.origin === "assignment" && isStale(a.startsAt, now)))
+    .map((a) => toClockItem(a, tz, today));
   const dayAt = (date: string) => daysBetween(today, date) * 1440;
   // public holidays on the line, for a US time zone (owner, 2026-11-18: "is it Thanksgiving break already?")
   // a day a connected calendar already marks as off (a Canvas "Thanksgiving Break") says it once, in its own words
@@ -166,6 +170,7 @@ export async function dayClockData(scope: UserScope, tz: string, now = new Date(
   // To-dos: every open one, at its due time (overdue ones stay where they were due); undated top-level ones wait under
   // Someday. A reminder that rings an hour or more before its to-do is due is its own moment on the clock and the line.
   for (const t of open) {
+    if (isStale(t.dueAt, now)) continue; // two days past due: off the sky until they answer "did you do it?"
     const { emoji, rest } = splitEmoji(t.title);
     const icon = emoji ?? iconFor(t.title, "task", "task");
     const base = { kind: "due" as const, cat: "other" as const, icon, title: rest, end: null, href: `/tasks/${t.id}`, origin: "task" as const, ref: t.id };

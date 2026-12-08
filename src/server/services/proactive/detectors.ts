@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
 import { usd } from "@/lib/jarvis-voice";
+import { overdueChoices, type OverdueItem } from "@/lib/overdue-check";
+import { overdueToAsk } from "../overdue-check";
 import { PROMISE_CHOICES } from "@/lib/promise-voice";
 import { dropStalePromises, keepFinishedTaskPromises, MAX_MOVES, promisesDue, promiseStats } from "../promises";
 import { senderLabel, subjectLabel } from "../../../lib/untrusted";
@@ -472,6 +475,53 @@ const promiseCheckin: Detector = async ({ scope, now }) => {
   return out;
 };
 
+/**
+ * Open assignments and dated to-dos two days past due (lib/overdue-check.ts). Facts only: the card and push words are in
+ * jarvis-voice. One card for everything due at once, never a pile. What was already asked about is never asked again, and one
+ * nobody answered for a week stops being asked and shows as "Not sure" (the item itself is never changed by waiting).
+ */
+const overdueCheck: Detector = async ({ scope, tz, now }) => {
+  // an unanswered question is let go after a week; it never counts as an answer
+  await scope.tx
+    .update(jarvisMessages)
+    .set({ status: "dismissed" })
+    .where(
+      and(
+        eq(jarvisMessages.userId, scope.userId),
+        eq(jarvisMessages.kind, "overdue_check"),
+        eq(jarvisMessages.status, "new"),
+        lt(jarvisMessages.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
+      ),
+    );
+  const asked = new Set<string>();
+  const past = await scope.tx
+    .select({ facts: jarvisMessages.facts })
+    .from(jarvisMessages)
+    .where(and(eq(jarvisMessages.userId, scope.userId), eq(jarvisMessages.kind, "overdue_check")));
+  for (const m of past) for (const i of (m.facts.items as OverdueItem[] | undefined) ?? []) asked.add(`${i.origin}:${i.id}:${i.due}`);
+  const items = (await overdueToAsk(scope, tz, now)).filter((i) => !asked.has(`${i.origin}:${i.id}:${i.due}`));
+  if (!items.length) return [];
+  const key = createHash("sha256")
+    .update(items.map((i) => `${i.origin}:${i.id}:${i.due}`).join("|"))
+    .digest("hex")
+    .slice(0, 24);
+  return [
+    {
+      kind: "overdue_check",
+      topic: "school",
+      dedupeKey: `overdue_check:${key}`,
+      facts: { items, count: items.length },
+      action: {
+        type: "overdue_check",
+        label: "Answer",
+        items: items.map((i) => ({ origin: i.origin, id: i.id, due: i.due })),
+        choices: overdueChoices(items.length > 1),
+      },
+      priority: 76,
+    },
+  ];
+};
+
 /** Consecutive days with every due to-do finished (3+). */
 const taskStreak: Detector = async ({ scope, tz, today }) => {
   const since = addDaysStr(today, -60);
@@ -794,6 +844,7 @@ export const DETECTORS = {
   paydaySplit,
   taskStreak,
   promiseCheckin,
+  overdueCheck,
   savedMore,
   overdueTasks,
   unusualSpend,
@@ -848,6 +899,7 @@ export const RUNS: Record<string, DetectorName[]> = {
     "examStudy",
     "examEveReview",
     "pileUp",
+    "overdueCheck",
   ],
   // Sundays from 6 PM, once (owner, 2026-11-12): the look back at the week and the look ahead at the next one.
   sunday: ["weeklyReview", "weekAhead", "sundayLearned"],
@@ -856,5 +908,5 @@ export const RUNS: Record<string, DetectorName[]> = {
   goal: ["goalMilestones"],
   task: ["taskStreak", "promiseCheckin"],
   // Every 30 minutes (cron): only promises whose time has come.
-  promise: ["promiseCheckin"],
+  promise: ["promiseCheckin", "overdueCheck"],
 };

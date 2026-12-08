@@ -80,7 +80,7 @@ export function AssignmentList({ items, tz, showCourse = true, today }: { items:
                   !done && due.overdue ? "font-medium text-danger" : !done && due.soon ? "text-warning" : "text-muted",
                 )}
               >
-                {due.text || "No date"}
+                {!done && due.notSure ? "Not sure" : due.text || "No date"}
               </span>
             </>
           );

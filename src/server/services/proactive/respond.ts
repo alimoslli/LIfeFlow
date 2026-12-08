@@ -13,6 +13,8 @@ import { createMemory, deleteMemory } from "../memory";
 import { budgetStatus, limitRoom, setMonthLimit } from "../finance/planning";
 import { createTask, deleteTask, updateTask } from "../tasks";
 import { promiseReply, PROMISE_CHOICES } from "@/lib/promise-voice";
+import { overdueAnswer } from "@/lib/overdue-check";
+import { answerOverdue, STALE_CARD, undoOverdue } from "../overdue-check";
 import { movePromise, promiseStats, resolvePromise } from "../promises";
 import { getMessage, jarvisSettings, toneOf, tomorrowMorning } from "./engine";
 import { questionByKey } from "./questions";
@@ -88,13 +90,15 @@ export async function performAction(
       return { text: "Thanks. I'll learn from how you respond, and you can turn it off in Settings." };
     case "answer":
     case "promise_check":
+    case "overdue_check":
       throw new ServiceError("Pick one of the answers.");
   }
 }
 
-async function undoAction(scope: UserScope, undo: Record<string, unknown>) {
+async function undoAction(scope: UserScope, undo: Record<string, unknown>, tz: string) {
   if (Array.isArray(undo.budgets))
     for (const b of undo.budgets as { categoryId: string; limitCents: number }[]) await setMonthLimit(scope, { month: String(undo.month), ...b });
+  if (Array.isArray(undo.items) && !(await undoOverdue(scope, tz, undo))) throw new ServiceError("I couldn't bring that back: it is no longer in the trash.");
   if (typeof undo.eventId === "string") await deleteEvent(scope, undo.eventId);
   if (typeof undo.taskId === "string") await deleteTask(scope, undo.taskId);
   if (typeof undo.contributionId === "string") await deleteContribution(scope, undo.contributionId);
@@ -129,7 +133,7 @@ export async function respondToMessage(scope: UserScope, user: User, id: string,
     }
     case "undo": {
       if (m.status !== "done" || !m.result?.undo || m.result.undone) throw new ServiceError("There's nothing to undo here.");
-      await undoAction(scope, m.result.undo);
+      await undoAction(scope, m.result.undo, user.timezone);
       await set({ status: "dismissed", result: { ...m.result, undone: true, text: `Undone: ${m.result.text}` } });
       return { text: "Undone." };
     }
@@ -153,6 +157,15 @@ export async function respondToMessage(scope: UserScope, user: User, id: string,
         }
         await set({ status: "done", actedAt: now, result: { text } });
         return { text };
+      }
+      if (m.action?.type === "overdue_check") {
+        if (m.status === "done") return { text: m.result?.text ?? "Already answered." };
+        if (m.status === "dismissed" || m.status === "muted") return { text: STALE_CARD };
+        if (!value || !m.action.choices.includes(value)) throw new ServiceError("Pick one of the answers.");
+        const r = await answerOverdue(scope, user.timezone, m.action.items, value, new Date());
+        // "Not yet" on a handed-in email only closes the question; nothing was changed
+        await set({ status: overdueAnswer(value)?.kind === "none" ? "dismissed" : "done", actedAt: new Date(), result: { text: r.text, undo: r.undo } });
+        return r;
       }
       const q = m.action?.type === "answer" ? questionByKey(m.action.key) : undefined;
       const choices = m.action?.type === "answer" ? m.action.choices : [];

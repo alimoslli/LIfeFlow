@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { addDaysStr, dayOfWeek, localTimeOf, todayIn } from "@/lib/dates";
-import { composeMessage, hasAmount, KIND_LABELS, LOCKED_MONEY_PUSH, pushText, type JarvisTone } from "@/lib/jarvis-voice";
+import { composeMessage, hasAmount, KIND_LABELS, LOCKED_MONEY_PUSH, PRIVATE_CHECK_PUSH, pushText, type JarvisTone } from "@/lib/jarvis-voice";
 import { assistantProfile } from "@/lib/assistant";
 import { jarvisMessages, notificationLog, type JarvisSettings, type UserPreferences } from "../../db/schema";
 import type { UserScope } from "../../db/with-user";
@@ -20,7 +20,7 @@ const DAILY_CAP = { low: 2, normal: 4, high: 7 } as const;
 /** Kinds that summarize the day/week; they don't count toward the daily cap. */
 const REVIEW_KINDS = new Set(["morning_brief", "evening_wrap", "weekly_review", "monthly_review", "weekly_learned"]);
 /** Outside the cap too: reviews, and the one-time consent question. */
-const uncapped = (kind: string) => REVIEW_KINDS.has(kind) || kind === "consent" || kind.startsWith("promise_");
+const uncapped = (kind: string) => REVIEW_KINDS.has(kind) || kind === "consent" || kind.startsWith("promise_") || kind === "overdue_check";
 
 export function jarvisSettings(prefs: UserPreferences | undefined) {
   const j: JarvisSettings = prefs?.jarvis ?? {};
@@ -359,6 +359,8 @@ export async function pushImportant(scope: UserScope, tz: string, prefs: UserPre
     const p = pushText(m.kind, m.facts, { moneyLocked, topic: m.topic });
     let title = moneyLocked ? (p?.title ?? m.title) : m.title;
     let body = p?.body || m.body;
+    // what someone did or didn't hand in is private: never a title on the lock screen
+    if (m.kind === "overdue_check" || m.kind === "submission_seen") ({ title, body } = PRIVATE_CHECK_PUSH);
     if (moneyLocked && (hasAmount(title) || hasAmount(body))) ({ title, body } = LOCKED_MONEY_PUSH);
     if (await push(`jarvis:${m.dedupeKey}`, { title, body, url: `/?jarvis=${m.id}`, tag: `jarvis-${m.kind}` })) {
       await scope.tx.update(jarvisMessages).set({ pushedAt: now }).where(eq(jarvisMessages.id, m.id));

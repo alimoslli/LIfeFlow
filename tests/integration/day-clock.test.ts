@@ -252,9 +252,9 @@ describe("day clock data", () => {
       return dayClockData(s, TZ, NOW);
     });
     const find = (id: string) => data.items.filter((i) => i.id.startsWith(id));
-    // Weeks out and long overdue: still on the line, where they're due.
+    // Weeks out: on the line. Long overdue (2+ days) has left the sky; the skyling asks about it (overdue-check.test.ts).
     expect(data.items.find((i) => i.title === "Renew passport")).toMatchObject({ start: 43 * 1440, allDay: true, origin: "task" });
-    expect(data.items.find((i) => i.title === "Return library books")).toMatchObject({ start: -8 * 1440, origin: "task" });
+    expect(data.items.find((i) => i.title === "Return library books")).toBeUndefined();
     // A day-before reminder is a moment of its own (Done works on it); a 15-minute one is just the to-do.
     const reminders = find("remind:");
     expect(reminders).toHaveLength(1);

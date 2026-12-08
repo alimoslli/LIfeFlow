@@ -1,3 +1,4 @@
+import { NOT_SURE_AFTER_DAYS } from "./overdue-check";
 import { addDaysStr, daysBetween, localDateOf, type DateStr } from "./dates";
 
 /**
@@ -96,6 +97,7 @@ export function countLayout(n: number): { stars: { left: number; top: number }[]
 export function overdueWords(due: DateStr, today: DateStr): string {
   const gap = daysBetween(due, today);
   if (gap <= 0) return "";
+  if (gap >= NOT_SURE_AFTER_DAYS) return "Not sure";
   if (gap === 1) return "from yesterday";
   return `from ${gap} days ago`;
 }
