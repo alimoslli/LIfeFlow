@@ -54,7 +54,7 @@ export function toCard(m: JarvisMessage, tz: string, opts: { moneyLocked?: boole
       : null,
     money: isMoneyAction(a),
     resultText: m.result?.text ?? null,
-    undoable: m.status === "done" && !!m.result?.undo && !m.result.undone,
+    undoable: (m.status === "done" || (m.status === "new" && a?.type === "overdue_check" && !!a.batch)) && !!m.result?.undo && !m.result.undone,
     when: formatIn(m.createdAt, tz, "EEE h:mm a"),
     urgent: m.urgent,
     sections,

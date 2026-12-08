@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { usd } from "@/lib/jarvis-voice";
-import { overdueChoices, type OverdueItem } from "@/lib/overdue-check";
+import { batchChoices, overdueChoices, type OverdueItem } from "@/lib/overdue-check";
 import { overdueToAsk } from "../overdue-check";
 import { PROMISE_CHOICES } from "@/lib/promise-voice";
 import { dropStalePromises, keepFinishedTaskPromises, MAX_MOVES, promisesDue, promiseStats } from "../promises";
@@ -515,7 +515,8 @@ const overdueCheck: Detector = async ({ scope, tz, now }) => {
         type: "overdue_check",
         label: "Answer",
         items: items.map((i) => ({ origin: i.origin, id: i.id, due: i.due })),
-        choices: overdueChoices(items.length > 1),
+        choices: items.length > 1 ? batchChoices(items.map((i) => i.title)) : overdueChoices(),
+        ...(items.length > 1 && { batch: true }),
       },
       priority: 76,
     },

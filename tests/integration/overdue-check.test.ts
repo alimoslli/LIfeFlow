@@ -10,6 +10,7 @@ import { respondToMessage } from "@/server/services/proactive/respond";
 import { toCard } from "@/server/services/proactive/present";
 import { askAboutSubmission, parseSubmission } from "@/server/services/inbox/submission";
 import { createAssignment, createCourse } from "@/server/services/school";
+import { connectCanvas, syncCanvas } from "@/server/integrations/canvas";
 import { createTask } from "@/server/services/tasks";
 import { makeUser, TZ } from "../helpers";
 
@@ -131,14 +132,44 @@ describe("did you do it?", () => {
     expect(await row(u, id)).toBeDefined();
   });
 
-  it("a batch answer applies to every thing in it, and Undo takes them all back", async () => {
-    const { u, extra } = await seed({ many: true });
+  it("a batch answers one thing per tap: nothing else changes, the rest stay on the card, Undo brings the thing back", async () => {
+    const { u, a } = await seed({ many: true });
     const [m] = await ask(u);
-    await answer(u, m.id, "Yes, all done");
-    const open = await u.run((s) => s.tx.select().from(tasks).where(eq(tasks.status, "todo")));
-    expect(open).toHaveLength(0);
+    const choices = (m.action as { choices: string[] }).choices;
+    expect(choices).toHaveLength(9);
+    const open = () => u.run((s) => s.tx.select().from(tasks).where(eq(tasks.status, "todo")));
+    await answer(u, m.id, "Done: Email Dr. Lee");
+    expect(await open()).toHaveLength(1); // only that one was ticked
+    expect((await row(u, idOf(a))).status).toBe("todo");
+    const mid = (await u.run((s) => s.tx.select().from(jarvisMessages).where(eq(jarvisMessages.id, m.id))))[0];
+    expect(mid.status).toBe("new");
+    expect((mid.action as { choices: string[] }).choices).toHaveLength(6);
+    expect(toCard(mid, TZ).undoable).toBe(true);
+    await answer(u, m.id, "Drop: Return library book");
+    expect(await open()).toHaveLength(0);
+    await answer(u, m.id, "Tomorrow: Lab report 3");
+    const done = (await u.run((s) => s.tx.select().from(jarvisMessages).where(eq(jarvisMessages.id, m.id))))[0];
+    expect(done.status).toBe("done");
     await u.run((s) => respondToMessage(s, user(u.user.id), m.id, "undo", "2026-12-03"));
-    expect(await u.run((s) => s.tx.select().from(tasks).where(eq(tasks.status, "todo")))).toHaveLength(extra.length);
+    const back = (await u.run((s) => s.tx.select().from(jarvisMessages).where(eq(jarvisMessages.id, m.id))))[0];
+    expect(back.status).toBe("new");
+    expect((back.action as { items: unknown[] }).items).toHaveLength(1);
+  });
+
+  it("Undo of a repeating to-do's tick also removes the next copy", async () => {
+    const { u } = await seed();
+    const t = await u.run((s) => createTask(s, TZ, { title: "Water plants", dueDate: "2026-11-29", dueTime: "09:00", repeat: "weekly" }));
+    const [m] = await ask(u);
+    const choices = (m.action as { choices: string[] }).choices;
+    const label = choices.find((c) => c.startsWith("Done: Water"))!;
+    await answer(u, m.id, label);
+    const count = () => u.run((s) => s.tx.select().from(tasks).where(eq(tasks.title, "Water plants")));
+    expect(await count()).toHaveLength(2);
+    await u.run((s) => respondToMessage(s, user(u.user.id), m.id, "undo", "2026-12-03"));
+    const left = await count();
+    expect(left).toHaveLength(1);
+    expect(left[0].id).toBe((t as { id: string }).id);
+    expect(left[0].status).toBe("todo");
   });
 
   it("silence never ticks it; after 7 days it stays as 'Not sure' and stops asking", async () => {
@@ -168,6 +199,46 @@ describe("did you do it?", () => {
     expect(toCard(m, TZ, { moneyLocked: true }).money).toBe(false);
     await answer(u, m.id, "Yes, done", prefs);
     expect((await row(u, idOf(a))).status).toBe("done");
+  });
+});
+
+describe("a Canvas sync never undoes the person's answer", () => {
+  const BASE = "https://canvas.state.edu";
+  const TOKEN = "1234~abcdefghijklmnopqrstuvwxyz";
+  const canvasFetch = (due: string) =>
+    (async (url: string) => {
+      const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+      if (url.endsWith("/api/v1/users/self")) return json({ name: "Sam" });
+      if (url.includes("/api/v1/courses?")) return json([{ id: 101, name: "Biology II", course_code: "BIO 202" }]);
+      if (url.includes("/courses/101/assignments"))
+        return json([
+          { id: 1, name: "Midterm Exam", due_at: due, published: true },
+          { id: 3, name: "Lab 4", due_at: due, published: true },
+        ]);
+      return new Response("[]", { status: 404 });
+    }) as unknown as typeof fetch;
+
+  it("'Drop it' stays dropped and 'Still on it' keeps their day, across syncs; Undo of the move forgets it", async () => {
+    const u = await makeUser();
+    const f = canvasFetch("2026-11-30T23:59:00Z");
+    await u.run((s) => connectCanvas(s, "canvas.state.edu", TOKEN, f));
+    await u.run((s) => syncCanvas(s, f));
+    const [m] = await ask(u);
+    await answer(u, m.id, "Drop: Midterm Exam");
+    await answer(u, m.id, "Tomorrow: Lab 4");
+    const all = () => u.run((s) => s.tx.select().from(assignments));
+    const lab = (await all()).find((x) => x.title === "Lab 4")!;
+    await u.run((s) => syncCanvas(s, f)); // Canvas still says: both due on the 30th
+    const after = await all();
+    expect(after.map((x) => x.title)).toEqual(["Lab 4"]); // not made again, no second copy
+    expect(after[0].dueAt!.getTime()).toBe(lab.dueAt!.getTime()); // their day kept
+    expect(after[0].dueAt!.getTime()).toBeGreaterThan(NOW.getTime());
+    // Undo of the move forgets that too: Canvas's day is back on the next sync, and the dropped one is still gone
+    await u.run((s) => respondToMessage(s, user(u.user.id), m.id, "undo", "2026-12-03"));
+    await u.run((s) => syncCanvas(s, f));
+    const end = await all();
+    expect(end.map((x) => x.title)).toEqual(["Lab 4"]);
+    expect(end[0].dueAt!.toISOString()).toBe("2026-11-30T23:59:00.000Z");
   });
 });
 
