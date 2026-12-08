@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { listenForAppUrls } from "@/lib/native-app";
-import { ensureNativeServices } from "@/lib/native-bind";
+import { ensureNativeServices, restartAfterPhonesReset } from "@/lib/native-bind";
 import { listenForPushOpens } from "@/lib/native-push";
 
 /**
@@ -17,9 +17,12 @@ export function NativeAppBridge() {
     const stops = [listenForAppUrls(), listenForPushOpens((path) => window.location.assign(path))];
     const onVisible = () => document.visibilityState === "visible" && ensureNativeServices(window.location.pathname, "return");
     document.addEventListener("visibilitychange", onVisible);
+    const onPhonesReset = () => void restartAfterPhonesReset();
+    window.addEventListener("lf:phones-reset", onPhonesReset);
     return () => {
       stops.forEach((s) => s());
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("lf:phones-reset", onPhonesReset);
     };
   }, []);
   // Once on load (wherever it loads: signed out, that's the cleanup), then on page changes until they are running: signing in moves to

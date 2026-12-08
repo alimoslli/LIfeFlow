@@ -65,14 +65,14 @@ export async function changePasswordAction(_p: ActionState, fd: FormData): Promi
     await asService(() => changePassword(getDb(), u.id, current, next));
     // Sign out every other session, and what the iPhone app holds for the account on every phone.
     await signOutOtherSessions(getDb(), u.id, (await cookies()).get(SESSION_COOKIE)?.value ?? "");
-    return "Password changed. Other devices were signed out.";
+    return { message: "Password changed. Other devices were signed out.", phonesReset: true };
   });
 }
 
 export async function signOutOthersAction(): Promise<ActionState> {
   return mutate("auth.sessions_revoked", async (_s, u) => {
     await signOutOtherSessions(getDb(), u.id, (await cookies()).get(SESSION_COOKIE)?.value ?? "");
-    return "Signed out of all other sessions.";
+    return { message: "Signed out of all other sessions.", phonesReset: true };
   });
 }
 
