@@ -511,7 +511,7 @@ export function TodayMiddle({
                 type="button"
                 data-testid="assistant-line"
                 onClick={act}
-                className="line-clamp-3 min-h-9 w-full text-left text-[0.9375rem] leading-snug font-medium text-text"
+                className="line-clamp-3 min-h-11 w-full text-left text-[0.9375rem] leading-snug font-medium text-text"
               >
                 {note.text}
               </button>
