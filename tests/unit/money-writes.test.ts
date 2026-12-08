@@ -90,3 +90,16 @@ describe("while Money is locked, what waits and what hides", () => {
     expect(op!.state).toBeUndefined();
   });
 });
+
+describe("the add sheet's Undo respects the Money lock for money kinds", () => {
+  it("every money kind it can take back is on the list, and the action checks it", async () => {
+    const { ADDED_KINDS } = await import("@/lib/added");
+    const { MONEY_ADDED_KINDS } = await import("@/server/auth/money-writes");
+    const money = ADDED_KINDS.filter((k) => /^(transaction|goal|bill|recurring|account|budget)/.test(k));
+    expect(money.length).toBeGreaterThan(0);
+    for (const k of money) expect(MONEY_ADDED_KINDS.has(k), k).toBe(true);
+    for (const k of ["task", "event", "personal_goal", "milestone", "course", "shift"]) expect(MONEY_ADDED_KINDS.has(k), k).toBe(false);
+    const src = readFileSync("src/app/(app)/add-actions.ts", "utf8");
+    expect(src).toContain("MONEY_ADDED_KINDS.has(d.kind) && (await moneyLocked(u))");
+  });
+});
