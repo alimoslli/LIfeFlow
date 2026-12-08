@@ -47,6 +47,13 @@ function copyOf(el: HTMLElement): HTMLElement {
       to[i].remove();
     }
   });
+  // A copy does not keep how far a box was scrolled (the day clock's line is a scrolled track): move what is inside it by the same amount
+  const all = el.querySelectorAll<HTMLElement>("*");
+  const copies = clone.querySelectorAll<HTMLElement>("*");
+  all.forEach((o, i) => {
+    if (!o.scrollLeft && !o.scrollTop) return;
+    for (const child of Array.from(copies[i].children) as HTMLElement[]) child.style.translate = `${-o.scrollLeft}px ${-o.scrollTop}px`;
+  });
   return clone;
 }
 
@@ -54,11 +61,11 @@ export async function elementToPng(el: HTMLElement, width: number, height: numbe
   try {
     const clone = copyOf(el);
     clone.setAttribute("xmlns", XHTML);
-    const css = pageCss(keep).replace(/<\/style/gi, "<\\/style");
+    const css = pageCss(keep).replace(/\]\]>/g, "] ]>"); // CSS can hold & and <: it goes in as text, not markup
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">` +
       `<foreignObject x="0" y="0" width="${width}" height="${height}"><div xmlns="${XHTML}" style="width:${width}px;height:${height}px;overflow:hidden">` +
-      `<style>${css}\n*,*::before,*::after{animation:none!important;transition:none!important}</style>${new XMLSerializer().serializeToString(clone)}</div></foreignObject></svg>`;
+      `<style><![CDATA[${css}\n*,*::before,*::after{animation:none!important;transition:none!important}]]></style>${new XMLSerializer().serializeToString(clone)}</div></foreignObject></svg>`;
     const img = new Image();
     img.decoding = "sync";
     await new Promise<void>((ok, no) => {
@@ -73,7 +80,9 @@ export async function elementToPng(el: HTMLElement, width: number, height: numbe
     if (!g) return null;
     g.drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
-  } catch {
+  } catch (e) {
+    // why it failed, for a person debugging a phone (nothing is logged or sent)
+    (window as unknown as { __domPngError?: string }).__domPngError = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
     return null;
   }
 }

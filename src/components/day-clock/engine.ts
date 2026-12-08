@@ -8,6 +8,7 @@ import { EXAM_WORDS, isExam, pileDue, pileOf, sunTimes, type ClockData, type Clo
 import { isFinished, isLate, itemColor, paintStrip, stripDark, wheelR, type SkyFace, type SkyGeo, type SkyState } from "./sky";
 import { BOX_NOTCH_MIN, DECAY, FOLD_SWIPE_PX, NOTCH_MIN, minutesForPx, normalizeWheel, project, rubber, snapTarget, spring, velocity } from "./input";
 import { iconHtml } from "./pixel-icons";
+import { safeStopId } from "@/lib/today-stop";
 import { pixelSvgMarkup } from "@/components/pixel/pixel-icon";
 
 /** A stop on the line: one thing, or a stack of things at the same moment (`group`, led by `it`). */
@@ -1224,6 +1225,8 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   };
   let pendingPile: string[] | null = null;
   // a stop to show once the line is open (Today's note: test students tapped "Next: BIO 105 …" and got the Calendar's month)
+  // the widget's links name a stop by its safe id (lib/today-stop.ts `safeStopId`): find the real one
+  const canonicalStop = (id: string) => ITEMS.find((x) => x.id === id || safeStopId(x.id) === id)?.id ?? id;
   let pendingStop: string | null = null;
   let pendingLook: string | null = null;
   function finishOpen() {
@@ -1983,11 +1986,13 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     },
     /** Opens the line on one stop (Today's note), or shows it when the line is already open. */
     show(id: string) {
+      id = canonicalStop(id);
       if (S.open) return showStop(id);
       pendingStop = id;
       open();
     },
     look(id: string) {
+      id = canonicalStop(id);
       if (S.open) return lookAt(id);
       pendingLook = id;
       open();

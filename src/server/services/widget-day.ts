@@ -3,6 +3,7 @@ import { companionOf, currentKey, type CompanionKey } from "@/lib/companions";
 import { assistantProfile } from "@/lib/assistant";
 import { resolveSkyling } from "@/lib/skyling-now";
 import { iconFor } from "@/lib/day-clock";
+import { safeStopId } from "@/lib/today-stop";
 import { pixelKey } from "@/components/day-clock/pixel-icons";
 import { isDueEvent, pickNextUp, type NextUpItem } from "@/lib/next-up";
 import { ownTitle, widgetWords } from "@/lib/widget-line";
@@ -106,7 +107,7 @@ export async function widgetDay(scope: UserScope, user: { timezone: string; pref
   const list = [...todayItems.slice(0, tomorrowTimed ? MAX_WIDGET_ITEMS - 1 : MAX_WIDGET_ITEMS), ...(tomorrowTimed ? [tomorrowTimed] : [])];
 
   const items: WidgetDayItem[] = list.map((i) => ({
-    id: i.key,
+    id: safeStopId(i.key),
     kind: kindOf(i),
     title: i.safeTitle,
     ...(i.home && i.home !== i.safeTitle ? { homeTitle: i.home } : {}),
@@ -162,7 +163,7 @@ export async function widgetDay(scope: UserScope, user: { timezone: string; pref
     ? {
         headline: cut(`${(pair.a as Safe).safeTitle} overlaps ${(pair.b as Safe).safeTitle}`, 80),
         detail: `${timeRangeIn(pair.a.startsAt, pair.a.endsAt!, tz)} and ${timeRangeIn(pair.b.startsAt, pair.b.endsAt!, tz)}`,
-        fixUrl: `/today?stop=${encodeURIComponent(pair.b.key)}`,
+        fixUrl: `/today?stop=${encodeURIComponent(safeStopId(pair.b.key))}`,
       }
     : null;
 

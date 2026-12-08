@@ -392,6 +392,18 @@ describe("the day payload", () => {
     expect(day.items.length).toBeLessThanOrEqual(16);
   });
 
+  it("names every stop and the clash's fix by an id the app will open (letters, digits, colon, underscore, dash; 1 to 120)", async () => {
+    const { day } = await mk();
+    const SAFE = /^[A-Za-z0-9:_-]{1,120}$/;
+    expect(day.items.length).toBeGreaterThan(3);
+    for (const i of day.items) expect(i.id, i.id).toMatch(SAFE);
+    expect(day.clash).not.toBeNull();
+    const stop = new URL(day.clash!.fixUrl, "https://x.test").searchParams.get("stop")!;
+    expect(stop).toMatch(SAFE);
+    expect(day.items.map((i) => i.id)).toContain(stop); // the clash points at one of the day's own stops
+    for (const t of day.todos) expect(t.id).toMatch(/^(task|assignment):[0-9a-f-]{36}$/);
+  });
+
   it("never says a health title, a money title, a to-do's own words or a place", async () => {
     const { day } = await mk();
     const text = JSON.stringify(day);

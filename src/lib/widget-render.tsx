@@ -236,7 +236,8 @@ export function WidgetFrameStage({ companion }: { companion?: string | null }) {
       className="wf-stage"
       style={{
         position: "fixed",
-        left: -10000,
+        left: 0,
+        opacity: 0, // on screen (the clock measures its place and hides what is outside the window) but not seen
         top: 0,
         width: FRAME_POINTS[spec.size].w * k,
         height: FRAME_POINTS[spec.size].h * k,
