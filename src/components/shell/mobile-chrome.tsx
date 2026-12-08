@@ -139,12 +139,13 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
       <p
         data-bar-title
         className={cn(
-          "pointer-events-none absolute inset-x-24 bottom-0 flex h-12 items-center justify-center truncate text-[1rem] font-semibold transition-opacity duration-200 md:hidden",
+          "pointer-events-none absolute inset-x-[5.5rem] bottom-0 flex h-12 items-center justify-center-safe text-[1rem] font-semibold transition-opacity duration-200 md:hidden",
           scrolled || info.back ? "opacity-100" : "opacity-0",
         )}
         aria-hidden={!scrolled && !info.back}
       >
-        {titleWithName(info.title, assistantName)}
+        {/* a span of its own, so a long title is cut with dots at its end and never loses its first letters at the left */}
+        <span className="min-w-0 truncate">{titleWithName(info.title, assistantName)}</span>
       </p>
       {pathname === "/" ? (
         <span className="flex-1" />
@@ -169,16 +170,19 @@ export function AppBar({ flush = false }: { /** Inside a column that has no side
         >
           <PixelIcon name="find" className="h-6 w-6" />
         </button>
-        <Link
-          href="/settings"
-          data-tour="settings"
-          aria-label="Settings"
-          onClick={openSettings}
-          aria-current={pathname.startsWith("/settings") ? "page" : undefined}
-          className={cn("tap flex items-center justify-center rounded-full", pathname.startsWith("/settings") ? "text-accent" : "text-text-2")}
-        >
-          <PixelIcon name="cog" className="h-6 w-6" />
-        </Link>
+        {/* not on Settings itself: the gear there only led to where you already are (the audit, 2026-12-08) */}
+        {!pathname.startsWith("/settings") && (
+          <Link
+            href="/settings"
+            data-tour="settings"
+            aria-label="Settings"
+            onClick={openSettings}
+            aria-current={pathname.startsWith("/settings") ? "page" : undefined}
+            className={cn("tap flex items-center justify-center rounded-full", pathname.startsWith("/settings") ? "text-accent" : "text-text-2")}
+          >
+            <PixelIcon name="cog" className="h-6 w-6" />
+          </Link>
+        )}
       </div>
     </header>
   );

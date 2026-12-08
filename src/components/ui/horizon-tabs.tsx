@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
+import { useEdgeFade } from "@/components/shell/place-tabs";
 
 /**
  * Horizon tabs for a row that can be wider than the screen (the days of the week): the same `.lf-horizon` look as
@@ -18,6 +19,8 @@ export function HorizonTabs({
   className?: string;
 }) {
   const nav = useRef<HTMLElement>(null);
+  // the edge that has more behind it fades, so a cut word reads as "more this way"
+  useEdgeFade(nav, [active]);
   useEffect(() => {
     const n = nav.current;
     const on = n?.querySelector<HTMLElement>('[aria-current="page"]');

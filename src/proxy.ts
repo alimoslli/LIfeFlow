@@ -132,7 +132,8 @@ function route(req: NextRequest): NextResponse {
   // Inside the iPhone app: the app, never the website, and no internal tools (lib/shell-route.ts; not a security boundary)
   if (isShellAgent(req.headers.get("user-agent"))) {
     const route = shellRoute(pathname, req.cookies.has("bf_session"));
-    if (route?.kind === "notfound") return new NextResponse("Not found", { status: 404 });
+    // an address that doesn't exist, so the app's own 404 page answers (with its back button) instead of a bare line of text
+    if (route?.kind === "notfound") return NextResponse.rewrite(new URL("/page-not-found", req.url), { status: 404 });
     if (route?.kind === "redirect") {
       const url = req.nextUrl.clone();
       url.pathname = route.path;

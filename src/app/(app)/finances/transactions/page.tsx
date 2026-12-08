@@ -30,6 +30,7 @@ import { RulesSheet } from "./rules-sheet";
 import { AddTransactionDialog, CategoryOptions, ImportCsvDialog } from "../forms";
 import { KIND_LABELS } from "@/lib/transaction-kinds";
 import { categoryIcon } from "@/lib/category-icons";
+import { HorizonTabs } from "@/components/ui/horizon-tabs";
 import { HorizonHead } from "@/components/money/horizon";
 import { SpendHorizon } from "@/components/money/spend-horizon";
 import { cameAndWent, daySpent } from "@/server/services/finance/came-and-went";
@@ -158,17 +159,16 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       </div>
 
       {/* the time range is horizon tabs, like every other switch between close views (owner, 2026-11-10) */}
-      <nav aria-label="Time range" className="lf-horizon mb-1">
-        {PERIOD_KEYS.map((k) => (
-          <Link
-            key={k}
-            href={qs({ period: k === "month" ? undefined : k, from: undefined, to: undefined, show: undefined })}
-            aria-current={d.period.key === k ? "page" : undefined}
-          >
-            {PERIOD_NAMES[k]}
-          </Link>
-        ))}
-      </nav>
+      <HorizonTabs
+        label="Time range"
+        className="mb-1"
+        active={d.period.key}
+        items={PERIOD_KEYS.map((k) => ({
+          key: k,
+          href: qs({ period: k === "month" ? undefined : k, from: undefined, to: undefined, show: undefined }),
+          label: PERIOD_NAMES[k],
+        }))}
+      />
 
       {d.rows.length > 0 && <SpendHorizon cameIn={summary.incomeCents} spent={summary.netSpendingCents} view={view} filtered={filtered} />}
 

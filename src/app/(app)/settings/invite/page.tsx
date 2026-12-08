@@ -1,4 +1,5 @@
 import { appUrl } from "@/lib/site-host";
+import { isShellAgent } from "@/lib/shell-route";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Card } from "@/components/ui/surface";
@@ -20,7 +21,10 @@ export default async function InvitePage() {
   const host = h.get("host") ?? h.get("x-forwarded-host") ?? "localhost";
   const proto = h.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https");
   // The site's own address (APP_URL), never whatever host a request names; only a local run without APP_URL reads the host.
-  const origin = process.env.APP_URL?.trim() || process.env.VERCEL_ENV === "production" ? appUrl() : `${proto}://${host}`;
+  // Inside the iPhone app the page runs from the same address, but the link someone copies must always be the https one (the audit,
+  // 2026-12-08: a local http address was offered to copy), so there it is built from APP_URL alone, whatever the request says.
+  const inApp = isShellAgent(h.get("user-agent"));
+  const origin = inApp || process.env.APP_URL?.trim() || process.env.VERCEL_ENV === "production" ? appUrl() : `${proto}://${host}`;
   const link = inviteLink(code, origin);
   return (
     <div className="flex flex-col gap-5">
