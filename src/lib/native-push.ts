@@ -11,6 +11,10 @@ type Call = (opts?: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Plugin = Record<string, Call> & { addListener?: (name: string, fn: (e: Record<string, unknown>) => void) => Promise<{ remove?: () => void }> };
 
 let posted = "";
+/** After every phone's registration was removed (a password change, sign out others): the next token from iOS is sent again. */
+export function forgetPostedToken() {
+  posted = "";
+}
 const DEVICE_TOKEN = /^[0-9a-f]{64,200}$/;
 
 const plug = () => (isNativeApp() ? (nativePlugin("NativePush") as Plugin | undefined) : undefined);

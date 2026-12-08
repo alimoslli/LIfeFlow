@@ -16,6 +16,7 @@ import { fingerprintAdminLogEmail, forgetFriend } from "./referrals";
 import { seedDefaultCategories } from "./finance/categories";
 import { audit } from "./audit";
 import { revokeWidgetKeys } from "./widget-keys";
+import { removeAllNativeDevices } from "./native-push";
 import { DeletionBlockedError, revokeOutsideAccess, type CleanupDeps } from "./account-cleanup";
 
 export const signupSchema = z.object({
@@ -266,11 +267,17 @@ export async function changePassword(db: Database, userId: string, current: stri
   await withUser(userId, (s) => revokeWidgetKeys(s), db);
 }
 
-/** "Sign out of all other sessions": every other session, every remembered phone and every widget key end; the session named stays. */
+/**
+ * "Sign out of all other sessions" and a password change: every other session, every remembered phone and every widget key end; the
+ * session named stays. What the iPhone app holds goes too, like a reset or suspension (App Store review F5): every phone's notification
+ * registration and the app's Apple Health key. A registration isn't tied to a session, so this phone's goes as well; the action says
+ * `phonesReset` and this phone forgets its Health key and registers again at once (`restartAfterPhonesReset`, lib/native-bind.ts).
+ */
 export async function signOutOtherSessions(db: Database, userId: string, keepSessionId: string) {
   await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)));
   await revokeRememberedDevices(db, userId);
   await withUser(userId, (s) => revokeWidgetKeys(s), db);
+  await removeAllNativeDevices(db, userId);
 }
 
 /** The typed confirmation every account deletion asks for (Settings and the lock screen read it the same way). */

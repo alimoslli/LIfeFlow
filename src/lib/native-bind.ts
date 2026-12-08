@@ -5,9 +5,9 @@
  * phone. If the answer can't be had (offline, a server error) nothing is changed this time. Outside the app it does nothing.
  */
 import { isNativeApp, nativePlugin } from "@/lib/native-app";
-import { syncAppleHealthWhenOpen } from "@/lib/native-health";
+import { disconnectAppleHealth, syncAppleHealthWhenOpen } from "@/lib/native-health";
 import { accountChanged } from "@/lib/native-flags";
-import { removeThisPhoneFromServer, retryOwedRemoval, syncNativePush } from "@/lib/native-push";
+import { forgetPostedToken, removeThisPhoneFromServer, retryOwedRemoval, syncNativePush } from "@/lib/native-push";
 import { syncWidgetWhenOpen } from "@/lib/native-widget";
 
 const ACCOUNT = /^[0-9a-f]{16,64}$/;
@@ -102,6 +102,19 @@ export function stopNativeServices(): void {
   inFlight = null;
   running = null;
   lastReturnCheck = 0;
+}
+
+/**
+ * A password change or "sign out others" on this phone removed every phone's notification registration and revoked the app's Apple Health
+ * key, this phone's too (registrations aren't tied to a session). The phone forgets its now-dead Health key (the Health card then offers
+ * Connect again), and the services start afresh, so this phone sends its notification token again now, not at the next cold launch.
+ */
+export async function restartAfterPhonesReset(): Promise<void> {
+  if (!isNativeApp()) return;
+  await disconnectAppleHealth();
+  forgetPostedToken();
+  stopNativeServices();
+  ensureNativeServices(window.location.pathname, "load");
 }
 
 /** For tests: forget that the services started. */

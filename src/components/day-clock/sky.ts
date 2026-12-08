@@ -94,7 +94,11 @@ export function moodOf(date: string): Mood {
 }
 
 /** The wheel's radius in a window this wide with this much sky above its horizon (the engine turns it by the same). */
-export const wheelR = (w: number, room: number, max = 240) => Math.round(clamp(Math.min(w / 2 - 46, (room - 14) / HF - 40), 70, max));
+export const wheelR = (w: number, room: number, max = 240, edge = 46) => Math.round(clamp(Math.min(w / 2 - edge, (room - 14) / HF - 40), 70, max));
+/** A phone's Today (owner's yes, 2026-12-06, pictures 9a to 9d): the water is this deep under the horizon and holds what is on now; day-clock.css `--dc-water` is the same number. */
+export const PHONE_WATER = 170;
+/** A phone's wheel runs closer to the screen's edges: 28 px of sky each side of a 390 px phone, 334 px across (it was 298). */
+const PHONE_EDGE = 18;
 /** A laptop's full sky is wide enough for two sides: the wheel on the left, and on the right what's now, next and the
  *  assistant, in words on the sky (owner, 2026-11-09: no boxes). The same width as the `today` container query in CSS. */
 export const WIDE = 1000;
@@ -611,6 +615,9 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     // a very short phone (an iPhone SE): the wheel keeps the space and the skyling's line steps aside (the chat bar
     // docked under the sky is right there)
     const short = full && !wide && H < 340;
+    // a phone's finished Today (not setup, which keeps its own heights): the sky is about half the screen, its horizon sits PHONE_WATER
+    // above the sky's foot and the water under it holds the words
+    const half = full && !wide && W < 768 && !root.closest("[data-setup]");
     if (short !== (root.dataset.short === "true")) root.dataset.short = String(short);
     const colL = wide ? Math.round(W * WIDE_COL) : W;
     const win = geo.win;
@@ -625,14 +632,16 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     const pLift = moonUp0 ? Math.round(pSize * 0.08) : 0; // the moon's float; PANEL_STAND already keeps that room, so it never changes the radius
     const hyC = panel
       ? Math.round(Math.min(PANEL_HOR_MAX, H - footH - 8))
-      : full
-        ? Math.round(wide ? H - 92 : clamp(H - footH - wordsH.h - 78, 200, Math.max(200, H * 0.62)))
-        : geo.hor;
+      : half
+        ? Math.round(H - PHONE_WATER)
+        : full
+          ? Math.round(wide ? H - 92 : clamp(H - footH - wordsH.h - 78, 200, Math.max(200, H * 0.62)))
+          : geo.hor;
     const hy = lerp(hyC, geo.hor, k);
     const cx = wide ? Math.round(colL / 2 + 8) : W / 2;
     const R = panel
       ? Math.round(clamp((hyC - (PANEL_SAFE_TOP + pSize * 0.97 + PANEL_STAND)) / HF, 70, PANEL_R_MAX))
-      : wheelR(full ? colL - 20 : win.w, full ? hyC - 36 : hyC - win.y, wide ? 270 : 240);
+      : wheelR(full ? colL - 20 : win.w, full ? hyC - 36 : hyC - win.y, wide ? 270 : 240, half ? PHONE_EDGE : 46);
     if (root.dataset.wheelR !== String(R)) root.dataset.wheelR = String(R);
     // the wheel's words grow with it (in rem, so the Text size setting still applies)
     const ts = Math.round(clamp(R / 138, 1, 1.5) * 100) / 100;
@@ -676,7 +685,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
           l: lerp(0, win.x, k),
           r: lerp(0, win.x, k),
           t: lerp(-lift, win.y, k),
-          b: lerp(hyC + (panel ? 10 : 64), win.y + win.h, k),
+          b: lerp(hyC + (panel ? 10 : half ? PHONE_WATER : 64), win.y + win.h, k),
           rad: lerp(lift || root.dataset.bleed === "true" ? 0 : 24, win.r, k),
         }
       : { l: win.x, r: win.x, t: win.y, b: win.y + win.h, rad: win.r };
@@ -1103,7 +1112,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     // ---- the words under the window (on a laptop, beside the wheel with the foot under them, the two centred in the
     // sky); the parts that don't fit give way (after, then, the numbers)
     const below = wide && footH ? footH + 10 : 0;
-    const wordsTop = wide ? Math.round(Math.max(76, (hyC - wordsH.h - below) / 2)) : full ? hyC + 70 : win.y + win.h + 14;
+    const wordsTop = wide ? Math.round(Math.max(76, (hyC - wordsH.h - below) / 2)) : half ? hyC + 52 : full ? hyC + 70 : win.y + win.h + 14;
     words.style.top = `${wordsTop}px`;
     const room = wide ? hyC - 28 - wordsTop - below : H - footH - wordsTop;
     const fitKey = `${words.dataset.html}|${room}`;
@@ -1129,6 +1138,11 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       // the whole wheel is the place to grab, not the words beside it
       const hit = root.querySelector<HTMLElement>("[data-dc=hit]");
       if (hit) Object.assign(hit.style, { left: "0px", top: "48px", width: `${colL}px`, height: `${hyC + 40 - 48}px` });
+    } else if (half) {
+      // the words are in the water now: dark ink on a pale day water, light on a deep night one
+      const w0 = mix(bot, DEEP, 0.22);
+      const ink = 0.2126 * w0[0] + 0.7152 * w0[1] + 0.0722 * w0[2] < 150 ? "light" : "dark";
+      if (root.dataset.ink !== ink) root.dataset.ink = ink;
     } else delete root.dataset.ink;
     words.style.opacity = String(reduce ? 1 - P : kc);
     words.style.transform = `translateY(${(24 * eOut(seg(P, 0, 0.45))).toFixed(1)}px)`;
