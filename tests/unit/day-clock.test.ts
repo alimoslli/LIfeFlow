@@ -120,3 +120,14 @@ describe("exams are never due", () => {
     expect(pileDue("2 bills")).toBe("2 bills due");
   });
 });
+
+describe("only an exam is an exam (COO, 2026-12-08)", () => {
+  it("a to-do whose title names a test or a final is a to-do; an assignment or event with that title, or a marked exam, is an exam", async () => {
+    const { isExam } = await import("@/lib/day-clock");
+    expect(isExam({ title: "Study for the final", origin: "task" })).toBe(false);
+    expect(isExam({ title: "Exam prep", origin: "task" })).toBe(false);
+    expect(isExam({ title: "Bio midterm", origin: "assignment" })).toBe(true);
+    expect(isExam({ title: "Chem quiz", origin: "event" })).toBe(true);
+    expect(isExam({ title: "Unit 4", origin: "assignment", exam: true })).toBe(true);
+  });
+});
