@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Pool } from "pg";
 import { runMigrations } from "../../scripts/migrate";
+import { acquireTestDbLock } from "../db-lock";
 
 // The layout the desktop specs check (the 44 px name box, one "See what it does" link per screen size, one birthday card on
 // Today) comes from Tailwind utilities. They are compiled into the build only when it was made with its own dependencies. A
@@ -38,8 +39,19 @@ export default async function setup() {
   }
   const url = process.env.E2E_DATABASE_URL ?? "postgresql://budgetflow:budgetflow_dev@localhost:5432/budgetflow_e2e";
   if (url === process.env.DATABASE_URL) throw new Error("E2E database must differ from DATABASE_URL");
-  await runMigrations(url);
-  const pool = new Pool({ connectionString: url });
-  await pool.query("TRUNCATE users, rate_limit_buckets, ai_budgets RESTART IDENTITY CASCADE");
-  await pool.end();
+  const lock = await acquireTestDbLock(url, "E2E_DATABASE_URL");
+  try {
+    await runMigrations(url);
+    const pool = new Pool({ connectionString: url });
+    try {
+      await pool.query("TRUNCATE users, rate_limit_buckets, ai_budgets RESTART IDENTITY CASCADE");
+    } finally {
+      await pool.end();
+    }
+  } catch (e) {
+    await lock.release();
+    throw e;
+  }
+  // Playwright runs a function returned from globalSetup as the global teardown.
+  return () => lock.release();
 }

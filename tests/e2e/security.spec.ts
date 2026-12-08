@@ -104,6 +104,8 @@ test("remember this phone: the next sign-in in the same browser skips the code",
   // "Forget remembered devices" brings the code back.
   await page.goto("/settings/security");
   await page.getByRole("button", { name: "Forget remembered devices" }).click();
+  // the save must land before signing out, or the sign-out can overtake it and the phone is still remembered
+  await expect(page.getByText(/Forgot all remembered phones/)).toBeVisible();
   await signOut(page);
   await signIn(page, email);
   await page.waitForURL("**/login/verify");

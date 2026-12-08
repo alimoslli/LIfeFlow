@@ -14,9 +14,9 @@ test("manifest: id, colors, shortcuts with icons that exist", async ({ page, req
   const m = await res.json();
   expect(m).toMatchObject({ id: "/", start_url: "/", display: "standalone", theme_color: "#1f63bd", background_color: "#f6f8fb" });
   expect(m.shortcuts.map((s: { name: string; url: string }) => [s.name, s.url])).toEqual([
+    ["Today", "/"],
     ["Ask your skyling", "/jarvis"],
     ["Add to-do", "/tasks?add=todo"],
-    ["Log spending", "/money?add=spending"],
   ]);
   expect(m.screenshots).toBeUndefined();
   const files = [...m.icons, ...m.shortcuts.flatMap((s: { icons: unknown[] }) => s.icons)].map((i: { src: string }) => i.src);

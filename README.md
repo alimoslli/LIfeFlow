@@ -106,6 +106,7 @@ The key is only read on the server. It is never sent to the browser, logged, or 
 | `npm test` | Unit + integration tests (Vitest, against `TEST_DATABASE_URL`) |
 | `npm run test:e2e` | Browser tests (Playwright) against the production build, an isolated `budgetflow_e2e` database and a local fake OpenAI server. Run `npm run build` first |
 | `npm run check` | typecheck + lint + format check + tests (set `TEST_DATABASE_URL` to a database other than `DATABASE_URL`) |
+| One run per test database | Each run takes a session lock on its database (`tests/db-lock.ts`, held until teardown, freed at once if the run crashes) and stops with "Another test run is using <db>" if another run holds it. Two checkouts or two builders at once each need their own `TEST_DATABASE_URL` and `E2E_DATABASE_URL` (and `E2E_PORT`/`E2E_MODEL_PORT` for e2e), for example `budgetflow_test_b` and `budgetflow_e2e_b` |
 | `npm run db:generate` | Generate a new migration after editing `src/server/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations (and warn if the DB role would bypass row-level security) |
 | `npm run db:seed-demo` | Recreate the demo account |
