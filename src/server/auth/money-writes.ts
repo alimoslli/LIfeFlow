@@ -24,5 +24,15 @@ const MONEY_NAMES = new Set([
 
 export const isMoneyWrite = (name: string) => MONEY_NAMES.has(name) || MONEY_PREFIXES.some((p) => name.startsWith(p));
 
+/** What a deleted money item is called while Money is locked (Settings › Privacy and your data). */
+export const LOCKED_MONEY_LABEL = "A money item";
+
+/** Kinds the add sheet's Undo can take back that hold money (`add.undo` checks these itself; the action's name covers every kind). */
+export const MONEY_ADDED_KINDS = new Set(["transaction", "goal", "bill"]);
+
 /** Trash kinds that hold money (their delete and restore are money writes). */
 export const MONEY_TRASH_KINDS = new Set(["transaction", "goal", "budget"]);
+
+/** The trash list as shown while Money is locked: a money item keeps its place and date but not its name. */
+export const hideMoneyLabels = <T extends { kind: string; label: string }>(items: T[]) =>
+  items.map((i) => (MONEY_TRASH_KINDS.has(i.kind) ? { ...i, label: LOCKED_MONEY_LABEL } : i));

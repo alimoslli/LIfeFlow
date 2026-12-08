@@ -191,11 +191,14 @@ export function TwoFactorCard({ status }: { status: Status }) {
               const code = String(new FormData(e.currentTarget).get("code") ?? "");
               run(
                 () => finishRestart(code),
-                () =>
+                () => {
+                  // the other phones were signed out and every phone's and browser's notifications ended: this one registers again
+                  window.dispatchEvent(new Event("lf:phones-reset"));
                   run(startTwoFactorSetup, (r) => {
                     setSetup(r);
                     setMode("setup");
-                  }),
+                  });
+                },
               );
             }}
           >

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apnsSender, DEVICE_TOKEN, type NativeSender } from "../integrations/apns";
-import { liveActivityTokens, nativePushDevices } from "../db/schema";
+import { liveActivityTokens, nativePushDevices, pushSubscriptions } from "../db/schema";
 import { revokeAppHealthTokens } from "./health";
 import { revokeWidgetKeys } from "./widget-keys";
 import { withUser, type UserScope } from "../db/with-user";
@@ -91,7 +91,7 @@ export async function removeNativeDeviceByToken(db: Database, input: { token: st
 }
 
 /**
- * What the iPhone app holds for this account stops working when all their sessions end (reset, sign out everywhere, suspension, the
+ * What the iPhone app and every browser hold for this account stop working when all their sessions end (reset, sign out everywhere, suspension, the
  * under-13 lock): every phone stops getting their notifications, and the app's own Apple Health key and the widget's key are revoked, so a phone that is
  * still signed in nowhere can't keep sending health data into the account. Keys the person made by hand are not touched.
  */
@@ -104,6 +104,9 @@ export async function removeAllNativeDevices(db: Database, userId: string) {
       // the widget's own key and the Live Activity tokens go with them (the widget then shows "Open Skylings")
       await revokeWidgetKeys(s);
       await s.tx.delete(liveActivityTokens).where(eq(liveActivityTokens.userId, userId));
+      // and every browser's web push: a browser that was signed out stops getting their notifications too (this browser, on a
+      // password change or "sign out others", saves its subscription again at once: resaveThisBrowser in lib/push-client.ts)
+      await s.tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
     },
     db,
   );

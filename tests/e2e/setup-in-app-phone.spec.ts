@@ -183,6 +183,8 @@ test("a plain sign-up lands in setup on Today, and /welcome only forwards there"
   await signUp(page, "Dana Default", { onboarding: "app", ai: false });
   await page.waitForURL((u) => u.pathname === "/");
   await expect(page.locator(".dc-today[data-setup=meet]")).toBeVisible();
+  // a phone browser, not the app: setup is one screen there too, the page never scrolls (COO, 2026-12-08)
+  await expect.poll(() => page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   await page.goto("/welcome");
   await page.waitForURL((u) => u.pathname === "/");
   await expect(page.locator(".dc-today[data-setup]")).toBeVisible();

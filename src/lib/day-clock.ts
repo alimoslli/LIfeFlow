@@ -173,8 +173,12 @@ export function titleFor(title: string, origin: AgendaOrigin): { title: string; 
 
 /** Words that already say it's an exam. */
 export const EXAM_WORDS = /\b(exam|midterm|final|quiz|test)\b/i;
-/** An exam (or quiz, midterm, final, test): marked so by its class or Canvas, or by its title. */
-export const isExam = (it: Pick<ClockItem, "title"> & { exam?: boolean }) => !!it.exam || EXAM_WORDS.test(it.title);
+/**
+ * An exam (or quiz, midterm, final, test): marked so by its class or Canvas, or by its title. A to-do is never an exam by its title
+ * ("Study for the final" is a to-do; only an exam is an exam, COO 2026-12-08).
+ */
+export const isExam = (it: Pick<ClockItem, "title"> & { exam?: boolean; origin?: ClockItem["origin"] }) =>
+  !!it.exam || (it.origin !== "task" && EXAM_WORDS.test(it.title));
 
 /**
  * A pile of one kind says what it is ("9 assignments", "3 to-dos", "2 bills"); a mixed pile is null and shows "+N"

@@ -9,7 +9,9 @@ import { DEVICE_TTL_MS, isRememberedDevice, rememberDevice, shouldRememberDevice
 import { createSession, sessionSkippedSecondStep } from "@/server/auth/sessions";
 import { beginTotpSetup, beginTwoFactorRestart, confirmTotpSetup, disableTwoFactor, finishTwoFactorRestart } from "@/server/auth/two-factor";
 import { closeDb, getDb } from "@/server/db/client";
-import { passwordResets, rememberedDevices, users } from "@/server/db/schema";
+import { passwordResets, pushSubscriptions, rememberedDevices, users } from "@/server/db/schema";
+import { withUser } from "@/server/db/with-user";
+import { saveSubscription } from "@/server/services/push";
 import { changePassword } from "@/server/services/accounts";
 import { setSuspended, signOutEverywhere } from "@/server/services/admin";
 import { makeUser } from "../helpers";
@@ -81,9 +83,17 @@ describe("remembered devices", () => {
 
     const b = await twoStepUser();
     const dbb = await rememberDevice(db, b.user.id);
+    // a lost phone's web push ends with it (security read, 2026-12-08)
+    await withUser(b.user.id, (s) =>
+      saveSubscription(s, {
+        endpoint: `https://push.example.com/${b.user.id}`,
+        keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry", auth: "tBHItJI5svbpez7KI4CCXg" },
+      }),
+    );
     const r = await beginTwoFactorRestart(db, b.user.id, PW, NOW);
     await finishTwoFactorRestart(db, b.user.id, r.token, r.code, null, NOW + 60_000);
     expect(await isRememberedDevice(db, b.user.id, dbb.value)).toBe(false);
+    expect(await withUser(b.user.id, (s) => s.tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, b.user.id)))).toHaveLength(0);
   });
 
   it("an admin signing someone out everywhere, or suspending them, revokes them", async () => {
