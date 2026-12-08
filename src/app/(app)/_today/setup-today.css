@@ -43,10 +43,15 @@
 @media (max-width: 767px) {
   .dc-today[data-setup] {
     --setup-sky: clamp(260px, calc(100svh - 300px - var(--mid)), 720px);
-    --setup-mid: calc(100svh - var(--setup-sky) - 128px);
+    --setup-mid: calc(100svh - var(--setup-sky) - 128px - var(--lf-inset-top));
     /* opened into the week, the tiles reach 342 px down a short sky (52 + the 236 px window + 12 + 50 + 12, less the gap):
        the note starts below them */
     --setup-shift: max(0px, calc(342px - var(--setup-sky)));
+  }
+  /* inside the iPhone app the page reaches under the status area, and setup has no top bar to hold the sky's title and the
+     day strip clear of it: the page starts below it (the sky itself still runs up behind it) */
+  .dc-today[data-setup] {
+    padding-top: var(--lf-inset-top);
   }
   .dc-today[data-setup] .dc-middle {
     height: calc(var(--setup-mid) - var(--bar-grow, 0px));

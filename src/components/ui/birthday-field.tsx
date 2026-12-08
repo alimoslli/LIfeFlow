@@ -50,7 +50,14 @@ export function BirthdayField({
 
   const pick = cn("min-h-11", invalid && "border-danger");
   return (
-    <div role="group" aria-label="Your birthday" className={cn("grid grid-cols-[1.5fr_1fr_1.2fr] gap-2", className)}>
+    <div
+      role="group"
+      aria-label="Your birthday"
+      className={cn(
+        "grid grid-cols-[1.5fr_1fr_1.2fr] gap-2 [:root[data-text=xlarge]_&]:grid-cols-2 [:root[data-text=xlarge]_&>:first-child]:col-span-2",
+        className,
+      )}
+    >
       <Select id={id} aria-label="Birthday month" value={month} onChange={(e) => set({ month: e.target.value })} autoComplete="bday-month" className={pick}>
         <option value="" disabled>
           Month

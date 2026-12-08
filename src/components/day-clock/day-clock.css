@@ -25,6 +25,43 @@
   .dc {
     height: clamp(260px, calc(100svh - 300px - var(--mid) - var(--dc-insets, 0px)), 720px);
   }
+  /* A phone's finished Today (owner's yes, 2026-12-06, pictures 9a to 9d; setup keeps the numbers above). The sky is about half the
+     screen and runs behind the status area; its foot (the water, which holds what is on now) is where the note begins, and the note,
+     the chat bar and the tab bar are one base under it. Numbers: --dc-top is where the sky's block starts (the status area, then the top
+     bar's 48 px and 4 px); --dc-base is everything under the note (the bar and the tab bar at 4 rem each (they grow with the text size), 10, 8 of air less 8, and the home bar's room);
+     --dc-water is sky.ts PHONE_WATER. The sky's foot is 46% of the screen plus the water (the horizon at about half), or less when the note needs its 7rem. */
+  .dc-today:not([data-setup]) {
+    --dc-top: calc(var(--lf-inset-top) + 52px);
+    --dc-base: calc(8rem + 18px + max(0.75rem, var(--lf-inset-bottom)));
+    --dc-water: 170px;
+    --dc-sky-end: min(calc(100svh - var(--dc-base) - 7rem), calc(46svh + var(--dc-water)));
+    --mid: calc(100svh - var(--dc-base) - var(--dc-sky-end));
+    row-gap: 0;
+  }
+  .dc-today:not([data-setup]) .dc {
+    height: max(260px, calc(var(--dc-sky-end) - var(--dc-top)));
+  }
+  /* the page is exactly the screen: the room the bar and the tabs need is already counted in --dc-base */
+  body:has(.dc-today:not([data-setup])) .lf-main-pad {
+    padding-bottom: 0;
+  }
+  /* the skyling's picture is in its note now (or in its answer's top row), so the bar has no row of its own above it */
+  .dc-today:not([data-setup]) .dc-dock .lf-ask-who {
+    display: none;
+  }
+  /* the water holds what is on now, in the sky's own ink; "then" is the skyling's to say, in its note */
+  .dc[data-ink] .dc-words {
+    color: var(--dc-ink);
+  }
+  .dc[data-ink] .dc-w-pills span {
+    color: var(--text);
+  }
+  .dc[data-ink="light"] .dc-w-tag {
+    color: #ffd166;
+  }
+  .dc-today:not([data-setup]) .dc .dc-w-then {
+    display: none;
+  }
 }
 .dc-middle {
   /* a long message makes the docked chat bar taller (day-plan.tsx sets --bar-grow); the middle gives up that height so

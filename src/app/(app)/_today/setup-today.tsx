@@ -453,6 +453,7 @@ export function SetupToday({
                 loading={(step === "notify" || step === "idea") && busy}
                 skyling={drawn ?? "dawn"}
                 size="sm"
+                wrap
               >
                 {note.button}
               </SkyButton>
