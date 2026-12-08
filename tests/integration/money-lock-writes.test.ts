@@ -84,7 +84,7 @@ describe("money writes respect the Money lock (COO, 2026-12-08)", () => {
       }),
     );
     const body = (await res.json()) as { results: { id: string; status: string; error?: string; retryable?: boolean }[] };
-    expect(body.results.find((r) => r.id === spend.id)).toMatchObject({ status: "failed", error: MONEY_LOCKED_LINE, retryable: true });
+    expect(body.results.find((r) => r.id === spend.id)).toMatchObject({ status: "failed", error: MONEY_LOCKED_LINE, retryable: true, waiting: true });
     expect(body.results.find((r) => r.id === todo.id)?.status).toMatch(/applied/);
     expect(await u.run((s) => s.tx.select().from(transactions).where(eq(transactions.userId, u.user.id)))).toHaveLength(0);
   });

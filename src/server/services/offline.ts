@@ -50,7 +50,7 @@ export const offlineOpSchema = z.discriminatedUnion("kind", [
 export type OfflineOp = z.infer<typeof offlineOpSchema>;
 
 /** `retryable`: a temporary problem on our side (the phone keeps the change and tries again); otherwise a failure is final. */
-export type ReplayResult = { id: string; status: "applied" | "already_applied" | "failed"; error?: string; retryable?: boolean };
+export type ReplayResult = { id: string; status: "applied" | "already_applied" | "failed"; error?: string; retryable?: boolean; waiting?: boolean };
 
 /**
  * What a thrown error means for the change. Our own validation messages

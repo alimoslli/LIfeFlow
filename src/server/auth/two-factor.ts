@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { removeAllNativeDevices } from "@/server/services/native-push";
 import { and, eq, isNull, lt, ne, sql } from "drizzle-orm";
 import { Secret, TOTP } from "otpauth";
 import type { Database } from "../db/client";
@@ -297,4 +298,6 @@ export async function finishTwoFactorRestart(db: Database, userId: string, token
   // A lost phone that was still signed in shouldn't stay signed in.
   await db.delete(sessions).where(keepSessionId ? and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)) : eq(sessions.userId, userId));
   await withUser(userId, (s) => revokeWidgetKeys(s), db);
+  // and that phone stops getting their notifications, in the app or a browser (this one saves its own again on "lf:phones-reset")
+  await removeAllNativeDevices(db, userId);
 }
