@@ -12,19 +12,19 @@ import type { UserScope } from "../../db/with-user";
  * and title. The words shown come from our own assignment row, never from the email, so email text can't write the card.
  */
 const SOURCES = [
-  { name: "Canvas", domain: "instructure.com", subject: /^\s*Submission Received:\s*(.{3,300})$/i },
-  { name: "Gradescope", domain: "gradescope.com", subject: /^\s*Successfully submitted\s+(.{3,300})$/i },
+  { name: "Canvas", host: "instructure.com", subject: /^\s*Submission Received:\s*(.{3,300})$/i },
+  { name: "Gradescope", host: "gradescope.com", subject: /^\s*Successfully submitted\s+(.{3,300})$/i },
 ] as const;
 
-const fromDomain = (address: string, domain: string) => {
+const fromDomain = (address: string, suffix: string) => {
   const host = address.toLowerCase().split("@")[1] ?? "";
-  return host === domain || host.endsWith(`.${domain}`);
+  return host === suffix || host.endsWith(`.${suffix}`);
 };
 
 /** "<title>, <class>" (Canvas) or "<title> for <class>" (Gradescope), every way the words could split. */
 export function parseSubmission(address: string, subject: string): { from: string; splits: { title: string; course: string }[] } | null {
   for (const s of SOURCES) {
-    if (!fromDomain(address, s.domain)) continue;
+    if (!fromDomain(address, s.host)) continue;
     const rest = subject.match(s.subject)?.[1]?.trim();
     if (!rest) return null;
     const splits: { title: string; course: string }[] = [];
