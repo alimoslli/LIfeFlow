@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { users, widgetKeys } from "../db/schema";
+import { liveActivityTokens, users, widgetKeys } from "../db/schema";
 import type { UserScope } from "../db/with-user";
 import { ServiceError } from "./errors";
 
@@ -21,6 +21,8 @@ export const isWidgetKeyFormat = (raw: string) => KEY_RE.test(raw);
 
 /** Most phones with a live key per person; a new one past it takes over the one used longest ago. */
 export const MAX_WIDGET_DEVICES = 10;
+/** A key nobody has used for this long is refused and ended (its phone is gone, or the sign-out never reached the server). */
+export const UNUSED_KEY_DAYS = 30;
 export const DEVICE_RE = /^[A-Za-z0-9._:-]{1,64}$/;
 
 export async function createWidgetKey({ tx, userId }: UserScope, device: string) {
@@ -49,6 +51,8 @@ export async function createWidgetKey({ tx, userId }: UserScope, device: string)
 
 /** Every widget key of this person stops working (sign-out everywhere, password change or reset, suspension, two-step restart). */
 export async function revokeWidgetKeys({ tx, userId }: UserScope) {
+  // what the phone's Live Activities were registered with goes too: nothing of this account is left to start one
+  await tx.delete(liveActivityTokens).where(eq(liveActivityTokens.userId, userId));
   await tx
     .update(widgetKeys)
     .set({ revokedAt: new Date() })
@@ -86,12 +90,23 @@ export async function resolveWidgetKey(db: Database, raw: string): Promise<Widge
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.widget_key_hash', ${hash}, true)`);
     const [row] = await tx
-      .select({ id: widgetKeys.id, userId: widgetKeys.userId, device: widgetKeys.device, u: users })
+      .select({
+        id: widgetKeys.id,
+        userId: widgetKeys.userId,
+        device: widgetKeys.device,
+        createdAt: widgetKeys.createdAt,
+        lastUsedAt: widgetKeys.lastUsedAt,
+        u: users,
+      })
       .from(widgetKeys)
       .innerJoin(users, eq(users.id, widgetKeys.userId))
       .where(and(eq(widgetKeys.keyHash, hash), isNull(widgetKeys.revokedAt)));
     if (!row) return null;
     if (row.u.suspendedAt || row.u.preferences?.ageBlockedAt) return null;
+    if (Date.now() - (row.lastUsedAt ?? row.createdAt).getTime() > UNUSED_KEY_DAYS * 86_400_000) {
+      await tx.update(widgetKeys).set({ revokedAt: new Date() }).where(eq(widgetKeys.id, row.id));
+      return null;
+    }
     await tx.update(widgetKeys).set({ lastUsedAt: new Date() }).where(eq(widgetKeys.id, row.id));
     return { keyId: row.id, userId: row.userId, device: row.device, timezone: row.u.timezone, moneyLockOn: row.u.preferences?.moneyLock?.enabled === true };
   });

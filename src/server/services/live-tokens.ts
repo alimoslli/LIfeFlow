@@ -57,6 +57,11 @@ export async function saveLiveToken(scope: UserScope, input: z.infer<typeof live
   }
 }
 
+/** Sign-out on this phone: its push-to-start token and every activity token go, so nothing can start one for this account again. */
+export async function removeLiveTokensOfDevice(scope: UserScope, device: string) {
+  await scope.tx.delete(liveActivityTokens).where(and(eq(liveActivityTokens.userId, scope.userId), eq(liveActivityTokens.device, device)));
+}
+
 /** An activity ended on the phone: its update token is no longer any use. */
 export async function removeLiveActivity(scope: UserScope, device: string, activityId: string) {
   await scope.tx

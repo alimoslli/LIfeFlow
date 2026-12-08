@@ -7,6 +7,7 @@ import { withUser } from "@/server/db/with-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError, readLimitedBody } from "@/server/http";
 import { audit } from "@/server/services/audit";
 import { ServiceError } from "@/server/services/errors";
+import { removeLiveTokensOfDevice } from "@/server/services/live-tokens";
 import { createWidgetKey, DEVICE_RE, isWidgetKeyFormat, revokeWidgetKeyByRaw, revokeWidgetKeys } from "@/server/services/widget-keys";
 import { eq, and, isNull } from "drizzle-orm";
 import { widgetKeys } from "@/server/db/schema";
@@ -70,6 +71,7 @@ export async function DELETE(req: Request) {
     const body = bodySchema.safeParse(await bodyOf(req));
     await withUser(user.id, async (s) => {
       if (body.success) {
+        await removeLiveTokensOfDevice(s, body.data.device); // sign-out: this phone's Live Activity tokens go with its key
         await s.tx
           .update(widgetKeys)
           .set({ revokedAt: new Date() })

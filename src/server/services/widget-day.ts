@@ -27,13 +27,16 @@ export type WidgetDayItem = {
   id: string;
   kind: WidgetKind;
   title: string;
+  /** The item's own words, for the home-screen widgets only (see WidgetTodo). */
+  homeTitle?: string;
   icon: string;
   startsAt: string;
   endsAt: string | null;
   done: boolean;
   tickable: boolean;
 };
-export type WidgetTodo = { id: string; title: string; due: string; done: boolean };
+/** `title` is what may be said anywhere, the Lock Screen and the Live Activity included. `homeTitle` is the item's own words, for the home-screen widgets only (never the Lock Screen or the Live Activity): present only when they are plain (not money, health, legal, identity or a place) and the Money lock is off. */
+export type WidgetTodo = { id: string; title: string; homeTitle?: string; due: string; done: boolean };
 export type WidgetDay = {
   v: 1;
   asOf: string;
@@ -69,15 +72,16 @@ function kindOf(i: AgendaItem): WidgetKind {
 /** "Target shift", "Work shift": a shift's words without the "Work · " lead. */
 const shiftWords = (t: string) => `${t.replace(/^Work · /, "").trim() || "Work"} shift`;
 
-type Safe = AgendaItem & { safeTitle: string };
+type Safe = AgendaItem & { safeTitle: string; home?: string };
 
 function safeItem(i: AgendaItem, moneyLock: boolean): Safe {
   const w = widgetWords(i, moneyLock);
   let safeTitle = w.title;
   if (i.origin === "shift") safeTitle = shiftWords(w.title);
   else if (i.origin === "assignment") safeTitle = w.subtitle ? `${w.subtitle} assignment` : "Assignment";
-  else if (i.origin === "task" || (i.origin === "event" && i.kind !== "class")) safeTitle = ownTitle(i.title, moneyLock) ?? w.title;
-  return { ...i, safeTitle: cut(safeTitle) };
+  // a to-do's or event's own words go to the home screen only (`homeTitle`); everywhere else it is its kind
+  const home = i.origin === "task" || (i.origin === "event" && i.kind !== "class") ? (ownTitle(i.title, moneyLock) ?? undefined) : undefined;
+  return { ...i, safeTitle: cut(safeTitle), home };
 }
 
 const dueWord = (dueAt: Date | null, tz: string, today: string) => {
@@ -105,6 +109,7 @@ export async function widgetDay(scope: UserScope, user: { timezone: string; pref
     id: i.key,
     kind: kindOf(i),
     title: i.safeTitle,
+    ...(i.home && i.home !== i.safeTitle ? { homeTitle: i.home } : {}),
     icon: safeIcon(i.safeTitle, i.kind, i.origin),
     startsAt: i.startsAt.toISOString(),
     endsAt: i.endsAt ? i.endsAt.toISOString() : null,
@@ -135,15 +140,21 @@ export async function widgetDay(scope: UserScope, user: { timezone: string; pref
     await listAssignments(scope, tz, { view: "open", limit: 50, now }),
   ];
   const rows = [
-    ...tasks.map((t) => ({ id: `task:${t.id}`, dueAt: t.dueAt, text: ownTitle(t.title, moneyLock) ?? "To-do" })),
+    ...tasks.map((t) => ({ id: `task:${t.id}`, dueAt: t.dueAt, text: "To-do", home: ownTitle(t.title, moneyLock) ?? undefined })),
     ...assigns.map((a) => {
       const w = widgetWords({ origin: "assignment", title: a.title, courseName: a.course.name }, moneyLock);
-      return { id: `assignment:${a.id}`, dueAt: a.dueAt, text: w.subtitle ? `${w.subtitle} assignment` : "Assignment" };
+      return { id: `assignment:${a.id}`, dueAt: a.dueAt, text: w.subtitle ? `${w.subtitle} assignment` : "Assignment", home: undefined as string | undefined };
     }),
   ]
     .sort((a, b) => (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity))
     .slice(0, 3);
-  const todos: WidgetTodo[] = rows.map((r) => ({ id: r.id, title: cut(r.text), due: dueWord(r.dueAt, tz, today), done: false }));
+  const todos: WidgetTodo[] = rows.map((r) => ({
+    id: r.id,
+    title: cut(r.text),
+    ...(r.home ? { homeTitle: r.home } : {}),
+    due: dueWord(r.dueAt, tz, today),
+    done: false,
+  }));
 
   // a clash among what is still ahead today: the first pair
   const pair = findConflicts(todayItems.filter((i) => !i.done && (!i.endsAt || i.endsAt > now)))[0];

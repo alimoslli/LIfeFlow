@@ -33,7 +33,7 @@ export const FRAMES_EVERY_MS = 10 * 60_000;
 export type DayLike = {
   asOf: string;
   tz: string;
-  items: { id: string; kind: string; title: string; icon: string; startsAt: string; endsAt: string | null; done: boolean }[];
+  items: { id: string; kind: string; title: string; homeTitle?: string; icon: string; startsAt: string; endsAt: string | null; done: boolean }[];
 };
 
 /** Wall-clock minutes from the start of `today` in `tz` for an instant (the engine's own `nowMinutes`, kept here so this file has no DOM). */
@@ -72,7 +72,7 @@ export function clockDataFromDay(day: DayLike): ClockData {
       kind: end !== null && end > start ? "block" : "due",
       cat: CAT[i.kind] ?? "other",
       icon: emojiOfKey(i.icon) ?? "🗓️", // the engine draws an emoji as its pixel picture
-      title: i.title,
+      title: i.homeTitle ?? i.title, // the pictures are the home-screen widgets'
       start,
       end: end !== null && end > start ? end : null,
       allDay: false,

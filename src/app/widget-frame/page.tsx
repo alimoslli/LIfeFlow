@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { withCurrentUser } from "@/server/auth/current-user";
 import { widgetDayForUser } from "@/server/services/widget-day";
-import { FACES, SIZES, minutesFromToday, type Face, type Size } from "@/lib/widget-frames";
+import { FACES, SIZES, clockDataFromDay, minutesFromToday, type Face, type Size } from "@/lib/widget-frames";
 import { todayIn } from "@/lib/dates";
 import { WidgetFramePicture } from "./picture";
 
@@ -15,7 +15,15 @@ export default async function WidgetFramePage({ searchParams }: { searchParams: 
   const size = one(q.size) as Size;
   const at = new Date(one(q.at));
   if (!FACES.includes(face) || !SIZES.includes(size) || Number.isNaN(at.getTime())) notFound();
-  const { day } = await withCurrentUser(async (s) => ({ day: await widgetDayForUser(s) }));
+  const { day, companion } = await withCurrentUser(async (s, u) => ({ day: await widgetDayForUser(s), companion: u.preferences?.companion ?? null }));
   const minute = minutesFromToday(at, day.tz, todayIn(day.tz, new Date(day.asOf)));
-  return <WidgetFramePicture day={day} face={face} size={size} minute={Math.max(0, Math.min(1439, minute))} />;
+  return (
+    <WidgetFramePicture
+      clock={clockDataFromDay(day)}
+      companion={companion ?? day.skyling.key}
+      face={face}
+      size={size}
+      minute={Math.max(0, Math.min(1439, minute))}
+    />
+  );
 }

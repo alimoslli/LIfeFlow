@@ -43,7 +43,8 @@ async function refresh(p: Plugin) {
 const KEY_AT = "lf-widget-key-at";
 const FRAMES_AT = "lf-widget-frames-at";
 const DEVICE = "lf-widget-device";
-const KEY_EVERY_MS = 6 * 3_600_000;
+// a new key at most once an hour: a password change or "sign out others" ends every key (this phone's too), and the next open after the hour makes a new one
+const KEY_EVERY_MS = 3_600_000;
 const KEY_RE = /^lfw_[A-Za-z0-9_-]{43}$/;
 
 /** After a to-do is ticked on Today: the widget's day and pictures are made again at once. */

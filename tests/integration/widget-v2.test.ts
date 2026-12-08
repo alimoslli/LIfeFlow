@@ -10,14 +10,14 @@ import { saveBirthday } from "@/server/services/onboarding";
 import type { SessionUser } from "@/server/auth/sessions";
 import { closeDb, getDb } from "@/server/db/client";
 import { liveActivityTokens, passwordResets, rateLimitBuckets, sessions, skyRewards, tasks, users, widgetKeys } from "@/server/db/schema";
-import { changePassword } from "@/server/services/accounts";
+import { changePassword, signOutOtherSessions } from "@/server/services/accounts";
 import { setSuspended, signOutEverywhere } from "@/server/services/admin";
 import { createEvent } from "@/server/services/calendar";
 import { saveLiveToken } from "@/server/services/live-tokens";
 import { removeAllNativeDevices } from "@/server/services/native-push";
 import { createAssignment, createCourse } from "@/server/services/school";
 import { createTask } from "@/server/services/tasks";
-import { createWidgetKey, MAX_WIDGET_DEVICES, resolveWidgetKey } from "@/server/services/widget-keys";
+import { createWidgetKey, MAX_WIDGET_DEVICES, resolveWidgetKey, UNUSED_KEY_DAYS } from "@/server/services/widget-keys";
 import { widgetDay } from "@/server/services/widget-day";
 import { createEmployer, createShift } from "@/server/services/work";
 import { withUser, type UserScope } from "@/server/db/with-user";
@@ -190,6 +190,27 @@ describe("a key is revoked on every path that ends what the phone may do", () =>
     const d = await withKey();
     await removeAllNativeDevices(getDb(), d.user.id);
     expect(await live(d)).toBe(0);
+  });
+
+  it("signing out of the other sessions (the service the Settings action calls), live tokens included", async () => {
+    const m = await withKey();
+    await signOutOtherSessions(getDb(), m.user.id, "keep-this-session");
+    expect(await live(m)).toBe(0);
+    await noTokens(m);
+  });
+
+  it("a key nobody has used for 30 days is refused and ended, one used since is not", async () => {
+    const m = await makeUser();
+    const old = await makeKey(m, "phone-old");
+    const fresh = await makeKey(m, "phone-fresh");
+    const ago = new Date(Date.now() - (UNUSED_KEY_DAYS + 1) * 86_400_000);
+    await m.run((s) => s.tx.update(widgetKeys).set({ createdAt: ago, lastUsedAt: null }).where(eq(widgetKeys.device, "phone-old")));
+    await m.run((s) => s.tx.update(widgetKeys).set({ createdAt: ago, lastUsedAt: new Date() }).where(eq(widgetKeys.device, "phone-fresh")));
+    expect((await getDay(old)).status).toBe(401);
+    expect((await getDay(fresh)).status).toBe(200);
+    const rows = await m.run((s) => s.tx.select().from(widgetKeys));
+    expect(rows.find((r) => r.device === "phone-old")?.revokedAt).not.toBeNull();
+    expect(rows.find((r) => r.device === "phone-fresh")?.revokedAt).toBeNull();
   });
 
   it("a password change", async () => {
@@ -393,9 +414,19 @@ describe("the day payload", () => {
     ])
       expect(text).not.toContain(bad);
     expect(day.todos.map((t) => t.title)).toContain("To-do"); // the medicine one is only its kind
-    // a plain to-do and a plain event are said as they are (owner, 2026-12-07)
-    expect(day.todos.map((t) => t.title)).toContain("Email Prof. Lee");
-    expect(day.items.map((i) => i.title)).toContain("Study group");
+    // a plain to-do and a plain event: their own words are in `homeTitle` only; `title` (the Lock Screen, the Live Activity) is their kind
+    expect(day.todos.map((t) => t.homeTitle)).toContain("Email Prof. Lee");
+    expect(day.items.map((i) => i.homeTitle)).toContain("Study group");
+    expect(day.todos.map((t) => t.title)).not.toContain("Email Prof. Lee");
+    expect(day.items.map((i) => i.title)).not.toContain("Study group");
+    // the Lock Screen and Live Activity text carries no own words at all: `then`, the clash and tomorrow's first are the kind
+    const lock = JSON.stringify({
+      titles: [...day.items.map((i) => i.title), ...day.todos.map((t) => t.title)],
+      then: day.then,
+      clash: day.clash,
+      tomorrowFirst: day.tomorrowFirst,
+    });
+    for (const own of ["Email Prof", "Study group", "Pick up my meds"]) expect(lock).not.toContain(own);
     expect(day.items.map((i) => i.title)).toContain("Class"); // the health course is only its kind
   });
 
@@ -407,9 +438,36 @@ describe("the day payload", () => {
     expect(text).not.toContain("Physics");
     expect(text).not.toContain("Email Prof");
     expect(text).not.toContain("Study group");
+    expect(text).not.toContain("homeTitle"); // under the lock there are no own words anywhere
     for (const i of day.items) expect(["Class", "Something", "Assignment", "To-do", "Work shift"]).toContain(i.title);
     for (const t of day.todos) expect(["To-do", "Assignment"]).toContain(t.title);
     expect(day.clash?.headline ?? "").not.toContain("Calculus");
+  });
+
+  it("keeps the reviewer's list of private titles out of every title, and out of homeTitle too", async () => {
+    const m = await makeUser("Sam");
+    const bad = [
+      "Ultrasound",
+      "OB-GYN",
+      "HIV test",
+      "Plan B",
+      "Zoloft",
+      "Pick up Adderall",
+      "Eating disorder group",
+      "NA meeting",
+      "Call parole officer",
+      "Bail hearing",
+      "Immigration hearing",
+      "Grindr",
+      "Meet Sam 5th & Main",
+    ];
+    for (const title of bad) {
+      await m.run((s) => createTask(s, TZ, { title, dueDate: "2026-12-07" }));
+      await m.run((s) => createEvent(s, TZ, { title, date: "2026-12-07", startTime: "13:00", endTime: "13:30", kind: "personal" }));
+    }
+    const day = await m.run((s) => widgetDay(s, { timezone: TZ, preferences: m.user.preferences }, NOW));
+    const everything = JSON.stringify(day);
+    for (const title of bad) expect(everything, title).not.toContain(title);
   });
 
   it("says a shift by its job's name and never its place", async () => {
@@ -482,6 +540,21 @@ describe("POST /api/widget/tick", () => {
 });
 
 describe("POST /api/native/live-token", () => {
+  it("signing out on a phone removes that phone's key and its Live Activity tokens only", async () => {
+    const m = await makeUser();
+    await makeKey(m, "phone-1");
+    await makeKey(m, "phone-2");
+    await m.run(async (s) => {
+      await saveLiveToken(s, { device: "phone-1", pushToStartToken: "ab".repeat(20) });
+      await saveLiveToken(s, { device: "phone-2", pushToStartToken: "cd".repeat(20) });
+    });
+    asUser(m.user);
+    expect((await keyRoute.DELETE(req("DELETE", "/api/native/widget-key", { body: { device: "phone-1" } }))).status).toBe(200);
+    const tokens = await m.run((s) => s.tx.select().from(liveActivityTokens));
+    expect(tokens.map((t) => t.device)).toEqual(["phone-2"]);
+    expect((await liveKeys(m.user.id)).length).toBe(1);
+  });
+
   it("is for the signed-in app only (a widget key is refused), stores sealed tokens and replaces one per phone and activity", async () => {
     const m = await makeUser();
     const key = await makeKey(m);

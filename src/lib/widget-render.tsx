@@ -119,7 +119,12 @@ function iconPng(key: string, white: boolean): string | null {
   }
 }
 
-export function WidgetFrameStage() {
+/** `companion` is the person's own choice ("sky" = whoever is up), so each picture shows the skyling of ITS moment, as Today does. */
+export function WidgetFrameStage({ companion }: { companion?: string | null }) {
+  const choice = useRef(companion);
+  useEffect(() => {
+    choice.current = companion;
+  }, [companion]);
   const [spec, setSpec] = useState<Spec | null>(null);
   const ctl = useRef<DayClockHandle | null>(null);
   const ui = useRef<ClockUi | null>(null);
@@ -160,7 +165,7 @@ export function WidgetFrameStage() {
             }
             ui.current = null;
             ctl.current = null;
-            setSpec({ size, face, data: today, companion: day.skyling.key });
+            setSpec({ size, face, data: today, companion: choice.current ?? day.skyling.key });
             if (!(await until(() => !!ctl.current && !!box.current?.querySelector(".dc"), 4000))) continue;
             if (face === "line") {
               (ctl.current as DayClockHandle | null)?.setOpen(true);

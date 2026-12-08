@@ -45,16 +45,21 @@ const post = (body: Record<string, unknown>) =>
   fetch("/api/native/live-token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => undefined);
 
 let listening = false;
+let handles: { remove?: () => unknown }[] = [];
 async function listen(p: Live) {
   if (listening || !p.addListener) return;
   listening = true;
   try {
-    await p.addListener("pushToStartToken", (e) => {
-      if (typeof e.token === "string") void post({ device: device(), pushToStartToken: e.token });
-    });
-    await p.addListener("updateToken", (e) => {
-      if (typeof e.token === "string" && typeof e.activityId === "string") void post({ device: device(), activityId: e.activityId, updateToken: e.token });
-    });
+    handles.push(
+      (await p.addListener("pushToStartToken", (e) => {
+        if (typeof e.token === "string") void post({ device: device(), pushToStartToken: e.token });
+      })) as { remove?: () => unknown },
+    );
+    handles.push(
+      (await p.addListener("updateToken", (e) => {
+        if (typeof e.token === "string" && typeof e.activityId === "string") void post({ device: device(), activityId: e.activityId, updateToken: e.token });
+      })) as { remove?: () => unknown },
+    );
   } catch {
     listening = false;
   }
@@ -115,6 +120,13 @@ export async function syncLiveActivity(day: LiveDay): Promise<void> {
 
 /** Sign-out: every Live Activity ends at once, with no words left on the Lock Screen. */
 export async function stopLiveActivities(): Promise<void> {
+  // the token listeners belong to the signed-in account: they come off here, and the next account's sign-in registers its own
+  for (const h of handles)
+    try {
+      await h.remove?.();
+    } catch {}
+  handles = [];
+  listening = false;
   const p = plug();
   current = null;
   window.clearTimeout(endTimer);

@@ -28,6 +28,11 @@ const MONEY = [
 
 const HEALTH = [
   /\b(health|medical|medic(ine|ation)s?|meds?|pills?|prescri\w*|pharmac\w*|doctors?|dr\.?|nurse|dentist|dental|orthodont\w*|optometr\w*|physio\w*|therap\w*|counsel\w*|psych\w*|clinic|hospital|surgery|checkup|check-up|appointment|diagnos\w*|vaccin\w*|injection|blood|lab results?|scan|mri|x-?ray|pregnan\w*|period|rehab\w*|detox|rx|refill|urgent care|birth control|std|sti|therapist|parenthood|abortion|lawyer|attorney|court|probation|aa meeting|recovery|dialysis|chemo\w*|insulin|asthma|diabet\w*|allerg\w*|adhd|anxi\w*|depress\w*|panic|trauma|ptsd|cancer|sick|illness|injur\w*)\b/,
+  /\b(ultrasound|sonogram|ob-?gyn|gyn\w*|obstetric\w*|midwife|fertility|ivf|hiv|plan b|morning[- ]after|contracepti\w*|iud|pap smear|mammogram|colonoscopy|biopsy|results?)\b/,
+  /\b(zoloft|lexapro|prozac|xanax|adderall|ritalin|vyvanse|klonopin|ativan|valium|sertraline|fluoxetine|lithium|ssri|antidepress\w*|antibiotic\w*|opioid\w*|suboxone|methadone|narcan|naloxone|vape|weed|cannabis|marijuana)\b/,
+  /\b(eating disorder|disorder|bulimi\w*|anorexi\w*|self[- ]harm|suicid\w*|bipolar|schizo\w*|ocd|autis\w*|sober\w*|sobriety|addict\w*|alcoholi\w*|na meeting|a\.?a\.? ?meeting|support group|12[- ]step|overdose|grief|abuse\w*|assault\w*|harass\w*|stalk\w*)\b/,
+  /\b(parole|probation|bail|bond|hearing|arraign\w*|lawsuit|subpoena|warrant|custody|divorce|mediation|immigration|visa|asylum|deportation|citizenship|green card|daca|ice|police|arrest\w*|jail|prison|felony|misdemeanor|dui|restraining order|evict\w*|collections?|bankruptcy)\b/,
+  /\b(grindr|tinder|hinge|bumble|feeld|onlyfans|dating|date with|hookup|breakup|break up|ex[- ]?(boyfriend|girlfriend)|boyfriend|girlfriend|crush|gay|lesbian|trans|queer|lgbt\w*|coming out|pride|church|mosque|synagogue|prayer|pray|religio\w*|bible|quran|torah|therapist|snap|medicaid|medicare|welfare|food stamps|wic|ebt|unemployment|payday|loan shark)\b/,
   /(مرض|دواء|علاج|طبيب|دكتور|عيادة|مستشفى|معالج|صحة)/,
   /\b(medicina|medicamento|médico|medico|dentista|terapia|consulta médica|médecin|ordonnance|arzt|zahnarzt)\b/,
 ];
@@ -99,6 +104,8 @@ type WidgetItem = {
 /** Words that point at a place: a title that carries one is never said (a home screen is seen by others). */
 const PLACE = [
   /@/,
+  /\b\d{1,3}(st|nd|rd|th)\b/i, // 5th & Main
+  /\S\s&\s\S/, // a corner
   /\b(at|near|inside|outside)\s+(the\s+|my\s+|a\s+)?(?!\d{1,2}(:\d{2})?\s*(am|pm)?\b)\S/i,
   /\b\d{1,5}\s+[a-z]+(\s+[a-z]+)?\s+(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|ct|court|pl|place)\b/i,
   /\b(apt|apartment|suite|unit|room|house|home|building|bldg|hall|campus|floor|address|downtown|airport|station)\b/i,

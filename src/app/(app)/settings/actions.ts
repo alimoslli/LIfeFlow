@@ -13,12 +13,12 @@ import { revokeRememberedDevices } from "@/server/auth/remembered-devices";
 import { SESSION_COOKIE } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/client";
 import { sessions } from "@/server/db/schema";
-import { withUser } from "@/server/db/with-user";
-import { revokeWidgetKeyById, revokeWidgetKeys } from "@/server/services/widget-keys";
+import { revokeWidgetKeyById } from "@/server/services/widget-keys";
 import {
   AuthError,
   changePassword,
   deleteAccount,
+  signOutOtherSessions,
   typedDelete,
   setCompanion,
   updateAssistant,
@@ -80,11 +80,7 @@ export async function changePasswordAction(_p: ActionState, fd: FormData): Promi
 export async function signOutOthersAction(): Promise<ActionState> {
   return mutate("auth.sessions_revoked", async (_s, u) => {
     const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
-    await getDb()
-      .delete(sessions)
-      .where(and(eq(sessions.userId, u.id), ne(sessions.id, createHash("sha256").update(token).digest("hex"))));
-    await revokeRememberedDevices(getDb(), u.id);
-    await withUser(u.id, (sc) => revokeWidgetKeys(sc));
+    await signOutOtherSessions(getDb(), u.id, createHash("sha256").update(token).digest("hex"));
     return "Signed out of all other sessions.";
   });
 }

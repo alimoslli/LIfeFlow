@@ -1,17 +1,18 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { DayClockHandle, ClockUi } from "@/components/day-clock/engine";
 import { ClockBox } from "@/components/widget/clock-box";
-import { FRAME_POINTS, clockDataFromDay, type DayLike, type Face, type Size } from "@/lib/widget-frames";
+import type { ClockData } from "@/lib/day-clock";
+import { FRAME_POINTS, type Face, type Size } from "@/lib/widget-frames";
 
 /**
  * Draws one frame of the real day clock and says so when it is painted: `window.__widgetFrameReady = true`. The phone's own code
  * (NativeWidget.renderFrames) waits for it, then takes the picture. Held still at `minute` with the engine's `data-frozen-now`.
  */
-export function WidgetFramePicture({ day, face, size, minute }: { day: DayLike & { skyling: { key: string } }; face: Face; size: Size; minute: number }) {
+export function WidgetFramePicture({ clock, companion, face, size, minute }: { clock: ClockData; companion: string; face: Face; size: Size; minute: number }) {
   const ctl = useRef<DayClockHandle | null>(null);
   const ui = useRef<ClockUi | null>(null);
-  const [data] = useState(() => clockDataFromDay(day));
+  const data = clock;
   useEffect(() => {
     let dead = false;
     (async () => {
@@ -41,7 +42,7 @@ export function WidgetFramePicture({ day, face, size, minute }: { day: DayLike &
   const { w, h } = FRAME_POINTS[size];
   return (
     <div style={{ width: w, height: h, overflow: "hidden", position: "relative" }} data-testid="widget-frame">
-      <ClockBox size={size} data={data} companion={day.skyling.key} fit onControls={(c) => (ctl.current = c)} onUi={(u) => (ui.current = u)} />
+      <ClockBox size={size} data={data} companion={companion} fit onControls={(c) => (ctl.current = c)} onUi={(u) => (ui.current = u)} />
     </div>
   );
 }

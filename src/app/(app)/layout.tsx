@@ -58,7 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     >
       {announcement && <AnnouncementBanner a={announcement} />}
       {children}
-      <WidgetStageLoader />
+      <WidgetStageLoader companion={user.preferences?.companion} />
     </AppShell>
   );
 }
