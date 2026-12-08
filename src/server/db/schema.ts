@@ -174,7 +174,7 @@ export type ProactiveAction =
   | { type: "consent"; label: string }
   | { type: "answer"; label: string; key: string; choices: string[] }
   | { type: "promise_check"; label: string; promiseId: string; choices: string[] }
-  | { type: "overdue_check"; label: string; items: { origin: "task" | "assignment"; id: string }[]; choices: string[] };
+  | { type: "overdue_check"; label: string; items: { origin: "task" | "assignment"; id: string; due?: string }[]; choices: string[] };
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),

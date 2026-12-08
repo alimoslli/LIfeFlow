@@ -171,6 +171,41 @@ describe("did you do it?", () => {
   });
 });
 
+describe("a card that has gone stale", () => {
+  it("leaves the item alone when its due day changed since the card, or the card was dismissed", async () => {
+    const { u, a } = await seed();
+    const id = idOf(a);
+    const [m] = await ask(u);
+    await u.run((s) =>
+      s.tx
+        .update(assignments)
+        .set({ dueAt: at("2026-12-20") })
+        .where(eq(assignments.id, id)),
+    );
+    const r = await answer(u, m.id, "Yes, done");
+    expect(r.text).toMatch(/changed since/);
+    expect((await row(u, id)).status).toBe("todo");
+    await u.run((s) => s.tx.update(jarvisMessages).set({ status: "dismissed" }).where(eq(jarvisMessages.id, m.id)));
+    expect((await answer(u, m.id, "Yes, done")).text).toMatch(/changed since/);
+    expect((await row(u, id)).status).toBe("todo");
+  });
+
+  it("Undo of 'Yes, done' restores the earlier status; Undo of 'Drop it' says so when the trash entry is gone", async () => {
+    const { u, a } = await seed();
+    const id = idOf(a);
+    await u.run((s) => s.tx.update(assignments).set({ status: "in_progress" }).where(eq(assignments.id, id)));
+    const [m] = await ask(u);
+    await answer(u, m.id, "Yes, done");
+    await u.run((s) => respondToMessage(s, user(u.user.id), m.id, "undo", "2026-12-03"));
+    expect((await row(u, id)).status).toBe("in_progress");
+    const b = await seed();
+    const [m2] = await ask(b.u);
+    await answer(b.u, m2.id, "Drop it");
+    await b.u.run((s) => s.tx.delete(trash));
+    await expect(b.u.run((s) => respondToMessage(s, user(b.u.user.id), m2.id, "undo", "2026-12-03"))).rejects.toThrow(/no longer in the trash/);
+  });
+});
+
 describe("a handed-in email", () => {
   const canvas = "notifications@instructure.com";
   const mails = (u: Awaited<ReturnType<typeof makeUser>>) => u.run((s) => s.tx.select().from(jarvisMessages).where(eq(jarvisMessages.kind, "submission_seen")));
@@ -208,6 +243,7 @@ describe("a handed-in email", () => {
 
   it("only the school tool's own domains are read", () => {
     expect(parseSubmission("x@evilinstructure.com", "Submission Received: A, B")).toBeNull();
-    expect(parseSubmission("x@school.instructure.com", "Submission Received: A, B")).not.toBeNull();
+    expect(parseSubmission("x@school.instructure.com", "Submission Received: A, B")).toBeNull();
+    expect(parseSubmission("x@notifications.instructure.com", "Submission Received: A, B")).not.toBeNull();
   });
 });

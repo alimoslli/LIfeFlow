@@ -12,19 +12,22 @@ import type { UserScope } from "../../db/with-user";
  * and title. The words shown come from our own assignment row, never from the email, so email text can't write the card.
  */
 const SOURCES = [
-  { name: "Canvas", host: "instructure.com", subject: /^\s*Submission Received:\s*(.{3,300})$/i },
-  { name: "Gradescope", host: "gradescope.com", subject: /^\s*Successfully submitted\s+(.{3,300})$/i },
+  { name: "Canvas", hosts: ["notifications.instructure.com", "instructure.com"], subject: /^\s*Submission Received:\s*(.{3,300})$/i },
+  {
+    name: "Gradescope",
+    hosts: ["gradescope.com", "mail.gradescope.com", "notifications.gradescope.com"],
+    subject: /^\s*Successfully submitted\s+(.{3,300})$/i,
+  },
 ] as const;
 
-const fromDomain = (address: string, suffix: string) => {
-  const host = address.toLowerCase().split("@")[1] ?? "";
-  return host === suffix || host.endsWith(`.${suffix}`);
-};
+// The school tools' own sending hosts, exact matches only (no other subdomains). This list is from memory: check it against real
+// Canvas and Gradescope emails before relying on it; a host missing here only means no question is asked.
+const fromDomain = (address: string, hosts: readonly string[]) => hosts.includes(address.toLowerCase().split("@")[1] ?? "");
 
 /** "<title>, <class>" (Canvas) or "<title> for <class>" (Gradescope), every way the words could split. */
 export function parseSubmission(address: string, subject: string): { from: string; splits: { title: string; course: string }[] } | null {
   for (const s of SOURCES) {
-    if (!fromDomain(address, s.host)) continue;
+    if (!fromDomain(address, s.hosts)) continue;
     const rest = subject.match(s.subject)?.[1]?.trim();
     if (!rest) return null;
     const splits: { title: string; course: string }[] = [];

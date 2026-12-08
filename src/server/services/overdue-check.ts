@@ -8,7 +8,8 @@ import { updateAssignment } from "./school";
 import { updateTask } from "./tasks";
 import { moveToTrash, restoreFromTrash } from "./trash";
 
-export type OverdueRef = { origin: "task" | "assignment"; id: string };
+export const STALE_CARD = "That one has changed since, so I left it.";
+export type OverdueRef = { origin: "task" | "assignment"; id: string; due?: string };
 
 /** Open work two or more days past due and not yet "Not sure" (lib/overdue-check.ts): what the skyling asks about. Facts only. */
 export async function overdueToAsk(scope: UserScope, tz: string, now: Date): Promise<OverdueItem[]> {
@@ -29,7 +30,15 @@ export async function overdueToAsk(scope: UserScope, tz: string, now: Date): Pro
 }
 
 type Undo = {
-  items: { origin: "task" | "assignment"; id: string; was: "done" | "moved" | "dropped"; date?: string; time?: string | null; trashId?: string }[];
+  items: {
+    origin: "task" | "assignment";
+    id: string;
+    was: "done" | "moved" | "dropped";
+    prev?: string;
+    date?: string;
+    time?: string | null;
+    trashId?: string;
+  }[];
 };
 
 /** Applies one answer to every item named. Returns the words and what Undo needs. Ticking and moving are the person's own tap. */
@@ -38,6 +47,7 @@ export async function answerOverdue(scope: UserScope, tz: string, refs: OverdueR
   if (!answer) throw new ServiceError("Pick one of the answers.");
   const undo: Undo = { items: [] };
   let n = 0;
+  let changed = 0;
   for (const r of refs) {
     const table = r.origin === "task" ? tasks : assignments;
     const [row] = await scope.tx
@@ -45,23 +55,29 @@ export async function answerOverdue(scope: UserScope, tz: string, refs: OverdueR
       .from(table)
       .where(and(eq(table.id, r.id), eq(table.userId, scope.userId)));
     if (!row || row.status === "done") continue; // gone, or ticked meanwhile: nothing to change
+    // the card was about this due day; if it moved since, the answer is about something else: leave it
+    if (r.due && (!row.dueAt || localDateOf(row.dueAt, tz) !== r.due)) {
+      changed++;
+      continue;
+    }
     if (answer.kind === "done") {
       if (r.origin === "task") await updateTask(scope, tz, r.id, { status: "done" });
       else await updateAssignment(scope, tz, r.id, { status: "done" });
-      undo.items.push({ ...r, was: "done" });
+      undo.items.push({ origin: r.origin, id: r.id, was: "done", prev: row.status });
     } else if (answer.kind === "later") {
       const date = addDaysStr(todayIn(tz, now), answer.days);
       const time = row.dueAt && !row.dueAllDay ? localTimeOf(row.dueAt, tz) : null;
       const was = { date: row.dueAt ? localDateOf(row.dueAt, tz) : undefined, time };
       if (r.origin === "task") await updateTask(scope, tz, r.id, { dueDate: date, dueTime: time });
       else await updateAssignment(scope, tz, r.id, { dueDate: date, dueTime: time });
-      undo.items.push({ ...r, was: "moved", ...was });
+      undo.items.push({ origin: r.origin, id: r.id, was: "moved", ...was });
     } else if (answer.kind === "drop") {
       const t = await moveToTrash(scope, r.origin, r.id); // the 30-day trash, never deleted
-      undo.items.push({ ...r, was: "dropped", trashId: t.trashId });
+      undo.items.push({ origin: r.origin, id: r.id, was: "dropped", trashId: t.trashId });
     } else continue;
     n++;
   }
+  if (!n && changed) return { text: STALE_CARD, undo: undefined };
   const many = n !== 1;
   const text =
     answer.kind === "done"
@@ -80,14 +96,18 @@ export async function answerOverdue(scope: UserScope, tz: string, refs: OverdueR
   return { text, undo: n ? (undo as unknown as Record<string, unknown>) : undefined };
 }
 
+/** Puts things back; returns false when something couldn't be (the trash entry is gone). */
 export async function undoOverdue(scope: UserScope, tz: string, undo: Record<string, unknown>) {
+  let ok = true;
   for (const i of (undo as Undo).items ?? []) {
     if (i.was === "done") {
-      if (i.origin === "task") await updateTask(scope, tz, i.id, { status: "todo" });
-      else await updateAssignment(scope, tz, i.id, { status: "todo" });
+      const prev = i.prev === "in_progress" ? "in_progress" : "todo";
+      if (i.origin === "task") await updateTask(scope, tz, i.id, { status: prev });
+      else await updateAssignment(scope, tz, i.id, { status: prev });
     } else if (i.was === "moved" && i.date) {
       if (i.origin === "task") await updateTask(scope, tz, i.id, { dueDate: i.date, dueTime: i.time ?? null });
       else await updateAssignment(scope, tz, i.id, { dueDate: i.date, dueTime: i.time ?? null });
-    } else if (i.was === "dropped" && i.trashId) await restoreFromTrash(scope, i.trashId).catch(() => undefined);
+    } else if (i.was === "dropped" && i.trashId) await restoreFromTrash(scope, i.trashId).catch(() => (ok = false));
   }
+  return ok;
 }

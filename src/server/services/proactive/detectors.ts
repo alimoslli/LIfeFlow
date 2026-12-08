@@ -514,7 +514,7 @@ const overdueCheck: Detector = async ({ scope, tz, now }) => {
       action: {
         type: "overdue_check",
         label: "Answer",
-        items: items.map((i) => ({ origin: i.origin, id: i.id })),
+        items: items.map((i) => ({ origin: i.origin, id: i.id, due: i.due })),
         choices: overdueChoices(items.length > 1),
       },
       priority: 76,

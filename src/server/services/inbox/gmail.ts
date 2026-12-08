@@ -157,7 +157,8 @@ export async function fileFromGmail(scope: UserScope, tz: string, today: string,
       continue;
     }
     // a school tool's own "received" email (sender confirmed above): asks "Tick it?" only when exactly one open assignment matches
-    await askAboutSubmission(scope, tz, address, mail.subject).catch(() => false);
+    // in its own savepoint: a failed statement there can't abort the filing
+    await scope.tx.transaction((tx) => askAboutSubmission({ ...scope, tx }, tz, address, mail.subject)).catch(() => false);
     // read now: the waiting row makes way for the real one (one row per Gmail message)
     if (old) await scope.tx.delete(inboxItems).where(eq(inboxItems.id, old.id));
     // Past the sender check above, so this is the authenticated path: it may update what the user already has.
