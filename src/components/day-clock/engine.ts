@@ -4,7 +4,7 @@
  * the sky with a hill for every day and a valley for every night, its stops, the day picker, the tiles, the card, and
  * every gesture. The motion is one progress value p (0 Today .. 1 timeline), so it can be played, pulled and reversed.
  */
-import { EXAM_WORDS, isExam, pileDue, pileOf, sunTimes, type ClockData, type ClockItem } from "@/lib/day-clock";
+import { EXAM_WORDS, countsAsNext, isDeadline, isExam, pileDue, pileOf, sunTimes, type ClockData, type ClockItem } from "@/lib/day-clock";
 import { isFinished, isLate, itemColor, paintStrip, stripDark, wheelR, type SkyFace, type SkyGeo, type SkyState } from "./sky";
 import { BOX_NOTCH_MIN, DECAY, FOLD_SWIPE_PX, NOTCH_MIN, minutesForPx, normalizeWheel, project, rubber, snapTarget, spring, velocity } from "./input";
 import { iconHtml } from "./pixel-icons";
@@ -240,7 +240,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   }
   const minDay = () => data.days[0]?.offset ?? 0;
   const maxDay = () => data.days[data.days.length - 1]?.offset ?? 0;
-  const timeOf = (it: ClockItem) => (it.allDay ? (it.kind === "due" ? (isExam(it) ? "Exam" : "Due") : "All day") : fmt(it.start));
+  const timeOf = (it: ClockItem) => (it.allDay ? (it.kind === "due" ? (isExam(it) ? "Exam" : isDeadline(it) ? "Due" : "All day") : "All day") : fmt(it.start));
   // what a money thing says beside its name: a bill due, a trial's first charge, pay expected (never counted), a money goal
   const billOf = (it: ClockItem) => {
     if (it.amountCents == null) return null;
@@ -443,26 +443,44 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
 
   /* ---------- Today's words (drawn by the sky) and what the sky says to a screen reader ---------- */
   // The small line says when ("NOW · TILL 10", "NEXT · 9 AM", "TOMORROW · 8 AM"); the big line is just the name.
+  // What the face and Today's note both call next (lib/next-up.ts pickNextUp): a timed block that starts, or a deadline that falls due
+  // (a to-do, an assignment, an all-day hand-in by the end of its day), never a reminder, a promise or a recap; time order wins.
+  const overlapWords = (a: ClockItem, b: ClockItem, more: number) => `${a.title} and ${b.title}${more > 0 ? ` +${more}` : ""} overlap`;
   function faceNow(now: number) {
     const we = now + 1440;
-    const live = DATED.find((it) => !it.allDay && it.end != null && it.start <= now && it.end > now);
-    if (live) {
-      const e = live.end ?? now;
+    const lives = DATED.filter((it) => !it.allDay && it.end != null && it.start <= now && it.end > now);
+    if (lives.length) {
+      const live = lives[0];
+      const e = Math.min(...lives.map((l) => l.end ?? now));
       const end = fmt(e).slice(-2) === fmt(now).slice(-2) ? fmtShort(e).slice(0, -3) : fmtShort(e);
-      return { tag: `Now · till ${end}`, text: live.title, it: live };
+      // two live things overlap: both show, in the clash's own words
+      return { tag: `Now · till ${end}`, text: lives.length > 1 ? overlapWords(live, lives[1], lives.length - 2) : live.title, it: live };
     }
-    const next = DATED.filter((it) => !it.allDay && !it.done && it.start > now && it.start <= we).sort((a, b) => a.start - b.start)[0];
-    if (next) {
-      const pile = pileOf(DATED.filter((it) => !it.allDay && !it.done && it.start === next.start));
+    const timed = DATED.filter((it) => !it.allDay && !it.done && countsAsNext(it) && !it.someday && it.start > now && it.start <= we);
+    const dueDay = DATED.filter(
+      (it) => it.allDay && !it.done && !it.someday && isDeadline(it) && (dayOf(it.start) + 1) * 1440 > now && it.start < we,
+    );
+    const whenOf = (it: ClockItem) => (it.allDay ? Math.max(it.start, now) : it.start);
+    const next = [...timed, ...dueDay].sort((a, b) => whenOf(a) - whenOf(b))[0];
+    if (next && !next.allDay) {
+      const pile = pileOf(timed.filter((it) => it.start === next.start));
       // exams happen, they aren't due (owner, 2026-11-11: "Exam 253 ... is due on ... day? That's not how it's supposed to be")
-      const text = pile ? pileDue(pile) : next.title;
+      let text = pile ? pileDue(pile) : next.title;
+      // a timed block that another starts inside of is a clash
+      const clash = next.end != null && !isDeadline(next) ? timed.find((o) => o !== next && o.end != null && !isDeadline(o) && o.start < (next.end ?? 0)) : undefined;
+      if (clash && !pile) text = overlapWords(next, clash, 0);
       return { tag: `${dayOf(next.start) > dayOf(now) ? "Tomorrow" : "Next"} · ${fmtShort(next.start)}`, text, it: next };
+    }
+    if (next) {
+      const d = dayOf(next.start);
+      const day = d === dayOf(now) ? "Today" : "Tomorrow";
+      return { tag: `${day} · ${isExam(next) ? "exam" : "due"}`, text: next.title, it: next };
     }
     // Nothing in the next 24 hours: the next thing on the calendar, whenever it is (a deadline counts by its day).
     const later = DATED.filter((it) => !it.done && (it.allDay ? (dayOf(it.start) + 1) * 1440 : it.start) > now).sort((a, b) => a.start - b.start)[0];
     if (later) {
       const d = dayOf(later.start);
-      const when = later.allDay ? (billOf(later) ?? (later.origin === "goal" ? "goal" : isExam(later) ? "exam" : "due")) : fmtShort(later.start);
+      const when = later.allDay ? (billOf(later) ?? (later.origin === "goal" ? "goal" : isExam(later) ? "exam" : isDeadline(later) ? "due" : "all day")) : fmtShort(later.start);
       const day = d === dayOf(now) ? "Later" : d === dayOf(now) + 1 ? "Tomorrow" : dayLong(d).split(",")[0];
       return { tag: `${day} · ${when}`, text: later.title, it: later };
     }
@@ -860,12 +878,14 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     const now = S.now;
     const inDay = (it: ClockItem) => dayOf(t0(it)) === d;
     const live = (it: ClockItem) => it.end != null && it.start <= now && it.end > now;
+    // a block that began the evening before and runs past midnight is part of this day too (an overnight shift at 2 AM)
+    const runsInto = (it: ClockItem) => inDay(it) || (it.end != null && it.start < d * 1440 && it.end > d * 1440);
     const pick = (list: ClockItem[]) => list.find(live) || (d === 0 && list.find((it) => t0(it) > now)) || list[0];
     const byTime = (a: ClockItem, b: ClockItem) => t0(a) - t0(b);
     const endsAt = (e: number) => (fmt(e).slice(-2) === fmt(now).slice(-2) ? fmtShort(e).slice(0, -3) : fmtShort(e));
     const hrs = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
     const out: Tile[] = [];
-    const work = DATED.filter((it) => it.cat === "work" && !it.allDay && it.end != null && inDay(it)).sort(byTime);
+    const work = DATED.filter((it) => it.cat === "work" && !it.allDay && it.end != null && runsInto(it)).sort(byTime);
     if (work.length) {
       const w = pick(work);
       const end = w.end ?? w.start;
@@ -878,7 +898,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
           : ["Work starts", fmtShort(w.start)];
       out.push({ it: w, icon: "work", name, time, label: `Work, ${fmt(w.start)} to ${fmt(end)}` });
     }
-    const cls = DATED.filter((it) => it.cat === "class" && !it.allDay && inDay(it)).sort(byTime);
+    const cls = DATED.filter((it) => it.cat === "class" && !it.allDay && runsInto(it)).sort(byTime);
     if (cls.length) {
       const c = pick(cls);
       const end = c.end ?? c.start;
@@ -1121,7 +1141,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
                         : billOf(it)
                           ? `${billOf(it)} ${dayWord(dayOf(t))}`
                           : it.allDay
-                            ? it.kind === "due"
+                            ? it.kind === "due" && isDeadline(it)
                               ? "Due by the end of the day"
                               : "All day"
                             : it.end != null

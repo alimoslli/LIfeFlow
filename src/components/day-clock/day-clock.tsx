@@ -11,6 +11,7 @@ import type { ClockData, ClockItem } from "@/lib/day-clock";
 import type { TodayMode } from "@/lib/theme";
 import { createDayClock, type ClockUi, type DayClockHandle } from "./engine";
 import { createSky } from "./sky";
+import { watchComingBack } from "./come-back";
 import { PinSheet } from "./pin-sheet";
 import { toast } from "@/components/ui/toaster";
 import { toggleTaskAction } from "@/app/(app)/tasks/actions";
@@ -126,6 +127,13 @@ export function DayClock({
   const [pinAt, setPinAt] = useState<number | null>(null);
   // The thing being edited from its card (an event, a shift or an assignment), in the same sheet as Plan.
   const [editing, setEditing] = useState<Exclude<Block, { origin: "task" }> | null>(null);
+
+  // A sync can land while Today sits open: when the person comes back to it, read again, at most once a minute, never on a
+  // timer (a save through `mutate` already brings the page back with its answer).
+  useEffect(() => {
+    if (isExample || isPanel) return;
+    return watchComingBack(() => router.refresh());
+  }, [isExample, isPanel, router]);
 
   useEffect(() => {
     const root = ref.current;

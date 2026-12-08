@@ -42,9 +42,11 @@ export function toClockItem(a: AgendaItem, tz: string, today: string): ClockItem
   const through = days > 1 ? `Through ${formatIn(new Date(a.endsAt!.getTime() - 43_200_000), tz, "EEE, MMM d")}` : null;
   const start = a.allDay ? Math.floor(at / 1440) * 1440 : at;
   const end = a.allDay || !a.endsAt ? null : Math.max(start + 1, wallMinutes(a.endsAt, tz, today));
+  // an all-day birthday, trip or day off is not "due"; only a hand-in (a delivery) is (audit 2026-12-08)
+  const allDayPlan = a.allDay && a.origin === "event" && !isDueEvent(a.title);
   return {
     id: a.key,
-    kind: end != null ? "block" : "due",
+    kind: end != null || allDayPlan ? "block" : "due",
     cat: off ? "other" : categoryFor(a.kind, a.origin),
     icon: emoji ?? (off ? "🎉" : iconFor(a.title, a.kind, a.origin)),
     title,
@@ -62,6 +64,27 @@ export function toClockItem(a: AgendaItem, tz: string, today: string): ClockItem
   };
 }
 
+/** The most extra days one all-day item is drawn on (a long break is a month at most). */
+const MULTI_DAY_CAP = 31;
+
+/**
+ * A multi-day all-day item (a trip, a break) is on every day it covers, not only the first (audit 2026-12-08).
+ * Days before the window or past the reach are left out; each extra day has its own id.
+ */
+export function spreadAllDay(a: AgendaItem, item: ClockItem, firstDay: number, lastDay: number): ClockItem[] {
+  if (!a.allDay || !a.endsAt || a.origin !== "event") return [item];
+  const n = Math.min(MULTI_DAY_CAP, Math.round((a.endsAt.getTime() - a.startsAt.getTime()) / 86_400_000));
+  if (n <= 1) return [item];
+  const out: ClockItem[] = [];
+  for (let i = 0; i < n; i++) {
+    const start = item.start + i * 1440;
+    const day = start / 1440;
+    if (day < firstDay || day > lastDay) continue;
+    out.push(i === 0 ? item : { ...item, id: `${item.id}#${i}`, start, subtitle: item.subtitle?.startsWith("Through") ? item.subtitle : `Day ${i + 1} of ${n}` });
+  }
+  return out;
+}
+
 /** Dollars for a card line ("$1,850"). */
 const usd = (cents: number) => `$${Math.round(Math.abs(cents) / 100).toLocaleString("en-US")}`;
 
@@ -73,7 +96,7 @@ const usd = (cents: number) => `$${Math.round(Math.abs(cents) / 100).toLocaleStr
  *   routine (an event that repeats three or more times in that stretch, or shifts), so the far line stays clear;
  * - every open to-do at its due time, and its reminder when it rings well before (an hour or more);
  * - milestones and goals reached behind, goals ahead by their day; undated to-dos and goals under "Someday";
- * - with the Money lock open (`money`): bills and trial ends in the next 30 days, money goals by their day,
+ * - with the Money lock open (`money`): bills and trial ends as far ahead as plans (60 days), money goals by their day,
  *   salaried pay as expected (never counted), and what was spent today;
  * - what happened (owner, 2026-11-10: "it's supposed to show your life on it"): to-dos and assignments ticked off where
  *   they were done, promises at their time (and kept ones where they were kept; never the broken ones), and for each past
@@ -86,7 +109,8 @@ export async function dayClockData(scope: UserScope, tz: string, now = new Date(
   const to = addDaysStr(today, CLOCK_SPAN);
   const [agenda, ahead, health, story, goals, open] = await series(
     () => getAgenda(scope, tz, from, to, { now, include: ["event", "shift", "assignment"] }),
-    () => getAgenda(scope, tz, addDaysStr(to, 1), addDaysStr(today, AHEAD_DAYS), { now, include: ["event", "assignment"] }),
+    // shifts reach as far as events do (a posted schedule is not routine noise)
+    () => getAgenda(scope, tz, addDaysStr(to, 1), addDaysStr(today, AHEAD_DAYS), { now, include: ["event", "shift", "assignment"] }),
     () => healthSummary(scope, tz, 1, now),
     () => lifeTimeline(scope, { includeMoney: !!opts.money, tz }),
     () => listPersonalGoals(scope),
@@ -95,7 +119,7 @@ export async function dayClockData(scope: UserScope, tz: string, now = new Date(
   // Far out, routine is noise: a class every week or a daily event shows in the week only.
   const times = new Map<string, number>();
   for (const a of ahead) if (a.repeats) times.set(a.id, (times.get(a.id) ?? 0) + 1);
-  const items = [...agenda, ...ahead.filter((a) => !a.repeats || (times.get(a.id) ?? 0) < 3)].map((a) => toClockItem(a, tz, today));
+  const items = [...agenda, ...ahead.filter((a) => !a.repeats || (times.get(a.id) ?? 0) < 3)].flatMap((a) => spreadAllDay(a, toClockItem(a, tz, today), -CLOCK_SPAN, AHEAD_DAYS));
   const dayAt = (date: string) => daysBetween(today, date) * 1440;
   // public holidays on the line, for a US time zone (owner, 2026-11-18: "is it Thanksgiving break already?")
   // a day a connected calendar already marks as off (a Canvas "Thanksgiving Break") says it once, in its own words
@@ -202,7 +226,7 @@ export async function dayClockData(scope: UserScope, tz: string, now = new Date(
   let spentTodayCents: number | null = null;
   let spentByDay = new Map<string, { out: number; in: number }>();
   if (opts.money) {
-    const until = addDaysStr(today, 30);
+    const until = addDaysStr(today, AHEAD_DAYS);
     const bank = await bankSeries(scope, today);
     const [bills, pay, saving, trials, todays] = await series(
       () => upcomingBills(scope, today, today, until, bank),

@@ -171,6 +171,20 @@ export function titleFor(title: string, origin: AgendaOrigin): { title: string; 
   return { title, subtitle: null };
 }
 
+/**
+ * Only a real deadline says "due": an assignment, a to-do or its reminder, a bill, or an all-day hand-in (a delivery).
+ * A birthday, trip, holiday, day off, goal day or payday is "All day" (audit 2026-12-08).
+ */
+export const isDeadline = (it: Pick<ClockItem, "origin" | "handIn" | "kind">) =>
+  !!it.handIn || it.origin === "assignment" || it.origin === "task" || it.origin === "reminder" || it.origin === "bill";
+
+/**
+ * What counts as "next" on the wheel, the face and Today's note alike (lib/next-up.ts pickNextUp): a block that starts or a
+ * deadline that falls due; never a reminder, a promise, a recap, a purchase, a bill, pay or a goal.
+ */
+const NOT_NEXT = ["reminder", "promise", "day", "spend", "spent", "goal", "milestone", "money_goal", "bill", "trial", "pay", "holiday"];
+export const countsAsNext = (it: Pick<ClockItem, "origin">) => !NOT_NEXT.includes(it.origin ?? "");
+
 /** Words that already say it's an exam. */
 export const EXAM_WORDS = /\b(exam|midterm|final|quiz|test)\b/i;
 /** An exam (or quiz, midterm, final, test): marked so by its class or Canvas, or by its title. */

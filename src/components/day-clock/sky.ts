@@ -14,7 +14,7 @@
  *
  * Drawing only; no app state but the skyling's step and which way it last ran. Reduced motion gets a calm crossfade.
  */
-import { isExam, pileOf, sunTimes, type ClockData, type ClockItem } from "@/lib/day-clock";
+import { countsAsNext, isExam, pileOf, sunTimes, type ClockData, type ClockItem } from "@/lib/day-clock";
 import { css, darkness, mix, skyAt, type RGB } from "@/lib/sky";
 import { companionOf, skylingAt, SKY_CHOICE, starGlowAt, type CompanionKey } from "@/lib/companions";
 import { drawCompanion, FRAMES, type Pose } from "./companion";
@@ -520,7 +520,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     let out: string;
     if (follow) {
       const cur = timed.find((it) => it.end != null && it.start <= now && it.end > now);
-      const nx = timed.filter((it) => it.start > now && it !== cur && it.origin !== "milestone").sort((a, b) => a.start - b.start)[0];
+      const nx = timed.filter((it) => it.start > now && it !== cur && countsAsNext(it) && !it.done).sort((a, b) => a.start - b.start)[0];
       const done = timed.filter((it) => dayOf(it.start) === dayOf(now) && isFinished(it, now)).length;
       const pills: string[] = [];
       if (data.steps != null) pills.push(`👟 ${data.steps.toLocaleString("en-US")}`);
@@ -557,7 +557,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       ].join("");
     } else {
       const on = timed.find((it) => it.end != null && it.start <= view && it.end > view);
-      const nx = timed.filter((it) => it.start > view && it.start < view + 720).sort((a, b) => a.start - b.start)[0];
+      const nx = timed.filter((it) => it.start > view && it.start < view + 720 && countsAsNext(it) && !it.done).sort((a, b) => a.start - b.start)[0];
       const when = `${dayWord(view, data)} · ${fmt(view)}`;
       out = [
         `<span class="dc-w-tag">${esc(when)}</span>`,
@@ -817,7 +817,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     // ---- tiles: one per moment on the rim (a pile when several share it, what's on now leading), late things at now,
     // the next two with their time. A tile that would sit on another moves just inside; failing that, it piles up.
     const cur = timed.find((it) => it.end != null && it.start <= now && it.end > now);
-    const nextIt = cur ?? timed.filter((it) => it.start > now && !it.done && it.origin !== "milestone").sort((a, b) => a.start - b.start)[0];
+    const nextIt = cur ?? timed.filter((it) => it.start > now && !it.done && countsAsNext(it)).sort((a, b) => a.start - b.start)[0];
     const placeOf = (it: ClockItem) => (isLate(it, now) ? now : it.start);
     const weight = (it: ClockItem) =>
       it.done ? 0 : it === nextIt ? 9 : it.end != null ? 5 : isExam(it) ? 4 : it.origin === "assignment" || it.origin === "task" ? 3 : 1;
