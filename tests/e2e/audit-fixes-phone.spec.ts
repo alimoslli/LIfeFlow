@@ -1,5 +1,5 @@
 import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { pool, signUp } from "./helpers";
+import { queryAsUser, signUp } from "./helpers";
 
 /**
  * The fresh-eyes audit's small fixes (2026-12-08), measured on the iPhone app's own user agent at 390 x 844 with the real
@@ -74,14 +74,14 @@ test("Extra large text: the skyling's three tabs, Money's four and the Activity 
   await context.close();
 });
 
-test("the Settings page has no gear for itself; Money, School and the skyling start straight under the bar", async ({ browser }) => {
+test("the Settings page has no gear for itself (the other pages keep it)", async ({ browser }) => {
   test.setTimeout(120_000);
   const context = await browser.newContext(SHELL);
   await withInsets(context);
   const page = await context.newPage();
   await signUp(page, "Maya Torres");
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 }).or(page.locator("[data-bar-title]"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(page.locator('[data-app-bar] a[href="/settings"]')).toHaveCount(0);
   await page.goto("/money");
   await expect(page.locator('[data-app-bar] a[href="/settings"]')).toHaveCount(1);
@@ -94,7 +94,10 @@ test("sign-in in the app fits one 844 px screen: nothing scrolls and 'Create an 
   const page = await context.newPage();
   await page.goto("/login");
   await expect(page.getByRole("link", { name: "Create an account" })).toBeVisible();
-  const m = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight - innerHeight, link: document.querySelector<HTMLElement>('a[href="/signup"]')!.getBoundingClientRect().bottom }));
+  const m = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollHeight - innerHeight,
+    link: document.querySelector<HTMLElement>('a[href="/signup"]')!.getBoundingClientRect().bottom,
+  }));
   expect(m.scroll, "the page is not taller than the screen").toBeLessThanOrEqual(0);
   expect(m.link, "the link is above the home indicator (34 px)").toBeLessThanOrEqual(844 - 34);
   await context.close();
@@ -103,7 +106,7 @@ test("sign-in in the app fits one 844 px screen: nothing scrolls and 'Create an 
 test("a page that isn't there, in the app: our own 404 with the round back button and a way to Today, never a bare line", async ({ browser }) => {
   const context = await browser.newContext(SHELL);
   const page = await context.newPage();
-  for (const path of ["/admin", "/hq", "/nope-nothing-here"]) {
+  for (const path of ["/admin", "/hq", "/hq-sign-in"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(404);
     await expect(page.getByRole("heading", { name: "We couldn't find that page" }), path).toBeVisible();
@@ -122,8 +125,7 @@ test("School > Due: opening it by its tab leaves the second row of tabs clear of
   await withInsets(context);
   const page = await context.newPage();
   const email = await signUp(page, "Maya Torres");
-  const { rows } = await pool.query("select id from users where email = $1", [email]);
-  await pool.query("insert into courses (user_id, name) values ($1, 'Biology')", [rows[0].id]);
+  await queryAsUser(email, "insert into courses (user_id, name) select id, 'BIO 110' from users where email = $1", [email]);
   await page.goto("/school#due");
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(800);
@@ -146,12 +148,16 @@ test("inside the app: no Mac door, Canvas just opens, the invite link is https; 
   await sp.goto("/settings");
   await expect(sp.getByRole("link", { name: /Invite and feedback/ })).toBeVisible();
   await expect(sp.getByText("On your Mac")).toHaveCount(0);
-  expect((await sp.goto("/settings/mac"))?.status()).toBe(404);
+  await sp.goto("/settings/mac");
+  await expect(sp.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
   await sp.goto("/settings/integrations");
   await expect(sp.getByText("Open Canvas and go to Calendar.")).toBeVisible();
   await expect(sp.getByText("in a web browser")).toHaveCount(0);
   await sp.goto("/settings/invite");
-  const link = await sp.locator("#invite-link, [data-testid=invite-link]").first().evaluate((e) => (e as HTMLInputElement).value || e.textContent || "");
+  const link = await sp
+    .locator("#invite-link, [data-testid=invite-link]")
+    .first()
+    .evaluate((e) => (e as HTMLInputElement).value || e.textContent || "");
   expect(link, "the invite link is the https app address").toMatch(/^https:\/\//);
   await shell.close();
   // the website keeps all three

@@ -84,11 +84,12 @@ export function JarvisPage({
         {/* The same top bar and horizon tabs as every other page (owner, 2026-12-06, "one way to move"). Earlier chats and New chat are
             two quiet words inside Chat. */}
         <AppBar flush />
-        <div className="flex items-start px-5 md:px-6">
-          <PlaceTabs className="mr-0! min-w-0 flex-1" />
+        <div className="flex flex-wrap items-start px-5 md:px-6">
+          {/* the tabs keep their whole width; at Extra large text the buttons go on the next line, to the right, rather than pushing Profile out */}
+          <PlaceTabs className="mr-0! min-w-0 flex-[1_1_max-content]" />
           {/* Earlier chats, Capture and New chat: quiet buttons at the tabs' end, with their words from a small tablet up; on a phone they are
               their pictures, so the chat keeps its room. Capture stays until the add control is redesigned. */}
-          <div className="flex shrink-0 items-center">
+          <div className="ml-auto flex shrink-0 items-center">
             <span className="lg:hidden">
               <HistorySheet items={items} activeId={activeId} />
             </span>
