@@ -18,7 +18,7 @@ import { HistorySheet } from "./history-sheet";
 import { ChatViewport } from "@/components/jarvis/chat-viewport";
 
 const QUIET =
-  "flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text";
+  "flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full px-2.5 max-sm:px-1 text-[0.8125rem] font-semibold text-text-2 transition-colors hover:bg-surface-2 hover:text-text";
 
 type Conv = { id: string; title: string; lastMessageAt: Date };
 

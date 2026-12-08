@@ -10,8 +10,9 @@ import "./money-sky.css";
  * moves except the skyling's own idle, which is its usual drawing.
  */
 export function SpendHorizon({ cameIn, spent, view, filtered }: { cameIn: number; spent: number; view: CameAndWent; filtered: boolean }) {
-  // 6 px above the line when a little came in, up to 48 px when it is the bigger side; nothing landed: half under the line
-  const lift = view.landed ? Math.round(6 + 42 * view.sun) : -30;
+  // 6 px above the line when a little came in, up to 48 px when it is the bigger side; nothing landed: standing on the line, whole
+  // (owner's audit, 2026-12-08: the sun half behind the rule read as unfinished)
+  const lift = view.landed ? Math.round(6 + 42 * view.sun) : 4;
   const dive = Math.round(10 + 40 * view.depth);
   return (
     <section aria-label="Spent and came in" className="ms-scene" data-testid="spend-horizon">

@@ -160,7 +160,7 @@ export default async function SchoolPage({ searchParams }: { searchParams: Promi
               );
             })}
           </div>
-          <section id="due" aria-label="Due" className="scroll-mt-24">
+          <section id="due" aria-label="Due" className="scroll-mt-[calc(var(--lf-inset-top)+7rem)] md:scroll-mt-6">
             <h2 className="mb-2 font-display text-[1.3125rem] leading-tight font-medium tracking-tight">Due</h2>
             <DueList view={view} list={d.due} tz={d.tz} hasCourses open={d.all.length} />
           </section>

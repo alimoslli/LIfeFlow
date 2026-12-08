@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { isShellAgent } from "@/lib/shell-route";
 import { assistantProfile } from "@/lib/assistant";
 import { macAppDownloadUrl, macShowLink, type ShowChoice } from "@/lib/mac-app";
 import { Card } from "@/components/ui/surface";
@@ -45,6 +48,8 @@ function Choice({
  * handles (exact known values only; desktop/src/calm.cjs), and says how to get the app.
  */
 export default async function OnYourMac() {
+  // not part of the iPhone app (its door is hidden there too)
+  if (isShellAgent((await headers()).get("user-agent"))) notFound();
   const user = await requireUser();
   const name = assistantProfile(user.preferences, user.timezone).name;
   return (
