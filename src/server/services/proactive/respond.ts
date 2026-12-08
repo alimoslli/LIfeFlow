@@ -13,7 +13,7 @@ import { createMemory, deleteMemory } from "../memory";
 import { budgetStatus, limitRoom, setMonthLimit } from "../finance/planning";
 import { createTask, deleteTask, updateTask } from "../tasks";
 import { promiseReply, PROMISE_CHOICES } from "@/lib/promise-voice";
-import { overdueAnswer } from "@/lib/overdue-check";
+import { batchChoices, decodeBatch, overdueAnswer } from "@/lib/overdue-check";
 import { answerOverdue, STALE_CARD, undoOverdue } from "../overdue-check";
 import { movePromise, promiseStats, resolvePromise } from "../promises";
 import { getMessage, jarvisSettings, toneOf, tomorrowMorning } from "./engine";
@@ -95,6 +95,16 @@ export async function performAction(
   }
 }
 
+/** A batch card with only the things still to answer, its buttons rebuilt to match (names come from the card's facts). */
+function batchAction(
+  m: { action: ProactiveAction | null; facts: Record<string, unknown> },
+  items: { origin: "task" | "assignment"; id: string; due?: string }[],
+): ProactiveAction {
+  const a = m.action as Extract<ProactiveAction, { type: "overdue_check" }>;
+  const names = new Map(((m.facts.items as { id: string; title: string }[] | undefined) ?? []).map((i) => [i.id, i.title]));
+  return { ...a, items, choices: batchChoices(items.map((i) => names.get(i.id) ?? "it")) };
+}
+
 async function undoAction(scope: UserScope, undo: Record<string, unknown>, tz: string) {
   if (Array.isArray(undo.budgets))
     for (const b of undo.budgets as { categoryId: string; limitCents: number }[]) await setMonthLimit(scope, { month: String(undo.month), ...b });
@@ -132,8 +142,17 @@ export async function respondToMessage(scope: UserScope, user: User, id: string,
       return r;
     }
     case "undo": {
-      if (m.status !== "done" || !m.result?.undo || m.result.undone) throw new ServiceError("There's nothing to undo here.");
+      const batchOpen = m.action?.type === "overdue_check" && !!m.action.batch && m.status === "new";
+      if ((m.status !== "done" && !batchOpen) || !m.result?.undo || m.result.undone) throw new ServiceError("There's nothing to undo here.");
       await undoAction(scope, m.result.undo, user.timezone);
+      const readd = m.result.undo.readd as { ref: { origin: "task" | "assignment"; id: string; due?: string }; at: number } | undefined;
+      if (m.action?.type === "overdue_check" && m.action.batch && readd) {
+        // the thing comes back onto the card, ready to be answered again
+        const items = [...m.action.items];
+        items.splice(Math.min(readd.at, items.length), 0, readd.ref);
+        await set({ status: "new", action: batchAction(m, items), result: null });
+        return { text: "Undone." };
+      }
       await set({ status: "dismissed", result: { ...m.result, undone: true, text: `Undone: ${m.result.text}` } });
       return { text: "Undone." };
     }
@@ -162,6 +181,21 @@ export async function respondToMessage(scope: UserScope, user: User, id: string,
         if (m.status === "done") return { text: m.result?.text ?? "Already answered." };
         if (m.status === "dismissed" || m.status === "muted") return { text: STALE_CARD };
         if (!value || !m.action.choices.includes(value)) throw new ServiceError("Pick one of the answers.");
+        if (m.action.batch) {
+          // one tap names one thing and one answer; the rest stay on the card
+          const dec = decodeBatch(m.action.choices, value);
+          const ref = dec && m.action.items[dec.index];
+          if (!dec || !ref) throw new ServiceError("Pick one of the answers.");
+          const r = await answerOverdue(scope, user.timezone, [ref], dec.answer, new Date());
+          const left = m.action.items.filter((_, i) => i !== dec.index);
+          await set({
+            status: left.length ? "new" : "done",
+            actedAt: new Date(),
+            action: batchAction(m, left),
+            result: { text: r.text, undo: r.undo ? { ...r.undo, readd: { ref, at: dec.index } } : undefined },
+          });
+          return r;
+        }
         const r = await answerOverdue(scope, user.timezone, m.action.items, value, new Date());
         // "Not yet" on a handed-in email only closes the question; nothing was changed
         await set({ status: overdueAnswer(value)?.kind === "none" ? "dismissed" : "done", actedAt: new Date(), result: { text: r.text, undo: r.undo } });

@@ -174,7 +174,7 @@ export type ProactiveAction =
   | { type: "consent"; label: string }
   | { type: "answer"; label: string; key: string; choices: string[] }
   | { type: "promise_check"; label: string; promiseId: string; choices: string[] }
-  | { type: "overdue_check"; label: string; items: { origin: "task" | "assignment"; id: string; due?: string }[]; choices: string[] };
+  | { type: "overdue_check"; label: string; items: { origin: "task" | "assignment"; id: string; due?: string }[]; choices: string[]; batch?: boolean };
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1290,9 +1290,10 @@ export const calendarShiftMarks = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: userRef(),
-    source: text("source").$type<"google" | "outlook">().notNull(),
+    source: text("source").$type<"google" | "outlook" | "canvas">().notNull(),
     providerId: text("provider_id").notNull(),
-    kind: text("kind").$type<"dismissedShifts" | "editedShifts">().notNull(),
+    // "droppedAssignments" / "movedAssignments" (source "canvas"): a Canvas assignment the person answered "did you do it?" about
+    kind: text("kind").$type<"dismissedShifts" | "editedShifts" | "droppedAssignments" | "movedAssignments">().notNull(),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("calendar_shift_marks_uq").on(t.userId, t.source, t.providerId, t.kind), ownerPolicy()],

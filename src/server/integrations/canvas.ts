@@ -1,3 +1,4 @@
+import { canvasFields } from "../services/canvas-marks";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { addDaysStr, localToInstant, startOfLocalDay, todayIn } from "@/lib/dates";
 import { isDayOff } from "@/lib/holidays";
@@ -373,10 +374,12 @@ async function syncApi(scope: UserScope, creds: Creds & { token: string }, f: Fe
         pointsPossible: a.points_possible != null ? String(a.points_possible) : null,
         url: a.html_url?.startsWith(creds.baseUrl) ? a.html_url : null,
       };
+      const keep = await canvasFields(scope, String(a.id), fields); // the person's answer wins (services/canvas-marks.ts)
+      if (!keep) continue;
       await scope.tx
         .insert(assignments)
         .values({ userId: scope.userId, courseId, ...fields, source: "canvas", providerAssignmentId: String(a.id), dedupeKey: `canvas:${a.id}` })
-        .onConflictDoUpdate({ target: [assignments.userId, assignments.dedupeKey], set: fields });
+        .onConflictDoUpdate({ target: [assignments.userId, assignments.dedupeKey], set: keep });
       saved++;
     }
   }
@@ -447,10 +450,12 @@ async function syncFeed(scope: UserScope, creds: Creds & { feedUrl: string }, f:
     if (assignmentId) {
       const fields = { title, kind: canvasKind({ name: title }), dueAt: at, dueAllDay: !e.start.time, url };
       const dedupeKey = `canvas:${assignmentId}`;
+      const keep = await canvasFields(scope, assignmentId, fields); // the person's answer wins (services/canvas-marks.ts)
+      if (!keep) continue;
       if (at < from) {
         await scope.tx
           .update(assignments)
-          .set(fields)
+          .set(keep)
           .where(and(eq(assignments.userId, scope.userId), eq(assignments.dedupeKey, dedupeKey)));
         continue;
       }
@@ -458,7 +463,7 @@ async function syncFeed(scope: UserScope, creds: Creds & { feedUrl: string }, f:
       await scope.tx
         .insert(assignments)
         .values({ userId: scope.userId, courseId, ...fields, source: "canvas", providerAssignmentId: assignmentId, dedupeKey })
-        .onConflictDoUpdate({ target: [assignments.userId, assignments.dedupeKey], set: fields });
+        .onConflictDoUpdate({ target: [assignments.userId, assignments.dedupeKey], set: keep });
       saved++;
     } else if (/calendar-event-\d+/.test(e.uid) && at >= from && at < until) {
       const end = e.end ? instant(e.end, tz) : new Date(at.getTime() + 3600_000);

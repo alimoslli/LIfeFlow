@@ -25,29 +25,50 @@ export const OVERDUE_CHOICES = {
   soon: "Still on it: in 3 days",
   week: "Still on it: next week",
   drop: "Drop it",
-  allDone: "Yes, all done",
-  allTomorrow: "Still on them: tomorrow",
-  allWeek: "Still on them: next week",
-  allDrop: "Drop them all",
   tick: "Yes, tick it",
   notYet: "Not yet",
 } as const;
 
-export const overdueChoices = (many: boolean): string[] =>
-  many
-    ? [OVERDUE_CHOICES.allDone, OVERDUE_CHOICES.allTomorrow, OVERDUE_CHOICES.allWeek, OVERDUE_CHOICES.allDrop]
-    : [OVERDUE_CHOICES.done, OVERDUE_CHOICES.tomorrow, OVERDUE_CHOICES.soon, OVERDUE_CHOICES.week, OVERDUE_CHOICES.drop];
+export const overdueChoices = (): string[] => [
+  OVERDUE_CHOICES.done,
+  OVERDUE_CHOICES.tomorrow,
+  OVERDUE_CHOICES.soon,
+  OVERDUE_CHOICES.week,
+  OVERDUE_CHOICES.drop,
+];
+
+/**
+ * A batch card answers one thing per tap (accuracy rule: one tap never marks several things done). Each thing still on the card has
+ * three buttons, in a fixed order, so a tap names exactly one thing and one answer. Two things with the same name get "(2)".
+ */
+const BATCH_ANSWERS = [OVERDUE_CHOICES.done, OVERDUE_CHOICES.tomorrow, OVERDUE_CHOICES.drop] as const;
+const BATCH_WORDS = ["Done", "Tomorrow", "Drop"] as const;
+export function batchChoices(titles: string[]): string[] {
+  const seen = new Map<string, number>();
+  const names = titles.map((t) => {
+    const k = t.slice(0, 40);
+    const n = (seen.get(k) ?? 0) + 1;
+    seen.set(k, n);
+    return n > 1 ? `${k} (${n})` : k;
+  });
+  return names.flatMap((n) => BATCH_WORDS.map((w) => `${w}: ${n}`));
+}
+/** Which thing (its place among those still on the card) and which answer a batch button means. */
+export function decodeBatch(choices: string[], value: string): { index: number; answer: string } | null {
+  const at = choices.indexOf(value);
+  return at < 0 ? null : { index: Math.floor(at / 3), answer: BATCH_ANSWERS[at % 3] };
+}
 export const SUBMISSION_CHOICES: string[] = [OVERDUE_CHOICES.tick, OVERDUE_CHOICES.notYet];
 
 export type OverdueAnswer = { kind: "done" } | { kind: "later"; days: number } | { kind: "drop" } | { kind: "none" };
 /** What a chosen answer means; null for text that isn't one of ours. */
 export function overdueAnswer(choice: string): OverdueAnswer | null {
   const C = OVERDUE_CHOICES;
-  if (choice === C.done || choice === C.allDone || choice === C.tick) return { kind: "done" };
-  if (choice === C.tomorrow || choice === C.allTomorrow) return { kind: "later", days: 1 };
+  if (choice === C.done || choice === C.tick) return { kind: "done" };
+  if (choice === C.tomorrow) return { kind: "later", days: 1 };
   if (choice === C.soon) return { kind: "later", days: 3 };
-  if (choice === C.week || choice === C.allWeek) return { kind: "later", days: 7 };
-  if (choice === C.drop || choice === C.allDrop) return { kind: "drop" };
+  if (choice === C.week) return { kind: "later", days: 7 };
+  if (choice === C.drop) return { kind: "drop" };
   if (choice === C.notYet) return { kind: "none" };
   return null;
 }

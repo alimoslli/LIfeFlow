@@ -6,6 +6,7 @@ import type { UserScope } from "../db/with-user";
 import { ServiceError } from "./errors";
 import { updateAssignment } from "./school";
 import { updateTask } from "./tasks";
+import { canvasMarkId, forgetCanvas, rememberCanvas } from "./canvas-marks";
 import { moveToTrash, restoreFromTrash } from "./trash";
 
 export const STALE_CARD = "That one has changed since, so I left it.";
@@ -35,9 +36,12 @@ type Undo = {
     id: string;
     was: "done" | "moved" | "dropped";
     prev?: string;
+    /** a repeating to-do's next copy, made by the tick */
+    nextId?: string;
     date?: string;
     time?: string | null;
     trashId?: string;
+    canvasId?: string;
   }[];
 };
 
@@ -61,19 +65,27 @@ export async function answerOverdue(scope: UserScope, tz: string, refs: OverdueR
       continue;
     }
     if (answer.kind === "done") {
-      if (r.origin === "task") await updateTask(scope, tz, r.id, { status: "done" });
+      let nextId: string | undefined;
+      if (r.origin === "task") nextId = (await updateTask(scope, tz, r.id, { status: "done" })).next?.id;
       else await updateAssignment(scope, tz, r.id, { status: "done" });
-      undo.items.push({ origin: r.origin, id: r.id, was: "done", prev: row.status });
+      await pinCanvas(scope, r);
+      undo.items.push({ origin: r.origin, id: r.id, was: "done", prev: row.status, ...(nextId && { nextId }) });
     } else if (answer.kind === "later") {
       const date = addDaysStr(todayIn(tz, now), answer.days);
       const time = row.dueAt && !row.dueAllDay ? localTimeOf(row.dueAt, tz) : null;
       const was = { date: row.dueAt ? localDateOf(row.dueAt, tz) : undefined, time };
       if (r.origin === "task") await updateTask(scope, tz, r.id, { dueDate: date, dueTime: time });
-      else await updateAssignment(scope, tz, r.id, { dueDate: date, dueTime: time });
+      else {
+        await updateAssignment(scope, tz, r.id, { dueDate: date, dueTime: time });
+        await rememberCanvas(scope, await canvasIdOf(scope, r), "movedAssignments"); // a Canvas sync keeps their day
+        await pinCanvas(scope, r);
+      }
       undo.items.push({ origin: r.origin, id: r.id, was: "moved", ...was });
     } else if (answer.kind === "drop") {
-      const t = await moveToTrash(scope, r.origin, r.id); // the 30-day trash, never deleted
-      undo.items.push({ origin: r.origin, id: r.id, was: "dropped", trashId: t.trashId });
+      const cid = r.origin === "assignment" ? await canvasIdOf(scope, r) : null;
+      const t = await moveToTrash(scope, r.origin, r.id);
+      await rememberCanvas(scope, cid, "droppedAssignments"); // a Canvas sync doesn't make it again // the 30-day trash, never deleted
+      undo.items.push({ origin: r.origin, id: r.id, was: "dropped", trashId: t.trashId, ...(cid && { canvasId: cid }) });
     } else continue;
     n++;
   }
@@ -104,10 +116,44 @@ export async function undoOverdue(scope: UserScope, tz: string, undo: Record<str
       const prev = i.prev === "in_progress" ? "in_progress" : "todo";
       if (i.origin === "task") await updateTask(scope, tz, i.id, { status: prev });
       else await updateAssignment(scope, tz, i.id, { status: prev });
+      await pinCanvas(scope, i);
+      // the next copy a repeating to-do made when it was ticked goes too (only if untouched)
+      if (i.nextId) await scope.tx.delete(tasks).where(and(eq(tasks.id, i.nextId), eq(tasks.userId, scope.userId), eq(tasks.status, "todo")));
     } else if (i.was === "moved" && i.date) {
       if (i.origin === "task") await updateTask(scope, tz, i.id, { dueDate: i.date, dueTime: i.time ?? null });
-      else await updateAssignment(scope, tz, i.id, { dueDate: i.date, dueTime: i.time ?? null });
-    } else if (i.was === "dropped" && i.trashId) await restoreFromTrash(scope, i.trashId).catch(() => (ok = false));
+      else {
+        await updateAssignment(scope, tz, i.id, { dueDate: i.date, dueTime: i.time ?? null });
+        await forgetCanvas(scope, await canvasIdOf(scope, i), "movedAssignments");
+        await pinCanvas(scope, i);
+      }
+    } else if (i.was === "dropped" && i.trashId) {
+      const back = await restoreFromTrash(scope, i.trashId).then(
+        () => true,
+        () => false,
+      );
+      if (back) await forgetCanvas(scope, i.canvasId, "droppedAssignments");
+      else ok = false;
+    }
   }
   return ok;
+}
+
+/** The Canvas id of an assignment that came from Canvas, else null. */
+async function canvasIdOf(scope: UserScope, r: OverdueRef) {
+  if (r.origin !== "assignment") return null;
+  const [a] = await scope.tx
+    .select({ source: assignments.source, pid: assignments.providerAssignmentId })
+    .from(assignments)
+    .where(and(eq(assignments.id, r.id), eq(assignments.userId, scope.userId)));
+  return a ? canvasMarkId(a.source, a.pid) : null;
+}
+
+/** Editing an assignment rewrites its duplicate key; a Canvas one keeps `canvas:<id>` so the next sync finds this row, not a second one. */
+async function pinCanvas(scope: UserScope, r: OverdueRef) {
+  const cid = await canvasIdOf(scope, r);
+  if (cid)
+    await scope.tx
+      .update(assignments)
+      .set({ dedupeKey: `canvas:${cid}` })
+      .where(and(eq(assignments.id, r.id), eq(assignments.userId, scope.userId)));
 }
