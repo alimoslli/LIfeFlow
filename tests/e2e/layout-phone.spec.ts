@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
-import { signUp } from "./helpers";
+import { addByHand, signUp } from "./helpers";
 
 test.use({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
 const SHOTS = process.env.SHOTS;
@@ -155,9 +155,11 @@ test("393px: 2 taps, no duplicates, nothing clipped or covered", async ({ page }
     });
     for (const x of r) problems.push(`${path}: ${x}`);
   }
-  // Jarvis page: capture works from the chat's own row (until the add control is redesigned).
+  // Capture is gone from the chat's row; the add control's sheet hands a to-do to Quick add (the chat itself has no add control).
   await page.goto("/jarvis");
-  await page.getByRole("button", { name: "Capture" }).click();
+  await expect(page.getByRole("button", { name: "Capture" })).toHaveCount(0);
+  await page.goto("/tasks");
+  await addByHand(page, "todo");
   await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
 
   console.log(problems.length ? `PROBLEMS:\n${problems.join("\n")}` : "ALL CHECKS PASSED");

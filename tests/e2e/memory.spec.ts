@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { askJarvis, queryAsUser, signUp } from "./helpers";
+import { addByHand, askJarvis, queryAsUser, signUp } from "./helpers";
 
 const save = (content: string) => `/tool save_memory {"content":"${content}","category":"preference","basis":"stated"}`;
 
@@ -85,7 +85,7 @@ test("an import from another AI saves only what's ticked", async ({ page }) => {
   ]);
 
   // Add one by hand.
-  await page.getByRole("button", { name: "Milestone", exact: true }).click();
+  await addByHand(page, "milestone");
   await page.getByLabel("What happened", { exact: true }).fill("Moved to Atlanta");
   await page.getByLabel("When", { exact: true }).fill("May 2023");
   await page.getByLabel("Kind", { exact: true }).selectOption("travel");

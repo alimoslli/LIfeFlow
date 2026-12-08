@@ -10,7 +10,7 @@ const fields = (fd: FormData) => {
 export async function createPersonalGoalAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   return mutate("goal.personal.create", async (s) => {
     const g = await createPersonalGoal(s, fields(fd));
-    return `Goal added: ${g.title}.`;
+    return { message: `Goal added: ${g.title}.`, added: { kind: "personal_goal" as const, id: g.id, title: g.title } };
   });
 }
 

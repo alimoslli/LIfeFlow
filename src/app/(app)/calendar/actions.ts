@@ -9,7 +9,7 @@ export async function createEventAction(_p: ActionState, fd: FormData): Promise<
   const days = fd.getAll("byDay").map(Number);
   const allDay = formBool(f.allDay);
   return mutate("event.create", async (s, u) => {
-    await createEvent(s, u.timezone, {
+    const e = await createEvent(s, u.timezone, {
       title: f.title ?? "",
       date: f.date ?? "",
       startTime: allDay ? null : f.startTime,
@@ -26,6 +26,7 @@ export async function createEventAction(_p: ActionState, fd: FormData): Promise<
             ? { freq: "daily", until: f.until }
             : null,
     });
+    return { message: `Added "${e.title}".`, added: { kind: "event" as const, id: e.id, title: e.title } };
   });
 }
 

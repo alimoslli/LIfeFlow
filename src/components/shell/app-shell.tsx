@@ -20,6 +20,7 @@ import { PlaceTabs } from "./place-tabs";
 import { AppBar, KeyboardWatcher, PullToRefresh } from "./mobile-chrome";
 import { CommandPalette } from "./command-palette";
 import { QuickAdd } from "./quick-add";
+import { AddSheet } from "./add-sheet";
 import { PwaClient } from "../pwa/pwa-client";
 import { PasskeyOffer } from "../auth/passkey-offer";
 import { NavDirection } from "../motion/nav-direction";
@@ -329,6 +330,7 @@ export function AppShell({
         <NavDirection />
         <Suspense fallback={null}>
           <QuickAdd />
+          <AddSheet />
         </Suspense>
         <KeyboardWatcher />
         <CommandPalette open={palette} onClose={() => setPalette(false)} onAsk={(q) => openJarvis(q, { send: !!q })} />

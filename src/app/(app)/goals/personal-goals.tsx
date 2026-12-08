@@ -5,7 +5,7 @@ import { Card, Progress } from "@/components/ui/surface";
 import { formatDateStr } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { goalCheckins, personalGoals } from "@/server/db/schema";
-import { createPersonalGoalAction, deletePersonalGoalAction, setPersonalGoalDoneAction, stepPersonalGoalAction, updatePersonalGoalAction } from "./actions";
+import { deletePersonalGoalAction, setPersonalGoalDoneAction, stepPersonalGoalAction, updatePersonalGoalAction } from "./actions";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
 type Goal = typeof personalGoals.$inferSelect;
@@ -110,27 +110,3 @@ export function PersonalGoals({ goals, checkins }: { goals: Goal[]; checkins: Ch
 }
 
 /** New goal (not money): a name, and if it has one, a number to reach and a date. */
-export function NewPersonalGoal() {
-  return (
-    <Card className="h-fit p-5">
-      <h2 className="mb-3 text-[0.8125rem] font-semibold tracking-wide text-text-2 uppercase">New goal</h2>
-      <ActionForm action={createPersonalGoalAction} showSuccess className="gap-3">
-        <Field label="Goal" htmlFor="pg-title">
-          <Input id="pg-title" name="title" required placeholder="Read 12 books" />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Number (optional)" htmlFor="pg-target">
-            <Input id="pg-target" name="target" inputMode="numeric" placeholder="12" />
-          </Field>
-          <Field label="Of what" htmlFor="pg-unit">
-            <Input id="pg-unit" name="unit" placeholder="books" />
-          </Field>
-        </div>
-        <Field label="By (optional)" htmlFor="pg-date">
-          <Input id="pg-date" name="targetDate" type="date" />
-        </Field>
-        <SubmitButton className="self-end">Add goal</SubmitButton>
-      </ActionForm>
-    </Card>
-  );
-}

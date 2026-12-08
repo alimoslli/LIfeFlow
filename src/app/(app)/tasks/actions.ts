@@ -23,7 +23,10 @@ export async function createTaskAction(_p: ActionState, fd: FormData): Promise<A
       repeat: repeatOf(f.repeat),
       reminder: reminderOf(f.reminder),
     });
-    return f.parentId ? "Subtask added." : `Added "${t.title}"${t.dueAt ? ` for ${formatDateStr(localDateOf(t.dueAt, u.timezone), "EEE, MMM d")}` : ""}.`;
+    const message = f.parentId
+      ? "Subtask added."
+      : `Added "${t.title}"${t.dueAt ? ` for ${formatDateStr(localDateOf(t.dueAt, u.timezone), "EEE, MMM d")}` : ""}.`;
+    return { message, added: { kind: "task" as const, id: t.id, title: t.title } };
   });
 }
 

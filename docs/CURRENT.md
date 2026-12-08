@@ -29,6 +29,7 @@ The COO keeps this page current. Every chat reads it at start and right after it
 - The COO's scheduled light passes are off until the weekly limit resets. A usage warning means stop starting new work and tell the COO.
 
 ## Next focus (owner, 2026-12-08)
+- "Did you do it?" (owner, 2026-12-08): an open assignment or a dated to-do 2 days past due leaves the wheel and the skyling asks once (Yes, done / Still on it / Drop it). Only the person's answer or a real source (a verified submission email) ever ticks it; silence never does.
 - The day wheel and the timeline: how they work and how the data shows on them. A read-only review comes first; fixes go ahead, changes to how it looks wait for the owner's yes.
 
 ## Retired (never bring these back)

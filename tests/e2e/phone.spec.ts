@@ -18,7 +18,7 @@ test("to-dos on a phone: quick add, tick a star, delete with Undo, details sheet
   await page.goto("/tasks");
   // Quick add. A to-do with no date sits on Today as "any time".
   await quickAddTodo(page, "Buy lab goggles");
-  await expect(page.getByRole("status").filter({ hasText: 'Added "Buy lab goggles"' })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: 'I put "Buy lab goggles" on your to-dos.' })).toBeVisible();
   await quickAddTodo(page, "Call the bank");
   await expect(page.getByRole("button", { name: /^Call the bank/ })).toBeVisible();
 
@@ -113,7 +113,7 @@ test("shifts: blank form can't create a shift, edit and delete work, past shifts
   await sheet.getByRole("button", { name: /^Ends/ }).click();
   await page.getByRole("dialog", { name: "Ends" }).getByRole("button", { name: "12:00 PM" }).click();
   await sheet.getByRole("button", { name: "Add shift" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Shift added." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "I added your shift." })).toBeVisible();
   // The shift is tomorrow, so it is still ahead at any hour the suite runs (a shift already over shows "Needs hours" instead of its
   // times, and the server's own clock decides that, so the browser's clock can't hold it). Work shows one week at a time and tomorrow can
   // be next week (on a Sunday): open the week the shift is in.

@@ -2,7 +2,7 @@
 import { useActionState, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { ActionState } from "@/server/actions";
 import { FormError } from "./ui/field";
-import { toast } from "./ui/toaster";
+import { landed, toast } from "./ui/toaster";
 import { isNetworkError, isOffline } from "@/lib/offline-queue";
 import { cn } from "@/lib/utils";
 import { celebrate } from "./motion/burst";
@@ -102,7 +102,10 @@ export function ActionForm({
     if (!r?.ok) return;
     if (reset) ref.current?.reset();
     // Every save gives feedback: inline when the form asks for it, otherwise a toast.
-    if (!showSuccess) toast(r.message ?? "Saved.", { undo: r.undo });
+    if (!showSuccess) {
+      if (r.added) landed(r.added);
+      else toast(r.message ?? "Saved.", { undo: r.undo });
+    }
     if (cheer) celebrate(null, sizeOf(cheer, r), cheer.label);
     onSuccess?.();
   });
@@ -158,7 +161,8 @@ export function ActionButton({
   const spot = useRef<HTMLButtonElement>(null);
   const reported = useReportedAction(action, (r) => {
     if (!r) return;
-    if (r.ok && r.message) toast(r.message, { undo: r.undo });
+    if (r.ok && r.added) landed(r.added);
+    else if (r.ok && r.message) toast(r.message, { undo: r.undo });
     if (!r.ok) toast(r.error ?? "Something went wrong.", { tone: "danger" });
     if (r.ok && cheer) {
       const size = sizeOf(cheer, r);
