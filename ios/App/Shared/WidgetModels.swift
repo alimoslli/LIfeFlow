@@ -12,6 +12,7 @@ struct WidgetDay: Codable, Equatable, Sendable {
         var id: String
         var kind: String
         var title: String
+        var homeTitle: String?
         var icon: String
         var startsAt: Date
         var endsAt: Date?
@@ -22,6 +23,7 @@ struct WidgetDay: Codable, Equatable, Sendable {
     struct Todo: Codable, Equatable, Sendable, Identifiable {
         var id: String
         var title: String
+        var homeTitle: String?
         var due: String
         var done: Bool
     }
@@ -50,6 +52,10 @@ struct WidgetDay: Codable, Equatable, Sendable {
     var clash: Clash?
     var tomorrowFirst: Tomorrow?
     var then: String?
+
+    /// The words the Home Screen widgets show (the item's own words when the server sent them). The Lock Screen, the inline widget and the
+    /// Live Activity never use these: they show `title` only.
+    static func homeText(title: String, homeTitle: String?) -> String { homeTitle ?? title }
 
     static let kinds: Set<String> = ["class", "shift", "event", "assignment", "task", "due"]
     static let skylingKeys: Set<String> = ["ray", "dawn", "goldie", "star", "moon"]
@@ -83,9 +89,9 @@ struct WidgetDay: Codable, Equatable, Sendable {
         guard v == 1, TimeZone(identifier: tz) != nil, WidgetDay.skylingKeys.contains(skyling.key), WidgetDay.ok(skyling.name, 40),
               items.count <= WidgetDay.maxItems, todos.count <= WidgetDay.maxTodos else { return false }
         for i in items {
-            guard WidgetDay.kinds.contains(i.kind), WidgetDay.ok(i.title), WidgetDay.ok(i.icon, 40), WidgetDay.ok(i.id, 200) else { return false }
+            guard WidgetDay.kinds.contains(i.kind), WidgetDay.ok(i.title), WidgetDay.ok(i.homeTitle ?? ""), WidgetDay.ok(i.icon, 40), WidgetDay.ok(i.id, 200) else { return false }
         }
-        for t in todos { guard WidgetDay.ok(t.title), WidgetDay.ok(t.due, 30), WidgetDay.ok(t.id, 200) else { return false } }
+        for t in todos { guard WidgetDay.ok(t.title), WidgetDay.ok(t.homeTitle ?? ""), WidgetDay.ok(t.due, 30), WidgetDay.ok(t.id, 200) else { return false } }
         if let n = next, !(0..<items.count).contains(n) { return false }
         if let n = now, !(0..<items.count).contains(n) { return false }
         if let c = clash {

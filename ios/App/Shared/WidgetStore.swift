@@ -34,7 +34,7 @@ enum WidgetStore {
         deleteKey()
         var q = baseQuery()
         q[kSecValueData as String] = Data(key.utf8)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock // a Lock Screen widget refreshes while the phone is locked
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly // a Lock Screen widget refreshes while locked; the key never leaves this phone
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
@@ -46,7 +46,15 @@ enum WidgetStore {
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data, let s = String(data: data, encoding: .utf8), isKeyShape(s) else {
             return nil
         }
+        migrateAccessibility()
         return s
+    }
+
+    /// An item saved before "this device only" is moved to it once (the key must not travel in a backup to another phone).
+    private static func migrateAccessibility() {
+        guard defaults?.bool(forKey: "widget.keyDeviceOnly") != true else { return }
+        let update: [String: Any] = [kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        if SecItemUpdate(baseQuery() as CFDictionary, update as CFDictionary) == errSecSuccess { defaults?.set(true, forKey: "widget.keyDeviceOnly") }
     }
 
     static func deleteKey() {
@@ -79,21 +87,32 @@ enum WidgetStore {
     /// What a tap on a widget opens: `skylings://open?path=<url-encoded path>`. The app takes only a path that starts with a single "/" and
     /// loads it on the saved host; nothing else travels in the link. (An https link would open Safari: the link file doesn't list these paths.)
     static func link(_ path: String) -> URL? {
-        guard loadHost() != nil, path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains("\\"),
+        guard loadHost() != nil, isAllowedOpenPath(path),
               let enc = path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
         return URL(string: "skylings://open?path=\(enc)")
     }
 
     static func stopLink(_ id: String) -> URL? {
-        guard let enc = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
-        return link("/today?stop=\(enc)")
+        link(isStopId(id) ? "/today?stop=\(id)" : "/today")
+    }
+
+    /// A stop's id as the widget sends it: letters, digits, colon, underscore, dash; at most 120.
+    static func isStopId(_ id: String) -> Bool {
+        guard !id.isEmpty, id.count <= 120 else { return false }
+        return id.unicodeScalars.allSatisfy { ($0.value >= 48 && $0.value <= 58) || ($0.value >= 65 && $0.value <= 90) || ($0.value >= 97 && $0.value <= 122) || $0 == "_" || $0 == "-" }
+    }
+
+    /// The only paths a widget tap may open: Today, one stop on Today, and the voice chat.
+    static func isAllowedOpenPath(_ p: String) -> Bool {
+        if p == "/today" || p == "/jarvis?voice=1" { return true }
+        let stop = "/today?stop="
+        return p.hasPrefix(stop) && isStopId(String(p.dropFirst(stop.count)))
     }
 
     /// The path a `skylings://open` link carries, when it is a plain path on our own site; nil for anything else.
     static func pathFromOpenLink(_ url: URL) -> String? {
         guard url.scheme == "skylings", url.host == "open", let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-              let raw = items.first(where: { $0.name == "path" })?.value, raw.count <= 500, raw.hasPrefix("/"), !raw.hasPrefix("//"), !raw.contains("\\"),
-              !raw.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f }) else { return nil }
+              let raw = items.first(where: { $0.name == "path" })?.value, isAllowedOpenPath(raw) else { return nil }
         return raw
     }
 
@@ -137,7 +156,7 @@ enum WidgetStore {
     /// Sign-out and a refused key: key, address, day, frames, face and ticks all go.
     static func clearAll() {
         deleteKey()
-        for k in [dayKey, uiKey, ticksKey, hostKey] { defaults?.removeObject(forKey: k) }
+        for k in [dayKey, uiKey, ticksKey, hostKey, "widget.keyDeviceOnly"] { defaults?.removeObject(forKey: k) }
         SkylingsShared.clear()
         try? FileManager.default.removeItem(at: framesDir)
     }

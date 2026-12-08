@@ -71,19 +71,22 @@ enum DayLogic {
         return (isDue(it) ? "due " : "") + clock(it.startsAt, tz: tz)
     }
 
-    static func words(_ e: DayEntry) -> Words {
+    /// The words of the widget. `home` is true only for the Home Screen widgets, which may show an item's own words (`homeTitle`); the Lock
+    /// Screen and the Live Activity call it with `home: false` and get `title` only.
+    static func words(_ e: DayEntry, home: Bool = false) -> Words {
         guard let day = e.day else { return Words(head: "Skylings", title: "Open Skylings", time: "to see your day") }
+        func name(_ it: WidgetDay.Item) -> String { home ? WidgetDay.homeText(title: it.title, homeTitle: it.homeTitle) : it.title }
         if let s = e.step {
             let it = day.items[s]
             let live = it.startsAt <= e.shownTime && (it.endsAt ?? .distantPast) > e.shownTime
-            return Words(head: live ? "Now" : "Stop \(s + 1)", title: it.title, time: timeText(it, at: it.startsAt, tz: day.tz), softDate: nil, index: s)
+            return Words(head: live ? "Now" : "Stop \(s + 1)", title: name(it), time: timeText(it, at: it.startsAt, tz: day.tz), softDate: nil, index: s)
         }
         if let c = current(day, at: e.date) {
-            return Words(head: "Now", title: day.items[c].title, time: timeText(day.items[c], at: e.date, tz: day.tz), softDate: nil, index: c)
+            return Words(head: "Now", title: name(day.items[c]), time: timeText(day.items[c], at: e.date, tz: day.tz), softDate: nil, index: c)
         }
         if let n = upcoming(day, at: e.date) {
             let it = day.items[n]
-            return Words(head: "Next", title: it.title, time: timeText(it, at: e.date, tz: day.tz), softDate: it.startsAt, index: n)
+            return Words(head: "Next", title: name(it), time: timeText(it, at: e.date, tz: day.tz), softDate: it.startsAt, index: n)
         }
         if let t = day.tomorrowFirst {
             return Words(head: "Tomorrow", title: t.title, time: clock(t.startsAt, tz: day.tz), softDate: nil, index: nil)
