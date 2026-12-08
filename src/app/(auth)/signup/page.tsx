@@ -9,7 +9,7 @@ import { getDb } from "@/server/db/client";
 import { inviterFor } from "@/server/services/invites";
 import { AuthForm } from "../auth-form";
 
-export const metadata: Metadata = { title: "Create account" };
+export const metadata: Metadata = { title: "Create account", robots: { index: false, follow: true } };
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
   if (await getSessionUser()) redirect("/");

@@ -113,3 +113,14 @@ test("public pages say Skylings, and LifeFlow only as the company line", async (
   const manifest = await (await page.request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({ name: "Skylings", short_name: "Skylings" });
 });
+
+test("the front page carries structured data and sign-in pages are noindex", async ({ page }) => {
+  await page.goto("/");
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) ?? "{}");
+  const types = ld["@graph"].map((n: { "@type": string }) => n["@type"]);
+  expect(types).toEqual(["Organization", "MobileApplication", "FAQPage"]);
+  for (const path of ["/login", "/signup"]) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  }
+});

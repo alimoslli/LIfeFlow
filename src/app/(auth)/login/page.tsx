@@ -7,7 +7,7 @@ import { getSessionUser } from "@/server/auth/current-user";
 import { googleSignInConfig } from "@/server/auth/google-signin";
 import { AuthForm } from "../auth-form";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: true } };
 
 const ERRORS: Record<string, string> = {
   "apple-unavailable": "Sign in with Apple isn't set up on this server yet. Use your email and password.",
