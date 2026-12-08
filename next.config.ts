@@ -43,6 +43,8 @@ const nextConfig: NextConfig = {
     return [
       // merge 9: an old chat opens inside the one chat
       { source: "/jarvis/:id([0-9a-fA-F-]{36})", destination: "/jarvis?c=:id", permanent: false },
+      // The widget and Live Activity open Today by this link (the query, ?stop=, is kept)
+      { source: "/today", destination: "/", permanent: false },
       // Moved places (Ideas, memory, Filed): one hop each, from the one list of places in src/lib/places.ts
       ...configRedirects(),
     ];

@@ -4,7 +4,7 @@ import { closeDb, getDb } from "@/server/db/client";
 import { adminActions, errorReports, integrations, ownerInbox, users } from "@/server/db/schema";
 import { emailHash } from "@/server/services/referrals";
 import { encryptSecret } from "@/server/crypto";
-import { deleteAccount } from "@/server/services/accounts";
+import { deleteAccount, deleteLockedAccount } from "@/server/services/accounts";
 import { saveGoogleConnection } from "@/server/integrations/google";
 import { adminFor } from "@/server/auth/admin";
 import { deleteUser } from "@/server/services/admin";
@@ -335,5 +335,22 @@ describe("Delete my account on the under-13 lock screen", () => {
     const normal = await setup();
     await expect(deleteLockedAccount(getDb(), normal.user.id, "DELETE", PASSWORD)).rejects.toThrow("This account isn't locked.");
     expect(await gone(normal.user.id)).toBe(false);
+  });
+});
+
+describe("the demo account can't be deleted (App Review signs in with it)", () => {
+  it("refuses Settings' deletion and the lock screen's, and keeps the account", async () => {
+    const u = await makeUser("Demo Person");
+    await getDb().update(users).set({ accountKind: "demo" }).where(eq(users.id, u.user.id));
+    const w = fakeWorld();
+    await expect(deleteAccount(getDb(), u.user.id, PASSWORD, { fetch: w.f })).rejects.toThrow("The demo account can't be deleted.");
+    await getDb()
+      .update(users)
+      .set({ preferences: { ...u.user.preferences, ageBlockedAt: "2026-01-01T00:00:00.000Z" } })
+      .where(eq(users.id, u.user.id));
+    await expect(deleteLockedAccount(getDb(), u.user.id, "DELETE", PASSWORD)).rejects.toThrow("The demo account can't be deleted.");
+    const [still] = await getDb().select({ id: users.id }).from(users).where(eq(users.id, u.user.id));
+    expect(still?.id).toBe(u.user.id);
+    expect(w.calls).toHaveLength(0);
   });
 });

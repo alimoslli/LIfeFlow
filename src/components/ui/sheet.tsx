@@ -40,7 +40,9 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
     <dialog
       ref={ref}
       aria-label={label ?? title}
-      onClose={(e) => e.target === e.currentTarget && onClose()}
+      // A dialog reports "close" in a later task. If the sheet was opened again before that note arrived, it is about the earlier
+      // closing and must not close the new one (on a busy phone the Quick add sheet vanished while the next to-do was typed).
+      onClose={(e) => e.target === e.currentTarget && !ref.current?.open && onClose()}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();

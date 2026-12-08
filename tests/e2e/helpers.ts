@@ -197,30 +197,21 @@ export async function addByHand(page: Page, kind: string) {
   await sheet.locator(`[data-add-kind="${kind}"]`).click();
 }
 
-/** Opens the quick-add sheet (the add sheet hands a to-do over to it; → Capture, Add buttons). Retries until the page has hydrated. */
+/** Opens the quick-add sheet (Jarvis → Capture, Add buttons). Retries the tap until the page has hydrated and the sheet is up. */
 export async function openQuickAdd(page: Page) {
   const sheet = page.getByRole("dialog", { name: "Quick add" });
-  // A sheet that was just saved is still fading out for a moment and counts as visible; filling it then loses the field when it is
-  // removed ("element was detached from the DOM"). Open the next one only once the last is gone.
-  await expect(sheet).toBeHidden();
   await expect(async () => {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("lf:quick-add", { detail: "todo" })));
     await expect(sheet).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
 }
 
-/**
- * Add a to-do through Quick add, as one unit that can be done again. On a busy machine the sheet has twice been seen removed under the
- * test between filling it and pressing Add ("element was detached from the DOM"); nothing has been sent at that point, so the whole step
- * is repeated from a fresh sheet instead of waiting out the one that went away.
- */
+/** Add a to-do through Quick add: open the sheet, fill it, press Add. No retry of the fill or the press: a sheet that goes away must fail. */
 export async function quickAddTodo(page: Page, title: string) {
+  await openQuickAdd(page);
   const sheet = page.getByRole("dialog", { name: "Quick add" });
-  await expect(async () => {
-    if (!(await sheet.isVisible())) await openQuickAdd(page);
-    await sheet.getByLabel("What do you need to do?").fill(title, { timeout: 5_000 });
-    await sheet.getByRole("button", { name: "Add to-do" }).click({ timeout: 5_000 });
-  }).toPass({ timeout: 40_000 });
+  await sheet.getByLabel("What do you need to do?").fill(title);
+  await sheet.getByRole("button", { name: "Add to-do" }).click();
 }
 
 /** A moment today at hour:minute on the clock in `tz` (for page.clock: tests that must not depend on the hour they run). */

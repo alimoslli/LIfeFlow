@@ -28,7 +28,7 @@ const asUser = (u: Awaited<ReturnType<typeof makeUser>>["user"] | null) => {
 describe("the widget's line", () => {
   it("a class says its course's name, with the place left out", async () => {
     const u = await makeUser();
-    const course = await u.run((s) => createCourse(s, { name: "CS 1301", code: "CS 1301" }));
+    const course = await u.run((s) => createCourse(s, { name: "CS 1301 Data Structures", code: "CS 1301" }));
     await u.run((s) =>
       createEvent(s, TZ, {
         title: "Pay rent $1200",
@@ -43,7 +43,7 @@ describe("the widget's line", () => {
     const now = localToInstant("2026-11-16", "07:40", TZ);
     expect((await u.run((s) => nextUpNote(s, TZ, now)))?.text).toContain("12 Maple");
     const w = await u.run((s) => widgetNext(s, TZ, now));
-    expect(w.line).toBe("Next: CS 1301 at 10:00 AM");
+    expect(w.line).toBe("Next: Data Structures at 10:00 AM");
     expect(w.state).toBe("next");
     expect(w.validUntil).toBe(localToInstant("2026-11-16", "10:00", TZ).toISOString());
     expect(w.asOf).toBe(now.toISOString());

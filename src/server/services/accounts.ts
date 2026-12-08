@@ -1,5 +1,5 @@
 import { deleteUserBudgets } from "./ai-budget";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AGE_LINE, CHECK_YEAR, birthDateProblem, isUnderAge } from "@/lib/birthday";
 import { COMPANIONS, companionOf, isCompanionKey, SKY_CHOICE, SKY_CHOICE_LABEL } from "@/lib/companions";
@@ -9,12 +9,13 @@ import { ServiceError } from "./errors";
 import { hashPassword, verifyPassword } from "../auth/password";
 import { revokeRememberedDevices } from "../auth/remembered-devices";
 import type { Database } from "../db/client";
-import { loginChallenges, oauthIdentities, ownerInbox, users, type UserPreferences } from "../db/schema";
+import { loginChallenges, oauthIdentities, ownerInbox, sessions, users, type UserPreferences } from "../db/schema";
 import { withUser } from "../db/with-user";
 import { lockQueue } from "./waitlist";
 import { fingerprintAdminLogEmail, forgetFriend } from "./referrals";
 import { seedDefaultCategories } from "./finance/categories";
 import { audit } from "./audit";
+import { revokeWidgetKeys } from "./widget-keys";
 import { DeletionBlockedError, revokeOutsideAccess, type CleanupDeps } from "./account-cleanup";
 
 export const signupSchema = z.object({
@@ -261,6 +262,15 @@ export async function changePassword(db: Database, userId: string, current: stri
     await revokeRememberedDevices(tx as unknown as Database, userId);
     await tx.delete(loginChallenges).where(eq(loginChallenges.userId, userId));
   });
+  // every widget key stops working, this phone's too; the open app makes a new one when it next opens after an hour (native-widget.ts KEY_EVERY_MS)
+  await withUser(userId, (s) => revokeWidgetKeys(s), db);
+}
+
+/** "Sign out of all other sessions": every other session, every remembered phone and every widget key end; the session named stays. */
+export async function signOutOtherSessions(db: Database, userId: string, keepSessionId: string) {
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)));
+  await revokeRememberedDevices(db, userId);
+  await withUser(userId, (s) => revokeWidgetKeys(s), db);
 }
 
 /** The typed confirmation every account deletion asks for (Settings and the lock screen read it the same way). */
@@ -281,6 +291,8 @@ export async function deleteLockedAccount(db: Database, userId: string, confirm:
 export async function deleteAccount(db: Database, userId: string, password: string, deps: CleanupDeps = {}) {
   const [user] = await db.select().from(users).where(eq(users.id, userId));
   if (!user) throw new AuthError("Account not found.");
+  // The demo account is shared (App Review signs in with it), so it can never be deleted: not from Settings, not from the lock screen.
+  if (user.accountKind === "demo") throw new AuthError("The demo account can't be deleted.");
   if (hasPassword(user.passwordHash) && !(await verifyPassword(password, user.passwordHash))) throw new AuthError("Password is incorrect.");
   // Close what lives outside our database first: a plan that can't be cancelled stops the deletion; bank and Google revocation are best effort. The stored tokens go with the rows.
   try {

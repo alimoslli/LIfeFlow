@@ -1,5 +1,5 @@
 /* LifeFlow service worker: app-shell caching, offline reading, push notifications. */
-const VERSION = "lf-v9"; // v9: the three home-screen shortcut icons are pixel art (shortcut-skyling replaces shortcut-jarvis). v8: the share picture is redrawn from the pixel sun. v7: the share picture says Skylings. v6: the share picture and the tab icon (favicon.ico) carry the pixel sun. v5: Money is never kept for offline reading (the lock); a new version also clears pages kept by v4
+const VERSION = "lf-v10"; // v10: the "Log spending" shortcut is replaced by Today (shortcut-today), and the skyling shortcut is the pixel chat bubble. v9: the three home-screen shortcut icons are pixel art (shortcut-skyling replaces shortcut-jarvis). v8: the share picture is redrawn from the pixel sun. v7: the share picture says Skylings. v6: the share picture and the tab icon (favicon.ico) carry the pixel sun. v5: Money is never kept for offline reading (the lock); a new version also clears pages kept by v4
 const SHELL = `${VERSION}-shell`;
 const PAGES = `${VERSION}-pages`;
 const STATIC = `${VERSION}-static`;

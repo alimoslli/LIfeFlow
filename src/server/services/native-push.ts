@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apnsSender, DEVICE_TOKEN, type NativeSender } from "../integrations/apns";
-import { nativePushDevices } from "../db/schema";
+import { liveActivityTokens, nativePushDevices } from "../db/schema";
 import { revokeAppHealthTokens } from "./health";
+import { revokeWidgetKeys } from "./widget-keys";
 import { withUser, type UserScope } from "../db/with-user";
 import type { Database } from "../db/client";
 
@@ -91,7 +92,7 @@ export async function removeNativeDeviceByToken(db: Database, input: { token: st
 
 /**
  * What the iPhone app holds for this account stops working when all their sessions end (reset, sign out everywhere, suspension, the
- * under-13 lock): every phone stops getting their notifications, and the app's own Apple Health key is revoked, so a phone that is
+ * under-13 lock): every phone stops getting their notifications, and the app's own Apple Health key and the widget's key are revoked, so a phone that is
  * still signed in nowhere can't keep sending health data into the account. Keys the person made by hand are not touched.
  */
 export async function removeAllNativeDevices(db: Database, userId: string) {
@@ -100,6 +101,9 @@ export async function removeAllNativeDevices(db: Database, userId: string) {
     async (s) => {
       await s.tx.delete(nativePushDevices).where(eq(nativePushDevices.userId, userId));
       await revokeAppHealthTokens(s);
+      // the widget's own key and the Live Activity tokens go with them (the widget then shows "Open Skylings")
+      await revokeWidgetKeys(s);
+      await s.tx.delete(liveActivityTokens).where(eq(liveActivityTokens.userId, userId));
     },
     db,
   );

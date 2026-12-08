@@ -20,6 +20,7 @@ import { LOOK_STOP, SHOW_STOP } from "@/lib/today-stop";
 import { blockForEditAction } from "@/app/(app)/_today/actions";
 import { BlockSheet, type Block } from "@/app/(app)/plan/block-editor";
 import "./day-clock.css";
+import { WIDGET_CHANGED } from "@/lib/native-widget";
 import { PixelIcon } from "@/components/pixel/pixel-icon";
 
 /**
@@ -31,7 +32,10 @@ import { PixelIcon } from "@/components/pixel/pixel-icon";
 /** The same action the stop card's Done runs (a to-do, an assignment or a hand-in), so a tick from anywhere is one rule on the server. */
 export function flipClockItem(it: Pick<ClockItem, "origin" | "ref">) {
   const ref = it.ref ?? "";
-  return it.origin === "assignment" ? toggleAssignmentAction(ref) : it.origin === "event" ? toggleHandInAction(ref) : toggleTaskAction(ref);
+  const done = it.origin === "assignment" ? toggleAssignmentAction(ref) : it.origin === "event" ? toggleHandInAction(ref) : toggleTaskAction(ref);
+  // the iPhone widget (if there is one) is made again after a tick
+  void done.then(() => window.dispatchEvent(new Event(WIDGET_CHANGED)));
+  return done;
 }
 
 export function DayClock({
@@ -40,6 +44,7 @@ export function DayClock({
   companion,
   open,
   clash = false,
+  still = false,
   compact = false,
   bleed = false,
   panel = false,
@@ -75,6 +80,8 @@ export function DayClock({
   data: ClockData;
   /** Today's note is a clash: after its hello, the skyling looks surprised for a moment. */
   clash?: boolean;
+  /** A still picture (the iPhone widget's frames): the skyling does not say hello. */
+  still?: boolean;
   /** Set to pour the sky into the week (true) or fold it back (false); left out, only the person opens it. */
   open?: boolean;
   mode?: TodayMode;
@@ -87,6 +94,7 @@ export function DayClock({
   // the skyling says hello when you come (after the opening screen), and looks surprised at a clash (owner, 2026-11-11), with
   // reduced motion too (owner, 2026-11-12: "i want the reactions ... that's not enough motion")
   useEffect(() => {
+    if (still) return;
     let later = 0;
     const hello = () => {
       skylingDoes("wave", 2400);
@@ -98,7 +106,7 @@ export function DayClock({
     }
     const t = window.setTimeout(hello, 500);
     return () => (window.clearTimeout(t), window.clearTimeout(later));
-  }, [clash]);
+  }, [clash, still]);
   const router = useRouter();
   const openStop = useRef(onOpenStop);
   const canUndo = useRef(undoable);
