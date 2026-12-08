@@ -184,6 +184,19 @@ export async function whatUsersSee(page: Page): Promise<string> {
   });
 }
 
+/**
+ * The add control's sheet, opened from the top bar and pointed at one kind ("todo", "event", "goal", "spend", "bill", "course", "assignment",
+ * "shift", "milestone"). The page may not have hydrated at the first tap, so it taps until the sheet is up.
+ */
+export async function addByHand(page: Page, kind: string) {
+  const sheet = page.getByRole("dialog", { name: "Bring it in" });
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await page.locator("[data-add-slot]").click({ timeout: 3_000 });
+    await expect(sheet).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await sheet.locator(`[data-add-kind="${kind}"]`).click();
+}
+
 /** Opens the quick-add sheet (Jarvis → Capture, Add buttons). Retries the tap until the page has hydrated and the sheet is up. */
 export async function openQuickAdd(page: Page) {
   const sheet = page.getByRole("dialog", { name: "Quick add" });

@@ -72,8 +72,8 @@ const offlineSpending = (tz: string) => async (fd: FormData) => {
 };
 
 /**
- * Quick capture: add a to-do, a shift or spending in one sheet. Opened from
- * Jarvis ("Capture"), any QuickAddButton, or ?add=todo|shift|spending (home-screen shortcuts).
+ * Quick capture: add a to-do, a shift or spending in one sheet. Opened from the add sheet
+ * (the top bar's add control: a to-do and a shift hand over to this one) or ?add=todo|shift|spending (home-screen shortcuts).
  */
 export function QuickAdd() {
   const { tz } = useShell();
@@ -119,7 +119,7 @@ export function QuickAdd() {
     return () => clearTimeout(t);
   }, [params, openWith, router]);
 
-  // Any "Add" button in the app can open this sheet (see QuickAddButton).
+  // The add sheet hands a to-do or a shift over with this event.
   useEffect(() => {
     const on = (e: Event) => void openWith(((e as CustomEvent).detail as Kind) ?? "todo");
     window.addEventListener("lf:quick-add", on);
@@ -228,14 +228,5 @@ export function QuickAdd() {
           ))}
       </Sheet>
     </>
-  );
-}
-
-/** Opens the quick-add sheet (a form first; the skyling stays one tap away). */
-export function QuickAddButton({ kind = "todo", className, children }: { kind?: Kind; className?: string; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("lf:quick-add", { detail: kind }))} className={className}>
-      {children}
-    </button>
   );
 }

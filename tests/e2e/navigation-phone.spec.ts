@@ -179,12 +179,12 @@ test("the top bar sits below the island or notch and inside the side insets; the
     await page.setViewportSize(side ? { width: 852, height: 393 } : { width: 393, height: 852 });
     for (const [path, slot] of [
       ["/tasks", true],
-      ["/money", true],
+      ["/money", false],
       ["/goals", true],
       ["/finances/bills", true],
-      ["/", false],
+      ["/", true],
       ["/jarvis", false],
-      ["/school", false],
+      ["/school", true],
     ] as const) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");

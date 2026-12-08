@@ -22,7 +22,7 @@ export async function createCourseAction(_p: ActionState, fd: FormData): Promise
   const f = formObject(fd);
   return mutate("course.create", async (s) => {
     const c = await createCourse(s, courseFields(f));
-    return `Added ${c.name}`;
+    return { message: `Added ${c.name}`, added: { kind: "course" as const, id: c.id, title: c.name } };
   });
 }
 
@@ -53,7 +53,10 @@ export async function createAssignmentAction(_p: ActionState, fd: FormData): Pro
       pointsPossible: formNum(f.pointsPossible),
     });
     if (r.status === "duplicate") throw new ServiceError("That assignment already exists for this course and date.", "conflict");
-    return f.dueDate ? `Assignment saved, due ${formatDateStr(f.dueDate, "EEE, MMM d")}.` : "Assignment saved with no due date. Tap it any time to add one.";
+    const message = f.dueDate
+      ? `Assignment saved, due ${formatDateStr(f.dueDate, "EEE, MMM d")}.`
+      : "Assignment saved with no due date. Tap it any time to add one.";
+    return { message, added: { kind: "assignment" as const, id: r.assignment.id, title: r.assignment.title } };
   });
 }
 

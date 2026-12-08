@@ -6,7 +6,6 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActionState } from "@/server/actions";
 import { CancelHelp } from "../subscriptions/cancel-help";
-import { PixelIcon } from "@/components/pixel/pixel-icon";
 
 type Act = () => Promise<ActionState>;
 type FormAct = (p: ActionState, fd: FormData) => Promise<ActionState>;
@@ -161,47 +160,39 @@ export function BillRow({
   );
 }
 
-/** "Add a bill": the form, one tap deeper (owner, 2026-11-10: no forms sitting on the page). */
-export function AddBill({ action, today }: { action: FormAct; today: string }) {
-  const [open, setOpen] = useState(false);
+/** The new-bill form, in the add sheet (owner, 2026-12-06: Bills has no add button of its own). */
+export function BillForm({ action, today, onSuccess }: { action: FormAct; today: string; onSuccess: () => void }) {
   return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className="lf-sb lf-sb-app lf-sb-sm self-start">
-        <PixelIcon name="plus" className="h-4 w-4" aria-hidden /> Add a bill
-      </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Add a bill">
-        <ActionForm action={action} onSuccess={() => setOpen(false)}>
-          <Field label="Name" htmlFor="r-name">
-            <Input id="r-name" name="name" required placeholder="Spotify" />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount ($)" htmlFor="r-amt">
-              <Input id="r-amt" name="amount" inputMode="decimal" required placeholder="11.99" />
-            </Field>
-            <Field label="Type" htmlFor="r-kind">
-              <Select id="r-kind" name="kind" defaultValue="bill">
-                <option value="bill">Bill</option>
-                <option value="subscription">Subscription</option>
-                <option value="income">Paycheck</option>
-                <option value="other">Other</option>
-              </Select>
-            </Field>
-            <Field label="Repeats" htmlFor="r-freq">
-              <Select id="r-freq" name="frequency" defaultValue="monthly">
-                <option value="weekly">Weekly</option>
-                <option value="biweekly">Every 2 weeks</option>
-                <option value="monthly">Monthly</option>
-                <option value="quarterly">Quarterly</option>
-                <option value="yearly">Yearly</option>
-              </Select>
-            </Field>
-            <Field label="Next due" htmlFor="r-next">
-              <Input id="r-next" name="nextDueDate" type="date" defaultValue={today} />
-            </Field>
-          </div>
-          <SubmitButton className="self-end">Add</SubmitButton>
-        </ActionForm>
-      </Sheet>
-    </>
+    <ActionForm action={action} onSuccess={onSuccess}>
+      <Field label="Name" htmlFor="r-name">
+        <Input id="r-name" name="name" required placeholder="Spotify" />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Amount ($)" htmlFor="r-amt">
+          <Input id="r-amt" name="amount" inputMode="decimal" required placeholder="11.99" />
+        </Field>
+        <Field label="Type" htmlFor="r-kind">
+          <Select id="r-kind" name="kind" defaultValue="bill">
+            <option value="bill">Bill</option>
+            <option value="subscription">Subscription</option>
+            <option value="income">Paycheck</option>
+            <option value="other">Other</option>
+          </Select>
+        </Field>
+        <Field label="Repeats" htmlFor="r-freq">
+          <Select id="r-freq" name="frequency" defaultValue="monthly">
+            <option value="weekly">Weekly</option>
+            <option value="biweekly">Every 2 weeks</option>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="yearly">Yearly</option>
+          </Select>
+        </Field>
+        <Field label="Next due" htmlFor="r-next">
+          <Input id="r-next" name="nextDueDate" type="date" defaultValue={today} />
+        </Field>
+      </div>
+      <SubmitButton className="self-end">Add</SubmitButton>
+    </ActionForm>
   );
 }

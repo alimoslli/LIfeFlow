@@ -5,14 +5,12 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { Card, Progress } from "@/components/ui/surface";
 import { formatDateStr } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
-import { archiveGoalAction, contributeGoalAction, createGoalAction, deleteGoalAction, updateGoalAction } from "../finances/actions";
+import { archiveGoalAction, contributeGoalAction, deleteGoalAction, updateGoalAction } from "../finances/actions";
 import type { goalsWithPlans } from "@/server/services/finance/goals";
-import type { listAccounts } from "@/server/services/finance/accounts";
 import { GoalTradeoff } from "./tradeoff";
 import { PURPOSE } from "./purpose";
 
 export type MoneyGoal = Awaited<ReturnType<typeof goalsWithPlans>>[number];
-type Account = Awaited<ReturnType<typeof listAccounts>>[number];
 
 const whole = (c: number) => formatCents(c).replace(/\.\d\d$/, "");
 const dollars = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(/\.00$/, ""));
@@ -148,56 +146,6 @@ export function MoneyGoalCard({ g }: { g: MoneyGoal }) {
           </div>
         </details>
       </div>
-    </Card>
-  );
-}
-
-/** The new money goal form. */
-export function NewMoneyGoal({ accounts }: { accounts: Account[] }) {
-  return (
-    <Card className="h-fit p-5">
-      <h2 className="mb-3 text-[0.8125rem] font-semibold tracking-wide text-text-2 uppercase">New money goal</h2>
-      <ActionForm action={createGoalAction} showSuccess>
-        <Field label="What's it for?" htmlFor="g-p">
-          <Select id="g-p" name="purpose" defaultValue="emergency">
-            {Object.entries(PURPOSE).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Name" htmlFor="g-name">
-          <Input id="g-name" name="name" required maxLength={120} placeholder="Japan trip" />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Target ($)" htmlFor="g-t">
-            <Input id="g-t" name="target" inputMode="decimal" required placeholder="3000" />
-          </Field>
-          <Field label="Saved so far ($)" htmlFor="g-s">
-            <Input id="g-s" name="saved" inputMode="decimal" placeholder="0" />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Target date" htmlFor="g-d">
-            <Input id="g-d" name="targetDate" type="date" />
-          </Field>
-          <Field label="Monthly plan ($)" htmlFor="g-m">
-            <Input id="g-m" name="monthly" inputMode="decimal" placeholder="150" />
-          </Field>
-        </div>
-        <Field label="Track an account balance (optional)" htmlFor="g-a">
-          <Select id="g-a" name="accountId" defaultValue="">
-            <option value="">Don&apos;t link</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <SubmitButton className="self-end">Create goal</SubmitButton>
-      </ActionForm>
     </Card>
   );
 }

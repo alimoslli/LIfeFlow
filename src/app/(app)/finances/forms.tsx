@@ -31,75 +31,69 @@ export function CategoryOptions({ categories }: { categories: (Opt & { parentId:
   );
 }
 
-export function AddTransactionDialog({
+/** The new-transaction form, in the add sheet (owner, 2026-12-06: Activity has no add button of its own). */
+export function TransactionForm({
   action,
   accounts,
   categories,
   today,
+  onSuccess,
+  offline,
 }: {
   action: Action;
   accounts: Opt[];
   categories: (Opt & { parentId: string | null })[];
   today: string;
+  onSuccess: () => void;
+  offline?: (fd: FormData) => Promise<string>;
 }) {
   return (
-    <Dialog
-      trigger={
-        <>
-          <PixelIcon name="plus" className="h-4 w-4" /> Add
-        </>
-      }
-      title="Add a transaction"
-    >
-      {(close) => (
-        <ActionForm action={action} onSuccess={close}>
-          <Field label="Description" htmlFor="t-desc">
-            <Input id="t-desc" name="description" required placeholder="Trader Joe's" />
-          </Field>
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Amount ($)" htmlFor="t-amt">
-              <Input id="t-amt" name="amount" inputMode="decimal" required placeholder="24.50" />
-            </Field>
-            <Field label="Direction" htmlFor="t-dir">
-              <Select id="t-dir" name="direction" defaultValue="out">
-                <option value="out">Money out</option>
-                <option value="in">Money in</option>
-              </Select>
-            </Field>
-            <Field label="Date" htmlFor="t-date">
-              <Input id="t-date" name="date" type="date" required defaultValue={today} />
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Account" htmlFor="t-acct">
-              <Select id="t-acct" name="accountId" required>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Category" htmlFor="t-cat">
-              <Select id="t-cat" name="categoryId" defaultValue="">
-                <CategoryOptions categories={categories} />
-              </Select>
-            </Field>
-          </div>
-          <Field label="Type" htmlFor="t-kind" hint="Automatic is right unless it's a transfer or refund.">
-            <Select id="t-kind" name="kind" defaultValue="">
-              <option value="">Automatic</option>
-              {Object.entries(KIND_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <SubmitButton className="self-end">Add</SubmitButton>
-        </ActionForm>
-      )}
-    </Dialog>
+    <ActionForm action={action} onSuccess={onSuccess} offline={offline}>
+      <Field label="Description" htmlFor="t-desc">
+        <Input id="t-desc" name="description" required placeholder="Trader Joe's" />
+      </Field>
+      <div className="grid grid-cols-3 gap-3">
+        <Field label="Amount ($)" htmlFor="t-amt">
+          <Input id="t-amt" name="amount" inputMode="decimal" required placeholder="24.50" />
+        </Field>
+        <Field label="Direction" htmlFor="t-dir">
+          <Select id="t-dir" name="direction" defaultValue="out">
+            <option value="out">Money out</option>
+            <option value="in">Money in</option>
+          </Select>
+        </Field>
+        <Field label="Date" htmlFor="t-date">
+          <Input id="t-date" name="date" type="date" required defaultValue={today} />
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Account" htmlFor="t-acct">
+          <Select id="t-acct" name="accountId" required>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Category" htmlFor="t-cat">
+          <Select id="t-cat" name="categoryId" defaultValue="">
+            <CategoryOptions categories={categories} />
+          </Select>
+        </Field>
+      </div>
+      <Field label="Type" htmlFor="t-kind" hint="Automatic is right unless it's a transfer or refund.">
+        <Select id="t-kind" name="kind" defaultValue="">
+          <option value="">Automatic</option>
+          {Object.entries(KIND_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <SubmitButton className="self-end">Add</SubmitButton>
+    </ActionForm>
   );
 }
 

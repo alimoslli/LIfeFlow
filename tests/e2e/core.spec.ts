@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { askJarvis, COMPOSER, queryAsUser, signUp } from "./helpers";
+import { addByHand, askJarvis, COMPOSER, queryAsUser, signUp } from "./helpers";
 
 test("sign up, reach the day clock, and manage a task end to end", async ({ page }) => {
   const email = await signUp(page);
@@ -9,7 +9,7 @@ test("sign up, reach the day clock, and manage a task end to end", async ({ page
   await page.goto("/tasks");
   await page.getByLabel("To-do title").fill("Renew parking permit");
   await page.getByRole("button", { name: "Add to-do" }).click();
-  await expect(page.getByRole("status").filter({ hasText: 'Added "Renew parking permit"' })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: 'I put "Renew parking permit" on your to-dos.' })).toBeVisible();
   // the add line on Today gives it today, so it is one of today's stars
   await expect(page.getByRole("button", { name: /^Renew parking permit/ })).toBeVisible();
 
@@ -57,7 +57,7 @@ test("Jarvis saves assignments and tasks that then appear in School and Tasks", 
   await signUp(page, "Riley Park");
   // A course to attach work to.
   await page.goto("/school");
-  await page.getByRole("button", { name: "Add course" }).first().click();
+  await addByHand(page, "course");
   await page.getByLabel("Course name").fill("Introduction to Psychology");
   await page.getByLabel("Code").fill("PSY 101");
   await page.getByRole("dialog").getByRole("button", { name: "Add course" }).click();
@@ -173,15 +173,16 @@ test("testers can send feedback from Settings", async ({ page }) => {
 test("every calendar block opens its editor: change an event right from the day's sheet", async ({ page }) => {
   await signUp(page, "Cal Editor");
   await page.goto("/calendar");
-  await page.locator('[data-testid="weeks"] a[aria-current="date"]:visible').click();
-  const day = page.getByRole("region", { name: "Selected day" });
-  await day.getByRole("button", { name: "Event", exact: true }).click();
+  // the add control puts an event on today; the day's sheet then holds it
+  await addByHand(page, "event");
   const add = page.getByRole("dialog", { name: "New event" });
   await add.getByLabel("Title", { exact: true }).fill("Dentist");
   await add.getByLabel("Start", { exact: true }).fill("15:00");
   await add.getByLabel("End", { exact: true }).fill("16:00");
   await add.getByRole("button", { name: "Add event" }).click();
   await expect(add).toBeHidden();
+  await page.locator('[data-testid="weeks"] a[aria-current="date"]:visible').click();
+  const day = page.getByRole("region", { name: "Selected day" });
 
   await day.getByRole("button", { name: /Dentist/ }).click();
   const sheet = page.getByRole("dialog", { name: "Event" });
