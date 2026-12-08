@@ -4,6 +4,8 @@ import { SubmitButton } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Card } from "@/components/ui/surface";
 import { requireUser, withCurrentUser } from "@/server/auth/current-user";
+import { moneyLocked } from "@/server/auth/money-lock";
+import { hideMoneyLabels, MONEY_TRASH_KINDS } from "@/server/auth/money-writes";
 import { listTrash } from "@/server/services/trash";
 import { DeletedSection } from "./deleted-section";
 import { getDb } from "@/server/db/client";
@@ -20,6 +22,8 @@ export default async function DataSettings() {
   const appleLeft = await appleAccessNotRevocable(getDb(), user.id);
   // Recently deleted lives here now (it was its own page; owner's page map 2026-11-10).
   const trash = await withCurrentUser(async (s, u) => ({ items: await listTrash(s), tz: u.timezone }), { account: true });
+  // while Money is locked a deleted spend or money goal shows no name (restoring one needs an unlock anyway)
+  if (trash.items.some((i) => MONEY_TRASH_KINDS.has(i.kind)) && (await moneyLocked(user))) trash.items = hideMoneyLabels(trash.items);
   return (
     <div className="flex flex-col gap-5">
       <SettingsHeader title="Privacy and your data" />

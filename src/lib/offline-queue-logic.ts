@@ -83,11 +83,16 @@ export const MAX_ATTEMPTS = 8;
 /** Waits 5 s, 10 s, 20 s … up to 15 minutes. */
 export const backoffMs = (attempts: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
 
-export type ReplayOutcome = { id: string; status: "applied" | "already_applied" | "failed"; error?: string; retryable?: boolean };
+/** `waiting`: the server can't take it yet for a reason that ends on its own (Money is locked): kept, tried again in a minute, never counted as a try. */
+export type ReplayOutcome = { id: string; status: "applied" | "already_applied" | "failed"; error?: string; retryable?: boolean; waiting?: boolean };
+
+/** How often a change that is waiting (Money locked) is offered again. */
+export const WAITING_RETRY_MS = 60_000;
 
 /** Per-change result from the server: gone from the queue, tried again later, or kept as failed. */
 export function applyOutcome<T extends OpLike>(op: T, r: ReplayOutcome | undefined, now: number): T | null {
   if (r && r.status !== "failed") return null;
+  if (r?.waiting) return { ...op, nextTryAt: now + WAITING_RETRY_MS };
   if (r && !r.retryable) return { ...op, state: "failed", error: r.error?.slice(0, 200) };
   const attempts = (op.attempts ?? 0) + 1;
   if (attempts >= MAX_ATTEMPTS) return { ...op, attempts, state: "failed", error: "This change couldn't be saved after several tries." };

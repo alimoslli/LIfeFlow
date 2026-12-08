@@ -88,6 +88,17 @@ async function saveOnServer(sub: PushSubscription) {
   });
 }
 
+/**
+ * After a password change or "sign out others" every browser's subscription was removed on the server, this one's too: if this browser
+ * is still subscribed, it is saved again (no question to the person). Nothing happens when it isn't.
+ */
+export async function resaveThisBrowser() {
+  try {
+    const sub = await (await pushRegistration())?.pushManager.getSubscription();
+    if (sub) await saveOnServer(sub);
+  } catch {}
+}
+
 /** Asks the browser, subscribes and saves it. A browser that was linked to another account gets a fresh subscription. */
 export async function turnOnPush(): Promise<{ ok: true } | { ok: false; state?: PushState; error?: string }> {
   if (isNativeApp()) return turnOnNativePush();

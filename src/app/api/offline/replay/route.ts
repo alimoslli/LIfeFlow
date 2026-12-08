@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       }
       // money writes respect the Money lock (auth/money-writes.ts); the phone keeps the change and sends it again once Money is unlocked
       if (isMoneyWrite(op.data.kind) && (locked ??= await moneyLocked(user))) {
-        results.push({ id: op.data.id, status: "failed", error: MONEY_LOCKED_LINE, retryable: true });
+        results.push({ id: op.data.id, status: "failed", error: MONEY_LOCKED_LINE, retryable: true, waiting: true });
         continue;
       }
       try {
