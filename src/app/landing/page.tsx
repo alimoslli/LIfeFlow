@@ -16,6 +16,7 @@ import { getDb } from "@/server/db/client";
 import { inviterFor } from "@/server/services/invites";
 import { accessSettings } from "@/server/services/waitlist";
 import { DEFAULT_LAUNCH } from "@/lib/launch";
+import { FAQS, INSTAGRAM, landingJsonLd, jsonLdScript } from "@/lib/landing-jsonld";
 
 /**
  * The front page for anyone who isn't signed in (signed-in visitors never see it, see proxy.ts). Remade 2026-11-09 at the
@@ -80,39 +81,6 @@ const WHY = [
   ["Built by people living it", "Made by two students with full weeks, who keep asking what you need."],
 ];
 
-const INSTAGRAM = "https://www.instagram.com/lifeflowweb";
-
-const FAQS: { q: string; a: string }[] = [
-  {
-    q: "Do I have to connect my bank or school?",
-    a: "No. Add everything yourself, or send your skyling a photo of a syllabus, a work schedule or a bank statement and it adds it for you. Connecting is optional.",
-  },
-  {
-    q: "My school doesn't use Canvas. Can I still use it?",
-    a: "Yes. Send screenshots of your assignments, upload your syllabus, or tell your skyling your classes.",
-  },
-  {
-    q: "Is my data private?",
-    a: "Your data is locked to your account, so no other user can see it. It's never sold, and it's never used to train AI without your clear permission. You can delete your account from Settings. We remove everything in it, except a one-way fingerprint of your email address, kept so the same address can't earn a second invite credit.",
-  },
-  {
-    q: "Can Skylings move my money?",
-    a: "No. Bank connections are read-only. Skylings shows what you spent and what's coming in, and it can't make payments or transfers.",
-  },
-  {
-    q: "Will the skyling do my homework?",
-    a: "No. It helps you plan, study and understand, but it never writes or solves graded work for you.",
-  },
-  {
-    q: "What is a skyling, exactly?",
-    a: "A little character that lives on top of your day. It reads what your connections show, notices what's about to clash and helps you fix it. It runs on AI. It shows you what it changed, with Undo, and it always asks before it deletes or sends anything.",
-  },
-  {
-    q: "Is there an iPhone app?",
-    a: "The App Store app is on the way. Today you can open Skylings in Safari and add it to your Home Screen, and it works like an app.",
-  },
-];
-
 const h2 = "font-display text-[2.375rem] leading-[1.1] font-medium tracking-[-0.035em] text-balance sm:text-[3.5rem]";
 
 /** Instagram's glyph (lucide no longer ships brand icons). */
@@ -136,6 +104,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
   const join = waitlistOn ? "Join the waitlist" : "Get started";
   return (
     <div className="min-h-dvh overflow-x-clip bg-night-0 text-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(landingJsonLd()) }} />
       {/* ---------- The night: all five skylings, together ---------- */}
       <section className="relative isolate flex flex-col lg:min-h-[max(100svh,720px)]">
         {/* laptop: the whole section is the sky; phone: still stars over the words, the live sky under them */}
