@@ -9,6 +9,8 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const SEEN_EVERY_MS = 10 * 60 * 1000;
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+/** The stored id of a session token (its SHA-256). */
+export const hashSessionToken = hashToken;
 
 export type SessionUser = {
   id: string;

@@ -2,7 +2,6 @@
 import { assistantProfile, nameAtStart } from "@/lib/assistant";
 import { rateLimit } from "@/server/rate-limit";
 import { sendFeedback } from "@/server/services/feedback";
-import { and, eq, ne } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AGE_LINE } from "@/lib/birthday";
@@ -11,8 +10,8 @@ import { formObject, mutate, type ActionState } from "@/server/actions";
 import { endSession, requireUser } from "@/server/auth/current-user";
 import { revokeRememberedDevices } from "@/server/auth/remembered-devices";
 import { SESSION_COOKIE } from "@/server/auth/sessions";
+import { signOutOtherSessions } from "@/server/auth/sign-out-others";
 import { getDb } from "@/server/db/client";
-import { sessions } from "@/server/db/schema";
 import {
   AuthError,
   changePassword,
@@ -29,7 +28,6 @@ import { createMemory, deleteMemory, editMemory, MEMORY_CATEGORIES, setMemorySta
 import { notificationPrefs, notificationPrefsSchema, removeSubscriptionById } from "@/server/services/push";
 import { setVoiceTry } from "@/server/services/voice-model";
 import { setJarvis } from "@/server/services/proactive/respond";
-import { createHash } from "node:crypto";
 
 const asService = async (fn: () => Promise<void>) => {
   try {
@@ -65,23 +63,15 @@ export async function changePasswordAction(_p: ActionState, fd: FormData): Promi
   const next = String(fd.get("next") ?? "");
   return mutate("auth.password_changed", async (_s, u) => {
     await asService(() => changePassword(getDb(), u.id, current, next));
-    // Sign out every other session.
-    const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
-    await getDb()
-      .delete(sessions)
-      .where(and(eq(sessions.userId, u.id), ne(sessions.id, createHash("sha256").update(token).digest("hex"))));
-    await revokeRememberedDevices(getDb(), u.id);
+    // Sign out every other session, and what the iPhone app holds for the account on every phone.
+    await signOutOtherSessions(getDb(), u.id, (await cookies()).get(SESSION_COOKIE)?.value ?? "");
     return "Password changed. Other devices were signed out.";
   });
 }
 
 export async function signOutOthersAction(): Promise<ActionState> {
   return mutate("auth.sessions_revoked", async (_s, u) => {
-    const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
-    await getDb()
-      .delete(sessions)
-      .where(and(eq(sessions.userId, u.id), ne(sessions.id, createHash("sha256").update(token).digest("hex"))));
-    await revokeRememberedDevices(getDb(), u.id);
+    await signOutOtherSessions(getDb(), u.id, (await cookies()).get(SESSION_COOKIE)?.value ?? "");
     return "Signed out of all other sessions.";
   });
 }
