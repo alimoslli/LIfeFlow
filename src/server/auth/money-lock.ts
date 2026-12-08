@@ -24,7 +24,7 @@ export function isMoneyLocked(settings: { enabled: boolean; idleMinutes: number 
 }
 
 /** For the current request's session. Pass `touch` from money pages to keep it unlocked while in use. */
-export async function moneyLocked(user: SessionUser, opts: { touch?: boolean } = {}) {
+export async function moneyLocked(user: Pick<SessionUser, "preferences"> | { preferences?: UserPreferences }, opts: { touch?: boolean } = {}) {
   const settings = moneyLockSettings(user.preferences);
   if (!settings.enabled) return false;
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";

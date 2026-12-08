@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import { moneyLocked } from "@/server/auth/money-lock";
+import { MONEY_LOCKED_LINE } from "@/server/auth/money-writes";
 import { formatDateStr, monthStart } from "@/lib/dates";
 import { jarvisMessages, tasks, type ProactiveAction, type UserPreferences } from "../../db/schema";
 import type { UserScope } from "../../db/with-user";
@@ -109,6 +111,9 @@ async function undoAction(scope: UserScope, undo: Record<string, unknown>) {
 export async function respondToMessage(scope: UserScope, user: User, id: string, response: Response, today: string, value?: string) {
   const m = await getMessage(scope, id, { lock: response === "do" || response === "undo" || response === "answer" });
   if (!m) throw new ServiceError("That message is gone.", "not_found");
+  // a budget shift or a goal contribution, or taking one back, is a money write: refused while Money is locked (auth/money-writes.ts)
+  if ((response === "do" || response === "undo") && isMoneyAction(m.action) && (await moneyLocked(user)))
+    throw new ServiceError(MONEY_LOCKED_LINE, "forbidden");
   const set = (patch: Partial<typeof jarvisMessages.$inferInsert>) => scope.tx.update(jarvisMessages).set(patch).where(eq(jarvisMessages.id, id));
   switch (response) {
     case "do": {
