@@ -149,7 +149,7 @@ export function AddSheet() {
             <Way icon="school" name="Your school" line="A Canvas link" href="/settings/integrations" onGo={go} />
             <Way icon="calendar" name="Your calendar" line="Google or Outlook" href="/settings/integrations" onGo={go} />
             <Way icon="card" name="Your bank" line="Spending, bills, pay" href="/finances/accounts" onGo={go} />
-            <Way icon="note" name="A photo" line="A schedule, or a bill" onPick={() => setStep("photo")} />
+            <Way icon="note" name="A photo" line="A class or work schedule" onPick={() => setStep("photo")} />
             <Way icon="mail" name="An email" line={`Forward it to ${who}`} href="/inbox" onGo={go} />
             <Way
               custom={<SkylingIcon className="h-8 w-8" />}

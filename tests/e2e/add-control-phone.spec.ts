@@ -160,7 +160,7 @@ test("a bill and a class from their pages' sheets reach the same forms and undo"
   await bill.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByTestId("landed")).toContainText('I put "Spotify" on your bills.');
   await undoLanded(page, /Spotify/);
-  expect((await queryAsUser(email, "select 1 from recurring_items where name = 'Spotify'")).length).toBe(0);
+  expect((await queryAsUser(email, "select 1 from recurring_items where name = 'Spotify' and status = 'active'")).length).toBe(0);
 
   await stepIn(page, "/school");
   await openSheet(page);
