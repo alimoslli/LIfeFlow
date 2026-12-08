@@ -32,6 +32,9 @@ const PUBLIC = [
   "/api/version",
   "/api/apple-health/ingest",
   "/api/push/native", // the route checks the session itself; its DELETE also works on a device token alone (a session that expired)
+  "/api/widget/day", // the widget's own key (Bearer lfw_...) or the session; the route checks which
+  "/api/widget/tick",
+  "/api/native/widget-key", // DELETE by the key alone (after the session ended); POST needs the session and the route checks it
   "/api/hq/report",
   "/api/hq/inbox",
   "/api/hq/errors",
@@ -159,7 +162,7 @@ function route(req: NextRequest): NextResponse {
   const headers = new Headers(req.headers);
   headers.set("x-lf-path", pathname);
   // LifeFlow for Mac's windows are see-through and never show the opening screen (ADR 0036)
-  if (pathname.startsWith("/desktop/")) headers.set("x-lf-landing", "1");
+  if (pathname.startsWith("/desktop/") || pathname === "/widget-frame") headers.set("x-lf-landing", "1");
   return NextResponse.next({ request: { headers } });
 }
 

@@ -14,6 +14,8 @@ type UserTable = PgTable & { userId: PgColumn; id: PgColumn };
 export const EXPORT_TABLES = {
   accounts: schema.financialAccounts,
   nativePhones: schema.nativePushDevices,
+  widgetPhones: schema.widgetKeys,
+  liveActivityPhones: schema.liveActivityTokens,
   transactions: schema.transactions,
   categories: schema.categories,
   categoryRules: schema.categoryRules,
@@ -98,6 +100,9 @@ const OMIT_COLUMNS: Partial<Record<keyof typeof EXPORT_TABLES, string[]>> = {
   inboxSenders: ["codeHash"],
   // The phone's push address stays out; which kind of phone and when it was added are exported.
   nativePhones: ["token", "tokenHash"],
+  // the widget's key hash and the Live Activity token stay out; which phone and when are exported
+  widgetPhones: ["keyHash"],
+  liveActivityPhones: ["token"],
 };
 
 /** Rows read per query. All the batches of one export read one snapshot (`openSnapshot`). */

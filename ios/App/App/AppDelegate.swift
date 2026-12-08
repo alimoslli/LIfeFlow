@@ -45,6 +45,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        // A tap on a widget or Live Activity: skylings://open?path=/today%3Fstop%3D... opens that path on our own site in the app's web view.
+        // Only a plain path is taken (WidgetStore.pathFromOpenLink); anything else falls through to Capacitor as before.
+        if url.scheme == "skylings" {
+            // On a cold launch the web view isn't loaded yet: the path waits in PendingOpen and opens after the first load.
+            guard let path = WidgetStore.pathFromOpenLink(url) else { return false }
+            PendingOpen.open(path, in: (window?.rootViewController as? CAPBridgeViewController)?.webView)
+            return true
+        }
         // Called when the app was launched with a url. Feel free to add additional processing here,
         // but if you want the App API to support tracking app url opens, make sure to keep this call
         return ApplicationDelegateProxy.shared.application(app, open: url, options: options)

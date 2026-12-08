@@ -13,10 +13,12 @@ import { revokeRememberedDevices } from "@/server/auth/remembered-devices";
 import { SESSION_COOKIE } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/client";
 import { sessions } from "@/server/db/schema";
+import { revokeWidgetKeyById } from "@/server/services/widget-keys";
 import {
   AuthError,
   changePassword,
   deleteAccount,
+  signOutOtherSessions,
   typedDelete,
   setCompanion,
   updateAssistant,
@@ -78,10 +80,7 @@ export async function changePasswordAction(_p: ActionState, fd: FormData): Promi
 export async function signOutOthersAction(): Promise<ActionState> {
   return mutate("auth.sessions_revoked", async (_s, u) => {
     const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
-    await getDb()
-      .delete(sessions)
-      .where(and(eq(sessions.userId, u.id), ne(sessions.id, createHash("sha256").update(token).digest("hex"))));
-    await revokeRememberedDevices(getDb(), u.id);
+    await signOutOtherSessions(getDb(), u.id, createHash("sha256").update(token).digest("hex"));
     return "Signed out of all other sessions.";
   });
 }
@@ -201,6 +200,18 @@ export async function saveNotificationPrefsAction(_p: ActionState, fd: FormData)
       const notifications = notificationPrefsSchema.parse({ ...notificationPrefs(u.preferences), reminders: on("reminders"), stars: on("stars") });
       await updatePreferences(getDb(), u.id, { notifications });
       return "Notification settings saved.";
+    },
+    { revalidate: ["/settings/notifications"] },
+  );
+}
+
+/** Settings > Notifications > "Widget on this phone": that phone's widget key stops working (its widget shows "Open Skylings"). */
+export async function removeWidgetAction(id: string): Promise<ActionState> {
+  return mutate(
+    "widget.key_removed",
+    async (s) => {
+      await revokeWidgetKeyById(s, id);
+      return "Widget removed from that phone.";
     },
     { revalidate: ["/settings/notifications"] },
   );

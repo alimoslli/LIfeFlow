@@ -8,6 +8,7 @@ import { EXAM_WORDS, isExam, pileDue, pileOf, sunTimes, type ClockData, type Clo
 import { isFinished, isLate, itemColor, paintStrip, stripDark, wheelR, type SkyFace, type SkyGeo, type SkyState } from "./sky";
 import { BOX_NOTCH_MIN, DECAY, FOLD_SWIPE_PX, NOTCH_MIN, minutesForPx, normalizeWheel, project, rubber, snapTarget, spring, velocity } from "./input";
 import { iconHtml } from "./pixel-icons";
+import { safeStopId } from "@/lib/today-stop";
 import { pixelSvgMarkup } from "@/components/pixel/pixel-icon";
 
 /** A stop on the line: one thing, or a stack of things at the same moment (`group`, led by `it`). */
@@ -142,7 +143,13 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   // The pointer passing over it and a trackpad or mouse wheel scrolling past it move nothing (owner, 2026-12-02: "very hard to navigate").
   const PRESS_ONLY = root.dataset.pressOnly === "true";
   const TOP = PRESS_ONLY && BLEED ? PANEL_TOP : 0;
-  const nowOf = (tz: string, today: string) => opts.example?.now ?? nowMinutes(tz, today);
+  // `data-frozen-now` (minutes from the start of today) holds the clock still at one moment: the iPhone widget's frames are this same
+  // engine drawn at chosen times (src/lib/widget-render.tsx). Nothing else sets it, so the app's own clock reads the device's time.
+  const frozenNow = () => {
+    const f = root.dataset.frozenNow;
+    return f !== undefined && f !== "" && Number.isFinite(+f) ? +f : null;
+  };
+  const nowOf = (tz: string, today: string) => opts.example?.now ?? frozenNow() ?? nowMinutes(tz, today);
   let FACE: SkyFace = { tag: "", text: "", stats: [] };
   // The wheel: the time on top is now while it follows, or wherever it was turned to.
   const drawSky = () => opts.sky({ p: S.p, now: S.now, view: S.follow ? S.now : S.view, data, items: DATED, face: FACE, geo: skyGeo() });
@@ -1218,6 +1225,8 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   };
   let pendingPile: string[] | null = null;
   // a stop to show once the line is open (Today's note: test students tapped "Next: BIO 105 …" and got the Calendar's month)
+  // the widget's links name a stop by its safe id (lib/today-stop.ts `safeStopId`): find the real one
+  const canonicalStop = (id: string) => ITEMS.find((x) => x.id === id || safeStopId(x.id) === id)?.id ?? id;
   let pendingStop: string | null = null;
   let pendingLook: string | null = null;
   function finishOpen() {
@@ -1977,11 +1986,13 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     },
     /** Opens the line on one stop (Today's note), or shows it when the line is already open. */
     show(id: string) {
+      id = canonicalStop(id);
       if (S.open) return showStop(id);
       pendingStop = id;
       open();
     },
     look(id: string) {
+      id = canonicalStop(id);
       if (S.open) return lookAt(id);
       pendingLook = id;
       open();

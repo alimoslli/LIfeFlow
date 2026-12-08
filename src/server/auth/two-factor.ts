@@ -5,6 +5,8 @@ import type { Database } from "../db/client";
 import { loginChallenges, recoveryCodes, sessions, users } from "../db/schema";
 import { decryptSecret, encryptSecret } from "../crypto";
 import { verifyPassword } from "./password";
+import { withUser } from "../db/with-user";
+import { revokeWidgetKeys } from "../services/widget-keys";
 import { revokeRememberedDevices } from "./remembered-devices";
 
 /**
@@ -294,4 +296,5 @@ export async function finishTwoFactorRestart(db: Database, userId: string, token
   await revokeRememberedDevices(db, userId);
   // A lost phone that was still signed in shouldn't stay signed in.
   await db.delete(sessions).where(keepSessionId ? and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)) : eq(sessions.userId, userId));
+  await withUser(userId, (s) => revokeWidgetKeys(s), db);
 }
