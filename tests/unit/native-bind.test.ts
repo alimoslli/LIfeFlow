@@ -331,3 +331,33 @@ describe("sign-out stops the services, so the next person starts afresh", () => 
     stopNativeServices();
   });
 });
+
+describe("a password change or 'sign out others' on this phone (phonesReset)", () => {
+  it("forgets the dead Health key and sends this phone's notification token again at once, not at the next cold launch", async () => {
+    responses["GET /api/native/account"] = () => Response.json({ account: A });
+    let onToken: ((e: Record<string, unknown>) => void) | null = null;
+    const push = (window as unknown as { Capacitor: { registerPlugin: (n: string) => Record<string, unknown> } }).Capacitor.registerPlugin("NativePush");
+    push.addListener = (name: string, fn: (e: Record<string, unknown>) => void) => (name === "token" && (onToken = fn), Promise.resolve({ remove() {} }));
+    const { ensureNativeServices, restartAfterPhonesReset, stopNativeServices } = await import("@/lib/native-bind");
+    stopNativeServices();
+    ensureNativeServices("/", "load");
+    await settle();
+    onToken!({ token: TOKEN, environment: "production" });
+    await settle();
+    onToken!({ token: TOKEN, environment: "production" });
+    await settle();
+    expect(fetched.filter((f) => f === "POST /api/push/native")).toHaveLength(1); // the same token isn't sent twice
+
+    calls = [];
+    fetched = [];
+    await restartAfterPhonesReset();
+    await settle();
+    expect(calls).toContain("health.disconnect");
+    expect(fetched).toContain("DELETE /api/apple-health/app-key");
+    expect(calls).toContain("push.register");
+    onToken!({ token: TOKEN, environment: "production" });
+    await settle();
+    expect(fetched.filter((f) => f === "POST /api/push/native")).toHaveLength(1); // sent again after the reset
+    stopNativeServices();
+  });
+});

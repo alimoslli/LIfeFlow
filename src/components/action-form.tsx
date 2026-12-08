@@ -41,6 +41,8 @@ function useReportedAction(action: Action, report: (r: ActionState) => void) {
       reportRef.current(r);
       // A save clears the page cache; the app shell warms the tabs again (see app-shell.tsx).
       if (r?.ok) window.dispatchEvent(new Event("lf:saved"));
+      // the other phones were signed out and this one's registration went with them: the app shell registers this phone again
+      if (r?.ok && r.phonesReset) window.dispatchEvent(new Event("lf:phones-reset"));
       return r;
     },
     [action],
