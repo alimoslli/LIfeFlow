@@ -170,6 +170,32 @@ const KINDS: Record<string, (f: F) => Parts> = {
     ask: "Did you do it?",
     mood: "info",
   }),
+  overdue_check: (f) => {
+    const items = Array.isArray(f.items) ? (f.items as { origin?: string; title?: string; course?: string | null }[]) : [];
+    if (items.length === 1) {
+      const it = items[0];
+      const title = String(it.title ?? "it");
+      return {
+        headline: it.origin === "assignment" ? `Did you hand in ${title}${it.course ? ` for ${it.course}` : ""}?` : `Did you get to ${title}?`,
+        fact: "It was due a couple of days ago and I haven't seen it ticked. I've taken it off your sky until you tell me.",
+        mood: "info",
+      };
+    }
+    return {
+      headline: `${items.length} things from a few days ago: did they happen?`,
+      fact: `${items
+        .slice(0, 4)
+        .map((i) => String(i.title ?? ""))
+        .join(", ")}${items.length > 4 ? " and more" : ""}. I've taken them off your sky until you tell me.`,
+      mood: "info",
+    };
+  },
+  submission_seen: (f) => ({
+    headline: `Looks like you handed in ${s(f, "title")}`,
+    fact: `An email from ${s(f, "from")} says it was received${f.course ? ` for ${s(f, "course")}` : ""}.`,
+    ask: "Tick it?",
+    mood: "win",
+  }),
   promise_kept: (f) => ({
     headline: `Promise kept: ${s(f, "text")}`,
     fact: `You said you'd do it and your to-do shows it's done.${n(f, "keptWeek") >= 3 ? ` That's ${n(f, "keptWeek")} kept this week.` : ""}`,
@@ -360,6 +386,8 @@ export function composeMessage(kind: string, facts: F, tone: JarvisTone, opts: {
 
 /** What a money push says on the lock screen while the Money lock is on: no amounts, no merchants (research rule 6). */
 export const LOCKED_MONEY_PUSH = { title: "Money heads-up", body: "Something in your money is worth a look. Tap to see it." };
+/** The "did you do it?" check-ins say nothing about what it was on a lock screen: the card says it once opened. */
+export const PRIVATE_CHECK_PUSH = { title: "A quick check", body: "A couple of things from the last few days: did they happen? Tap to answer." };
 /** Fact keys that are money, and any text with a dollar amount, stay off the lock screen while the Money lock is on. */
 const MONEY_FACT_KEYS = new Set(["money", "spentCents", "budgetCents"]);
 export const hasAmount = (v: unknown) =>
@@ -423,6 +451,8 @@ export const KIND_LABELS: Record<string, string> = {
   task_streak: "To-do streaks",
   promise_check: "Promise check-ins",
   promise_kept: "Promises you kept",
+  overdue_check: "Did you do it? check-ins",
+  submission_seen: "Handed-in emails",
   saved_more: "Saving more than usual",
   overdue_tasks: "Overdue to-dos",
   unusual_spend: "Unusual charges",

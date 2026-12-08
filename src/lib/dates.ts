@@ -1,3 +1,4 @@
+import { isNotSure } from "./overdue-check";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format, parseISO } from "date-fns";
 
@@ -139,7 +140,12 @@ export function dayWords(date: DateStr, today: DateStr): string {
 }
 
 /** "Today 5:00 PM", "Tomorrow", "Fri 9:00 AM", "Nov 3" — for due dates. */
-export function dueLabel(dueAt: Date | null, allDay: boolean, tz: string, now: Date = new Date()): { text: string; overdue: boolean; soon: boolean } {
+export function dueLabel(
+  dueAt: Date | null,
+  allDay: boolean,
+  tz: string,
+  now: Date = new Date(),
+): { text: string; overdue: boolean; soon: boolean; notSure?: boolean } {
   if (!dueAt) return { text: "", overdue: false, soon: false };
   const today = todayIn(tz, now);
   const d = localDateOf(dueAt, tz);
@@ -152,7 +158,7 @@ export function dueLabel(dueAt: Date | null, allDay: boolean, tz: string, now: D
   else if (diff === -1) day = "Yesterday";
   else if (diff > 1 && diff < 7) day = formatIn(dueAt, tz, "EEE");
   else day = formatIn(dueAt, tz, diff > 300 || diff < -300 ? "MMM d, yyyy" : "MMM d");
-  return { text: `${day}${time}`, overdue, soon: !overdue && diff <= 2 };
+  return { text: `${day}${time}`, overdue, soon: !overdue && diff <= 2, notSure: isNotSure(dueAt, now) };
 }
 
 /** The current instant. Server components call this instead of Date.now() during render. */

@@ -1,0 +1,93 @@
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
+import { addDaysStr, localDateOf, localTimeOf, todayIn } from "@/lib/dates";
+import { isAskable, overdueAnswer, type OverdueItem } from "@/lib/overdue-check";
+import { assignments, courses, tasks } from "../db/schema";
+import type { UserScope } from "../db/with-user";
+import { ServiceError } from "./errors";
+import { updateAssignment } from "./school";
+import { updateTask } from "./tasks";
+import { moveToTrash, restoreFromTrash } from "./trash";
+
+export type OverdueRef = { origin: "task" | "assignment"; id: string };
+
+/** Open work two or more days past due and not yet "Not sure" (lib/overdue-check.ts): what the skyling asks about. Facts only. */
+export async function overdueToAsk(scope: UserScope, tz: string, now: Date): Promise<OverdueItem[]> {
+  const out: OverdueItem[] = [];
+  const as = await scope.tx
+    .select({ id: assignments.id, title: assignments.title, dueAt: assignments.dueAt, code: courses.code, name: courses.name })
+    .from(assignments)
+    .innerJoin(courses, eq(courses.id, assignments.courseId))
+    .where(and(eq(assignments.userId, scope.userId), ne(assignments.status, "done"), isNotNull(assignments.dueAt)));
+  for (const a of as)
+    if (isAskable(a.dueAt, now)) out.push({ origin: "assignment", id: a.id, title: a.title, course: a.code || a.name, due: localDateOf(a.dueAt!, tz) });
+  const ts = await scope.tx
+    .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt })
+    .from(tasks)
+    .where(and(eq(tasks.userId, scope.userId), ne(tasks.status, "done"), isNotNull(tasks.dueAt), isNull(tasks.parentId)));
+  for (const t of ts) if (isAskable(t.dueAt, now)) out.push({ origin: "task", id: t.id, title: t.title, due: localDateOf(t.dueAt!, tz) });
+  return out.sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title));
+}
+
+type Undo = {
+  items: { origin: "task" | "assignment"; id: string; was: "done" | "moved" | "dropped"; date?: string; time?: string | null; trashId?: string }[];
+};
+
+/** Applies one answer to every item named. Returns the words and what Undo needs. Ticking and moving are the person's own tap. */
+export async function answerOverdue(scope: UserScope, tz: string, refs: OverdueRef[], choice: string, now: Date) {
+  const answer = overdueAnswer(choice);
+  if (!answer) throw new ServiceError("Pick one of the answers.");
+  const undo: Undo = { items: [] };
+  let n = 0;
+  for (const r of refs) {
+    const table = r.origin === "task" ? tasks : assignments;
+    const [row] = await scope.tx
+      .select({ id: table.id, dueAt: table.dueAt, dueAllDay: table.dueAllDay, status: table.status })
+      .from(table)
+      .where(and(eq(table.id, r.id), eq(table.userId, scope.userId)));
+    if (!row || row.status === "done") continue; // gone, or ticked meanwhile: nothing to change
+    if (answer.kind === "done") {
+      if (r.origin === "task") await updateTask(scope, tz, r.id, { status: "done" });
+      else await updateAssignment(scope, tz, r.id, { status: "done" });
+      undo.items.push({ ...r, was: "done" });
+    } else if (answer.kind === "later") {
+      const date = addDaysStr(todayIn(tz, now), answer.days);
+      const time = row.dueAt && !row.dueAllDay ? localTimeOf(row.dueAt, tz) : null;
+      const was = { date: row.dueAt ? localDateOf(row.dueAt, tz) : undefined, time };
+      if (r.origin === "task") await updateTask(scope, tz, r.id, { dueDate: date, dueTime: time });
+      else await updateAssignment(scope, tz, r.id, { dueDate: date, dueTime: time });
+      undo.items.push({ ...r, was: "moved", ...was });
+    } else if (answer.kind === "drop") {
+      const t = await moveToTrash(scope, r.origin, r.id); // the 30-day trash, never deleted
+      undo.items.push({ ...r, was: "dropped", trashId: t.trashId });
+    } else continue;
+    n++;
+  }
+  const many = n !== 1;
+  const text =
+    answer.kind === "done"
+      ? n
+        ? `Ticked ${many ? `${n} things` : "it"}. Nice.`
+        : "Those are already done."
+      : answer.kind === "later"
+        ? n
+          ? `Okay, ${many ? "they're" : "it's"} back on your sky ${answer.days === 1 ? "tomorrow" : answer.days === 7 ? "next week" : "in 3 days"}.`
+          : "Nothing left to move."
+        : answer.kind === "drop"
+          ? n
+            ? `Dropped ${many ? n + " things" : "it"}. ${many ? "They're" : "It's"} in the trash for 30 days if you change your mind.`
+            : "Nothing left to drop."
+          : "Okay, I'll leave it.";
+  return { text, undo: n ? (undo as unknown as Record<string, unknown>) : undefined };
+}
+
+export async function undoOverdue(scope: UserScope, tz: string, undo: Record<string, unknown>) {
+  for (const i of (undo as Undo).items ?? []) {
+    if (i.was === "done") {
+      if (i.origin === "task") await updateTask(scope, tz, i.id, { status: "todo" });
+      else await updateAssignment(scope, tz, i.id, { status: "todo" });
+    } else if (i.was === "moved" && i.date) {
+      if (i.origin === "task") await updateTask(scope, tz, i.id, { dueDate: i.date, dueTime: i.time ?? null });
+      else await updateAssignment(scope, tz, i.id, { dueDate: i.date, dueTime: i.time ?? null });
+    } else if (i.was === "dropped" && i.trashId) await restoreFromTrash(scope, i.trashId).catch(() => undefined);
+  }
+}

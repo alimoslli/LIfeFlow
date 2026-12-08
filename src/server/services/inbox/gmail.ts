@@ -4,11 +4,12 @@ import type { UserScope } from "../../db/with-user";
 import { getGoogleConnection, GoogleError, readEmail, searchEmail } from "../../integrations/google";
 import { NOT_READ_YET, extractDocument, extractionClient } from "./extract";
 import { parseFromAddress, senderAuthenticated } from "./email-auth";
+import { askAboutSubmission } from "./submission";
 import { processDocument, recordIgnored } from "./index";
 
 /** Mail that's likely school, bills, work, receipts, deliveries or bookings, from the last `days` days. Promotions and social are skipped. */
 export const gmailFilingQuery = (days: number) =>
-  `newer_than:${days}d -category:promotions -category:social (syllabus OR due OR exam OR deadline OR quiz OR "rescheduled" OR "moved to" OR bill OR invoice OR "payment due" OR statement OR shift OR schedule OR paystub OR "pay stub" OR receipt OR "your order" OR shipped OR "out for delivery" OR delivery OR reservation OR booking OR itinerary OR ticket OR flight)`;
+  `newer_than:${days}d -category:promotions -category:social (syllabus OR due OR exam OR deadline OR quiz OR "rescheduled" OR "moved to" OR "submission received" OR "successfully submitted" OR bill OR invoice OR "payment due" OR statement OR shift OR schedule OR paystub OR "pay stub" OR receipt OR "your order" OR shipped OR "out for delivery" OR delivery OR reservation OR booking OR itinerary OR ticket OR flight)`;
 /**
  * The first look reaches back 30 days for up to 50 emails (owner via the COO, 2026-11-12: "do more than 25", then 50); later
  * runs stay small. Every read counts against the person's monthly document reads like any other (services/ai-gate.ts).
@@ -155,6 +156,8 @@ export async function fileFromGmail(scope: UserScope, tz: string, today: string,
         .where(eq(inboxItems.id, ig.id));
       continue;
     }
+    // a school tool's own "received" email (sender confirmed above): asks "Tick it?" only when exactly one open assignment matches
+    await askAboutSubmission(scope, tz, address, mail.subject).catch(() => false);
     // read now: the waiting row makes way for the real one (one row per Gmail message)
     if (old) await scope.tx.delete(inboxItems).where(eq(inboxItems.id, old.id));
     // Past the sender check above, so this is the authenticated path: it may update what the user already has.
