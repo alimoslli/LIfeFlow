@@ -15,7 +15,7 @@ LF App Store's plan against `in-app-purchase-contract.md`. **Not started:** noth
 Unit: the bridge's calls and refusals (no token, 403, 429). The StoreKit side is checked on macOS CI with a `.storekit` configuration file (local test purchases, no money, no Apple account) and then in TestFlight's sandbox.
 
 ## Open points (owner, via the COO)
-- **Student price.** Apple can't sell a product to students only: anyone who sees the $8.99 product can buy it. So the app shows it only when the server says `studentPriceEligible()`, which today is nobody. The school-email check is a decision before the student product is offered.
+- **Student price (decided, owner 2026-12-09).** Students verify a school email: a 6-digit code to a .edu or listed school domain, re-checked yearly, built by LF Main behind `studentPriceEligible()`. Apple can't limit a product to students, so the app shows the $8.99 product only when that says yes.
 - **App Review account.** Its email goes in `APP_STORE_SANDBOX_ACCOUNTS`, or review's test purchase unlocks nothing.
 - **Apple root certificate.** `APPLE_ROOT_CA_G3_SHA256` still to confirm against Apple's file (apple.com is blocked from the cloud here too). The value matches the published G3 fingerprint as I know it; the owner can confirm in one command on his Mac (below).
 
