@@ -49,16 +49,12 @@ export function RewardsDemo({ signupHref }: { signupHref: string }) {
       const r = sec.getBoundingClientRect();
       const vh = window.innerHeight;
       const p = clamp((vh - r.top) / (vh * 0.9));
-      const q = clamp((vh - r.top) / (vh + r.height));
       sec.style.setProperty("--rw-p", p.toFixed(3));
       el.querySelectorAll<HTMLElement>("[data-in]").forEach((n) => {
         const [from, span, rise] = n.dataset.in!.split(",").map(Number);
         const t = ease(clamp((p - from) / span));
         n.style.opacity = String(t);
         n.style.transform = `translate3d(0, ${((1 - t) * rise).toFixed(1)}px, 0)`;
-      });
-      sec.querySelectorAll<HTMLElement>("[data-par]").forEach((n) => {
-        n.style.transform = `translate3d(${((q - 0.5) * Number(n.dataset.par)).toFixed(1)}px, 0, 0)`;
       });
     };
     const on = () => raf || (raf = requestAnimationFrame(apply));
@@ -137,30 +133,6 @@ export function RewardsDemo({ signupHref }: { signupHref: string }) {
   const ghost = { stars: 9999, suns: 99 };
   return (
     <div className="relative" data-testid="rewards-demo" ref={root}>
-      {/* the sky behind: it deepens as you arrive; pixel clouds and stars drift at their own speeds */}
-      <div className="rw-sky pointer-events-none absolute -inset-x-6 -inset-y-14 sm:-inset-x-8" aria-hidden>
-        <span className="rw-dusk absolute inset-0" />
-        {[
-          ["-6%", "34%", -90, 0],
-          ["62%", "30%", 140, 1],
-          ["20%", "74%", -60, 2],
-        ].map(([l, t, d, i], k) => (
-          <span key={k} data-par={d} className="rw-drift absolute block" style={{ left: l as string, top: t as string }}>
-            <span className="rw-pcloud block" style={weatherCloudStyle(i as number, "tip") as CSSProperties} />
-          </span>
-        ))}
-        {[
-          ["3%", "58%", 40],
-          ["84%", "12%", -50],
-          ["46%", "58%", 70],
-          ["90%", "64%", -30],
-          ["6%", "48%", 55],
-        ].map(([l, t, d], k) => (
-          <span key={k} data-par={d} className="rw-drift absolute block" style={{ left: l as string, top: t as string }}>
-            <span className="rw-pstar block" style={{ animationDelay: `${k * 0.6}s` }} />
-          </span>
-        ))}
-      </div>
       <h2
         data-in="0,0.5,40"
         className="font-display relative text-center text-[2.5rem] leading-[1.05] font-medium tracking-[-0.035em] text-balance text-white sm:text-[3.5rem]"

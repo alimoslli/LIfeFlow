@@ -8,6 +8,7 @@ import { BrandLockup } from "@/components/brand/brand-mark";
 import { CanvasLogo, GmailLogo, GoogleCalendarLogo, MicrosoftLogo } from "@/components/landing/logos";
 import { PixelHills } from "@/components/landing/pixel-hills";
 import { CompanionGlyph } from "@/components/sky/companion-glyph";
+import { LandingSky } from "@/components/landing/landing-sky";
 import { RewardsSection } from "@/components/skylings/rewards-section";
 import { NightSky } from "@/components/skylings/night-sky";
 import { SkyLink } from "@/components/skylings/sky-button";
@@ -103,10 +104,11 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
   const { waitlistOn, launchNote } = await accessSettings(getDb());
   const join = waitlistOn ? "Join the waitlist" : "Get started";
   return (
-    <div className="min-h-dvh overflow-x-clip bg-night-0 text-white">
+    <div className="relative isolate min-h-dvh overflow-x-clip bg-[#142451] text-white">
+      <LandingSky />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(landingJsonLd()) }} />
       {/* ---------- The night: all five skylings, together ---------- */}
-      <section className="relative isolate flex flex-col lg:min-h-[max(100svh,720px)]">
+      <section data-sky="hero" className="relative isolate flex flex-col lg:min-h-[max(100svh,720px)]">
         {/* laptop: the whole section is the sky; phone: still stars over the words, the live sky under them */}
         <NightSky stage="hero" className="max-lg:hidden" />
         <div className="lf-stars pointer-events-none absolute inset-0 lg:hidden" aria-hidden />
@@ -114,6 +116,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-gradient-to-r from-night-0/85 via-night-0/45 to-transparent lg:block"
           aria-hidden
         />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent to-[#17305f]" aria-hidden />
         <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
           <BrandLockup markClassName="h-8 w-8" priority light />
           <nav className="flex items-center gap-1.5" aria-label="Account">
@@ -216,7 +219,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       <RewardsSection signupHref={signupHref} />
 
       {/* ---------- What a skyling does before you ask ---------- */}
-      <section id="moments" className="scroll-mt-4 bg-night-2 px-5 py-20 sm:px-8 lg:py-28">
+      <section id="moments" className="scroll-mt-4 px-5 py-20 sm:px-8 lg:py-28">
         <div className="mx-auto max-w-6xl">
           <h2 className={`max-w-[18ch] ${h2}`}>It notices the problem while there&apos;s still time to fix it.</h2>
           <p className="mt-5 max-w-[52ch] text-[1.0625rem] text-white/75">Three things skylings do on a normal week. Each one shows the numbers it used.</p>
@@ -248,7 +251,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       </section>
 
       {/* ---------- What it connects to ---------- */}
-      <div className="bg-night-2 px-5 pb-16 sm:px-8">
+      <div className="px-5 pb-16 sm:px-8">
         <div className="mx-auto grid max-w-6xl items-center gap-4 rounded-[1.75rem] bg-white/[0.04] p-6 ring-1 ring-white/10 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-10">
           <p className="max-w-[22ch] text-sm leading-snug text-white/60">Connects to what you already use</p>
           <ul className="flex flex-wrap items-center gap-x-7 gap-y-3.5 text-[0.9375rem] font-medium text-white/85">
@@ -277,8 +280,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       </div>
 
       {/* ---------- Sunrise: Ray comes up over the hills ---------- */}
-      <div className="lf-sunrise relative h-56 overflow-hidden sm:h-72" aria-hidden>
-        <div className="absolute inset-0 bg-gradient-to-b from-night-2 via-dawn-glow to-dawn-sand" />
+      <div data-sky="sunrise" className="lf-sunrise relative h-56 overflow-hidden sm:h-72" aria-hidden>
         <div className="lf-sun-up absolute bottom-6 left-1/2 w-28 -translate-x-1/2 sm:w-36">
           <span className="absolute inset-[-60%] rounded-full bg-[radial-gradient(closest-side,rgb(255_236_170_/_0.9),transparent)]" />
           <CompanionGlyph companion="ray" pose="celebrate" frame={2} className="lf-pixel relative h-auto w-full" />
@@ -287,7 +289,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       </div>
 
       {/* ---------- Morning: why, trust, questions ---------- */}
-      <div className="bg-morning text-ink-night">
+      <div data-sky="morning" className="text-ink-night">
         {/* ---------- About us: why it exists and who made it (it was /about until 2026-11-21) ---------- */}
         <section id="about" aria-labelledby="about-h" className="scroll-mt-4 px-5 pt-10 pb-16 sm:px-8 lg:pb-24">
           <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14">
