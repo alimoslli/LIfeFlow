@@ -15,6 +15,7 @@ export const EXPORT_TABLES = {
   accounts: schema.financialAccounts,
   nativePhones: schema.nativePushDevices,
   widgetPhones: schema.widgetKeys,
+  appStoreSubscriptions: schema.appStoreSubscriptions,
   liveActivityPhones: schema.liveActivityTokens,
   transactions: schema.transactions,
   categories: schema.categories,

@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, type Database } from "@/server/db/client";
 import { appStoreNotifications, appStoreSubscriptions, users } from "@/server/db/schema";
-import { readNotification, type VerifiedNotification, type VerifiedTransaction } from "@/server/integrations/app-store";
+import { type VerifiedNotification, type VerifiedTransaction } from "@/server/integrations/app-store";
 import { ServiceError } from "./errors";
 
 /**
