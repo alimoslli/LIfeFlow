@@ -329,7 +329,7 @@ export async function deleteUser(db: Database, actor: Admin, userId: string, con
     if (confirmEmail.trim().toLowerCase() !== u.email) throw new AdminError("The email you typed doesn't match. Nothing was deleted.");
     if (u.plan === "pro")
       throw new AdminError("This user is on Pro. Cancel their subscription in Stripe and set their plan to Free first, so they aren't charged after deletion.");
-    if (u.appleProUntil && u.appleProUntil > new Date())
+    if ((u.appleProUntil && u.appleProUntil > new Date()) || u.appleCharging)
       throw new AdminError(
         "This user's subscription is through Apple, so it can't be cancelled from here. They must cancel it in their Apple ID settings first, so they aren't charged after deletion.",
       );

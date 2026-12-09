@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { isAdminEmail } from "@/server/auth/admin";
 import { getDb, type Database } from "@/server/db/client";
 import { appStoreNotifications, appStoreSubscriptions, users } from "@/server/db/schema";
 import { type VerifiedNotification, type VerifiedTransaction } from "@/server/integrations/app-store";
@@ -31,11 +32,29 @@ export function proUntilOf(r: { status: Status; expiresAt: Date | null; graceExp
 
 const proFrom = (r: Row): Status => (r.revokedAt ? "revoked" : r.status);
 
+/**
+ * On a production deployment a sandbox purchase is free to make (App Review, TestFlight, anyone), so it counts as Pro only for the demo
+ * account, an admin, or an email or user id listed in APP_STORE_SANDBOX_ACCOUNTS. Elsewhere (dev, tests, previews) sandbox counts.
+ */
+export function sandboxCounts(u: { id: string; email: string; accountKind: string }, env: Record<string, string | undefined> = process.env): boolean {
+  if (env.VERCEL_ENV !== "production") return true;
+  if (u.accountKind === "demo" || isAdminEmail(u.email, env)) return true;
+  const listed = (env.APP_STORE_SANDBOX_ACCOUNTS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return listed.includes(u.email.toLowerCase()) || listed.includes(u.id.toLowerCase());
+}
+
 async function recomputeProUntil(tx: Tx, userId: string) {
-  const rows = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.userId, userId));
+  const [u] = await tx.select({ id: users.id, email: users.email, accountKind: users.accountKind }).from(users).where(eq(users.id, userId));
+  const allowSandbox = !!u && sandboxCounts(u);
+  const all = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.userId, userId));
+  const rows = all.filter((r) => r.environment !== "sandbox" || allowSandbox);
   const times = rows.map((r) => proUntilOf({ ...r, status: proFrom(r) })).filter((d): d is Date => d !== null);
   const until = times.length ? new Date(Math.max(...times.map((d) => d.getTime()))) : null;
-  await tx.update(users).set({ appleProUntil: until }).where(eq(users.id, userId));
+  const charging = all.some((r) => r.environment === "production" && !r.revokedAt && (r.status === "grace" || r.status === "billing_retry"));
+  await tx.update(users).set({ appleProUntil: until, appleCharging: charging }).where(eq(users.id, userId));
 }
 
 async function asUser(tx: Tx, userId: string, otid: string) {

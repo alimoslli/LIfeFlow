@@ -326,3 +326,72 @@ describe("accounts locked under 13 and deleted accounts", () => {
     expect(await getDb().select().from(users).where(eq(users.id, user.id))).toHaveLength(1);
   });
 });
+
+describe("sandbox purchases in production", () => {
+  const prod = async (fn: () => Promise<void>, extra: Record<string, string> = {}) => {
+    const keep = { ...process.env };
+    Object.assign(process.env, { VERCEL_ENV: "production", ...extra });
+    try {
+      await fn();
+    } finally {
+      for (const k of ["VERCEL_ENV", "APP_STORE_SANDBOX_ACCOUNTS"])
+        if (keep[k] === undefined) delete process.env[k];
+        else process.env[k] = keep[k];
+    }
+  };
+  const buy = async (p: { token: string }) => {
+    const otid = newOtid();
+    await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: p.token })) }));
+    return otid;
+  };
+  it("is recorded but gives an ordinary account no Pro; elsewhere it counts", async () => {
+    const p = await person();
+    await prod(async () => {
+      const otid = await buy(p);
+      expect(await rowOf(otid)).toMatchObject({ status: "active", environment: "sandbox" });
+      expect(await proUntil(p.id)).toBeNull();
+    });
+    const q = await person();
+    await buy(q);
+    expect(await proUntil(q.id)).not.toBeNull();
+  });
+  it("counts for a listed email or user id, the demo account and an admin", async () => {
+    const a = await person();
+    const asA = h.user!;
+    const b = await person();
+    const asB = h.user!;
+    await prod(
+      async () => {
+        h.user = asA;
+        await buy(a);
+        expect(await proUntil(a.id)).not.toBeNull();
+        h.user = asB;
+        await buy(b);
+        expect(await proUntil(b.id)).not.toBeNull();
+      },
+      { APP_STORE_SANDBOX_ACCOUNTS: `${b.id}, ${(await getDb().select({ e: users.email }).from(users).where(eq(users.id, a.id)))[0].e.toUpperCase()}` },
+    );
+    const { sandboxCounts } = await import("@/server/services/app-store");
+    const env = { VERCEL_ENV: "production", ADMIN_EMAILS: "boss@x.io" };
+    expect(sandboxCounts({ id: "1", email: "boss@x.io", accountKind: "standard" }, env)).toBe(true);
+    expect(sandboxCounts({ id: "1", email: "d@x.io", accountKind: "demo" }, env)).toBe(true);
+    expect(sandboxCounts({ id: "1", email: "n@x.io", accountKind: "standard" }, env)).toBe(false);
+  });
+});
+
+describe("admin delete and Apple billing", () => {
+  it("refuses while a production subscription is in grace or billing retry, and allows once it has expired", async () => {
+    const { user: owner } = await makeUser("Owner2");
+    const admin = { id: owner.id, email: owner.email };
+    const p = await person();
+    const otid = newOtid();
+    const tx = txPayload({ otid, token: p.token, env: "Production", expires: Date.now() - 1000 });
+    await note("SUBSCRIBED", { ...tx, expiresDate: Date.now() + 1e9 }, { signedDate: 1000 });
+    await note("DID_FAIL_TO_RENEW", tx, { signedDate: 2000 });
+    expect(await proUntil(p.id)).toBeNull();
+    const { deleteUser } = await import("@/server/services/admin");
+    await expect(deleteUser(getDb(), admin, p.id, h.user!.email)).rejects.toThrow(/Apple/);
+    await note("EXPIRED", tx, { signedDate: 3000 });
+    expect((await getDb().select({ c: users.appleCharging }).from(users).where(eq(users.id, p.id)))[0].c).toBe(false);
+  });
+});

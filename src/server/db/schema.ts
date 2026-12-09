@@ -207,6 +207,8 @@ export const users = pgTable("users", {
     .unique("users_app_account_token_uq"),
   /** Pro through an App Store subscription until this moment (mirrors app_store_subscriptions; null = none). Stripe's `plan` is separate. */
   appleProUntil: tstz("apple_pro_until"),
+  /** An App Store subscription of theirs is in grace or billing retry (Apple may still charge); admin delete refuses while true. Sandbox never counts. */
+  appleCharging: boolean("apple_charging").notNull().default(false),
   stripeCustomerId: text("stripe_customer_id").unique(),
   /** Random code in this person's invite link (/?invite=<code>). Made the first time they open Invite friends. */
   inviteCode: text("invite_code").unique(),

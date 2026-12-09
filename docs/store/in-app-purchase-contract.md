@@ -32,5 +32,7 @@ After a purchase, refresh the session's plan: Pro is on while `users.apple_pro_u
 - Student price: `studentPriceEligible()` is the hook for a school-email check; today nobody qualifies.
 - Open: confirm `APPLE_ROOT_CA_G3_SHA256` in `src/server/integrations/app-store.ts` against Apple's downloaded certificate (apple.com was unreachable when this was built). A wrong value fails closed.
 
-## Open owner decision: sandbox purchases in production
-The server accepts Sandbox-environment transactions and notifications in production (stored as `sandbox`), because App Review and TestFlight buy through the sandbox. A sandbox purchase therefore grants real Pro on the live app. The owner decides whether to keep that after launch or refuse `sandbox` once review is done. No code change is made for it.
+## Sandbox purchases in production (decided)
+Sandbox transactions and notifications are always recorded (`environment = sandbox`). On a production deployment (`VERCEL_ENV=production`) a sandbox purchase
+grants Pro only to the demo account, admins (`ADMIN_EMAILS`) and emails or user ids listed in `APP_STORE_SANDBOX_ACCOUNTS` (comma separated; put the
+App Review account there). For everyone else it never sets `apple_pro_until`, so a free sandbox purchase can't unlock paid AI. Dev, previews and tests count sandbox as before.

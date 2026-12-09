@@ -141,6 +141,7 @@ async function blockUnderAge(scope: UserScope, prefs: Prefs) {
       emailVerifiedAt: null,
       // Pro through Apple stops now, and the token StoreKit was given for them is no longer theirs
       appleProUntil: null,
+      appleCharging: false,
       appAccountToken: sql`gen_random_uuid()`,
       preferences: {
         onboarding: prefs.onboarding,
