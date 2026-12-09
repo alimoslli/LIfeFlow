@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/server/auth/current-user";
 import { assertSameOrigin, enforceRateLimit, errorResponse, HttpError, readLimitedBody } from "@/server/http";
 import { AppleJwsError, readSignedTransaction } from "@/server/integrations/app-store";
-import { recordTransaction } from "@/server/services/app-store";
+import { productAllowed, recordTransaction } from "@/server/services/app-store";
 import { ServiceError } from "@/server/services/errors";
-import { appStoreProductIds } from "@/lib/paywall";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +30,7 @@ export async function POST(req: Request) {
       if (e instanceof AppleJwsError) throw new HttpError(400, "That purchase couldn't be verified.");
       throw e;
     }
-    const allowed = appStoreProductIds();
-    if (allowed.length && !allowed.includes(t.productId)) throw new HttpError(400, "That purchase couldn't be verified.");
+    if (!productAllowed(t.productId)) throw new HttpError(400, "That purchase couldn't be verified.");
     try {
       const r = await recordTransaction(user.id, t);
       return NextResponse.json({ ok: true, status: r.status, expiresAt: r.expiresAt?.toISOString() ?? null }, { headers: { "cache-control": "no-store" } });

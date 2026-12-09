@@ -84,4 +84,24 @@ describe("Apple JWS verification", () => {
     expect(n).toMatchObject({ type: "DID_FAIL_TO_RENEW", subtype: "GRACE_PERIOD", renewal: { autoRenew: true } });
     expect(() => readNotification(notification(chain, "DID_RENEW", txPayload({ otid, bundleId: "com.evil.app" })), opts())).toThrow("wrong app");
   });
+  it("answers a malformed header, payload or notification body with its own refusal, never a crash", () => {
+    const e = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    for (const bad of [`${e(null)}.${e({})}.AAAA`, `${e([])}.${e({})}.AAAA`, `${e("x")}.${e({})}.AAAA`])
+      expect(() => verifyAppleJws(bad, opts())).toThrow(AppleJwsError);
+    expect(() => readSignedTransaction(sign(chain, null), opts())).toThrow(AppleJwsError);
+    expect(() => readSignedTransaction(sign(chain, []), opts())).toThrow(AppleJwsError);
+    expect(() => readNotification(sign(chain, { notificationUUID: "11111111-2222-4333-8444-555555555555", notificationType: "X", data: 5 }), opts())).toThrow(
+      AppleJwsError,
+    );
+    expect(() =>
+      readNotification(
+        sign(chain, {
+          notificationUUID: "11111111-2222-4333-8444-555555555555",
+          notificationType: "X",
+          data: { bundleId: "com.skylingsapp.app", environment: "Sandbox", signedTransactionInfo: 7 },
+        }),
+        opts(),
+      ),
+    ).toThrow(AppleJwsError);
+  });
 });

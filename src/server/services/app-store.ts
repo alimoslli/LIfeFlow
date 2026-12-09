@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { appStoreProductIds } from "@/lib/paywall";
 import { isAdminEmail } from "@/server/auth/admin";
 import { getDb, type Database } from "@/server/db/client";
 import { appStoreNotifications, appStoreSubscriptions, users } from "@/server/db/schema";
@@ -14,6 +15,13 @@ import { ServiceError } from "./errors";
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Status = "active" | "grace" | "billing_retry" | "expired" | "revoked";
 type Row = typeof appStoreSubscriptions.$inferSelect;
+
+/** Product ids are config (APP_STORE_PRODUCT_IDS). Unset: any product of our bundle is accepted, except in production, where nothing is until the list is set. */
+export function productAllowed(productId: string, env: Record<string, string | undefined> = process.env): boolean {
+  const list = appStoreProductIds(env);
+  if (list.length) return list.includes(productId);
+  return env.VERCEL_ENV !== "production";
+}
 
 /** The uuid the iPhone app gives StoreKit as `appAccountToken` for this person's purchases. Same value every time. */
 export async function accountTokenFor(userId: string, db: Database = getDb()): Promise<string> {
@@ -33,11 +41,11 @@ export function proUntilOf(r: { status: Status; expiresAt: Date | null; graceExp
 const proFrom = (r: Row): Status => (r.revokedAt ? "revoked" : r.status);
 
 /**
- * On a production deployment a sandbox purchase is free to make (App Review, TestFlight, anyone), so it counts as Pro only for the demo
- * account, an admin, or an email or user id listed in APP_STORE_SANDBOX_ACCOUNTS. Elsewhere (dev, tests, previews) sandbox counts.
+ * On a deployed build (production or preview) a sandbox purchase is free to make (App Review, TestFlight, anyone), so it counts as Pro only for the demo
+ * account, an admin, or an email or user id listed in APP_STORE_SANDBOX_ACCOUNTS. Only local dev and tests (no VERCEL_ENV) count it freely; a preview shares the live database, so it is treated like production.
  */
 export function sandboxCounts(u: { id: string; email: string; accountKind: string }, env: Record<string, string | undefined> = process.env): boolean {
-  if (env.VERCEL_ENV !== "production") return true;
+  if (!env.VERCEL_ENV) return true; // only local dev and tests: previews and production share the live database
   if (u.accountKind === "demo" || isAdminEmail(u.email, env)) return true;
   const listed = (env.APP_STORE_SANDBOX_ACCOUNTS ?? "")
     .split(",")
@@ -72,34 +80,37 @@ function statusFromTransaction(t: VerifiedTransaction, now: Date): Status {
  * own account token, so a transaction can't be handed to another account.
  */
 export async function recordTransaction(userId: string, t: VerifiedTransaction, now = new Date(), db: Database = getDb()) {
-  if (!t.appAccountToken || t.appAccountToken !== (await accountTokenFor(userId, db)).toLowerCase()) {
-    throw new ServiceError("This purchase isn't tied to your account.");
-  }
   return db.transaction(async (tx) => {
     await asUser(tx, userId, t.originalTransactionId);
-    // first writer for a person to lock their entitlements (concurrent sends of the same purchase)
-    await tx.execute(sql`select id from users where id = ${userId} for update`);
+    // first writer for a person locks their row (concurrent sends of the same purchase, an under-13 lock); the token is checked under that lock
+    const [me] = await tx.select({ token: users.appAccountToken, prefs: users.preferences }).from(users).where(eq(users.id, userId)).for("update");
+    if (!me || me.prefs?.ageBlockedAt || !t.appAccountToken || t.appAccountToken !== me.token.toLowerCase()) {
+      throw new ServiceError("This purchase isn't tied to your account.");
+    }
     const [existing] = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.originalTransactionId, t.originalTransactionId));
     if (existing && existing.userId !== userId) throw new ServiceError("This purchase belongs to another account.");
     if (existing?.lastSignedAt && existing.lastSignedAt > t.signedAt) {
       await recomputeProUntil(tx, userId);
       return { status: existing.status as Status, expiresAt: existing.expiresAt };
     }
-    // a grace or retry state set by Apple's notifications is kept until a newer signed transaction replaces it
-    const status = statusFromTransaction(t, now);
+    // a grace or retry state set by Apple's notifications stays until the transaction has a later expiry (a renewal) or is revoked: a posted
+    // transaction whose expiry has simply passed must not end the grace period early
+    const renewed = !!t.expiresAt && (!existing?.expiresAt || t.expiresAt > existing.expiresAt);
+    const keepGrace = !!existing && (existing.status === "grace" || existing.status === "billing_retry") && !t.revokedAt && !renewed;
+    const status: Status = keepGrace ? (existing.status as Status) : statusFromTransaction(t, now);
     const values = {
       productId: t.productId,
       environment: t.environment,
       status,
-      expiresAt: t.expiresAt,
-      graceExpiresAt: status === "active" ? null : (existing?.graceExpiresAt ?? null),
+      expiresAt: keepGrace ? existing.expiresAt : t.expiresAt,
+      graceExpiresAt: keepGrace ? existing.graceExpiresAt : status === "active" ? null : (existing?.graceExpiresAt ?? null),
       revokedAt: t.revokedAt,
       lastSignedAt: t.signedAt,
     };
     if (existing) await tx.update(appStoreSubscriptions).set(values).where(eq(appStoreSubscriptions.id, existing.id));
     else await tx.insert(appStoreSubscriptions).values({ userId, originalTransactionId: t.originalTransactionId, source: "apple", ...values });
     await recomputeProUntil(tx, userId);
-    return { status, expiresAt: t.expiresAt };
+    return { status, expiresAt: values.expiresAt };
   });
 }
 
@@ -166,7 +177,7 @@ export async function applyNotification(n: VerifiedNotification, now = new Date(
       return outcome;
     };
     const t = n.transaction;
-    if (!t) return "ignored";
+    if (!t || !productAllowed(t.productId)) return "ignored";
     await tx.execute(sql`select set_config('app.apple_otid', ${t.originalTransactionId}, true)`);
     let [row] = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.originalTransactionId, t.originalTransactionId));
     let userId = row?.userId;

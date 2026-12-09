@@ -55,25 +55,24 @@ export type SubjectHint = {
   preferences?: Parameters<typeof assistantProfile>[0];
 };
 
-/** Who is asking, with the facts the limits need. A hint (a signed-in user) saves the lookup of their own row. */
-export async function subjectFor(userId: string, hint?: SubjectHint): Promise<AiSubject> {
+/**
+ * Who is asking, with the facts the limits need, always read from the person's own row (plan and App Store Pro included), so Stripe Pro and
+ * Apple Pro are capped the same everywhere. The hint is accepted for older callers and ignored: a caller can't leave a fact out.
+ */
+export async function subjectFor(userId: string, _hint?: SubjectHint): Promise<AiSubject> {
   const db = getDb();
-  let u = hint;
-  if (!u) {
-    const [row] = await db
-      .select({
-        id: users.id,
-        timezone: users.timezone,
-        plan: users.plan,
-        appleProUntil: users.appleProUntil,
-        accountKind: users.accountKind,
-        preferences: users.preferences,
-      })
-      .from(users)
-      .where(eq(users.id, userId));
-    if (!row) throw new Error("Unknown user");
-    u = row;
-  }
+  const [u] = await db
+    .select({
+      id: users.id,
+      timezone: users.timezone,
+      plan: users.plan,
+      appleProUntil: users.appleProUntil,
+      accountKind: users.accountKind,
+      preferences: users.preferences,
+    })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!u) throw new Error("Unknown user");
   return {
     userId,
     tz: u.timezone,

@@ -103,6 +103,10 @@ const b64u = (s: string) => Buffer.from(s, "base64url");
 
 /** Verifies the JWS and returns its payload. Throws AppleJwsError on anything wrong. Never returns unverified data. */
 export function verifyAppleJws<T = Record<string, unknown>>(jws: unknown, opts: VerifyOptions = {}): T {
+  return refusing(verifyInner<T>)(jws, opts);
+}
+
+function verifyInner<T>(jws: unknown, opts: VerifyOptions): T {
   if (typeof jws !== "string" || jws.length > 60_000) throw new AppleJwsError("bad token");
   const parts = jws.split(".");
   if (parts.length !== 3 || parts.some((p) => !/^[A-Za-z0-9_-]+$/.test(p))) throw new AppleJwsError("bad token");
@@ -112,6 +116,7 @@ export function verifyAppleJws<T = Record<string, unknown>>(jws: unknown, opts: 
   } catch {
     throw new AppleJwsError("bad header");
   }
+  if (!header || typeof header !== "object" || Array.isArray(header)) throw new AppleJwsError("bad header");
   if (header.alg !== "ES256") throw new AppleJwsError("bad algorithm");
   const x5c = header.x5c;
   if (!Array.isArray(x5c) || x5c.length !== 3 || x5c.some((c) => typeof c !== "string")) throw new AppleJwsError("bad chain");
@@ -199,7 +204,7 @@ export const environmentOf = (e: unknown): "sandbox" | "production" => {
 };
 
 /** Verifies a signed transaction and checks it is ours (bundle, a subscription, an id). Returns only checked, typed fields. */
-export function readSignedTransaction(jws: unknown, opts: VerifyOptions = {}): VerifiedTransaction {
+function readSignedTransactionInner(jws: unknown, opts: VerifyOptions = {}): VerifiedTransaction {
   const t = verifyAppleJws<AppleTransaction>(jws, opts);
   if (t.bundleId !== APP_BUNDLE_ID) throw new AppleJwsError("wrong app");
   if (t.type !== undefined && t.type !== "Auto-Renewable Subscription") throw new AppleJwsError("not a subscription");
@@ -228,7 +233,7 @@ export type VerifiedNotification = {
 };
 
 /** Verifies a V2 notification, and the transaction and renewal info inside it (each their own signed token). */
-export function readNotification(signedPayload: unknown, opts: VerifyOptions = {}): VerifiedNotification {
+function readNotificationInner(signedPayload: unknown, opts: VerifyOptions = {}): VerifiedNotification {
   const n = verifyAppleJws<AppleNotification>(signedPayload, opts);
   if (typeof n.notificationUUID !== "string" || !/^[0-9a-f-]{36}$/i.test(n.notificationUUID)) throw new AppleJwsError("bad notification id");
   if (typeof n.notificationType !== "string" || n.notificationType.length > 60) throw new AppleJwsError("bad type");
@@ -237,7 +242,7 @@ export function readNotification(signedPayload: unknown, opts: VerifyOptions = {
     if (data.bundleId !== APP_BUNDLE_ID) throw new AppleJwsError("wrong app");
     environmentOf(data.environment);
   }
-  const transaction = data?.signedTransactionInfo ? readSignedTransaction(data.signedTransactionInfo, opts) : null;
+  const transaction = data?.signedTransactionInfo ? readSignedTransactionInner(data.signedTransactionInfo, opts) : null;
   let renewal: VerifiedNotification["renewal"] = null;
   if (data?.signedRenewalInfo) {
     const r = verifyAppleJws<AppleRenewalInfo>(data.signedRenewalInfo, opts);
@@ -253,3 +258,16 @@ export function readNotification(signedPayload: unknown, opts: VerifyOptions = {
     renewal,
   };
 }
+
+/** Any malformed input is the verifier's own refusal, never a crash: a TypeError from an odd shape becomes an AppleJwsError (a 400, not a 500). */
+const refusing =
+  <A extends unknown[], R>(f: (...a: A) => R) =>
+  (...a: A): R => {
+    try {
+      return f(...a);
+    } catch (e) {
+      throw e instanceof AppleJwsError ? e : new AppleJwsError("malformed");
+    }
+  };
+export const readSignedTransaction = refusing(readSignedTransactionInner);
+export const readNotification = refusing(readNotificationInner);

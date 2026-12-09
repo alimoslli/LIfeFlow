@@ -36,3 +36,6 @@ After a purchase, refresh the session's plan: Pro is on while `users.apple_pro_u
 Sandbox transactions and notifications are always recorded (`environment = sandbox`). On a production deployment (`VERCEL_ENV=production`) a sandbox purchase
 grants Pro only to the demo account, admins (`ADMIN_EMAILS`) and emails or user ids listed in `APP_STORE_SANDBOX_ACCOUNTS` (comma separated; put the
 App Review account there). For everyone else it never sets `apple_pro_until`, so a free sandbox purchase can't unlock paid AI. Dev, previews and tests count sandbox as before.
+
+## Known note (F6)
+A refund of one past month can revoke the subscription until the app next posts a current transaction (launch, restore). Accepted for now; the app posts `Transaction.currentEntitlements` on every launch.

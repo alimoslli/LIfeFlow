@@ -330,11 +330,11 @@ describe("accounts locked under 13 and deleted accounts", () => {
 describe("sandbox purchases in production", () => {
   const prod = async (fn: () => Promise<void>, extra: Record<string, string> = {}) => {
     const keep = { ...process.env };
-    Object.assign(process.env, { VERCEL_ENV: "production", ...extra });
+    Object.assign(process.env, { VERCEL_ENV: "production", APP_STORE_PRODUCT_IDS: "skylings.pro.monthly", ...extra });
     try {
       await fn();
     } finally {
-      for (const k of ["VERCEL_ENV", "APP_STORE_SANDBOX_ACCOUNTS"])
+      for (const k of ["VERCEL_ENV", "APP_STORE_SANDBOX_ACCOUNTS", "APP_STORE_PRODUCT_IDS"])
         if (keep[k] === undefined) delete process.env[k];
         else process.env[k] = keep[k];
     }
@@ -393,5 +393,84 @@ describe("admin delete and Apple billing", () => {
     await expect(deleteUser(getDb(), admin, p.id, h.user!.email)).rejects.toThrow(/Apple/);
     await note("EXPIRED", tx, { signedDate: 3000 });
     expect((await getDb().select({ c: users.appleCharging }).from(users).where(eq(users.id, p.id)))[0].c).toBe(false);
+  });
+});
+
+describe("second review fixes", () => {
+  it("F1: the AI subject reads Apple Pro from the row, so Stripe Pro and Apple Pro are capped the same", async () => {
+    const p = await person();
+    await getDb()
+      .update(users)
+      .set({ appleProUntil: new Date(Date.now() + 86_400_000) })
+      .where(eq(users.id, p.id));
+    const { subjectFor } = await import("@/server/services/ai-gate");
+    const stale = { id: p.id, timezone: "UTC", plan: "free" as const, accountKind: "standard" as const };
+    const subject = await subjectFor(p.id, stale); // a caller's hint without the Apple field can't hide it
+    expect(subject.appleProUntil).toBeInstanceOf(Date);
+    expect(isPro(subject, { secretKey: "k", webhookSecret: "w", priceId: "p", appUrl: "http://x" })).toBe(true);
+  });
+  it("F2: a posted transaction whose expiry has passed doesn't end a grace period, but a later expiry renews it", async () => {
+    const p = await person();
+    const otid = newOtid();
+    const old = Date.now() - 1000;
+    const tx = txPayload({ otid, token: p.token, expires: old });
+    await note("SUBSCRIBED", { ...tx, expiresDate: Date.now() + 1e9 }, { signedDate: 1000 });
+    const graceEnd = Date.now() + 5 * 86_400_000;
+    await note(
+      "DID_FAIL_TO_RENEW",
+      { ...tx, expiresDate: old },
+      { subtype: "GRACE_PERIOD", signedDate: 2000, renewal: { autoRenewStatus: 1, gracePeriodExpiresDate: graceEnd, originalTransactionId: otid } },
+    );
+    const send = (t: unknown) => txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, t) }));
+    expect((await send({ ...tx, signedDate: Date.now() })).status).toBe(200);
+    expect(await rowOf(otid)).toMatchObject({ status: "grace" });
+    expect((await proUntil(p.id))?.getTime()).toBe(graceEnd);
+    await send({ ...tx, expiresDate: Date.now() + 9 * 86_400_000, signedDate: Date.now() + 5 });
+    expect(await rowOf(otid)).toMatchObject({ status: "active" });
+  });
+  it("F3: a preview deployment treats sandbox like production", async () => {
+    const { sandboxCounts } = await import("@/server/services/app-store");
+    const u = { id: "1", email: "n@x.io", accountKind: "standard" };
+    expect(sandboxCounts(u, {})).toBe(true);
+    expect(sandboxCounts(u, { VERCEL_ENV: "preview" })).toBe(false);
+    expect(sandboxCounts(u, { VERCEL_ENV: "production" })).toBe(false);
+  });
+  it("F4: a null header on the public notifications route is a 400, not a 500", async () => {
+    const e = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const res = await noteRoute.POST(post("/api/app-store/notifications", { signedPayload: `${e(null)}.${e({})}.AAAA` }));
+    expect(res.status).toBe(400);
+  });
+  it("F5: the product list applies to notifications too, and production refuses everything while it is unset", async () => {
+    const { productAllowed } = await import("@/server/services/app-store");
+    expect(productAllowed("any", {})).toBe(true);
+    expect(productAllowed("any", { VERCEL_ENV: "production" })).toBe(false);
+    expect(productAllowed("a", { VERCEL_ENV: "production", APP_STORE_PRODUCT_IDS: "a,b" })).toBe(true);
+    expect(productAllowed("c", { APP_STORE_PRODUCT_IDS: "a,b" })).toBe(false);
+    const p = await person();
+    const otid = newOtid();
+    process.env.APP_STORE_PRODUCT_IDS = "skylings.pro.monthly";
+    try {
+      const r = await note("SUBSCRIBED", txPayload({ otid, token: p.token, product: "other.product" }));
+      expect(((await r.json()) as { outcome: string }).outcome).toBe("ignored");
+      expect(await rowOf(otid)).toBeUndefined();
+      expect(((await (await note("SUBSCRIBED", txPayload({ otid, token: p.token }))).json()) as { outcome: string }).outcome).toBe("applied");
+      const bad = await txRoute.POST(
+        post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid: newOtid(), token: p.token, product: "other.product" })) }),
+      );
+      expect(bad.status).toBe(400);
+    } finally {
+      delete process.env.APP_STORE_PRODUCT_IDS;
+    }
+  });
+  it("F7: a purchase for an age-locked account is refused under the same lock as the write", async () => {
+    const p = await person();
+    await getDb()
+      .update(users)
+      .set({ preferences: { ageBlockedAt: new Date().toISOString() } })
+      .where(eq(users.id, p.id));
+    const otid = newOtid();
+    const res = await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: p.token })) }));
+    expect(res.status).toBe(403);
+    expect(await rowOf(otid)).toBeUndefined();
   });
 });
