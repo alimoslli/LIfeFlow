@@ -57,9 +57,10 @@ export type SubjectHint = {
 
 /**
  * Who is asking, with the facts the limits need, always read from the person's own row (plan and App Store Pro included), so Stripe Pro and
- * Apple Pro are capped the same everywhere. The hint is accepted for older callers and ignored: a caller can't leave a fact out.
+ * Apple Pro are capped the same everywhere. The plan facts (`plan`, `appleProUntil`) always come from the row, never a caller's hint, so a
+ * caller can't leave one out; the hint only saves reading the rest.
  */
-export async function subjectFor(userId: string, _hint?: SubjectHint): Promise<AiSubject> {
+export async function subjectFor(userId: string, hint?: SubjectHint): Promise<AiSubject> {
   const db = getDb();
   const [u] = await db
     .select({
@@ -73,14 +74,15 @@ export async function subjectFor(userId: string, _hint?: SubjectHint): Promise<A
     .from(users)
     .where(eq(users.id, userId));
   if (!u) throw new Error("Unknown user");
+  const rest = hint ?? u;
   return {
     userId,
-    tz: u.timezone,
-    plan: u.plan,
+    tz: rest.timezone,
+    plan: u.plan === "pro" ? "pro" : (hint?.plan ?? u.plan),
     appleProUntil: u.appleProUntil,
-    accountKind: u.accountKind,
-    isAdmin: u.accountKind === "standard" ? !!(await adminFor(db, userId)) : false,
-    name: assistantProfile(u.preferences, u.timezone).name,
+    accountKind: rest.accountKind,
+    isAdmin: rest.accountKind === "standard" ? !!(await adminFor(db, userId)) : false,
+    name: assistantProfile(rest.preferences, rest.timezone).name,
   };
 }
 
