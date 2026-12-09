@@ -19,7 +19,7 @@ const TOP_PHONE = 16;
 /** Where the cloud's top row is and how tall the window is, from what's on the cloud (cells). */
 function layout(has: Set<string>, top = TOP) {
   // the planet and the garden float above the skyling's head, under the bubble; everything else fits lower
-  const cy = has.has("planet") || has.has("garden") ? top + 33 : top + 20;
+  const cy = has.has("planet") || has.has("garden") || has.has("balloon") ? top + 33 : top + 20;
   const under = has.has("swing") || has.has("hammock") || has.has("slide");
   return { cy, rows: cy + (under ? 20 : 9) };
 }
