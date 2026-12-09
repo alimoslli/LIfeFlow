@@ -3,7 +3,8 @@
     "everything-claude-code@everything-claude-code": true,
     "agent-skills@addy-agent-skills": true,
     "humanizer@humanizer": true,
-    "impeccable@impeccable": true
+    "impeccable@impeccable": true,
+    "council@council-of-high-intelligence": true
   },
   "extraKnownMarketplaces": {
     "everything-claude-code": {
@@ -30,6 +31,13 @@
         "source": "github",
         "repo": "pbakaus/impeccable",
         "ref": "2fc5e1459efbbf06d92c7306517c286bf12490cf"
+      }
+    },
+    "council-of-high-intelligence": {
+      "source": {
+        "source": "github",
+        "repo": "0xNyk/council-of-high-intelligence",
+        "ref": "e2563c6b2763a62c70e65a0117cfb225401bed0c"
       }
     }
   },
