@@ -122,7 +122,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     );
   // A phone's Today shows no idea clouds (owner, 2026-11-16), so a phone doesn't work them out either.
   const phone = /\b(iPhone|iPod|Android.+Mobile)\b/.test((await headers()).get("user-agent") ?? "");
-  const { clock, note, brief, work, clash, assistantName, setup, hello, clouds, userId, planWeek } = await withCurrentUser(async (scope, user) => {
+  const { message, clock, note, brief, work, clash, assistantName, setup, hello, clouds, userId, planWeek } = await withCurrentUser(async (scope, user) => {
     const tz = user.timezone ?? "UTC";
     // Money (bills due, spent today) joins the clock only while the Money lock is open.
     // Today only reads here, and its parts ask for the same rows (bills, categories, 13 months of transactions) again and
@@ -163,7 +163,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       : sky
         ? skyNote(sky, todayIn(tz, now))
         : far;
+    // (design concept) the skyling's message over the wheel: its newest real noticing, never the note or the brief
+    const pool = [
+      ...(await skyInsights(scope, snapshot, { moneyLocked: locked })).map((i) => ({ id: i.id, text: (i.why ?? i.headline).replace(/^Quick one: /, "") })),
+      ...ranked.map((i) => ({ id: i.id, text: i.text })),
+    ];
+    const msg = pool.find((m) => m.id !== note?.id && m.text !== note?.text && m.text !== brief) ?? null;
     return {
+      message: msg?.text ?? null,
       clock,
       note,
       planWeek: planWeekToday(tz, now),
@@ -193,7 +200,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <ClaimStars />
       <TodayOwner userId={userId} />
       <section aria-label="Your day" data-tour="today-page" className="-mx-5 sm:-mx-8 md:mx-0">
-        <DayClock data={clock} mode={mode} companion={me.preferences?.companion} clash={clash}>
+        <DayClock data={{ ...clock, say: message ? { from: assistantName, text: message } : null }} mode={mode} companion={me.preferences?.companion} clash={clash}>
           {/* a laptop's and a tablet's sky have these under the wheel; a phone has them in the middle (TodayMiddle) */}
           <div className="max-md:hidden">
             {/* accounts made before the birthday was required are asked once, first (owner, 2026-11-10; not a lockout) */}

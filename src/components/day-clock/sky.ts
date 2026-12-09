@@ -22,6 +22,7 @@ import { choosePose } from "./pose";
 import { onSkylingDoes, skylingDoing } from "@/components/skylings/activity";
 import { createVisitors, type VisitorKind } from "./visitors";
 import { iconSvgInto, pixelize } from "./pixel-icons";
+import { anchorOf, concept, drawLineV, drawSpansV, edgeMask, glassCols, horizonGlow, iconLift, isDeadline, paintedCols, pixelSky, pixelTile, type SkyV } from "./concept";
 
 export type SkyFace = { tag: string; text: string; stats: string[]; icon?: string };
 /** A stop on the open line, in the root's coordinates with the line at its home scroll. */
@@ -38,6 +39,8 @@ export type SkyGeo = {
   nodes: SkyNode[];
   /** Inside the week the line rises and falls with the days; outside it, it's flat. */
   inWeek: (t: number) => boolean;
+  /** (concept) where the open line's 4 px grid starts, in root coordinates */
+  grid?: [number, number];
 };
 export type SkyState = {
   p: number;
@@ -198,6 +201,211 @@ export const stripDark = (t: number, o: Pick<StripOpts, "inWeek" | "rise" | "set
  * last as the window opens), the line itself, rising into a hill for every day and a valley for every night.
  */
 export function paintStrip(g: Element, defs: Element, o: StripOpts) {
+  const cc = concept();
+  const fixed = cc.frame === "fixed";
+  if (fixed) {
+    /* round 3: one frame; the sky behind the wheel stays and the line opens in it */
+  } else if (cc.sky !== "cur") paintSkyV(g, defs, o, cc.sky);
+  else paintSkyCur(g, defs, o);
+  const line = el("g", { class: "dc-strip-line" }, g);
+  const pts: number[][] = [];
+  if (fixed && cc.line === "pixel") {
+    // the same moments the wheel's line is drawn from (every 2 minutes, and now), so the line it hands over is the same pixels
+    const t0 = Math.ceil(o.tAt(o.x0 - 4) / 2) * 2;
+    const t1 = o.tAt(o.x1 + 4);
+    const ts: number[] = [o.now];
+    for (let t = t0; t <= t1; t += 2) ts.push(t);
+    for (const t of ts.sort((a, b) => a - b)) pts.push([o.xOf(t), o.yOf(t), t]);
+  } else
+    for (let x = o.x0 - 4; x <= o.x1 + 4; x += 4) {
+      const t = o.tAt(x);
+      pts.push([o.xOf(t), o.yOf(t), t]);
+    }
+  const keep = () => true;
+  if (cc.line !== "cur") {
+    if (!fixed) edgeMask(defs, line, o.x1 - o.x0, o.bottom);
+    drawLineV(line, pts, cc.line, { now: o.now, rise: o.rise, set: o.set, dark: (t) => stripDark(t, o), keep, defs, lv: cc.lv, grid: [0, 0] });
+  } else paintLineCur(line, pts, o);
+  if (cc.attach !== "cur") drawSpansV(line, pts, o.items, o.now, cc.attach, keep, itemColor, { lv: cc.lv, pixel: cc.line === "pixel" ? [0, 0] : undefined });
+  else
+    for (const it of o.items) {
+      const end = it.end;
+      if (end == null || it.allDay || it.someday) continue;
+      const span = pts.filter((p) => p[2] >= it.start && p[2] <= end);
+      if (span.length > 1) stroke(line, span, itemColor(it), 7, { "stroke-opacity": end <= o.now ? 0.5 : 0.95 });
+    }
+}
+
+/** The colours of the sky at a moment on the line (top, middle, horizon): the real sky in the week, a calm twilight beyond. */
+function colsAt(t: number, o: Pick<StripOpts, "inWeek" | "rise" | "set">): [RGB, RGB, RGB] {
+  if (!o.inWeek(t)) return [FAR_TOP, mix(FAR_TOP, FAR_BOT, 0.5), FAR_BOT];
+  return skyAt(t, o.rise, o.set);
+}
+/** Bands of sky across the window, each stop's colour following the moment at each x (averaged over `avg` minutes). */
+function vbands(g: Element, defs: Element, o: StripOpts, ys: number[], fns: ((t: number) => RGB)[], avg: number, pre: string) {
+  const W = o.x1 - o.x0;
+  fns.forEach((f, i) => {
+    const gr = el("linearGradient", { id: `${pre}${i}`, x1: o.x0, y1: 0, x2: o.x1, y2: 0, gradientUnits: "userSpaceOnUse" }, defs);
+    for (let x = o.x0; x <= o.x1 + 0.1; x += Math.max(6, W / 160)) {
+      const c: RGB = [0, 0, 0];
+      const t = o.tAt(x);
+      for (const dt of [-1, -0.5, 0, 0.5, 1]) f(t + dt * avg).forEach((v, j) => (c[j] += v / 5));
+      el("stop", { offset: clamp((x - o.x0) / W, 0, 1).toFixed(4), "stop-color": css(c) }, gr);
+    }
+  });
+  const fade = el("linearGradient", { id: `${pre}v`, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el("stop", { offset: 0, "stop-color": "#fff", "stop-opacity": 0 }, fade);
+  el("stop", { offset: 1, "stop-color": "#fff", "stop-opacity": 1 }, fade);
+  for (let i = 0; i + 1 < ys.length; i++) {
+    const [y, h] = [ys[i], ys[i + 1] - ys[i]];
+    if (h <= 0) continue;
+    const m = el("mask", { id: `${pre}m${i}`, maskUnits: "userSpaceOnUse", x: o.x0, y, width: W, height: h }, defs);
+    el("rect", { x: o.x0, y, width: W, height: h, fill: `url(#${pre}v)` }, m);
+    el("rect", { x: o.x0, y: y - 0.5, width: W, height: h + 1, fill: `url(#${pre}${i})` }, g);
+    el("rect", { x: o.x0, y: y - 0.5, width: W, height: h + 1, fill: `url(#${pre}${i + 1})`, mask: `url(#${pre}m${i})` }, g);
+  }
+}
+/** The line's window in a concept sky (S1 painted, S2 pixel, S3 calm glass): the same sky the wheel shows at that moment. */
+function paintSkyV(g: Element, defs: Element, o: StripOpts, mode: SkyV) {
+  const W = o.x1 - o.x0;
+  const [sh, wh] = [o.hor - o.top, o.bottom - o.hor];
+  // the window is the sky the wheel shows now; each hour only tints it (30%), so the open line sits in the same sky
+  const now0 = colsAt(o.now, o);
+  const colsV = (t: number, _o: StripOpts): [RGB, RGB, RGB] => {
+    const a = colsAt(t, o);
+    return [mix(now0[0], a[0], 0.3), mix(now0[1], a[1], 0.3), mix(now0[2], a[2], 0.3)];
+  };
+  const dk = (t: number) => 0.7 * stripDark(o.now, o) + 0.3 * stripDark(t, o);
+  const days: number[] = [];
+  for (let d = dayOf(o.tAt(o.x0)) - 1; d <= dayOf(o.tAt(o.x1)) + 1; d++) days.push(d);
+  if (mode === "pixel") {
+    const cols = Math.ceil(W / 4);
+    const rows = Math.ceil((o.bottom - o.top) / 4);
+    const horRow = Math.round(sh / 4);
+    const marks = { sun: [] as number[][], moon: [] as number[][], clouds: [] as number[][] };
+    const cx = (t: number) => (o.xOf(t) - o.x0) / 4;
+    for (const d of days) {
+      if (!o.inWeek(d * DAY + o.rise)) continue;
+      const noon = d * DAY + (o.rise + o.set) / 2;
+      marks.sun.push([cx(noon), horRow * 0.3, 1]);
+      marks.moon.push([cx(d * DAY + o.set + (DAY - o.set + o.rise) / 2), horRow * 0.26, 1]);
+      marks.clouds.push([cx(d * DAY + o.rise + 100), horRow * 0.5, 0.9], [cx(noon + 140), horRow * 0.2, 0.85]);
+    }
+    const url = pixelSky(
+      cols,
+      rows,
+      horRow,
+      (x) => {
+        const t = o.tAt(o.x0 + x * 4 + 2);
+        const c: RGB[] = [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+        ];
+        for (const dt of [-20, -10, 0, 10, 20]) colsV(t + dt, o).forEach((v, i) => v.forEach((u, j) => (c[i][j] += u / 5)));
+        const gl = o.inWeek(t) ? horizonGlow(t, o.rise, o.set) : { g: 0, c: c[2] };
+        return { top: mix(c[0], c[1], 0.45), mid: c[1], bot: c[2], dk: dk(t), glow: gl.g, glowC: gl.c };
+      },
+      marks,
+    );
+    el("image", { href: url, x: o.x0, y: o.top, width: cols * 4, height: rows * 4, preserveAspectRatio: "none", style: "image-rendering:pixelated" }, g);
+    return;
+  }
+  if (mode === "painted") {
+    const P = (t: number) => {
+      const [a, b, c] = colsV(t, o);
+      return paintedCols(a, b, c, o.inWeek(t) ? horizonGlow(t, o.rise, o.set) : { g: 0, c });
+    };
+    vbands(g, defs, o, [o.top, o.top + sh * 0.35, o.top + sh * 0.75, o.hor], [(t) => mix(P(t)[1], P(t)[2], 0.4), (t) => P(t)[2], (t) => P(t)[3], (t) => P(t)[4]], 20, "dc-sp");
+    vbands(g, defs, o, [o.hor, o.hor + wh * 0.5, o.bottom], [(t) => mix(P(t)[4], DEEP, 0.14), (t) => mix(P(t)[2], DEEP, 0.3), (t) => mix(P(t)[1], DEEP, 0.42)], 20, "dc-wp");
+    // the sun over each day's noon and the moon over each night, in their own light; the glow mirrored on the water
+    const rg = el("radialGradient", { id: "dc-sp-sun" }, defs);
+    for (const [of, c, a] of [
+      [0, "#fffbe8", 1],
+      [0.22, "#fff3c4", 1],
+      [0.3, "#ffe3a0", 0.5],
+      [1, "#ffd28a", 0],
+    ] as const)
+      el("stop", { offset: of, "stop-color": c, "stop-opacity": a }, rg);
+    const rm = el("radialGradient", { id: "dc-sp-moon" }, defs);
+    for (const [of, c, a] of [
+      [0, "#f6f8ff", 1],
+      [0.24, "#eef3ff", 1],
+      [0.32, "#cfdcff", 0.3],
+      [1, "#cfdcff", 0],
+    ] as const)
+      el("stop", { offset: of, "stop-color": c, "stop-opacity": a }, rm);
+    for (const d of days) {
+      if (!o.inWeek(d * DAY + o.rise)) continue;
+      const nx = o.xOf(d * DAY + (o.rise + o.set) / 2);
+      el("circle", { cx: nx.toFixed(1), cy: (o.top + sh * 0.2).toFixed(1), r: 40, fill: "url(#dc-sp-sun)" }, g);
+      const mx = o.xOf(d * DAY + o.set + (DAY - o.set + o.rise) / 2);
+      el("circle", { cx: mx.toFixed(1), cy: (o.top + sh * 0.2).toFixed(1), r: 30, fill: "url(#dc-sp-moon)" }, g);
+      for (const t of [d * DAY + o.rise, d * DAY + o.set]) {
+        const { g: gg, c } = horizonGlow(t, o.rise, o.set);
+        const id = `dc-sp-r${Math.round(t)}`;
+        const rr = el("radialGradient", { id }, defs);
+        el("stop", { offset: 0, "stop-color": css(mix(c, [255, 255, 255], 0.3)), "stop-opacity": (0.55 * gg).toFixed(3) }, rr);
+        el("stop", { offset: 1, "stop-color": css(c), "stop-opacity": 0 }, rr);
+        el("ellipse", { cx: o.xOf(t).toFixed(1), cy: (o.hor + wh * 0.3).toFixed(1), rx: 16, ry: wh * 0.32, fill: `url(#${id})` }, g);
+      }
+    }
+    stripStars(g, o, days, 1);
+    const hz = el("linearGradient", { id: "dc-sp-haze", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    el("stop", { offset: 0, "stop-color": "#fff3d4", "stop-opacity": 0 }, hz);
+    el("stop", { offset: 1, "stop-color": "#fff3d4", "stop-opacity": (0.5 * (1 - stripDark(o.now, o))).toFixed(3) }, hz);
+    el("rect", { x: o.x0, y: o.hor - sh * 0.3, width: W, height: sh * 0.3, fill: "url(#dc-sp-haze)" }, g);
+    el("rect", { x: o.x0, y: o.hor - 0.75, width: W, height: 1.5, fill: "#ffffff", opacity: 0.45 }, g);
+    return;
+  }
+  // calm glass: soft, low contrast, a clear bright horizon and almost flat water
+  const Gc = (t: number) => {
+    const [a, b, c] = colsV(t, o);
+    return glassCols(a, b, c, dk(t));
+  };
+  vbands(g, defs, o, [o.top, o.top + sh * 0.55, o.hor], [(t) => mix(Gc(t)[0], Gc(t)[1], 0.45), (t) => Gc(t)[1], (t) => Gc(t)[2]], 45, "dc-sg");
+  vbands(g, defs, o, [o.hor, o.bottom], [(t) => mix(mix(Gc(t)[2], Gc(t)[0], 0.25), DEEP, 0.06), (t) => mix(mix(Gc(t)[2], Gc(t)[0], 0.42), DEEP, 0.12)], 45, "dc-wg");
+  stripStars(g, o, days, 0.55);
+  for (const d of days) {
+    if (!o.inWeek(d * DAY + o.rise)) continue;
+    const [xr, xs] = [o.xOf(d * DAY + o.rise), o.xOf(d * DAY + o.set)];
+    if (xr > o.x0 - 10 && xr < o.x1 + 10) sunGlyph(g, xr, o.hor + 14, "rise");
+    if (xs > o.x0 - 10 && xs < o.x1 + 10) el("path", { d: `M${xs + 2} ${o.hor + 7}a5 5 0 1 0 0 10a6.5 6.5 0 1 1 0 -10z`, fill: "#e6edf8" }, g);
+  }
+  el("rect", { x: o.x0, y: o.hor - 4, width: W, height: 8, fill: "#ffffff", opacity: 0.12 }, g);
+  el("rect", { x: o.x0, y: o.hor - 2, width: W, height: 4, fill: "#ffffff", opacity: 0.22 }, g);
+  el("rect", { x: o.x0, y: o.hor - 1, width: W, height: 2, fill: "#ffffff", opacity: 0.95 }, g);
+}
+function stripStars(g: Element, o: StripOpts, days: number[], k: number) {
+  for (const d of days) {
+    let s = (d + 5000) * 7919;
+    const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 12; i++) {
+      const t = d * DAY + o.set + 50 + rnd() * (DAY - o.set + o.rise - 100);
+      const [x, y, dk, r] = [o.xOf(t), o.top + 10 + rnd() * (o.hor - o.top - 26), stripDark(t, o), rnd() < 0.2 ? 1.3 : 0.8];
+      if (x > o.x0 && x < o.x1 && dk > 0.5) el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r, fill: "#fff", opacity: (0.85 * dk * k).toFixed(2) }, g);
+    }
+  }
+}
+function paintLineCur(line: Element, pts: number[][], o: StripOpts) {
+  const past = pts.filter((p) => p[2] <= o.now);
+  if (past.length > 1) {
+    stroke(line, past, "#ffd77a", 11, { "stroke-opacity": 0.4 });
+    stroke(line, past, "#ffb648", 4.5);
+  }
+  const dark = (p: number[]) => stripDark(p[2], o) > 0.5;
+  let run: number[][] = [];
+  const flush = () => run.length > 1 && stroke(line, run, "#ffffff", 4, { "stroke-opacity": dark(run[0]) ? 0.6 : 0.95, "stroke-dasharray": "0.1 8.5" });
+  for (const p of pts.filter((q) => q[2] >= o.now)) {
+    run.push(p);
+    if (dark(p) !== dark(run[0])) {
+      flush();
+      run = [p];
+    }
+  }
+  flush();
+}
+function paintSkyCur(g: Element, defs: Element, o: StripOpts) {
   const W = o.x1 - o.x0;
   const grad = (id: string, f: (t: number) => RGB) => {
     const gr = el("linearGradient", { id, x1: o.x0, y1: 0, x2: o.x1, y2: 0, gradientUnits: "userSpaceOnUse" }, defs);
@@ -246,35 +454,6 @@ export function paintStrip(g: Element, defs: Element, o: StripOpts) {
     }
   el("rect", { x: o.x0, y: o.hor - 1, width: W, height: 2, fill: "#ffffff", opacity: 0.55 }, g);
 
-  // the line: behind you it glows; ahead it's a dotted path, quieter at night; how long each thing takes along it
-  const line = el("g", { class: "dc-strip-line" }, g);
-  const pts: number[][] = [];
-  for (let x = o.x0 - 4; x <= o.x1 + 4; x += 4) {
-    const t = o.tAt(x);
-    pts.push([o.xOf(t), o.yOf(t), t]);
-  }
-  const past = pts.filter((p) => p[2] <= o.now);
-  if (past.length > 1) {
-    stroke(line, past, "#ffd77a", 11, { "stroke-opacity": 0.4 });
-    stroke(line, past, "#ffb648", 4.5);
-  }
-  const dark = (p: number[]) => stripDark(p[2], o) > 0.5;
-  let run: number[][] = [];
-  const flush = () => run.length > 1 && stroke(line, run, "#ffffff", 4, { "stroke-opacity": dark(run[0]) ? 0.6 : 0.95, "stroke-dasharray": "0.1 8.5" });
-  for (const p of pts.filter((q) => q[2] >= o.now)) {
-    run.push(p);
-    if (dark(p) !== dark(run[0])) {
-      flush();
-      run = [p];
-    }
-  }
-  flush();
-  for (const it of o.items) {
-    const end = it.end;
-    if (end == null || it.allDay || it.someday) continue;
-    const span = pts.filter((p) => p[2] >= it.start && p[2] <= end);
-    if (span.length > 1) stroke(line, span, itemColor(it), 7, { "stroke-opacity": end <= o.now ? 0.5 : 0.95 });
-  }
 }
 
 /* ---------- Today (closed) and the pour ---------- */
@@ -330,6 +509,17 @@ export function createSky(root: HTMLElement, reduce: boolean) {
   snow.className = "dc-snow";
   bg.append(rain, snow);
   let mood: { date: string; m: Mood } | null = null;
+  let pixCache = { key: "", url: "" };
+  // (b) one line the skyling says, in a small pixel box over it
+  const say = document.createElement("div");
+  say.className = "dc-say";
+  say.setAttribute("aria-hidden", "true");
+  const sayN = document.createElement("span");
+  sayN.className = "dc-say-n";
+  const sayT = document.createElement("span");
+  sayT.className = "dc-say-t";
+  say.append(sayN, sayT);
+  root.appendChild(say);
 
   // what stays in the svg between frames: the liquid, a soft shadow, the sun's and the moon's glow, the warm spill
   const defs = el("defs", {}, svg);
@@ -679,7 +869,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     // full: from the very top (up behind the top bar on a phone) to the water's edge, which fades into the page
     // where Today starts on the page, measured once per size (not every frame)
     if (liftAt.key !== `${W}|${H}`) liftAt = { key: `${W}|${H}`, y: Math.max(0, root.getBoundingClientRect().top + window.scrollY) };
-    const lift = full && W < 768 ? liftAt.y : 0;
+    const lift = full && W < 768 ? (concept().frame === "fixed" ? Math.round(liftAt.y) : liftAt.y) : 0;
     const box = full
       ? {
           l: lerp(0, win.x, k),
@@ -690,6 +880,64 @@ export function createSky(root: HTMLElement, reduce: boolean) {
         }
       : { l: win.x, r: win.x, t: win.y, b: win.y + win.h, rad: win.r };
     const hp = clamp(((hy - box.t) / (box.b - box.t)) * 100, 0, 100);
+    const cc = concept();
+    const hyR = hy - box.t;
+    const bw = W - box.l - box.r;
+    const bh = box.b - box.t;
+    // the sun (by day) and the moon (at night) on their own arc over the wheel, rising on the right and setting on the left
+    const dayF = (vm - rise) / (set - rise);
+    const sunUp = dayF >= -0.02 && dayF <= 1.02;
+    const arcA = clamp(sunUp ? dayF : mod(vm - set) / (DAY - set + rise), 0, 1) * Math.PI;
+    const orb = { x: cx - box.l + R * 1.02 * Math.cos(arcA), y: hyR - 16 - Math.max(60, hyR - 136) * Math.sin(arcA) };
+    let background = `linear-gradient(180deg, ${css(top)} 0%, ${css(mid)} ${(hp * 0.58).toFixed(2)}%, ${css(bot)} ${hp.toFixed(2)}%, ${css(mix(bot, DEEP, 0.22))} ${hp.toFixed(2)}%, ${css(mix(top, DEEP, 0.4), full ? k : 1)} 100%)`;
+    if (cc.sky === "painted") {
+      const g0 = horizonGlow(vm, rise, set);
+      const pc = paintedCols(top, mid, bot, g0);
+      const wH = Math.max(10, bh - hyR);
+      const gx = clamp(orb.x, bw * 0.12, bw * 0.88);
+      const L: string[] = [];
+      const f = (v: number) => v.toFixed(1);
+      if (sunUp && orb.y < hyR)
+        L.push(`radial-gradient(circle at ${f(orb.x)}px ${f(orb.y)}px, rgb(255 251 236 / ${(1 - dk).toFixed(3)}) 0 11px, rgb(255 236 180 / ${(0.6 * (1 - dk)).toFixed(3)}) 13px, rgb(255 220 150 / 0) 66px)`);
+      if (!sunUp)
+        L.push(`radial-gradient(circle at ${f(orb.x)}px ${f(orb.y)}px, rgb(246 248 255 / ${dk.toFixed(3)}) 0 8px, rgb(214 226 255 / ${(0.25 * dk).toFixed(3)}) 10px, rgb(214 226 255 / 0) 46px)`);
+      L.push(`radial-gradient(ellipse ${f(bw * 0.75)}px ${f(hyR * 0.45)}px at ${f(gx)}px ${f(hyR)}px, ${css(g0.c, 0.75 * g0.g)}, ${css(g0.c, 0)})`);
+      // a warm haze along the horizon by day
+      L.push(`radial-gradient(ellipse ${f(bw * 0.9)}px ${f(hyR * 0.32)}px at 50% ${f(hyR)}px, rgb(255 243 212 / ${(0.55 * (1 - dk)).toFixed(3)}), rgb(255 243 212 / 0))`);
+      L.push(`radial-gradient(ellipse 14px ${f(wH * 0.5)}px at ${f(gx)}px ${f(hyR + wH * 0.28)}px, ${css(mix(g0.c, [255, 255, 255], 0.3), 0.5 * g0.g)}, ${css(g0.c, 0)})`);
+      L.push(
+        `linear-gradient(180deg, ${css(pc[0])} 0%, ${css(pc[1])} ${f(hp * 0.3)}%, ${css(pc[2])} ${f(hp * 0.6)}%, ${css(pc[3])} ${f(hp * 0.86)}%, ${css(pc[4])} ${f(hp)}%, ${css(mix(pc[4], DEEP, 0.14))} ${f(hp)}%, ${css(mix(pc[2], DEEP, 0.3))} ${f(hp + (100 - hp) * 0.45)}%, ${css(mix(pc[1], DEEP, 0.42), full ? k : 1)} 100%)`,
+      );
+      background = L.join(", ");
+    } else if (cc.sky === "glass") {
+      const [g0c, g1c, g2c] = glassCols(top, mid, bot, dk);
+      background = `linear-gradient(180deg, ${css(g0c)} 0%, ${css(g1c)} ${(hp * 0.55).toFixed(2)}%, ${css(g2c)} ${hp.toFixed(2)}%, ${css(mix(mix(g2c, g0c, 0.25), DEEP, 0.06))} ${hp.toFixed(2)}%, ${css(mix(mix(g2c, g0c, 0.42), DEEP, 0.12), full ? k : 1)} 100%)`;
+    } else if (cc.sky === "pixel") {
+      const cols = Math.max(1, Math.round(bw / 4));
+      const rows = Math.max(1, Math.round(bh / 4));
+      const horRow = Math.round(hyR / 4);
+      const key = `${cols}|${rows}|${horRow}|${Math.round(vm)}|${Math.round(orb.x)}`;
+      if (pixCache.key !== key) {
+        const g0 = horizonGlow(vm, rise, set);
+        const sx = clamp(orb.x / 4, cols * 0.1, cols * 0.9);
+        const url = pixelSky(cols, rows, horRow, (x) => ({ top, mid, bot, dk, glow: g0.g * Math.exp(-(((x - sx) / (cols * 0.4)) ** 2)), glowC: g0.c }), {
+          sun: sunUp && orb.y < hyR - 16 && cc.frame !== "fixed" ? [[orb.x / 4, orb.y / 4, 1 - dk]] : [],
+          moon: !sunUp && cc.frame !== "fixed" ? [[orb.x / 4, orb.y / 4, dk]] : [],
+          clouds:
+            dk < 0.9 && cc.extra !== "rewards"
+              ? [
+                  [cols * 0.18, horRow * 0.42, 0.9 * (1 - dk)],
+                  [cols * 0.8, horRow * 0.3, 0.85 * (1 - dk)],
+                  [cols * 0.62, horRow * 0.66, 0.7 * (1 - dk)],
+                ]
+              : [],
+        });
+        pixCache = { key, url };
+      }
+      background = `url(${pixCache.url}) 0 0 / 100% 100% no-repeat`;
+      // (a) the rewards they really earned, small in the sky's background (lib/sky-home, the cloud's own pixel art)
+    }
+    bg.style.imageRendering = cc.sky === "pixel" ? "pixelated" : "";
     Object.assign(bg.style, {
       left: `${box.l}px`,
       right: `${box.r}px`,
@@ -697,8 +945,9 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       height: `${box.b - box.t}px`,
       borderRadius: full && !k ? `${box.rad}px ${box.rad}px 0 0` : `${box.rad}px`,
       boxShadow: full && k < 0.6 ? "none" : "",
-      background: `linear-gradient(180deg, ${css(top)} 0%, ${css(mid)} ${(hp * 0.58).toFixed(2)}%, ${css(bot)} ${hp.toFixed(2)}%, ${css(mix(bot, DEEP, 0.22))} ${hp.toFixed(2)}%, ${css(mix(top, DEEP, 0.4), full ? k : 1)} 100%)`,
-      opacity: String(reduce ? 1 - P : 1 - seg(P, 0.4, 0.85)),
+      background,
+      // a concept sky stays whole until the line's window (the same sky) is in place over it, so the move never washes out
+      opacity: String(cc.frame === "fixed" ? 1 : reduce ? 1 - P : cc.sky !== "cur" ? 1 - seg(P, 0.86, 0.97) : 1 - seg(P, 0.4, 0.85)),
     });
     // a dark sky behind the top bar turns its words light (full, on a phone, while the sky shows)
     const skyDark = 0.2126 * top[0] + 0.7152 * top[1] + 0.0722 * top[2] < 143;
@@ -706,17 +955,21 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     else delete html.dataset.sky;
     if (full && P < 0.5) root.style.setProperty("--sky-ink", skyDark ? "#eef3fb" : "#0f1a2a");
     else root.style.removeProperty("--sky-ink");
-    if (stars) stars.style.opacity = String(dk * (1 - seg(P, 0, 0.5)));
+    if (stars) stars.style.opacity = String(dk * (1 - seg(P, 0, 0.5)) * (cc.sky === "pixel" ? 0 : cc.sky === "glass" ? 0.6 : 1));
     // clouds as the day's mood has them (faint at night), rain and snow, all gone as the line opens
     const shown2 = Math.round(md.clouds * clouds.length);
-    clouds.forEach((c, i) => (c.style.opacity = String(i < shown2 ? (1 - 0.7 * dk) * 0.85 * (1 - seg(P, 0, 0.4)) : 0)));
+    clouds.forEach((c, i) => (c.style.opacity = String(i < shown2 && cc.sky !== "pixel" ? (1 - 0.7 * dk) * 0.85 * (1 - seg(P, 0, 0.4)) : 0)));
     rain.style.opacity = String(md.rain ? 0.6 * (1 - seg(P, 0, 0.4)) : 0);
     snow.style.opacity = String(md.snow ? 0.9 * (1 - seg(P, 0, 0.4)) : 0);
 
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("width", String(W));
     svg.setAttribute("height", String(H));
-    svg.style.opacity = String(fade);
+    // the fixed frame: the svg stays; what only the wheel draws fades (fadeIn), and its line hands over to the open line's
+    // own pixels in one frame, the same pixels (no cross-fade of two lines)
+    const fixedF = cc.frame === "fixed";
+    svg.style.opacity = String(fixedF ? 1 : fade);
+    root.dataset.lineon = fixedF && P < 0.999 ? "layer" : "strip";
     layer.textContent = "";
     const morphing = !reduce && P > 0.02 && P < 0.98;
     blur.setAttribute("stdDeviation", (7 * Math.sin(Math.PI * P)).toFixed(2));
@@ -731,7 +984,39 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       const d = clamp((t < h.a ? ends[0] - xr : xr - ends[1]) / 380, 0, 1);
       return { kk: E(seg(P, 0.12 + 0.46 * d, 0.5 + 0.46 * d)), vis: P > 0.1 + 0.46 * d };
     };
+    // (concept lines, round 2) one continuous curve while it moves: past the wheel's two ends the rim carries on along a
+    // small rounded bend into the water and out along it (so there is no corner where it meets the horizon), every moment
+    // goes from that curve to its place on the line, the far ones a little later (a smooth delay, no step at the ends),
+    // and what lies past the ends dissolves in instead of popping out of the horizon
+    const smooth = cc.line !== "cur";
+    const vEnd = R * HF * ((2 * Math.PI) / DAY);
+    const RHO = 8;
+    const tail = (t: number): [number, number] => {
+      const right = t > h.b;
+      const s0 = (right ? t - h.b : h.a - t) * vEnd;
+      const [ex, ey] = wheelAt(right ? h.b : h.a);
+      const sg = right ? 1 : -1;
+      const q = (RHO * Math.PI) / 2;
+      if (s0 < q) return [ex + sg * RHO * (1 - Math.cos(s0 / RHO)), ey + RHO * Math.sin(s0 / RHO)];
+      return [ex + sg * (RHO + s0 - q), ey + RHO];
+    };
+    const far = (t: number) => {
+      if (inHalf(t)) return 0;
+      const xr = geo.lineAt(t)[0];
+      const d = clamp((t < h.a ? ends[0] - xr : xr - ends[1]) / 380, 0, 1);
+      return d * d;
+    };
+    const kAt = (t: number) => (reduce ? 0 : inHalf(t) ? k : E(seg(P, 0.22 * far(t), 0.8)));
+    const atS = (t: number): [number, number] | null => {
+      if (!k && !inHalf(t)) return null;
+      const w = inHalf(t) ? wheelAt(t) : tail(t);
+      const kk = kAt(t);
+      if (!kk) return w;
+      const [xr, yr] = geo.lineAt(t);
+      return [lerp(w[0], xr, kk), lerp(w[1], yr, kk)];
+    };
     const at = (t: number): [number, number] | null => {
+      if (smooth) return atS(t);
       if (inHalf(t)) {
         const [xc, yc] = wheelAt(t);
         if (!k) return [xc, yc];
@@ -747,7 +1032,23 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     const tR = k ? Math.max(h.b, geo.tAtX(W + 30)) : h.b;
     const samples: number[] = [h.a, h.b, now, view];
     for (let t = tL; t <= tR; t += Math.max(4, (tR - tL) / 260)) samples.push(t);
+    if (smooth && cc.frame === "fixed" && cc.line === "pixel") {
+      samples.length = 0;
+      samples.push(now);
+      for (let t = Math.ceil(tL / 2) * 2; t <= tR; t += 2) samples.push(t);
+    } else if (smooth) for (let t = h.a; t <= h.b; t += 2) samples.push(t);
     const pts = samples.sort((a, b) => a - b).map((t) => [...(at(t) ?? [NaN, NaN]), t]);
+    // how much of the concept line shows: past the wheel's ends it dissolves in as it opens; at the window's sides it fades out
+    const endX = smooth ? [atS(h.a)?.[0] ?? 0, atS(h.b)?.[0] ?? W] : [0, W];
+    const outA = seg(P, 0.12, 0.5);
+    const lineA = (t: number, x: number) => {
+      let a = 1;
+      if (!inHalf(t)) {
+        const dx = t < h.a ? endX[0] - x : x - endX[1];
+        a = Math.max(outA, clamp(1 - dx / 12, 0, 1) * seg(P, 0, 0.05));
+      }
+      return cc.frame === "fixed" ? a : a * seg(x, box.l + 1, box.l + 19) * seg(W - box.r - x, 1, 19);
+    };
     const runs = (from: number, to: number) => {
       const out: number[][][] = [[]];
       for (const q of pts) {
@@ -759,17 +1060,33 @@ export function createSky(root: HTMLElement, reduce: boolean) {
 
     // the wheel's soft glow on the sky, the glow behind the skyling (placed once it's known where it stands), the
     // horizon and a few ripples on the water
-    if (kc > 0)
+    if (kc > 0 && cc.sky !== "pixel")
       for (const r of runs(h.a, h.b)) {
         const d = `${poly(r)}L${r[r.length - 1][0].toFixed(1)} ${hy.toFixed(1)}L${r[0][0].toFixed(1)} ${hy.toFixed(1)}Z`;
-        el("path", { d, fill: night ? "#1d3157" : "#ffffff", opacity: ((night ? 0.4 : 0.16) * kc).toFixed(3) }, layer);
+        el("path", { d, fill: night ? "#1d3157" : "#ffffff", opacity: ((night ? 0.4 : 0.16) * kc * (cc.sky === "glass" ? 0.5 : 1)).toFixed(3) }, layer);
       }
     const glowAt = el("g", {}, layer);
-    el(
-      "rect",
-      { "data-horizon": "", x: box.l, y: (hy - 1).toFixed(1), width: W - box.l - box.r, height: 2, fill: "#ffffff", opacity: (0.6 * kc).toFixed(3) },
-      layer,
-    );
+    if (cc.sky === "glass")
+      for (const [hh2, op] of [
+        [8, 0.12],
+        [4, 0.22],
+        [2, 0.95],
+      ])
+        el("rect", { x: box.l, y: (hy - hh2 / 2).toFixed(1), width: W - box.l - box.r, height: hh2, fill: "#ffffff", opacity: (op * kc).toFixed(3) }, layer);
+    else if (cc.sky !== "pixel")
+      el(
+        "rect",
+        {
+          "data-horizon": "",
+          x: box.l,
+          y: (hy - (cc.sky === "painted" ? 0.75 : 1)).toFixed(1),
+          width: W - box.l - box.r,
+          height: cc.sky === "painted" ? 1.5 : 2,
+          fill: "#ffffff",
+          opacity: ((cc.sky === "painted" ? 0.45 : 0.6) * kc).toFixed(3),
+        },
+        layer,
+      );
     // December: a string of lights along the horizon
     if (md.festive && kc > 0) {
       const lights = el("g", { opacity: kc.toFixed(3), class: "dc-lights" }, layer);
@@ -781,7 +1098,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
           lights,
         );
     }
-    for (let i = 0; i < 5 && kc > 0; i++)
+    for (let i = 0; i < 5 && kc > 0 && (cc.sky === "cur" || cc.sky === "painted"); i++)
       for (let x = box.l + 18 + ((i * 53) % 70); x < W - box.r - 40; x += 96 + i * 18)
         el(
           "rect",
@@ -790,28 +1107,55 @@ export function createSky(root: HTMLElement, reduce: boolean) {
         );
 
     // ---- the rim and your things on it, melted together while it moves: behind now it glows, ahead it's a dotted path
-    const pathG = el("g", morphing ? { filter: "url(#dc-goo)" } : {}, layer);
-    const boost = morphing ? 8 * Math.sin(Math.PI * P) : 0;
-    for (const r of runs(now, Infinity))
+    const ldefs = el("defs", {}, layer);
+    if (smooth) {
+      const cp = el("clipPath", { id: "dc-line-clip" }, ldefs);
+      el("rect", { x: box.l.toFixed(1), y: box.t.toFixed(1), width: (W - box.l - box.r).toFixed(1), height: (box.b - box.t).toFixed(1), rx: box.rad.toFixed(1) }, cp);
+    }
+    const pathG = el("g", morphing && cc.line === "cur" ? { filter: "url(#dc-goo)" } : smooth ? { "clip-path": "url(#dc-line-clip)" } : {}, layer);
+    if (fixedF && P >= 0.999) pathG.setAttribute("opacity", "0");
+    const boost = morphing && cc.line === "cur" ? 8 * Math.sin(Math.PI * P) : 0;
+    const keepX = (q: number[]) => q[0] > -60 && q[0] < W + 60;
+    if (cc.line !== "cur")
+      drawLineV(pathG, pts, cc.line, {
+        now,
+        rise,
+        set,
+        dark: (t) => stripDark(t, { inWeek: geo.inWeek, rise, set }),
+        keep: keepX,
+        defs: ldefs,
+        lv: cc.lv,
+        alpha: lineA,
+        grid: geo.grid ? [((geo.grid[0] % 4) + 4) % 4, ((geo.grid[1] % 4) + 4) % 4] : [0, 0],
+        reflect: cc.sky === "painted" || cc.sky === "cur" ? { hy, op: (cc.lv === "b" ? 0.22 : 0.13) * kc, depth: Math.max(16, R * HF * 0.36) } : undefined,
+      });
+    for (const r of cc.line === "cur" ? runs(now, Infinity) : [])
       stroke(pathG, r, "#ffffff", 4 + boost, { "stroke-opacity": night ? 0.65 : 1, "stroke-dasharray": morphing ? "none" : "0.1 8.5" });
-    for (const r of runs(-Infinity, now)) {
+    for (const r of cc.line === "cur" ? runs(-Infinity, now) : []) {
       stroke(pathG, r, night ? "#cfe0ff" : "#ffd77a", 12 + boost, { "stroke-opacity": 0.4 });
       stroke(pathG, r, night ? "#f2f6ff" : "#ffb648", 4.5 + boost);
     }
     // the hours still ahead, as small beads on the rim
-    if (kc > 0)
+    if (kc > 0 && cc.line === "cur")
       for (let t = Math.ceil(h.a / 60) * 60; t < h.b; t += 60) {
         const q = t > now ? at(t) : null;
         if (q) el("circle", { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: 2.4, fill: "#ffffff", opacity: (kc * 0.9 * up(t)).toFixed(3) }, pathG);
       }
-    for (const it of timed) {
+    if (cc.attach !== "cur")
+      drawSpansV(pathG, pts, timed.filter((it) => it.end != null && it.end >= tL && it.start <= tR), now, cc.attach, keepX, itemColor, {
+        lv: cc.lv,
+        alpha: smooth ? lineA : undefined,
+        defs: smooth && cc.line !== "pixel" ? ldefs : undefined,
+        pixel: cc.line === "pixel" && geo.grid ? [((geo.grid[0] % 4) + 4) % 4, ((geo.grid[1] % 4) + 4) % 4] : cc.line === "pixel" ? [0, 0] : undefined,
+      });
+    for (const it of cc.attach === "cur" ? timed : []) {
       if (it.end == null || it.end < tL || it.start > tR) continue;
       for (const r of runs(it.start, it.end)) stroke(pathG, r, itemColor(it), lerp(10, 7, k) + boost, { "stroke-opacity": it.end <= now ? 0.5 : 0.95 });
     }
 
     // ---- inside the rim: a gold dot and "Sunset about 4:50 PM" at each sunrise and sunset, the day's name where
     // midnight turns over, and "Now" while the wheel is turned away. They read inward, away from the rim.
-    const marks = el("g", { opacity: kc.toFixed(3) }, layer);
+    const marks = el("g", { opacity: (kc * (fixedF ? fade : 1)).toFixed(3) }, layer);
     const inward = (x: number) => (x > cx + 12 ? "end" : x < cx - 12 ? "start" : "middle");
 
     // ---- tiles: one per moment on the rim (a pile when several share it, what's on now leading), late things at now,
@@ -828,6 +1172,38 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       groups.set(key, [...(groups.get(key) ?? []), it]);
     }
     let list = [...groups.values()].map((gp) => gp.sort((a, b) => weight(b) - weight(a))).sort((a, b) => placeOf(a[0]) - placeOf(b[0]));
+    // lanterns: more than three things close together hang as one tile with a count
+    if (cc.attach === "lantern" || cc.attach === "pins") {
+      const out: ClockItem[][] = [];
+      for (let i = 0; i < list.length; ) {
+        let j = i;
+        while (j + 1 < list.length && placeOf(list[j + 1][0]) - placeOf(list[i][0]) <= 90) j++;
+        if (j - i >= 2) {
+          out.push(list.slice(i, j + 1).flat().sort((a, b) => weight(b) - weight(a)));
+          i = j + 1;
+        } else out.push(list[i++]);
+      }
+      list = out;
+    }
+    // where a tile's icon sits from its point on the rim, by how things attach (the current look: on the rim, or just inside)
+    const spotOf = (px: number, py: number, lane: number, th: number, tw: number, it: ClockItem): [number, number] => {
+      const len = Math.hypot(cx - px, hyC - py) || 1;
+      const inward: [number, number] = [px + ((cx - px) / len) * lane * 40 * sc, py + ((hyC - py) / len) * lane * 40 * sc];
+      if (cc.attach === "cur") return inward;
+      // the icon over its point and its words to the right, kept inside the sky (the stem or thread leans when it must)
+      const fitX = (x: number) => clamp(x + (tw - th) / 2, box.l + 4 + tw / 2, W - box.r - 4 - tw / 2);
+      const bareTile = cc.attach === "lantern" && cc.tile === "none";
+      const upward = bareTile || cc.attach === "pins" || (cc.attach === "on" && isDeadline(it)) || (cc.attach === "lantern" && isDeadline(it));
+      // the second place for something that goes up: hang inside the rim instead (the skyling stands over the top)
+      if (upward && lane) return [fitX(px), py + 10 * sc + th * 0.5];
+      if (bareTile || cc.attach === "pins" || (cc.attach === "on" && isDeadline(it))) return [fitX(px), py - 9 * sc - th * 0.5];
+      if (cc.attach === "lantern") return [fitX(px), py + (isDeadline(it) ? -1 : 1) * (10 * sc + th * 0.5 + lane * (th + 8))];
+      return [fitX(inward[0]), inward[1]];
+    };
+    // where the skyling stands (top of the wheel, following now): concept tiles keep out of it
+    const whoR = Math.round(clamp(R * 0.62, 96, 144) / 24) * 24;
+    const hitsWho = (x: number, y: number, w: number, hh: number) =>
+      cc.attach !== "cur" && follow && Math.abs(x - cx) < w / 2 + whoR * 0.38 && y - hh / 2 < hyC - R * HF && y + hh / 2 > hyC - R * HF - whoR;
     // the box is small: the wheel shows what is on now, what comes next and at most three more, and says so for one of them; the rest
     // are on the rim as colour and on the line one click away (nothing over anything, never a cut word)
     if (panel) {
@@ -875,16 +1251,16 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     const tileOf = new Map<string, Tile>();
     for (const gp of list) {
       const it = gp[0];
-      const [px, py] = wheelAt(isLate(it, now) ? clamp(now + 1, h.a, h.b) : it.start);
+      const [px, py] = wheelAt(isLate(it, now) ? clamp(now + 1, h.a, h.b) : clamp(anchorOf(cc.attach, it), h.a, h.b));
       const th = (it === nextIt ? 38 : isFinished(it, now) ? 28 : 32) * sc;
       const len = Math.hypot(cx - px, hyC - py) || 1;
       let tile: Tile | undefined;
       for (const lane of [0, 1]) {
-        const x = px + ((cx - px) / len) * lane * 40 * sc;
-        const y = py + ((hyC - py) / len) * lane * 40 * sc;
-        const label = panel && withTime.has(it) ? fitLabel(it, x, th) : "";
+        const x0 = px + ((cx - px) / len) * lane * 40 * sc;
+        const label = panel && withTime.has(it) ? fitLabel(it, x0, th) : "";
         const tw = panel ? (label ? th + label.length * 7.4 * sc + 12 : th) : withTime.has(it) ? th + tag(it).length * 6.4 * sc + 12 : th;
-        if (x - tw / 2 < box.l + (panel ? EDGE : 4) || x + tw / 2 > W - box.r - (panel ? EDGE : 4) || tiles.some((q) => overlaps(q, x, y, tw, th))) continue;
+        const [x, y] = spotOf(px, py, lane, th, tw, it);
+        if (x - tw / 2 < box.l + (panel ? EDGE : 4) || x + tw / 2 > W - box.r - (panel ? EDGE : 4) || tiles.some((q) => overlaps(q, x, y, tw, th)) || hitsWho(x, y, tw, th)) continue;
         if (panel) labels.set(it.id, label);
         tile = { it, x, y, w: tw, h: th, ax: px, ay: py, lane, count: gp.length - 1 };
         break;
@@ -901,11 +1277,13 @@ export function createSky(root: HTMLElement, reduce: boolean) {
           near.it = it;
         }
       } else {
+        const tw0 = panel || !withTime.has(it) ? th : th + tag(it).length * 6.4 * sc + 12;
+        const [sx0, sy0] = spotOf(px, py, 0, th, tw0, it);
         tile = tile ?? {
           it,
-          x: px,
-          y: py,
-          w: panel || !withTime.has(it) ? th : th + tag(it).length * 6.4 * sc + 12,
+          x: sx0,
+          y: sy0,
+          w: tw0,
           h: th,
           ax: px,
           ay: py,
@@ -932,7 +1310,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     if (example && starsToday.length) keepClear.push(starsBox);
     const mark = (t: number, s: string) => {
       if (panel) return;
-      for (const lift of [-18, -18 - 46 * sc]) {
+      for (const lift of cc.attach !== "cur" ? [-34 * sc, -56 * sc, -78 * sc, -100 * sc] : [-18, -18 - 46 * sc]) {
         const [x, y] = wheelAt(t, lift);
         const a = inward(x);
         const w = s.length * fontPx * 0.56;
@@ -940,7 +1318,9 @@ export function createSky(root: HTMLElement, reduce: boolean) {
         if (keepClear.some((q) => l < q.x + q.w / 2 + 4 && l + w > q.x - q.w / 2 - 4 && y + 4 - fontPx < q.y + q.h / 2 + 2 && y + 6 > q.y - q.h / 2 - 2))
           continue;
         // nor across the thin line from a stop's words to its place on the wheel ("Tomorrow" was struck through)
-        if (tiles.some((q) => q.lane && lineHitsBox(q.ax, q.ay, q.x, q.y, l - 3, y + 4 - fontPx - 2, l + w + 3, y + 8))) continue;
+        if (tiles.some((q) => (q.lane || cc.attach !== "cur") && lineHitsBox(q.ax, q.ay, q.x, q.y, l - 6, y + 4 - fontPx - 6, l + w + 6, y + 12))) continue;
+        // (concept) nor over the now marker under the skyling's feet
+        if (cc.attach !== "cur" && follow && Math.abs(x - cx) < w / 2 + 16 && y > hyC - R * HF - 6 && y - fontPx < hyC - R * HF + 34) continue;
         txt(marks, x, y + 4, s, { class: "dc-rim-t", "text-anchor": a, opacity: up(t).toFixed(3) });
         // and the marks after it keep clear of it ("Sunrise about…" and "Sunset about…" once printed on top of each other)
         keepClear.push({ x: l + w / 2, y: y + 5 - fontPx / 2, w, h: fontPx + 2 });
@@ -959,7 +1339,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
         // sun moment is said only while it's ahead or just happened
         if (t < now - 60) continue;
         const [x, y] = wheelAt(t);
-        el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 4, class: "dc-rim-sun", opacity: up(t).toFixed(3) }, marks);
+        if (cc.line === "cur") el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 4, class: "dc-rim-sun", opacity: up(t).toFixed(3) }, marks);
         mark(t, `${name} about ${fmt(Math.round(mod(t) / 5) * 5)}`);
       }
       const t = d * DAY;
@@ -989,9 +1369,9 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     // on the open line each goes to its stop
     const stopOf = new Map<string, SkyNode>();
     for (const n of geo.nodes) for (const id of n.ids) stopOf.set(id, n);
-    const stemG = el("g", { opacity: morphing ? 0.3 : 1 }, layer);
+    const stemG = el("g", { opacity: (morphing ? 0.3 : 1) * (fixedF ? fade : 1) }, layer);
     layer.insertBefore(stemG, pathG);
-    const topG = el("g", {}, layer);
+    const topG = el("g", fixedF ? { opacity: fade.toFixed(3) } : {}, layer);
     const shown: Tile[] = [];
     piles = [];
     for (const tl of tileOf.values()) {
@@ -999,12 +1379,12 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       const n = stopOf.get(tl.it.id);
       // a late thing lives at now, so it shows as much as now does (its own day may be long out of view)
       let [x, y, w, hh, a] = [head.x, head.y, head.w, head.h, up(placeOf(tl.it))];
-      if (k && n) [x, y, w, hh] = [lerp(head.x, n.x, k), lerp(head.y, n.y, k), lerp(head.w, 30, k), lerp(head.h, 30, k)];
+      if (k && n) [x, y, w, hh] = [lerp(head.x, n.x, k), lerp(head.y, n.y + iconLift(cc.attach, tl.it), k), lerp(head.w, 30, k), lerp(head.h, 30, k)];
       else if (k) a *= 1 - k;
       if (a <= 0.01 || (tl.of && k < 0.5)) continue;
       const fin = isFinished(tl.it, now);
       const late = isLate(tl.it, now) || !!tl.late;
-      if (!tl.of && tl.lane && kc > 0) {
+      if (!tl.of && tl.lane && kc > 0 && cc.attach === "cur") {
         const stem = { x1: head.ax.toFixed(1), y1: head.ay.toFixed(1), x2: head.x.toFixed(1), y2: head.y.toFixed(1) };
         el("line", { ...stem, stroke: itemColor(tl.it), "stroke-width": 1.8, "stroke-opacity": (a * 0.8 * kc).toFixed(2) }, stemG);
       }
@@ -1013,6 +1393,26 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       shown.push({ ...tl, x, y, w, h: hh });
       const eo = morphing ? 0.5 + 0.5 * Math.abs(1 - 2 * P) : 1;
       const tg = el("g", { opacity: (a * eo * (fin ? 0.82 : 1)).toFixed(3), "data-n": tl.count + 1, ...(late ? { "data-late": "" } : {}) }, topG);
+      if (cc.attach !== "cur") {
+        // how it attaches: a pin on a stem, a socket on the line or a flag, a lantern on a thread
+        const [ax, ay] = k && n ? [lerp(head.ax, n.x, k), lerp(head.ay, n.y, k)] : [head.ax, head.ay];
+        const [ix, iy] = [x - w / 2 + hh / 2, y];
+        const col = itemColor(tl.it);
+        const ink = dark ? "#dfe8ff" : "#1f2a44";
+        if (cc.attach === "pins") {
+          el("line", { x1: ax.toFixed(1), y1: ay.toFixed(1), x2: ix.toFixed(1), y2: (iy + hh * 0.36).toFixed(1), stroke: col, "stroke-width": 2.2, "stroke-linecap": "round" }, tg);
+          el("circle", { cx: ax.toFixed(1), cy: ay.toFixed(1), r: 3.6, fill: col, stroke: "#ffffff", "stroke-width": 1.6 }, tg);
+        } else if (cc.attach === "lantern" && cc.tile === "none") {
+          // no tile: the icon stands on the line on its own
+        } else if (cc.attach === "lantern") {
+          const s = iy < ay ? -1 : 1;
+          el("line", { x1: ax.toFixed(1), y1: ay.toFixed(1), x2: ix.toFixed(1), y2: (iy - s * hh * 0.5).toFixed(1), stroke: ink, "stroke-width": 1.5, "stroke-opacity": 0.6 }, tg);
+          pixelTile(tg, ix, iy, hh * 1.04, dark, col);
+        } else if (isDeadline(tl.it)) {
+          el("rect", { x: (ax - 1.4).toFixed(1), y: (ay - 8).toFixed(1), width: 2.8, height: 16, rx: 1, fill: "#ef4444" }, tg);
+          el("path", { d: `M${(ax + 1.4).toFixed(1)} ${(ay - 8).toFixed(1)}l8 3l-8 3z`, fill: "#ef4444" }, tg);
+        } else el("circle", { cx: ix.toFixed(1), cy: iy.toFixed(1), r: (hh * 0.5).toFixed(1), fill: dark ? "#1e3150" : "#ffffff", stroke: col, "stroke-width": 3 }, tg);
+      }
       // our own pixel icon, floating where it is: no box around it (owner, 2026-11-10)
       iconSvgInto(tg, tl.it.icon, x - w / 2 + hh / 2, y, hh * (tl.it === nextIt ? 0.86 : 0.78), { class: dark ? "dc-px-svg dc-px-dark" : "dc-px-svg" });
       if (withTime.has(tl.it) && w > hh + 8 && k < 0.5)
@@ -1032,7 +1432,18 @@ export function createSky(root: HTMLElement, reduce: boolean) {
       } else if (fin) star(tg, bx - 1, by + 1, 5.5);
     }
     // the rest of the line's stops rise out of the water as it pours (they become the line's own stops as it lands)
-    if (k)
+    if (k && smooth)
+      for (const n of geo.nodes) {
+        if (n.ids.some((id) => tileOf.has(id))) continue;
+        const q = atS(n.t);
+        if (!q) continue;
+        const kk = kAt(n.t);
+        const a = lineA(n.t, q[0]) * seg(kk, 0.15, 0.6);
+        if (a <= 0.02) continue;
+        const darkN = stripDark(n.t, { inWeek: geo.inWeek, rise, set }) > 0.5;
+        iconSvgInto(topG, n.icon, n.x + (q[0] - n.x) * (1 - kk), q[1], 30 * (0.5 + 0.5 * kk) * 0.8, { opacity: a.toFixed(3), class: darkN ? "dc-px-svg dc-px-dark" : "dc-px-svg" });
+      }
+    else if (k)
       for (const n of geo.nodes) {
         const r = pour(n.t);
         if (n.ids.some((id) => tileOf.has(id)) || !r.vis || r.kk <= 0.02) continue;
@@ -1167,7 +1578,7 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     // and from any stop within its body's reach (half its width, and the badge on a stop's corner), not only the one under its middle
     const reach = panel ? 36 : 4;
     for (const d of shown)
-      if ((panel || !d.lane) && Math.abs(wx - d.x) < d.w / 2 + reach && wy > d.y - d.h / 2 - 6 - stand && wy < d.y + d.h / 2 + 26)
+      if ((panel || !d.lane) && cc.attach !== "lantern" && Math.abs(wx - d.x) < d.w / 2 + reach && wy > d.y - d.h / 2 - 6 - stand && wy < d.y + d.h / 2 + 26)
         wy = Math.min(wy, d.y - d.h / 2 + 1 - stand);
     // the skyling's size: a good deal bigger than a tile, and bigger still on a big wheel; it shrinks onto the line.
     // Whole multiples of its 24 px sprite, so its pixels stay crisp (4x on a phone, 6x on a laptop's wheel)
@@ -1206,6 +1617,22 @@ export function createSky(root: HTMLElement, reduce: boolean) {
     who.style.transform = `translate(${(wx - size / 2).toFixed(1)}px, ${(wy - moonLift - size * 0.97).toFixed(1)}px)${dir < 0 ? " scaleX(-1)" : ""}`;
     whoAt = { x: wx - box.l, y: wy - moonLift - box.t - size * 0.45 };
     who.style.opacity = String(fade);
+    if (cc.extra === "speech" && data.say && kc > 0.01 && full) {
+      const headY = wy - moonLift - size * 0.97 + size * 0.06;
+      if (sayT.textContent !== data.say.text) sayT.textContent = data.say.text;
+      if (sayN.textContent !== data.say.from) sayN.textContent = data.say.from;
+      say.hidden = false;
+      const sw = Math.min(W - 24, 366);
+      say.style.maxWidth = `${sw}px`;
+      // centred over the skyling, kept 12 px inside the screen; its tail points down at the skyling
+      const bwid = say.offsetWidth || sw;
+      const left = clamp(wx - bwid / 2, 12, W - 12 - bwid);
+      // never over the page's title ("Today", about 96 px down the screen)
+      const top = Math.max(96 - liftAt.y, headY - (say.offsetHeight || 34) - 12);
+      say.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+      say.style.setProperty("--tail", `${Math.round(wx - left)}px`);
+      say.style.opacity = kc.toFixed(3);
+    } else say.hidden = true;
     paintWho();
   }
 

@@ -2380,3 +2380,8 @@ html[data-lf-new-visit] [data-chat-log] {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+
+/* the front page slogan's second half: our upright letters with a small lean (owner, 2026-12-09: "cursive, but not too cursive") */
+.lf-lean {
+  transform: skewX(-6deg);
+}

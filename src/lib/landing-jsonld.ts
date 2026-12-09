@@ -26,7 +26,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "What is a skyling, exactly?",
-    a: "A little character that lives on top of your day. It reads what your connections show, notices what's about to clash and helps you fix it. It runs on AI. It shows you what it changed, with Undo, and it always asks before it deletes or sends anything.",
+    a: "A little character that lives on top of your day. It reads what your connections show, notices what's coming and helps you sort it out. It runs on AI. It shows you what it changed, with Undo, and it always asks before it deletes or sends anything.",
   },
   {
     q: "Is there an iPhone app?",
