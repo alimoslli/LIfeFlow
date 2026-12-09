@@ -232,6 +232,9 @@ export const users = pgTable("users", {
    * (owner, 2026-11-11). A friend's invite counts only after this. Existing accounts stay null.
    */
   emailVerifiedAt: tstz("email_verified_at"),
+  /** Student price (owner, 2026-12-09): when a school email was confirmed, and only its domain (never the address). services/student-email.ts. */
+  studentEmailVerifiedAt: tstz("student_email_verified_at"),
+  studentEmailDomain: text("student_email_domain"),
   /**
    * Whether this account's invite link can move its inviter up (owner, 2026-11-12: the people already in line before referral
    * boosts launched stay where they are). False for every account that was already invited when migration 0064 ran.
@@ -2665,3 +2668,19 @@ export const appStoreNotifications = pgTable("app_store_notifications", {
   outcome: text("outcome").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** A pending school-email code for the student price: a keyed hash bound to the user and the school's domain only, never the address. */
+export const studentEmailCodes = pgTable(
+  "student_email_codes",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    school: text("domain").notNull(),
+    expiresAt: tstz("expires_at").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  () => [ownerPolicy()],
+);

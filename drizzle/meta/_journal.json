@@ -624,6 +624,13 @@
       "when": 1801700000000,
       "tag": "0098_sync_backoff",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1801800000000,
+      "tag": "0099_student_email",
+      "breakpoints": true
     }
   ]
 }

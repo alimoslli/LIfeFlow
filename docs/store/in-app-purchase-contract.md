@@ -29,7 +29,7 @@ After a purchase, refresh the session's plan: Pro is on while `users.apple_pro_u
 
 ## Not on yet
 - `PAYWALL_IN_APP=on` (default off) will use the free/paid split in `src/lib/paywall.ts`. Nothing reads it yet; connecting stays free in the app (`FREE_IN_APP`, `canConnect`) until the app sells the purchase, then that goes in a separate step.
-- Student price: `studentPriceEligible()` is the hook for a school-email check; today nobody qualifies.
+- Student price: `studentPriceEligible()` (src/lib/paywall.ts) is still the offer hook and still says no. The server side of the school-email check is built (`services/student-email.ts`: `isVerifiedStudent`, actions `student.sendCode` / `student.confirm`, no screen yet). TODO: the offer path needs a screen the owner has approved, then `studentPriceEligible` becomes `isVerifiedStudent(scope)` (it is async and per user, so its signature changes); until then show the $8.99 product to nobody.
 - Open: confirm `APPLE_ROOT_CA_G3_SHA256` in `src/server/integrations/app-store.ts` against Apple's downloaded certificate (apple.com was unreachable when this was built). A wrong value fails closed.
 
 ## Sandbox purchases in production (decided)
