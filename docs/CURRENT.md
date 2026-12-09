@@ -22,6 +22,7 @@ The COO keeps this page current. Every chat reads it at start and right after it
 - Navigation: one top bar, horizon tabs, a dock of Today, the skyling, Money, one life place, More.
 - Inside the iPhone app it opens as the app, never the website; Today fits the screen and never scrolls; bars stay put.
 - Calendar is by weeks (option C). To-dos are stars under day tabs; Goals is the climb to a flag.
+- The Mac app (owner, 2026-12-09, after using the unsigned build: "That looked awesome"): the skyling on the Mac's screen, the day box and widgets, a tap opens his account where he was. It goes to the Mac App Store after the iPhone launch (LF App Store owns it; the store's sandbox and review rules decide what stays, the screen reading above all).
 - Approved and still to build, in order: the add control in the top bar and its sheet, Today's small touches, Bills, Notifications, Updates, Recap (Recap needs its rules first). The iPhone widget v2 (the owner's pictures of 2026-12-07) is being built by LF App Store.
 
 ## How we spend (owner, 2026-12-08: "this is not free money")
