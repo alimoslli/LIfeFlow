@@ -1,3 +1,7 @@
+# Skylings by LifeFlow: notes for any AI agent
+
+Start with `docs/agents/README.md` (what to read, how the team works, skills and plugins), then `docs/CURRENT.md` (what is true now) and `CLAUDE.md` (the build rules, for every agent, not only Claude).
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

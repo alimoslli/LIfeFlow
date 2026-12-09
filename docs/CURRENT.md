@@ -42,5 +42,9 @@ The COO keeps this page current. Every chat reads it at start and right after it
 - A waitlist or a price inside the iPhone app; the website's front page inside the app.
 - Uploading build 1 to TestFlight.
 
+## Where the work lives (owner, 2026-12-09)
+- Everything (decisions, designs, prompts, plans, scheduled tasks, roles, skills) is pushed to this repository in the same push as the work, so any AI agent can carry on. Start page: `docs/agents/README.md`. Nothing lives only in a chat.
+- The repository is PUBLIC today. Concept designs for the wheel (patent) and other unreleased work are held out of it until the owner makes it private.
+
 ## Who does what
 - **LF COO** orchestrates, reviews every change and merges; it does not build. **LF Main** builds the app. **LF App Store** owns the iPhone shell, builds, the listing and App Review. The plan is `docs/PLAN.md`.
