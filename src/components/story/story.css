@@ -8,26 +8,188 @@
   color: transparent;
   padding-right: 0.06em;
 }
-.lf-reveal[data-r="armed"] { opacity: 0; transform: translateY(18px) scale(0.97); }
-.lf-reveal[data-r="in"] { opacity: 1; transform: none; transition: opacity 0.6s ease calc(var(--d, 0ms)), transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(var(--d, 0ms)); }
-
-.lf-story { position: relative; --sp: 0; }
-.lf-story-stage {
-  position: sticky; top: 0.5rem; z-index: 5;
+.lf-reveal[data-r="armed"] {
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
 }
-.lf-story-steps { position: relative; }
-.lf-step { min-height: 62vh; display: flex; flex-direction: column; justify-content: center; padding: 1.5rem 0; opacity: 1; }
-.lf-story[data-armed="on"] .lf-step { opacity: 0.38; transition: opacity 0.5s ease; }
-.lf-story[data-armed="on"] .lf-step[data-seen] { opacity: 0.38; }
-.lf-story[data-armed="on"] .lf-step:hover, .lf-story[data-armed="on"] .lf-step[data-now] { opacity: 1; }
+.lf-reveal[data-r="in"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.6s ease calc(var(--d, 0ms)),
+    transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(var(--d, 0ms));
+}
+
+.lf-story {
+  position: relative;
+  --sp: 0;
+}
+.lf-story-stage {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 5;
+}
+.lf-story-steps {
+  position: relative;
+}
+.lf-step {
+  min-height: 62vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.5rem 0;
+  opacity: 1;
+}
+.lf-story[data-armed="on"] .lf-step {
+  opacity: 0.38;
+  transition: opacity 0.5s ease;
+}
+.lf-story[data-armed="on"] .lf-step[data-seen] {
+  opacity: 0.38;
+}
+.lf-story[data-armed="on"] .lf-step:hover,
+.lf-story[data-armed="on"] .lf-step[data-now] {
+  opacity: 1;
+}
 @media (min-width: 1024px) {
-  .lf-story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3.5rem; }
-  .lf-story-stage { order: 2; top: 6rem; align-self: start; height: max-content; }
-  .lf-step { min-height: 78vh; }
+  .lf-story {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 3.5rem;
+  }
+  .lf-story-stage {
+    order: 2;
+    top: 6rem;
+    align-self: start;
+    height: max-content;
+  }
+  .lf-step {
+    min-height: 78vh;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lf-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .lf-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
-@keyframes lf-say-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } to { opacity: 1; transform: none; } }
-.lf-say { animation: lf-say-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-@media (prefers-reduced-motion: reduce) { .lf-say { animation: none; } }
+@keyframes lf-say-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.lf-say {
+  animation: lf-say-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-say {
+    animation: none;
+  }
+}
+
+/* Rewards demo: on the sky itself, no boxes. Pixel cloud for the line, bobbing skylings, a pop where a new thing lands. */
+.rw-bubble {
+  position: relative;
+  display: block;
+  border-style: solid;
+  border-image-source: var(--cloud-day);
+  border-image-slice: var(--cloud-slice);
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: #1b2c4a;
+}
+.rw-bubble-in {
+  display: block;
+  padding: 0 0.25rem;
+}
+.rw-who {
+  background: none;
+  cursor: pointer;
+}
+.rw-name {
+  opacity: 0.75;
+  border-bottom: 2px solid transparent;
+  padding-bottom: 1px;
+  transition: opacity 0.28s;
+}
+.rw-who[aria-pressed="true"] .rw-name {
+  opacity: 1;
+  color: #ffdc84;
+  border-bottom-color: #ffdc84;
+}
+.rw-who:focus-visible {
+  outline: 2px solid #ffdc84;
+  outline-offset: 3px;
+}
+.rw-item {
+  transition: opacity 0.28s;
+}
+.rw-item[data-have="no"] {
+  opacity: 0.7;
+}
+.rw-item[data-have="yes"] {
+  filter: drop-shadow(0 0 6px rgb(255 220 132 / 0.45));
+}
+@keyframes rw-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes rw-hop {
+  0% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-14px);
+  }
+  55% {
+    transform: translateY(0);
+  }
+  72% {
+    transform: translateY(-5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes rw-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.2;
+  }
+  60% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rw-bob {
+  animation: rw-bob var(--t, 3.4s) ease-in-out var(--d, 0s) infinite;
+}
+.rw-bob.rw-hop {
+  animation:
+    rw-hop 0.6s cubic-bezier(0.3, 0.7, 0.3, 1) 1,
+    rw-bob var(--t, 3.4s) ease-in-out 0.6s infinite;
+}
+.rw-pop {
+  animation: rw-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-bob,
+  .rw-bob.rw-hop,
+  .rw-pop {
+    animation: none;
+  }
+}

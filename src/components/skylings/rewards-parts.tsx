@@ -24,7 +24,11 @@ export function RewardStage() {
       data-testid="rewards-stage"
     >
       <div className="relative h-[17.5rem] sm:h-[19.75rem]" style={{ minHeight: undefined }}>
-        <div className="pointer-events-none absolute inset-0 opacity-70" style={{ background: "radial-gradient(60% 50% at 70% 20%, rgba(255,220,132,0.22), transparent)", transform: "translateY(calc(var(--sp) * -24px))" }} aria-hidden />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-70"
+          style={{ background: "radial-gradient(60% 50% at 70% 20%, rgba(255,220,132,0.22), transparent)", transform: "translateY(calc(var(--sp) * -24px))" }}
+          aria-hidden
+        />
         <SkyHome counts={{ stars: d.stars, suns: d.suns }} skyling={d.skyling} name="Your skyling" />
       </div>
       <p className="relative flex items-center justify-end gap-3 px-4 pb-3 text-[0.8125rem] font-semibold text-white/85">
@@ -43,7 +47,17 @@ export function RewardStage() {
 }
 
 /** One of the owner's celebration stars (the same drawing as the burst on Today), painted once. */
-export function RealStar({ look = 0, face = "happy", size = 84, className }: { look?: number; face?: "happy" | "wink" | "hearts" | "proud"; size?: number; className?: string }) {
+export function RealStar({
+  look = 0,
+  face = "happy",
+  size = 84,
+  className,
+}: {
+  look?: number;
+  face?: "happy" | "wink" | "hearts" | "proud";
+  size?: number;
+  className?: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -53,12 +67,28 @@ export function RealStar({ look = 0, face = "happy", size = 84, className }: { l
     c.height = src.height;
     c.getContext("2d")!.drawImage(src, 0, 0);
   }, [look, face]);
-  return <canvas ref={ref} width={21} height={21} style={{ width: size, height: size, imageRendering: "pixelated" }} className={cn("lf-star-bob", className)} aria-hidden />;
+  return (
+    <canvas
+      ref={ref}
+      width={21}
+      height={21}
+      style={{ width: size, height: size, imageRendering: "pixelated" }}
+      className={cn("lf-star-bob", className)}
+      aria-hidden
+    />
+  );
 }
 
 function Pixel({ art, cell, ghost }: { art: string[]; cell: number; ghost?: boolean }) {
   return (
-    <svg width={widthOf(art) * cell} height={art.length * cell} viewBox={`0 0 ${widthOf(art)} ${art.length}`} shapeRendering="crispEdges" aria-hidden className="block">
+    <svg
+      width={widthOf(art) * cell}
+      height={art.length * cell}
+      viewBox={`0 0 ${widthOf(art)} ${art.length}`}
+      shapeRendering="crispEdges"
+      aria-hidden
+      className="block"
+    >
       {runs(art, ghost ? "rgb(255 255 255 / 0.9)" : undefined).map((r, i) => (
         <rect key={i} x={r.x} y={r.y} width={r.n} height={1} fill={r.fill} />
       ))}
@@ -69,7 +99,10 @@ function Pixel({ art, cell, ghost }: { art: string[]; cell: number; ghost?: bool
 /** The things a count unlocks, in order, as small tiles with the real cloud art (a list the page reads in full without the stage). */
 export function Ladder({ items, unit }: { items: HomeItem[]; unit: "star" | "sun" }) {
   return (
-    <ul className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6" aria-label={unit === "star" ? "What stars unlock" : "What suns unlock"}>
+    <ul
+      className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6"
+      aria-label={unit === "star" ? "What stars unlock" : "What suns unlock"}
+    >
       {items.map((it) => {
         const art = ART[it.key];
         const cell = Math.max(1, Math.min(3, Math.floor(Math.min(36 / art.length, 64 / widthOf(art)))));
