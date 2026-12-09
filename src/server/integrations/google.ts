@@ -149,7 +149,11 @@ export async function saveGoogleConnection(scope: UserScope, creds: Creds, email
     lastError: null,
   };
   const existing = await getGoogleConnection(scope);
-  if (existing) await scope.tx.update(integrations).set({ ...values, metadata: sql`${integrations.metadata} - 'needsReauth'` }).where(eq(integrations.id, existing.id));
+  if (existing)
+    await scope.tx
+      .update(integrations)
+      .set({ ...values, metadata: sql`${integrations.metadata} - 'needsReauth'` })
+      .where(eq(integrations.id, existing.id));
   else {
     const [row] = await scope.tx
       .insert(integrations)

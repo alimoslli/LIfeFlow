@@ -35,7 +35,9 @@ async function get<T>(c: Creds, path: string, f: Fetch, maxPages = 10): Promise<
   const out: T[] = [];
   let url: string | null = `${c.baseUrl}${path}`;
   for (let page = 0; url && page < maxPages; page++) {
-    const res: Response | null = await fetchWithTimeout(f, url, { headers: { authorization: `Bearer ${c.token}`, accept: "application/json" } }).catch(() => null);
+    const res: Response | null = await fetchWithTimeout(f, url, { headers: { authorization: `Bearer ${c.token}`, accept: "application/json" } }).catch(
+      () => null,
+    );
     if (!res) throw new ServiceError("Couldn't reach Canvas. Check the address and try again.");
     if (res.status === 401) throw new ServiceError("Canvas didn't accept that access token. Make a new one and connect again.");
     if (!res.ok) throw new ServiceError("Canvas had a problem answering. Try again in a little while.");

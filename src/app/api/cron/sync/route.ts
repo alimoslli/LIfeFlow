@@ -113,7 +113,11 @@ async function runSync() {
       failed++; // the error is recorded on the connection for the user to see
       // One scrubbed report per kind of failure (name only, never provider text or content); Microsoft and Plaid record their own.
       if (r.provider === "google" || r.provider === "canvas")
-        await recordError(getDb(), { source: "server", route: "/api/cron/sync", message: `${r.provider} sync failed: ${e instanceof Error ? e.name : "Error"}` }).catch(() => undefined);
+        await recordError(getDb(), {
+          source: "server",
+          route: "/api/cron/sync",
+          message: `${r.provider} sync failed: ${e instanceof Error ? e.name : "Error"}`,
+        }).catch(() => undefined);
     }
   }
   // bank and Google links of accounts locked under 13 that didn't close at the provider the first time
