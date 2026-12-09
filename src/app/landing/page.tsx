@@ -170,8 +170,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               className="animate-rise mt-5 max-w-[44ch] text-[1.0625rem] leading-relaxed text-white/80 max-lg:order-5 sm:text-[1.125rem]"
               style={{ animationDelay: "120ms" }}
             >
-              School, work, money and plans, together at last. Your skyling lives on your sky, notices what&apos;s coming and has a way through ready
-              before it becomes a problem.
+              School, work, money and plans, together at last. Your skyling lives on your sky, notices what&apos;s coming and has a way through ready before it
+              becomes a problem.
             </p>
             <div className="animate-rise mt-6 flex flex-wrap items-center gap-3 max-lg:order-3 lg:mt-7" style={{ animationDelay: "180ms" }}>
               <SkyLink href={signupHref} cheer>
