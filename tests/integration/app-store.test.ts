@@ -1,0 +1,254 @@
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { SessionUser } from "@/server/auth/sessions";
+import { closeDb, getDb } from "@/server/db/client";
+import { appStoreNotifications, appStoreSubscriptions, users } from "@/server/db/schema";
+import { withUser } from "@/server/db/with-user";
+import { hasApplePro, isPro } from "@/server/billing";
+import { allowanceFor, paywallInApp } from "@/lib/paywall";
+import { makeUser } from "../helpers";
+import { makeChain, newOtid, notification, sign, txPayload, type Chain } from "../apple-jws";
+
+const h = vi.hoisted(() => ({ user: null as SessionUser | null, chain: null as unknown }));
+vi.mock("@/server/auth/current-user", () => ({
+  getSessionUser: async () => h.user,
+  ipFromHeaders: (hd: Headers) => hd.get("x-real-ip") ?? "203.0.113.9",
+}));
+// The routes pin Apple's real root; here they pin the test chain's, everything else is the real verifier.
+vi.mock("@/server/integrations/app-store", async (orig) => {
+  const real = await orig<typeof import("@/server/integrations/app-store")>();
+  const opts = () => ({ roots: [(h.chain as Chain).rootFingerprint] });
+  return {
+    ...real,
+    readSignedTransaction: (j: unknown) => real.readSignedTransaction(j, opts()),
+    readNotification: (j: unknown) => real.readNotification(j, opts()),
+  };
+});
+const txRoute = await import("@/app/api/app-store/transaction/route");
+const noteRoute = await import("@/app/api/app-store/notifications/route");
+const tokenRoute = await import("@/app/api/app-store/account-token/route");
+
+let chain: Chain;
+beforeAll(() => {
+  chain = makeChain();
+  h.chain = chain;
+});
+afterAll(closeDb);
+
+const post = (url: string, body: unknown, ip = "203.0.113.9") =>
+  new Request(`http://localhost${url}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "http://localhost", "x-real-ip": ip },
+    body: JSON.stringify(body),
+  });
+async function person() {
+  const { user } = await makeUser("Buyer");
+  h.user = { id: user.id, email: user.email, name: user.name, timezone: user.timezone, accountKind: "standard", plan: "free" };
+  const token = (await (await tokenRoute.GET()).json()).appAccountToken as string;
+  return { id: user.id, token };
+}
+// RLS applies to the test's own connection too: read a row the way the notification does, by naming its original transaction id.
+const rowOf = (otid: string) =>
+  getDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.apple_otid', ${otid}, true)`);
+    return (await tx.execute(sql`select * from app_store_subscriptions where original_transaction_id = ${otid}`)).rows[0] as
+      Record<string, unknown> | undefined;
+  });
+const proUntil = async (id: string) => (await getDb().select({ t: users.appleProUntil }).from(users).where(eq(users.id, id)))[0].t;
+const note = (type: string, tx: unknown, o: Parameters<typeof notification>[3] = {}) =>
+  noteRoute.POST(post("/api/app-store/notifications", { signedPayload: notification(chain, type, tx, o) }));
+
+describe("account token", () => {
+  it("is a stable uuid per person and needs a session", async () => {
+    const a = await person();
+    expect(a.token).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await (await tokenRoute.GET()).json()).appAccountToken).toBe(a.token);
+    const b = await person();
+    expect(b.token).not.toBe(a.token);
+    h.user = null;
+    expect((await tokenRoute.GET()).status).toBe(401);
+  });
+});
+
+describe("POST /api/app-store/transaction", () => {
+  it("saves a verified purchase tied to the person and turns Pro on", async () => {
+    const p = await person();
+    const otid = newOtid();
+    const expires = Date.now() + 30 * 86_400_000;
+    const res = await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: p.token, expires })) }));
+    expect(res.status).toBe(200);
+    expect(await rowOf(otid)).toMatchObject({ user_id: p.id, status: "active", environment: "sandbox" });
+    const until = await proUntil(p.id);
+    expect(until?.getTime()).toBe(expires);
+    expect(
+      isPro({ plan: "free", accountKind: "standard", appleProUntil: until }, { secretKey: "k", webhookSecret: "w", priceId: "p", appUrl: "http://x" }),
+    ).toBe(true);
+    // sending it again is the same row
+    expect(
+      (await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: p.token, expires })) }))).status,
+    ).toBe(200);
+    expect(await withUser(p.id, (s) => s.tx.select().from(appStoreSubscriptions))).toHaveLength(1);
+  });
+  it("refuses another person's token, a missing token, a wrong bundle, a tampered or unsigned body", async () => {
+    const a = await person();
+    const b = await person(); // the session is now b
+    const bad = async (jws: unknown, status: number) =>
+      expect((await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: jws }))).status).toBe(status);
+    await bad(sign(chain, txPayload({ otid: newOtid(), token: a.token })), 403);
+    await bad(sign(chain, txPayload({ otid: newOtid(), token: null })), 403);
+    await bad(sign(chain, txPayload({ otid: newOtid(), token: b.token, bundleId: "com.evil.app" })), 400);
+    const [x, , s] = sign(chain, txPayload({ otid: newOtid(), token: b.token })).split(".");
+    await bad(`${x}.${Buffer.from(JSON.stringify(txPayload({ otid: newOtid(), token: b.token }))).toString("base64url")}.${s}`, 400);
+    await bad(sign(makeChain(), txPayload({ otid: newOtid(), token: b.token })), 400);
+    await bad(undefined, 400);
+    expect(await proUntil(b.id)).toBeNull();
+    h.user = null;
+    await bad(sign(chain, txPayload({ otid: newOtid(), token: b.token })), 401);
+  });
+  it("a purchase already owned by someone else can't be taken", async () => {
+    const a = await person();
+    const otid = newOtid();
+    await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: a.token })) }));
+    await person(); // now b
+    const res = await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: a.token })) }));
+    expect(res.status).toBe(403);
+    expect((await rowOf(otid))?.user_id).toBe(a.id);
+  });
+});
+
+describe("POST /api/app-store/notifications", () => {
+  const start = async () => {
+    const p = await person();
+    const otid = newOtid();
+    const tx = txPayload({ otid, token: p.token, expires: Date.now() + 5 * 86_400_000 });
+    return { ...p, otid, tx };
+  };
+  it("rejects anything without a valid Apple signature, and records nothing", async () => {
+    const before = (await getDb().select().from(appStoreNotifications)).length;
+    expect((await noteRoute.POST(post("/api/app-store/notifications", { signedPayload: "a.b.c" }))).status).toBe(400);
+    expect((await noteRoute.POST(post("/api/app-store/notifications", {}))).status).toBe(400);
+    const forged = notification(makeChain(), "DID_RENEW", txPayload({ otid: newOtid() }));
+    expect((await noteRoute.POST(post("/api/app-store/notifications", { signedPayload: forged }))).status).toBe(400);
+    expect((await getDb().select().from(appStoreNotifications)).length).toBe(before);
+  });
+  it("SUBSCRIBED then DID_RENEW extends, and a repeat of the same notification does nothing", async () => {
+    const s = await start();
+    expect(((await (await note("SUBSCRIBED", s.tx, { subtype: "INITIAL_BUY" })).json()) as { outcome: string }).outcome).toBe("applied");
+    expect(await rowOf(s.otid)).toMatchObject({ user_id: s.id, status: "active" });
+    const later = Date.now() + 40 * 86_400_000;
+    const uuid = crypto.randomUUID();
+    const renew = { ...s.tx, expiresDate: later };
+    expect(((await (await note("DID_RENEW", renew, { uuid, signedDate: Date.now() + 10 })).json()) as { outcome: string }).outcome).toBe("applied");
+    expect((await proUntil(s.id))?.getTime()).toBe(later);
+    expect(((await (await note("DID_RENEW", { ...s.tx, expiresDate: later + 9e9 }, { uuid })).json()) as { outcome: string }).outcome).toBe("duplicate");
+    expect((await proUntil(s.id))?.getTime()).toBe(later);
+  });
+  it("DID_FAIL_TO_RENEW keeps Pro in grace and ends it otherwise; EXPIRED and GRACE_PERIOD_EXPIRED end it", async () => {
+    const s = await start();
+    await note("SUBSCRIBED", s.tx);
+    const graceEnd = Date.now() + 16 * 86_400_000;
+    await note("DID_FAIL_TO_RENEW", s.tx, {
+      subtype: "GRACE_PERIOD",
+      signedDate: Date.now() + 1,
+      renewal: { autoRenewStatus: 1, gracePeriodExpiresDate: graceEnd, originalTransactionId: s.otid },
+    });
+    expect(await rowOf(s.otid)).toMatchObject({ status: "grace" });
+    expect((await proUntil(s.id))?.getTime()).toBe(graceEnd);
+    await note("GRACE_PERIOD_EXPIRED", s.tx, { signedDate: Date.now() + 2 });
+    expect(await rowOf(s.otid)).toMatchObject({ status: "expired" });
+    expect(await proUntil(s.id)).toBeNull();
+    const t = await start();
+    await note("SUBSCRIBED", t.tx);
+    await note("DID_FAIL_TO_RENEW", t.tx, { signedDate: Date.now() + 1 });
+    expect(await rowOf(t.otid)).toMatchObject({ status: "billing_retry" });
+    expect(await proUntil(t.id)).toBeNull();
+    await note("EXPIRED", t.tx, { subtype: "VOLUNTARY", signedDate: Date.now() + 2 });
+    expect(await rowOf(t.otid)).toMatchObject({ status: "expired" });
+  });
+  it("REFUND and REVOKE end Pro at once, and a late older message can't bring it back", async () => {
+    for (const type of ["REFUND", "REVOKE"]) {
+      const s = await start();
+      await note("SUBSCRIBED", s.tx, { signedDate: 1000 });
+      await note(type, s.tx, { signedDate: 3000 });
+      expect(await rowOf(s.otid)).toMatchObject({ status: "revoked" });
+      expect((await rowOf(s.otid))?.revoked_at).toBeTruthy();
+      expect(await proUntil(s.id)).toBeNull();
+      expect(((await (await note("DID_RENEW", s.tx, { signedDate: 2000 })).json()) as { outcome: string }).outcome).toBe("ignored");
+      expect(await proUntil(s.id)).toBeNull();
+    }
+  });
+  it("DID_CHANGE_RENEWAL_STATUS flips auto-renew and nothing else", async () => {
+    const s = await start();
+    await note("SUBSCRIBED", s.tx, { signedDate: 1000 });
+    await note("DID_CHANGE_RENEWAL_STATUS", s.tx, {
+      subtype: "AUTO_RENEW_DISABLED",
+      signedDate: 2000,
+      renewal: { autoRenewStatus: 0, originalTransactionId: s.otid },
+    });
+    expect(await rowOf(s.otid)).toMatchObject({ auto_renew: false, status: "active" });
+    await note("DID_CHANGE_RENEWAL_STATUS", s.tx, {
+      subtype: "AUTO_RENEW_ENABLED",
+      signedDate: 3000,
+      renewal: { autoRenewStatus: 1, originalTransactionId: s.otid },
+    });
+    expect(await rowOf(s.otid)).toMatchObject({ auto_renew: true });
+  });
+  it("an unknown person is recorded and ignored; an unknown type changes nothing", async () => {
+    const uuid = crypto.randomUUID();
+    const r = await note("SUBSCRIBED", txPayload({ otid: newOtid(), token: crypto.randomUUID() }), { uuid });
+    expect(r.status).toBe(200);
+    expect(await getDb().select().from(appStoreNotifications).where(eq(appStoreNotifications.notificationUuid, uuid))).toMatchObject([
+      { outcome: "unknown_user" },
+    ]);
+    expect(await note("SUBSCRIBED", txPayload({ otid: newOtid(), token: null }))).toBeTruthy();
+    const s = await start();
+    await note("SUBSCRIBED", s.tx, { signedDate: 1000 });
+    await note("OFFER_REDEEMED", { ...s.tx, expiresDate: 1 }, { signedDate: 2000 });
+    expect(await rowOf(s.otid)).toMatchObject({ status: "active" });
+  });
+  it("a notification for a known purchase finds it without a token", async () => {
+    const s = await start();
+    await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid: s.otid, token: s.token })) }));
+    await note("EXPIRED", { ...s.tx, appAccountToken: undefined }, { signedDate: Date.now() + 5 });
+    expect(await rowOf(s.otid)).toMatchObject({ user_id: s.id, status: "expired" });
+  });
+});
+
+describe("row-level security", () => {
+  it("a person sees only their own entitlement, and without context none", async () => {
+    const a = await person();
+    const otid = newOtid();
+    await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: a.token })) }));
+    const b = await person();
+    const mine = await withUser(b.id, (s) => s.tx.select().from(appStoreSubscriptions));
+    expect(mine.find((r) => r.originalTransactionId === otid)).toBeUndefined();
+    const own = await withUser(a.id, (s) => s.tx.select().from(appStoreSubscriptions));
+    expect(own.map((r) => r.originalTransactionId)).toContain(otid);
+    expect(await getDb().select().from(appStoreSubscriptions)).toEqual([]);
+    // a write for someone else's user id is refused
+    await expect(
+      withUser(b.id, (s) =>
+        s.tx.insert(appStoreSubscriptions).values({ userId: a.id, productId: "x", originalTransactionId: newOtid(), environment: "sandbox", status: "active" }),
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe("isPro and the paywall flag", () => {
+  const cfg = { secretKey: "k", webhookSecret: "w", priceId: "p", appUrl: "http://x" };
+  it("an active Apple entitlement is Pro; an ended or empty one isn't", () => {
+    const free = { plan: "free" as const, accountKind: "standard" as const };
+    expect(isPro({ ...free, appleProUntil: new Date(Date.now() + 1000) }, cfg)).toBe(true);
+    expect(isPro({ ...free, appleProUntil: new Date(Date.now() - 1000) }, cfg)).toBe(false);
+    expect(isPro({ ...free, appleProUntil: null }, cfg)).toBe(false);
+    expect(isPro(free, cfg)).toBe(false);
+    expect(isPro({ plan: "pro", accountKind: "standard" }, cfg)).toBe(true);
+    expect(hasApplePro({ appleProUntil: undefined })).toBe(false);
+  });
+  it("the in-app paywall is off by default and then changes nothing", () => {
+    expect(paywallInApp({})).toBe(false);
+    expect(allowanceFor(false, {})).toMatchObject({ paid: true, connections: "all", voice: true });
+    expect(allowanceFor(false, { PAYWALL_IN_APP: "on" })).toMatchObject({ paid: false, connections: 1, voice: false });
+    expect(allowanceFor(true, { PAYWALL_IN_APP: "on" })).toMatchObject({ paid: true });
+  });
+});

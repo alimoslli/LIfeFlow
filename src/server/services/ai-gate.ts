@@ -50,6 +50,7 @@ export type SubjectHint = {
   id: string;
   timezone: string;
   plan?: "free" | "pro";
+  appleProUntil?: Date | null;
   accountKind: "standard" | "demo";
   preferences?: Parameters<typeof assistantProfile>[0];
 };
@@ -60,7 +61,14 @@ export async function subjectFor(userId: string, hint?: SubjectHint): Promise<Ai
   let u = hint;
   if (!u) {
     const [row] = await db
-      .select({ id: users.id, timezone: users.timezone, plan: users.plan, accountKind: users.accountKind, preferences: users.preferences })
+      .select({
+        id: users.id,
+        timezone: users.timezone,
+        plan: users.plan,
+        appleProUntil: users.appleProUntil,
+        accountKind: users.accountKind,
+        preferences: users.preferences,
+      })
       .from(users)
       .where(eq(users.id, userId));
     if (!row) throw new Error("Unknown user");
@@ -70,6 +78,7 @@ export async function subjectFor(userId: string, hint?: SubjectHint): Promise<Ai
     userId,
     tz: u.timezone,
     plan: u.plan,
+    appleProUntil: u.appleProUntil,
     accountKind: u.accountKind,
     isAdmin: u.accountKind === "standard" ? !!(await adminFor(db, userId)) : false,
     name: assistantProfile(u.preferences, u.timezone).name,

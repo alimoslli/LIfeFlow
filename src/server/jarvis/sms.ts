@@ -36,6 +36,7 @@ export async function answerText(
       preferences: users.preferences,
       phone: users.smsPhone,
       plan: users.plan,
+      appleProUntil: users.appleProUntil,
       suspendedAt: users.suspendedAt,
     })
     .from(users)
@@ -52,6 +53,7 @@ export async function answerText(
     accountKind: u.accountKind,
     preferences: u.preferences,
     plan: u.plan,
+    appleProUntil: u.appleProUntil,
   };
   if (!isPro(user)) {
     const note = "Texting your skyling is part of Pro. Upgrade in the app under Settings, Plan.";

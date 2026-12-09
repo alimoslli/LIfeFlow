@@ -83,7 +83,11 @@ export const PRO_FEATURES = {
   voice: "Voice",
 } as const;
 
-export const isPro = (user: Pick<SessionUser, "plan" | "accountKind">, cfg = billingConfig()) => !cfg || user.plan === "pro" || user.accountKind === "demo";
+/** Pro through an App Store subscription that hasn't ended (App Store notifications keep `appleProUntil`; the clock ends it on its own). */
+export const hasApplePro = (user: Pick<SessionUser, "appleProUntil">, now = new Date()) => !!user.appleProUntil && user.appleProUntil.getTime() > now.getTime();
+
+export const isPro = (user: Pick<SessionUser, "plan" | "accountKind" | "appleProUntil">, cfg = billingConfig()) =>
+  !cfg || user.plan === "pro" || user.accountKind === "demo" || hasApplePro(user);
 
 /**
  * Free inside the iPhone app until Apple in-app purchase exists (owner, 2026-12-07: "Keep them free in the app for now").
@@ -94,11 +98,15 @@ export const isPro = (user: Pick<SessionUser, "plan" | "accountKind">, cfg = bil
  */
 export const FREE_IN_APP = ["google", "microsoft", "canvas", "bank"] as const;
 export type FreeInApp = (typeof FREE_IN_APP)[number];
-export const canConnect = (user: Pick<SessionUser, "plan" | "accountKind">, what: FreeInApp, userAgent: string | null | undefined, cfg = billingConfig()) =>
-  isPro(user, cfg) || (FREE_IN_APP.includes(what) && isShellAgent(userAgent));
+export const canConnect = (
+  user: Pick<SessionUser, "plan" | "accountKind" | "appleProUntil">,
+  what: FreeInApp,
+  userAgent: string | null | undefined,
+  cfg = billingConfig(),
+) => isPro(user, cfg) || (FREE_IN_APP.includes(what) && isShellAgent(userAgent));
 
 /** Throws a 402 with a plain message when a Pro feature is used on the free plan. */
-export function requirePro(user: Pick<SessionUser, "plan" | "accountKind">, feature: keyof typeof PRO_FEATURES) {
+export function requirePro(user: Pick<SessionUser, "plan" | "accountKind" | "appleProUntil">, feature: keyof typeof PRO_FEATURES) {
   if (!isPro(user)) throw new HttpError(402, `${PRO_FEATURES[feature]} is part of Skylings Pro. Upgrade in Settings → Plan.`);
 }
 

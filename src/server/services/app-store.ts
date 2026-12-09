@@ -1,0 +1,184 @@
+import { and, eq, sql } from "drizzle-orm";
+import { getDb, type Database } from "@/server/db/client";
+import { appStoreNotifications, appStoreSubscriptions, users } from "@/server/db/schema";
+import { readNotification, type VerifiedNotification, type VerifiedTransaction } from "@/server/integrations/app-store";
+import { ServiceError } from "./errors";
+
+/**
+ * The App Store entitlement store (migration 0097). A subscription row exists only from an Apple-signed transaction the signed-in
+ * app sent (tied to the person by the uuid we issued them) or an Apple-signed notification. `users.apple_pro_until` mirrors it so
+ * the plan check (`isPro`) stays a plain read of the session's user; it is time-based, so an ended subscription stops counting even
+ * if a notification never arrives.
+ */
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type Status = "active" | "grace" | "billing_retry" | "expired" | "revoked";
+type Row = typeof appStoreSubscriptions.$inferSelect;
+
+/** The uuid the iPhone app gives StoreKit as `appAccountToken` for this person's purchases. Same value every time. */
+export async function accountTokenFor(userId: string, db: Database = getDb()): Promise<string> {
+  const [row] = await db.select({ t: users.appAccountToken }).from(users).where(eq(users.id, userId));
+  if (!row) throw new ServiceError("Not found");
+  return row.t;
+}
+
+/** When this entitlement stops granting Pro (null = it doesn't now). */
+export function proUntilOf(r: { status: Status; expiresAt: Date | null; graceExpiresAt: Date | null; revokedAt: Date | null }): Date | null {
+  if (r.revokedAt || r.status === "revoked") return null;
+  if (r.status === "active") return r.expiresAt;
+  if (r.status === "grace") return r.graceExpiresAt ?? r.expiresAt;
+  return null;
+}
+
+const proFrom = (r: Row): Status => (r.revokedAt ? "revoked" : r.status);
+
+async function recomputeProUntil(tx: Tx, userId: string) {
+  const rows = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.userId, userId));
+  const times = rows.map((r) => proUntilOf({ ...r, status: proFrom(r) })).filter((d): d is Date => d !== null);
+  const until = times.length ? new Date(Math.max(...times.map((d) => d.getTime()))) : null;
+  await tx.update(users).set({ appleProUntil: until }).where(eq(users.id, userId));
+}
+
+async function asUser(tx: Tx, userId: string, otid: string) {
+  await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+  await tx.execute(sql`select set_config('app.apple_otid', ${otid}, true)`);
+}
+
+function statusFromTransaction(t: VerifiedTransaction, now: Date): Status {
+  if (t.revokedAt) return "revoked";
+  return t.expiresAt && t.expiresAt > now ? "active" : "expired";
+}
+
+/**
+ * The signed-in app's purchase. `t` is already verified by readSignedTransaction. It is accepted only when it carries this person's
+ * own account token, so a transaction can't be handed to another account.
+ */
+export async function recordTransaction(userId: string, t: VerifiedTransaction, now = new Date(), db: Database = getDb()) {
+  if (!t.appAccountToken || t.appAccountToken !== (await accountTokenFor(userId, db)).toLowerCase()) {
+    throw new ServiceError("This purchase isn't tied to your account.");
+  }
+  return db.transaction(async (tx) => {
+    await asUser(tx, userId, t.originalTransactionId);
+    // first writer for a person to lock their entitlements (concurrent sends of the same purchase)
+    await tx.execute(sql`select id from users where id = ${userId} for update`);
+    const [existing] = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.originalTransactionId, t.originalTransactionId));
+    if (existing && existing.userId !== userId) throw new ServiceError("This purchase belongs to another account.");
+    if (existing?.lastSignedAt && existing.lastSignedAt > t.signedAt) {
+      await recomputeProUntil(tx, userId);
+      return { status: existing.status as Status, expiresAt: existing.expiresAt };
+    }
+    // a grace or retry state set by Apple's notifications is kept until a newer signed transaction replaces it
+    const status = statusFromTransaction(t, now);
+    const values = {
+      productId: t.productId,
+      environment: t.environment,
+      status,
+      expiresAt: t.expiresAt,
+      graceExpiresAt: status === "active" ? null : (existing?.graceExpiresAt ?? null),
+      revokedAt: t.revokedAt,
+      lastSignedAt: t.signedAt,
+    };
+    if (existing) await tx.update(appStoreSubscriptions).set(values).where(eq(appStoreSubscriptions.id, existing.id));
+    else await tx.insert(appStoreSubscriptions).values({ userId, originalTransactionId: t.originalTransactionId, source: "apple", ...values });
+    await recomputeProUntil(tx, userId);
+    return { status, expiresAt: t.expiresAt };
+  });
+}
+
+type Next = Partial<Pick<Row, "status" | "expiresAt" | "graceExpiresAt" | "autoRenew" | "revokedAt">>;
+
+/** What a notification type does to the entitlement. Unknown types change nothing (they are still recorded). */
+export function nextState(n: VerifiedNotification, now: Date): Next | null {
+  const t = n.transaction;
+  const base: Next = t ? { expiresAt: t.expiresAt } : {};
+  switch (n.type) {
+    case "SUBSCRIBED":
+    case "DID_RENEW":
+      if (!t) return null;
+      return {
+        ...base,
+        status: statusFromTransaction(t, now) === "revoked" ? "revoked" : "active",
+        graceExpiresAt: null,
+        revokedAt: t.revokedAt,
+        ...(n.renewal?.autoRenew != null ? { autoRenew: n.renewal.autoRenew } : {}),
+      };
+    case "DID_FAIL_TO_RENEW":
+      return n.subtype === "GRACE_PERIOD"
+        ? { ...base, status: "grace", graceExpiresAt: n.renewal?.graceUntil ?? null }
+        : { ...base, status: "billing_retry", graceExpiresAt: null };
+    case "EXPIRED":
+    case "GRACE_PERIOD_EXPIRED":
+      return { ...base, status: "expired", graceExpiresAt: null };
+    case "REFUND":
+    case "REVOKE":
+      return { ...base, status: "revoked", revokedAt: t?.revokedAt ?? n.signedAt };
+    case "DID_CHANGE_RENEWAL_STATUS":
+      return n.renewal?.autoRenew != null
+        ? { autoRenew: n.renewal.autoRenew }
+        : n.subtype === "AUTO_RENEW_DISABLED"
+          ? { autoRenew: false }
+          : n.subtype === "AUTO_RENEW_ENABLED"
+            ? { autoRenew: true }
+            : null;
+    default:
+      return null;
+  }
+}
+
+export type NotificationOutcome = "applied" | "unknown_user" | "ignored" | "duplicate";
+
+/**
+ * Handles a verified notification once (by its uuid). An unknown person is recorded and ignored; a failure part way rolls the whole
+ * thing back, so Apple's retry is handled afresh.
+ */
+export async function applyNotification(n: VerifiedNotification, now = new Date(), db: Database = getDb()): Promise<NotificationOutcome> {
+  return db.transaction(async (tx) => {
+    const [fresh] = await tx
+      .insert(appStoreNotifications)
+      .values({ notificationUuid: n.uuid, type: n.type, subtype: n.subtype, outcome: "ignored" })
+      .onConflictDoNothing()
+      .returning({ id: appStoreNotifications.notificationUuid });
+    if (!fresh) return "duplicate";
+    const finish = async (outcome: NotificationOutcome) => {
+      await tx.update(appStoreNotifications).set({ outcome }).where(eq(appStoreNotifications.notificationUuid, n.uuid));
+      return outcome;
+    };
+    const t = n.transaction;
+    if (!t) return "ignored";
+    await tx.execute(sql`select set_config('app.apple_otid', ${t.originalTransactionId}, true)`);
+    let [row] = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.originalTransactionId, t.originalTransactionId));
+    let userId = row?.userId;
+    if (!userId && t.appAccountToken) {
+      const [u] = await tx.select({ id: users.id }).from(users).where(eq(users.appAccountToken, t.appAccountToken));
+      userId = u?.id;
+    }
+    if (!userId) return finish("unknown_user");
+    await asUser(tx, userId, t.originalTransactionId);
+    await tx.execute(sql`select id from users where id = ${userId} for update`);
+    [row] = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.originalTransactionId, t.originalTransactionId));
+    const next = nextState(n, now);
+    if (!next) return finish("ignored");
+    if (row?.lastSignedAt && row.lastSignedAt > n.signedAt) return finish("ignored"); // an older message arriving late
+    if (row) {
+      await tx
+        .update(appStoreSubscriptions)
+        .set({ ...next, productId: t.productId, environment: t.environment, lastSignedAt: n.signedAt })
+        .where(and(eq(appStoreSubscriptions.id, row.id), eq(appStoreSubscriptions.userId, userId)));
+    } else {
+      const st = next.status ?? statusFromTransaction(t, now);
+      await tx.insert(appStoreSubscriptions).values({
+        userId,
+        originalTransactionId: t.originalTransactionId,
+        productId: t.productId,
+        environment: t.environment,
+        status: st,
+        expiresAt: next.expiresAt ?? t.expiresAt,
+        graceExpiresAt: next.graceExpiresAt ?? null,
+        autoRenew: next.autoRenew ?? true,
+        revokedAt: next.revokedAt ?? t.revokedAt,
+        lastSignedAt: n.signedAt,
+      });
+    }
+    await recomputeProUntil(tx, userId);
+    return finish("applied");
+  });
+}

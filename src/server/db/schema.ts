@@ -198,6 +198,13 @@ export const users = pgTable("users", {
   smsPhone: text("sms_phone").unique(),
   /** "pro" while a paid subscription is active (Stripe webhook keeps it in sync). */
   plan: text("plan").$type<"free" | "pro">().notNull().default("free"),
+  /** The uuid the iPhone app gives StoreKit as `appAccountToken` when this person buys; a purchase is theirs only if it carries it (migration 0097). */
+  appAccountToken: uuid("app_account_token")
+    .notNull()
+    .default(sql`gen_random_uuid()`)
+    .unique("users_app_account_token_uq"),
+  /** Pro through an App Store subscription until this moment (mirrors app_store_subscriptions; null = none). Stripe's `plan` is separate. */
+  appleProUntil: tstz("apple_pro_until"),
   stripeCustomerId: text("stripe_customer_id").unique(),
   /** Random code in this person's invite link (/?invite=<code>). Made the first time they open Invite friends. */
   inviteCode: text("invite_code").unique(),
@@ -2605,3 +2612,50 @@ export const hqConsequences = pgTable(
   },
   (t) => [index("hq_consequences_role_idx").on(t.role, t.createdAt)],
 );
+
+/**
+ * App Store subscriptions (migration 0097), one row per original transaction. Written only from an Apple-signed transaction or
+ * notification, verified in integrations/app-store.ts. Found by the notification before any user is known through the narrow
+ * "otid_lookup" policy (only the row whose original transaction id this transaction names).
+ */
+export const appStoreSubscriptions = pgTable(
+  "app_store_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userRef(),
+    source: text("source").notNull().default("apple"),
+    productId: text("product_id").notNull(),
+    originalTransactionId: text("original_transaction_id").notNull(),
+    environment: text("environment").$type<"sandbox" | "production">().notNull(),
+    status: text("status").$type<"active" | "grace" | "billing_retry" | "expired" | "revoked">().notNull(),
+    expiresAt: tstz("expires_at"),
+    graceExpiresAt: tstz("grace_expires_at"),
+    autoRenew: boolean("auto_renew").notNull().default(true),
+    revokedAt: tstz("revoked_at"),
+    /** The signedDate of the newest Apple message applied; an older one that arrives late is ignored. */
+    lastSignedAt: tstz("last_signed_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("app_store_subs_otid_uq").on(t.originalTransactionId),
+    index("app_store_subs_user_idx").on(t.userId),
+    ownerPolicy(),
+    pgPolicy("otid_lookup", {
+      as: "permissive",
+      for: "all",
+      using: sql`original_transaction_id = nullif(current_setting('app.apple_otid', true), '')`,
+      withCheck: sql`original_transaction_id = nullif(current_setting('app.apple_otid', true), '')`,
+    }),
+  ],
+);
+
+/** Notifications already handled (Apple retries): the uuid is the key. No user content, no payload. */
+export const appStoreNotifications = pgTable("app_store_notifications", {
+  notificationUuid: text("notification_uuid").primaryKey(),
+  type: text("type").notNull(),
+  subtype: text("subtype"),
+  /** "applied", "unknown_user" or "ignored". */
+  outcome: text("outcome").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
