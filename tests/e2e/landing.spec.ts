@@ -5,7 +5,7 @@ import { pool, whatUsersSee } from "./helpers";
 test("a signed-out visitor sees the landing page and can get started", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Every app sees one slice. Skylings sees all of it.");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Connect your life to one sky, where your skyling sees what's coming.");
   await expect(page.locator("[data-app-loading]")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "See what it does" })).toHaveAttribute("href", "#moments");
   // Real logos for what it connects to.
@@ -36,7 +36,7 @@ test("legal pages have a close button that goes back to where you were", async (
   await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy Policy" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Every app sees one slice. Skylings sees all of it.");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Connect your life to one sky, where your skyling sees what's coming.");
 
   await expect(page).toHaveURL(/\/$/);
 

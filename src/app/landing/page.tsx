@@ -149,11 +149,19 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               </p>
             )}
             <h1
-              className="animate-rise font-display text-[2.5rem] leading-[1.1] font-medium tracking-[-0.045em] text-balance sm:text-[4.25rem] lg:mt-4 lg:text-[4.6rem]"
+              className="animate-rise font-display text-[2.25rem] leading-[1.1] font-medium tracking-[-0.045em] text-balance sm:text-[3.5rem] lg:mt-4 lg:text-[3.7rem]"
               style={{ animationDelay: "60ms" }}
             >
-              Every app sees one slice.{" "}
-              <em className="lf-clip-text bg-gradient-to-r from-dawn-cream to-dawn-2 bg-clip-text text-transparent">Skylings sees all of it.</em>
+              Connect your life to one sky,{" "}
+              {/* owner, 2026-12-09: our own upright letters with a small lean (not the italic), in the soft yellow of the sun buttons */}
+              <em className="not-italic">
+                {"where your skyling sees what's coming.".split(" ").map((w, i) => (
+                  <span key={i}>
+                    {i > 0 && " "}
+                    <span className="lf-clip-text lf-lean inline-block bg-gradient-to-r from-dawn-1 to-[#ffdc84] bg-clip-text text-transparent">{w}</span>
+                  </span>
+                ))}
+              </em>
             </h1>
             <p
               className="animate-rise mt-5 max-w-[44ch] text-[1.0625rem] leading-relaxed text-white/80 max-lg:order-5 sm:text-[1.125rem]"
@@ -187,7 +195,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               className="animate-rise mt-6 flex flex-wrap gap-x-4 gap-y-1.5 pb-10 text-sm text-white/65 max-lg:order-7 lg:pb-0"
               style={{ animationDelay: "240ms" }}
             >
-              {["Set up in minutes", "Never moves your money", "Made by students"].map((t) => (
+              {["Texts you first, before things pile up", "Helps you plan for what's coming", "Made by students, for students"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 bg-star-gold" aria-hidden />
                   {t}
