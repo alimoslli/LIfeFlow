@@ -5,7 +5,8 @@
  * every gesture. The motion is one progress value p (0 Today .. 1 timeline), so it can be played, pulled and reversed.
  */
 import { EXAM_WORDS, isExam, pileDue, pileOf, sunTimes, type ClockData, type ClockItem } from "@/lib/day-clock";
-import { isFinished, isLate, itemColor, paintStrip, stripDark, wheelR, type SkyFace, type SkyGeo, type SkyState } from "./sky";
+import { isFinished, isLate, itemColor, paintStrip, PHONE_WATER, stripDark, wheelR, type SkyFace, type SkyGeo, type SkyState } from "./sky";
+import { anchorOf, concept, iconLift, isDeadline, isSpan, stripEdge } from "./concept";
 import { BOX_NOTCH_MIN, DECAY, FOLD_SWIPE_PX, NOTCH_MIN, minutesForPx, normalizeWheel, project, rubber, snapTarget, spring, velocity } from "./input";
 import { iconHtml } from "./pixel-icons";
 import { safeStopId } from "@/lib/today-stop";
@@ -51,6 +52,7 @@ export type DayClockHandle = {
   pinTime: () => number;
   /** Diagnostics (?debug=1 only): hold the motion at a point between Today (0) and the timeline (1). */
   seek: (p: number) => void;
+  view: (dt: number) => void;
   /** Pour into the week or fold back to now, as a tap would (the welcome opens it while people add their week). */
   setOpen: (open: boolean) => void;
   /** LifeFlow for Mac's box: one step earlier (-1) or later (1): a day on the open line, an hour on the wheel. */
@@ -134,11 +136,22 @@ const TILE_ICONS = { work: iconHtml("💼"), class: iconHtml("🎓"), due: iconH
 
 export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayClockOptions): DayClockHandle {
   const reduce = opts.reducedMotion;
+  {
+    // design concepts (never merged): the look the address asks for, for day-clock.css
+    const cc = concept();
+    if (cc.attach !== "cur") root.dataset.cattach = cc.attach;
+    if (cc.tile === "none") root.dataset.ctile = "none";
+    if (cc.line !== "cur") root.dataset.cline = cc.line;
+    if (cc.sky !== "cur") root.dataset.csky = cc.sky;
+  }
   // LifeFlow for Mac's widgets (data-bleed): the line and the sky fill the whole window to its edges, with no card of their
   // own inside it (the window's one shape clips them), the day picker and the tiles lie on the sky.
   const BLEED = root.dataset.bleed === "true";
-  const INSET = BLEED ? 0 : INSET_DEFAULT;
-  const WIN_R = BLEED ? 0 : WIN_R_DEFAULT;
+  // (design concept, round 3) one fixed frame: the line opens in the wheel's own sky, edge to edge, the same size
+  const FIXED = concept().frame === "fixed" && root.dataset.mode !== "widget" && !root.closest("[data-setup]");
+  if (FIXED) root.dataset.cframe = "fixed";
+  const INSET = BLEED || FIXED ? 0 : INSET_DEFAULT;
+  const WIN_R = BLEED || FIXED ? 0 : WIN_R_DEFAULT;
   // LifeFlow for Mac's box (data-press-only): the wheel turns and the line slides only under a press and drag (or a clear tap).
   // The pointer passing over it and a trackpad or mouse wheel scrolling past it move nothing (owner, 2026-12-02: "very hard to navigate").
   const PRESS_ONLY = root.dataset.pressOnly === "true";
@@ -190,6 +203,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     wrapTop: 52,
     winH: 260,
     wrapHor: 140,
+    valleyCap: 40,
     /** Where the card starts (a stack's list is cut to fit under it). */
     detailY: 0,
     /** The line's home scroll (now in the middle), and where a wrap started from when it wasn't home. */
@@ -305,7 +319,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     if (v == null) {
       // busier days stand taller; nights dip deeper the more they hold
       const n = DATED.filter((it) => !it.allDay && it.start >= h.a && it.start < h.b).length;
-      v = h.day ? clamp(42 + n * 7, 46, Math.max(46, G.wrapHor - 34 - TOP)) : -clamp(30 + n * 6, 34, G.winH - G.wrapHor - 36);
+      v = h.day ? clamp(42 + n * 7, 46, Math.max(46, G.wrapHor - 34 - TOP)) : -clamp(30 + n * 6, 34, root.dataset.cframe ? G.valleyCap : G.winH - G.wrapHor - 36);
       ampCache.set(h.a, v);
     }
     return v;
@@ -318,6 +332,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   function setSl(v: number) {
     trackWrap.scrollLeft = SLm = v;
     edgeWords();
+    if (strip) stripEdge(strip.el, SLm - strip.x0, VW());
   }
   /**
    * At the window's left and right sides a stop's words, a day's name and the time under the skyling fade out instead of being cut off by the edge
@@ -340,6 +355,15 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
   }
   const skyOpts = () => ({ inWeek, rise: SUN.rise, set: SUN.set });
   /** Where the open line is, for the sky's morph (at the line's current scroll, which is home while it moves). */
+  /** Design concept: where a stop sits on the open line (a block's middle with ?attach=on), as [x on the track, moment]. */
+  function nodeAt(n: { x: number; t: number; it: ClockItem; group: ClockItem[] | null }): [number, number] {
+    const cc = concept();
+    if (cc.attach !== "on" || n.group || !isSpan(n.it) || n.it.start !== n.t) return [n.x, n.t];
+    const t = anchorOf("on", n.it);
+    // never onto now (the skyling and its time stand there)
+    if (Math.abs(xAt(t) - TM.nowX) < 60) return [n.x, n.t];
+    return [xAt(t), t];
+  }
   function skyGeo(): SkyGeo | null {
     if (!TM.stops.length || !G.W) return null;
     const sl = SLm;
@@ -351,8 +375,13 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       tAtX: (x) => tAt(x - INSET + sl),
       nodes: TM.nodes
         .filter((n) => !n.it.someday && n.x > sl - 40 && n.x < sl + vw + 40)
-        .map((n) => ({ ids: (n.group ?? [n.it]).map((g) => g.id), t: n.t, x: INSET + n.x - sl, y: G.wrapTop + waveY(n.t), icon: n.it.icon })),
+        .map((n) => {
+          const [nx, nt] = nodeAt(n);
+          return { ids: (n.group ?? [n.it]).map((g) => g.id), t: nt, x: INSET + nx - sl, y: G.wrapTop + waveY(nt), icon: n.it.icon };
+        }),
       inWeek,
+      // (concept) the open line's 4 px grid in root coordinates: the strip starts on a multiple of 4 in the track
+      grid: [Math.round(INSET - sl), Math.round(G.wrapTop)],
     };
   }
   // The window's sky and line are painted for the stretch around what's in view and repainted as it scrolls far.
@@ -367,9 +396,11 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     const key = `${stripGen}|${S.now}|${G.winH}|${vw}`;
     if (strip?.key === key && sl >= strip.x0 && sl + vw <= strip.x1) {
       if (!strip.el.isConnected) track.prepend(strip.el);
+      stripEdge(strip.el, sl - strip.x0, vw);
       return;
     }
-    const x0 = Math.max(-INSET, sl - vw);
+    // (concept) on a multiple of 4, so a pixel line's cells stay on one grid as the strip is repainted
+    const x0 = Math.floor(Math.max(-INSET, sl - vw) / 4) * 4;
     const x1 = Math.min(TM.total + INSET, sl + 2 * vw);
     const el = strip?.el ?? (svg("svg", { class: "dc-strip", "aria-hidden": "true" }) as SVGSVGElement);
     if (!el.isConnected) track.prepend(el);
@@ -396,6 +427,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       items: DATED,
     });
     strip = { el, x0, x1, key };
+    stripEdge(el, sl - x0, vw);
   }
 
   /* ---------- haptics: native vibration where it exists, the iOS 18 switch tap where it doesn't ---------- */
@@ -427,9 +459,23 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     G.wrapTop = BLEED ? 0 : compact ? 6 : 52;
     G.winH = BLEED ? H : compact ? Math.max(120, H - 12) : Math.round(clamp(H * 0.44, 236, 300));
     G.wrapHor = Math.round(G.winH * 0.54);
+    // the fixed frame (a phone): the window is the wheel's sky, from behind the top bar to the water's end, and its horizon
+    // is the wheel's (sky.ts: hyC = H - PHONE_WATER, the box from -lift to H)
+    const fixedNow = FIXED && W < 768;
+    let chipAt = 0;
+    if (fixedNow) {
+      const lift = Math.round(Math.max(0, root.getBoundingClientRect().top + window.scrollY));
+      // the open line, its stops and the tiles keep today's place and size on the page (owner, 2026-12-09: "too small")
+      const winH0 = G.winH;
+      G.valleyCap = winH0 - Math.round(winH0 * 0.54) - 36;
+      G.wrapHor = 52 + Math.round(winH0 * 0.54) + lift;
+      chipAt = 52 + winH0 + 12;
+      G.wrapTop = -lift;
+      G.winH = H + lift;
+    }
     // the tiles 12 px under the window, and "Pin something" or a stop's card 12 px under the tiles (50 px tall); they
     // nearly touched at 2 px (owner, 2026-11-10: "how close they are")
-    const chipY = BLEED ? H - 62 : G.wrapTop + G.winH + 12;
+    const chipY = fixedNow ? chipAt : BLEED ? H - 62 : G.wrapTop + G.winH + 12;
     const detailY = (G.detailY = BLEED ? chipY : chipY + 50 + 12);
     Object.assign(hit.style, { left: "0px", top: `${compact ? 0 : 48}px`, width: `${W}px`, height: `${Math.round(H * (PRESS_ONLY ? 0.5 : 0.6))}px` });
     trackWrap.style.top = `${G.wrapTop}px`;
@@ -698,14 +744,23 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       const it = n.it;
       const b = html("button", `dc-node ${n.past ? "dc-past" : "dc-future"}${it.someday ? " dc-someday" : ""}`, track);
       b.type = "button";
-      b.style.left = `${n.x}px`;
+      const [nx, nt] = nodeAt(n);
+      b.style.left = `${nx}px`;
       // further from now, quieter: the week is full strength, months away fade to half
       const far = Math.abs(dayOf(n.t)) - 7;
       if (!it.someday && far > 0) b.style.opacity = String(Math.max(0.5, 1 - far / 90));
       b.dataset.id = n.id;
       const g = n.group ?? [it];
-      b.style.top = `${waveY(n.t)}px`;
-      const words = wordsPlace(waveY(n.t), 18, 58, 18);
+      b.style.top = `${waveY(nt)}px`;
+      const cc = concept();
+      const lift = iconLift(cc.attach, it);
+      const words = wordsPlace(waveY(nt), lift > 0 ? 18 + lift + 4 : 18, lift > 0 ? 58 + lift + 4 : 58, lift < 0 ? 18 - lift : 18);
+      if (cc.attach !== "cur") {
+        b.style.setProperty("--lift", `${lift}px`);
+        b.style.setProperty("--wt", `${40 + (lift > 0 ? lift + 4 : 0)}px`);
+        b.style.setProperty("--wu", `${40 + (lift < 0 ? -lift : 0)}px`);
+        b.dataset.ck = isDeadline(it) ? "due" : isSpan(it) ? "block" : "point";
+      }
       if (words) b.classList.add(words);
       b.style.setProperty("--c", itemColor(it));
       if (!it.someday && stripDark(n.t, skyOpts()) > 0.5) b.classList.add("dc-nt");
@@ -1878,6 +1933,7 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
     () => {
       SLm = trackWrap.scrollLeft;
       edgeWords();
+      if (strip) stripEdge(strip.el, SLm - strip.x0, VW());
       if (!S.open || scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => {
         scrollRaf = 0;
@@ -1977,6 +2033,10 @@ export function createDayClock(root: HTMLElement, initial: ClockData, opts: DayC
       if (S.anim || drag || wrap) S.dirty = true;
       else if (S.open) refreshOpen();
       else rebuild();
+    },
+    /** (debug) turn the closed wheel by dt minutes from now, as a drag would */
+    view(dt: number) {
+      setView(S.now + dt);
     },
     seek(p: number) {
       if (S.anim) return;
