@@ -13,10 +13,10 @@ vi.mock("@/server/integrations/plaid", async (orig) => ({
 import { GET as cron } from "@/app/api/cron/sync/route";
 import { createSession } from "@/server/auth/sessions";
 import { closeDb, getDb } from "@/server/db/client";
-import { connectionRegistry, integrations, jobLocks, sessions, users } from "@/server/db/schema";
+import { connectionRegistry, integrations, jobLocks, users } from "@/server/db/schema";
 import { exchangePublicToken } from "@/server/integrations/plaid";
 import { backoffMs, BACKOFF_MAX_MS } from "@/server/services/sync-backoff";
-import { makeUser, TZ } from "../helpers";
+import { makeUser } from "../helpers";
 
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY);
@@ -73,13 +73,6 @@ const runCron = async () =>
     resting: number;
   };
 const synced = (itemId: string) => mocks.sync.mock.calls.some((c) => (c as unknown[])[1] === itemId);
-const newData = () =>
-  webhook(
-    new Request("https://lifeflow.test/api/integrations/plaid/webhook", {
-      method: "POST",
-      body: JSON.stringify({ webhook_type: "TRANSACTIONS", webhook_code: "SYNC_UPDATES_AVAILABLE", item_id: "i" }),
-    }),
-  );
 
 type Acct = Awaited<ReturnType<typeof account>>;
 const row = async (a: Acct) => (await a.run((s) => s.tx.select().from(integrations).where(eq(integrations.id, a.item.id))))[0]!;
@@ -103,7 +96,7 @@ describe("a connection that keeps failing backs off", () => {
   });
 
   it("a failure is counted, the cron leaves it alone until the wait passes, then tries again; success resets", async () => {
-    const a = await account(30, 0.01);
+    const a = await account(30, 1);
     await createSession(getDb(), a.user.id);
     mocks.sync.mockImplementation(async () => {
       throw new Error("down");
@@ -121,6 +114,7 @@ describe("a connection that keeps failing backs off", () => {
     expect(out.resting).toBeGreaterThanOrEqual(1);
     // 2 failures wait 30 minutes: 20 minutes is too soon, 31 is enough
     await release();
+    mocks.sync.mockClear();
     await setAttempt(a, 20, 2);
     await runCron();
     expect(synced(a.item.id)).toBe(false);
