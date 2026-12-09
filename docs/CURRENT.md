@@ -15,7 +15,8 @@ The COO keeps this page current. Every chat reads it at start and right after it
 ## The launch path
 - Website waitlist, then an **App Store pre-order**, then release. Inside the iPhone app there is **no waitlist**: sign up and go straight into setup.
 - Order: the domain move and switch-over, then **build 2** on the owner's phone, then the **first TestFlight upload** (not build 1), then the App Store listing and review, then pre-order, then release.
-- Open for the owner: the company (an LLC, Apple's rule 5.1.1(ix) is the biggest review risk), the store name with or without "AI", the demo account, the pre-order date.
+- The company: the LLC papers are filed on 2027-01-04 (owner, 2026-12-09, on purpose for taxes). After California accepts it: the free D-U-N-S number through Apple's lookup, then Apple Developer enrollment as the company. Until then (owner, 2026-12-09): keep training, improving and fixing bugs, and make sure every connection works, so we submit to Apple as soon as the company is ready.
+- Open for the owner: the store name with or without "AI", the demo account, the pre-order date.
 
 ## How the app looks and moves (approved)
 - Navigation: one top bar, horizon tabs, a dock of Today, the skyling, Money, one life place, More.
