@@ -33,6 +33,7 @@ export type AiSubject = {
   userId: string;
   tz: string;
   plan?: "free" | "pro";
+  appleProUntil?: Date | null;
   accountKind: "standard" | "demo";
   isAdmin: boolean;
   /** The skyling's own name, for messages. */

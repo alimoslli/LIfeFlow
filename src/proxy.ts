@@ -27,6 +27,7 @@ const PUBLIC = [
   "/api/desktop/exchange",
   "/api/desktop/latest",
   "/api/billing/webhook",
+  "/api/app-store/notifications", // Apple's server notifications: nothing is done without a valid Apple signature
   "/terms",
   "/api/health",
   "/api/version",

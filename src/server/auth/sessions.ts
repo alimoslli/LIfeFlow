@@ -20,6 +20,8 @@ export type SessionUser = {
   accountKind: "standard" | "demo";
   preferences?: UserPreferences;
   plan?: "free" | "pro";
+  /** Pro through an App Store subscription until this moment (users.apple_pro_until); see billing.ts isPro. */
+  appleProUntil?: Date | null;
   /** Waitlist access (services/waitlist.ts); only matters while the owner's switch is on. */
   access?: "waiting" | "in";
 };
@@ -50,6 +52,7 @@ export async function validateSession(db: Database, token: string): Promise<Sess
         accountKind: users.accountKind,
         preferences: users.preferences,
         plan: users.plan,
+        appleProUntil: users.appleProUntil,
         access: users.access,
       },
     })

@@ -50,29 +50,39 @@ export type SubjectHint = {
   id: string;
   timezone: string;
   plan?: "free" | "pro";
+  appleProUntil?: Date | null;
   accountKind: "standard" | "demo";
   preferences?: Parameters<typeof assistantProfile>[0];
 };
 
-/** Who is asking, with the facts the limits need. A hint (a signed-in user) saves the lookup of their own row. */
+/**
+ * Who is asking, with the facts the limits need, always read from the person's own row (plan and App Store Pro included), so Stripe Pro and
+ * Apple Pro are capped the same everywhere. The plan facts (`plan`, `appleProUntil`) always come from the row, never a caller's hint, so a
+ * caller can't leave one out; the hint only saves reading the rest.
+ */
 export async function subjectFor(userId: string, hint?: SubjectHint): Promise<AiSubject> {
   const db = getDb();
-  let u = hint;
-  if (!u) {
-    const [row] = await db
-      .select({ id: users.id, timezone: users.timezone, plan: users.plan, accountKind: users.accountKind, preferences: users.preferences })
-      .from(users)
-      .where(eq(users.id, userId));
-    if (!row) throw new Error("Unknown user");
-    u = row;
-  }
+  const [u] = await db
+    .select({
+      id: users.id,
+      timezone: users.timezone,
+      plan: users.plan,
+      appleProUntil: users.appleProUntil,
+      accountKind: users.accountKind,
+      preferences: users.preferences,
+    })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!u) throw new Error("Unknown user");
+  const rest = hint ?? u;
   return {
     userId,
-    tz: u.timezone,
-    plan: u.plan,
-    accountKind: u.accountKind,
-    isAdmin: u.accountKind === "standard" ? !!(await adminFor(db, userId)) : false,
-    name: assistantProfile(u.preferences, u.timezone).name,
+    tz: rest.timezone,
+    plan: u.plan === "pro" ? "pro" : (hint?.plan ?? u.plan),
+    appleProUntil: u.appleProUntil,
+    accountKind: rest.accountKind,
+    isAdmin: rest.accountKind === "standard" ? !!(await adminFor(db, userId)) : false,
+    name: assistantProfile(rest.preferences, rest.timezone).name,
   };
 }
 
