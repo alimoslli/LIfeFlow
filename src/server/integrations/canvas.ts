@@ -8,6 +8,7 @@ import { assignments, calendarEvents, connectionRegistry, courseMaterials, cours
 import type { UserScope } from "../db/with-user";
 import { withJobLock } from "../db/job-lock";
 import { upsertProviderEvent } from "./calendar-upsert";
+import { fetchWithTimeout } from "./timeout";
 import { ServiceError } from "../services/errors";
 
 /**
@@ -34,10 +35,12 @@ async function get<T>(c: Creds, path: string, f: Fetch, maxPages = 10): Promise<
   const out: T[] = [];
   let url: string | null = `${c.baseUrl}${path}`;
   for (let page = 0; url && page < maxPages; page++) {
-    const res: Response | null = await f(url, { headers: { authorization: `Bearer ${c.token}`, accept: "application/json" } }).catch(() => null);
+    const res: Response | null = await fetchWithTimeout(f, url, { headers: { authorization: `Bearer ${c.token}`, accept: "application/json" } }).catch(
+      () => null,
+    );
     if (!res) throw new ServiceError("Couldn't reach Canvas. Check the address and try again.");
     if (res.status === 401) throw new ServiceError("Canvas didn't accept that access token. Make a new one and connect again.");
-    if (!res.ok) throw new ServiceError(`Canvas answered with an error (${res.status}).`);
+    if (!res.ok) throw new ServiceError("Canvas had a problem answering. Try again in a little while.");
     const body = (await res.json()) as T | T[];
     out.push(...(Array.isArray(body) ? body : [body]));
     url = res.headers.get("link")?.match(/<([^>]+)>;\s*rel="next"/)?.[1] ?? null;
@@ -110,11 +113,12 @@ export function canvasFeedUrl(raw: string) {
 
 const MAX_FEED_BYTES = 5_000_000;
 async function fetchFeed(url: string, f: Fetch) {
-  const res = await f(url, { headers: { accept: "text/calendar" }, redirect: "error" }).catch(() => null);
+  const res = await fetchWithTimeout(f, url, { headers: { accept: "text/calendar" }, redirect: "error" }).catch(() => null);
   if (!res) throw new ServiceError("Couldn't reach Canvas. Check the feed link and try again.");
   if (res.status === 401 || res.status === 404) throw new ServiceError("Canvas didn't recognise that feed link. Copy it again from Calendar → Calendar Feed.");
-  if (!res.ok) throw new ServiceError(`Canvas answered with an error (${res.status}).`);
-  const text = await res.text();
+  if (!res.ok) throw new ServiceError("Canvas had a problem answering. Try again in a little while.");
+  const text = await res.text().catch(() => null);
+  if (text === null) throw new ServiceError("Couldn't reach Canvas. Check the feed link and try again.");
   if (text.length > MAX_FEED_BYTES) throw new ServiceError("That calendar feed is too large to read.");
   if (!text.includes("BEGIN:VCALENDAR")) throw new ServiceError("That link isn't a Canvas calendar feed. Copy it from Calendar → Calendar Feed.");
   return text;
