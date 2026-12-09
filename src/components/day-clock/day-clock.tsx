@@ -184,8 +184,9 @@ export function DayClock({
     ctl.current?.(engine.current);
     // Diagnostics only (?debug=1): hold the motion at any point, for looking at it frame by frame.
     if (new URLSearchParams(window.location.search).get("debug") === "1")
-      (window as unknown as { lfClock?: { seek: (p: number) => void; visit: typeof sky.visit } }).lfClock = {
+      (window as unknown as { lfClock?: { seek: (p: number) => void; view: (dt: number) => void; visit: typeof sky.visit } }).lfClock = {
         seek: (p) => engine.current?.seek(p),
+        view: (dt) => engine.current?.view(dt),
         visit: sky.visit,
       };
     // anything that cheers the skylings (a claimed star, a save from the bar) makes the one on the sky jump for joy too

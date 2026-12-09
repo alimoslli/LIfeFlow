@@ -1215,3 +1215,212 @@ html[data-sky="dark"] .lf-appbar:not(.lf-appbar-scrolled) .text-text-2 {
     animation: none;
   }
 }
+
+/* ---- DESIGN CONCEPTS ONLY (2026-12-08, never merged): how a stop attaches to the open line (?attach=pins|on|lantern) ---- */
+.dc[data-cattach] .dc-n-ic {
+  z-index: 0;
+  transform: translateY(var(--lift, 0px));
+}
+.dc[data-cattach] .dc-sel .dc-n-ic {
+  transform: translateY(var(--lift, 0px)) scale(1.22);
+}
+.dc[data-cattach] .dc-n-t {
+  top: var(--wt, 40px);
+}
+.dc[data-cattach] .dc-n-n {
+  top: calc(var(--wt, 40px) + 13px);
+}
+.dc[data-cattach] .dc-up .dc-n-t {
+  top: auto;
+  bottom: var(--wu, 40px);
+}
+.dc[data-cattach] .dc-up .dc-n-n {
+  top: auto;
+  bottom: calc(var(--wu, 40px) + 13px);
+}
+/* pins: a foot on the line at its time and a short stem up to the icon */
+.dc[data-cattach="pins"] .dc-n-dot {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1.6px #ffffff;
+}
+.dc[data-cattach="pins"] .dc-n-dot::before {
+  content: "";
+  position: absolute;
+  left: 2.9px;
+  bottom: 6px;
+  width: 2.2px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--c);
+}
+/* on the line: a socket in the thing's colour; a deadline is a flag notch with its icon over it */
+.dc[data-cattach="on"] :is([data-ck="block"], [data-ck="point"]) .dc-n-ic::before {
+  content: "";
+  position: absolute;
+  inset: 0px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px var(--c);
+  z-index: -1;
+}
+.dc[data-cattach="on"] .dc-nt:is([data-ck="block"], [data-ck="point"]) .dc-n-ic::before {
+  background: #1e3150;
+}
+.dc[data-cattach="on"] [data-ck="due"] .dc-n-dot {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  margin: -8px 0 0 -1.5px;
+  border-radius: 1px;
+  background: #ef4444;
+}
+.dc[data-cattach="on"] [data-ck="due"] .dc-n-dot::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  border-left: 8px solid #ef4444;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+}
+/* lanterns: a small pixel tile on a thread, under the line (over it for a deadline) */
+.dc[data-cattach="lantern"] .dc-n-ic::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  background:
+    linear-gradient(var(--c), var(--c)) 4px calc(100% - 4px) / calc(100% - 8px) 2px no-repeat,
+    linear-gradient(#fffaf0, #fffaf0) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat,
+    #1f2a44;
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 2px,
+    calc(100% - 2px) 2px,
+    calc(100% - 2px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 2px),
+    calc(100% - 4px) calc(100% - 2px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 2px),
+    2px calc(100% - 2px),
+    2px calc(100% - 4px),
+    0 calc(100% - 4px),
+    0 4px,
+    2px 4px,
+    2px 2px,
+    4px 2px
+  );
+}
+.dc[data-cattach="lantern"] .dc-nt .dc-n-ic::before {
+  background:
+    linear-gradient(var(--c), var(--c)) 4px calc(100% - 4px) / calc(100% - 8px) 2px no-repeat,
+    linear-gradient(#22375c, #22375c) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat,
+    #0d1730;
+}
+.dc[data-cattach="lantern"] .dc-n-ic .dc-px {
+  filter: none;
+}
+.dc[data-cattach="lantern"] .dc-n-dot {
+  display: block;
+  position: absolute;
+  left: 21.25px;
+  top: 22px;
+  width: 1.5px;
+  height: calc(var(--lift, 0px) - 21px);
+  background: rgb(31 42 68 / 0.6);
+}
+.dc[data-cattach="lantern"] .dc-nt .dc-n-dot {
+  background: rgb(223 232 255 / 0.6);
+}
+.dc[data-cattach="lantern"] [data-ck="due"] .dc-n-dot {
+  top: auto;
+  bottom: 22px;
+  height: calc(-1 * var(--lift, 0px) - 21px);
+}
+
+/* ---- design concept, round 3 (?frame=fixed, ?extra=speech): one frame for the wheel and the line, a pixel speech box ---- */
+.dc[data-cframe="fixed"] .dc-trackwrap {
+  left: 0;
+  right: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* the wheel's own pixel line is shown until the move ends; then the line's, the same pixels, in the same frame */
+.dc[data-lineon="layer"] .dc-strip-line {
+  visibility: hidden;
+}
+/* (design concept) the skyling's message: a chat bubble from it, its name on top, its newest noticing under it */
+.dc-say {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 9;
+  width: max-content;
+  padding: 7px 12px 8px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #1f2a44;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(20, 30, 60, 0.18);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.28;
+  text-align: left;
+  pointer-events: none;
+}
+.dc-say[hidden] {
+  display: none;
+}
+.dc-say-n {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #c2621a;
+  margin-bottom: 1px;
+}
+.dc-say-t {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+/* the tail: a small rounded point under the bubble, toward the skyling */
+.dc-say::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: calc(var(--tail, 50%) - 7px);
+  width: 14px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 0 0 4px 0;
+  transform: rotate(45deg);
+}
+
+/* ---- design concept, round 4 (?tile=none): the stop's pixel icon stands on the line on its own, no tile or thread ---- */
+.dc[data-ctile="none"] .dc-n-ic::before,
+.dc[data-ctile="none"] .dc-n-dot {
+  display: none;
+}
+.dc[data-ctile="none"] .dc-n-ic {
+  filter: drop-shadow(0 0 1.5px rgb(255 255 255 / 0.85));
+}
+.dc[data-ctile="none"] .dc-nt .dc-n-ic {
+  filter: drop-shadow(0 0 1.5px rgb(13 23 48 / 0.9));
+}

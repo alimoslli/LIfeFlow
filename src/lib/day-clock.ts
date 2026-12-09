@@ -79,6 +79,8 @@ export type ClockData = {
   spentTodayCents: number | null;
   /** True when nothing is connected or added yet: the clock shows its hands and one way to start. */
   empty: boolean;
+  /** (design concept, round 3) the skyling's newest noticing, said over the wheel */
+  say?: { from: string; text: string } | null;
 };
 
 /** Agenda kinds as they arrive from services/calendar.ts getAgenda. */
