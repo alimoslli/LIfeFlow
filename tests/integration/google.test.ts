@@ -11,6 +11,8 @@ import {
   exchangeCode,
   getGoogleConnection,
   googleNeedsReauth,
+  runGoogleSyncPart,
+  GoogleError,
   newOAuthState,
   parseRecipients,
   readEmail,
@@ -319,5 +321,32 @@ describe("days off from the calendars they follow (owner, 2026-11-18)", () => {
     expect(g.calls.some((c) => c.url.includes("calendarList"))).toBe(false);
     const conn = (await run((s) => getGoogleConnection(s))) as { scopes: string[] };
     expect(needsCalendarList(conn.scopes)).toBe(true);
+  });
+});
+
+describe("a Google sync part that fails", () => {
+  it("saves a plain line on the connection, never provider text, and the other part still runs", async () => {
+    const g = fakeGoogle();
+    const u = await makeUser();
+    await u.run((s) => saveGoogleConnection(s, { refreshToken: "rt", accessToken: "a", expiresAt: Date.now() + 3_600_000, scope: SCOPE }, "x@y.z"));
+    const boom = async () => {
+      throw new Error("RAW provider text 503 internal_server_error");
+    };
+    await expect(runGoogleSyncPart(u.user.id, boom)).rejects.toThrow();
+    let conn = await u.run((s) => getGoogleConnection(s));
+    expect(conn?.lastError).toBe("Google sync didn't finish. It will try again soon.");
+    expect(conn?.status).toBe("connected");
+    // our own plain wording is kept
+    await expect(
+      runGoogleSyncPart(u.user.id, async () => {
+        throw new GoogleError("Google took too long to answer.");
+      }),
+    ).rejects.toThrow();
+    conn = await u.run((s) => getGoogleConnection(s));
+    expect(conn?.lastError).toBe("Google took too long to answer.");
+    // a part that works commits on its own
+    await expect(runGoogleSyncPart(u.user.id, (s) => syncGoogleCalendar(s, TZ, new Date(), g.f))).resolves.toBeTruthy();
+    conn = await u.run((s) => getGoogleConnection(s));
+    expect(conn?.lastError).toBeNull();
   });
 });

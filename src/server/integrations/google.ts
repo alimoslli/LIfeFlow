@@ -166,6 +166,26 @@ export async function saveGoogleConnection(scope: UserScope, creds: Creds, email
   }
 }
 
+/**
+ * Runs one part of the Google sync (calendar or Gmail) in its own transaction, so one failing doesn't skip or undo the other.
+ * A failure is saved as a plain line on the connection (our own GoogleError wording, or a fixed sentence: never provider text),
+ * then rethrown for the caller to count.
+ */
+export async function runGoogleSyncPart<T>(userId: string, part: (scope: UserScope) => Promise<T>): Promise<T> {
+  try {
+    return await withUser(userId, part);
+  } catch (e) {
+    const msg = e instanceof GoogleError ? e.message : "Google sync didn't finish. It will try again soon.";
+    await withUser(userId, (s) =>
+      s.tx
+        .update(integrations)
+        .set({ lastError: msg })
+        .where(and(eq(integrations.userId, userId), eq(integrations.provider, "google"))),
+    ).catch(() => undefined);
+    throw e;
+  }
+}
+
 /** True while the person must reconnect Google (the grant was removed); the sync cron skips it until then. */
 export async function googleNeedsReauth(userId: string) {
   return withUser(userId, async (s) => {

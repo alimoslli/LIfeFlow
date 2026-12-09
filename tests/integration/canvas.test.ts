@@ -4,11 +4,12 @@ import { addDaysStr, todayIn } from "@/lib/dates";
 import {
   mergeCanvasDuplicates,
   canvasBaseUrl,
-  canvasConnection,
   canvasFeedUrl,
   canvasKind,
   connectCanvas,
   connectCanvasFeed,
+  markCanvasError,
+  canvasConnection,
   syncCanvas,
   withCanvasLock,
 } from "@/server/integrations/canvas";
@@ -134,6 +135,15 @@ describe("Canvas", () => {
     const all = await run((s) => listAssignments(s, TZ, { view: "all" }));
     expect(all.map((x) => x.title).sort()).toEqual(["Paper 2", "QUIZ 8"]);
     expect(all.find((x) => x.title === "QUIZ 8")!.status).toBe("done"); // progress kept
+  });
+
+  it("saves a plain line on the connection when a sync fails, never raw error text", async () => {
+    const { run } = await makeUser();
+    const c = fakeCanvas("2026-11-10T15:00:00Z");
+    await run((s) => connectCanvas(s, "canvas.state.edu", TOKEN, c.fetchImpl));
+    expect(await run((s) => markCanvasError(s, new Error("ECONNRESET 10.0.0.1 secret")))).toBe("Canvas sync failed.");
+    const conn = await run((s) => canvasConnection(s));
+    expect(conn).toMatchObject({ status: "error", lastError: "Canvas sync failed." });
   });
 
   it("says a feed problem in plain words, with no status code", async () => {

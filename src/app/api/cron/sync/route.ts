@@ -4,10 +4,11 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { withJobLock, withPlaidSyncLock } from "@/server/db/job-lock";
 import { connectionRegistry, users } from "@/server/db/schema";
+import type { UserScope } from "@/server/db/with-user";
 import { withUser } from "@/server/db/with-user";
 import { openToApp } from "@/server/services/waitlist";
 import { errorResponse, HttpError } from "@/server/http";
-import { googleNeedsReauth, syncGoogleCalendar, syncGoogleEmail } from "@/server/integrations/google";
+import { googleNeedsReauth, runGoogleSyncPart, syncGoogleCalendar, syncGoogleEmail } from "@/server/integrations/google";
 import { microsoftNeedsReauth, syncMicrosoftConnection } from "@/server/integrations/microsoft";
 import { plaidNeedsReauth, syncConnection } from "@/server/integrations/plaid";
 import { markCanvasError, syncCanvas, withCanvasLock } from "@/server/integrations/canvas";
@@ -85,10 +86,17 @@ async function runSync() {
           skipped++;
           continue;
         }
-        await withUser(r.userId, async (s) => {
-          await syncGoogleCalendar(s, r.tz);
-          await syncGoogleEmail(s);
-        });
+        // Calendar and Gmail each run in their own transaction: one failing never skips the other.
+        const parts = [];
+        for (const part of [(sc: UserScope): Promise<unknown> => syncGoogleCalendar(sc, r.tz), (sc: UserScope): Promise<unknown> => syncGoogleEmail(sc)])
+          parts.push(
+            await runGoogleSyncPart(r.userId, part).then(
+              () => null,
+              (e: unknown) => ({ e }),
+            ),
+          );
+        const bad = parts.find((p) => p !== null);
+        if (bad) throw bad.e;
       } else if (r.provider === "outlook") {
         // Like Plaid: a connection waiting for Reconnect is skipped, and a failure is recorded on it (never stops the others).
         if (await microsoftNeedsReauth(r.userId)) {
