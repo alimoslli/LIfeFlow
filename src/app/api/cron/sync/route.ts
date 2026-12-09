@@ -14,6 +14,7 @@ import { plaidNeedsReauth, syncConnection } from "@/server/integrations/plaid";
 import { markCanvasError, syncCanvas, withCanvasLock } from "@/server/integrations/canvas";
 import { recordError } from "@/server/services/error-reports";
 import { retryLockClosing } from "@/server/services/onboarding";
+import { backoffActive, recordAttempt } from "@/server/services/sync-backoff";
 import { idleSyncDue, isIdle, lastSeenByUser } from "@/server/services/idle";
 
 export const dynamic = "force-dynamic";
@@ -61,11 +62,19 @@ async function runSync() {
   let skipped = 0;
   let resting = 0;
   for (const r of rows) {
+    const idle = isIdle(seen.get(r.userId), r.createdAt, now);
+    let tried = false;
     try {
-      if (isIdle(seen.get(r.userId), r.createdAt, now) && !(await withUser(r.userId, (s) => idleSyncDue(s, r.integrationId, now)))) {
+      if (idle && !(await withUser(r.userId, (s) => idleSyncDue(s, r.integrationId, now)))) {
         resting++;
         continue;
       }
+      // a connection that keeps failing waits longer each time (services/sync-backoff.ts)
+      if (await withUser(r.userId, (s) => backoffActive(s, r.integrationId, idle, now))) {
+        resting++;
+        continue;
+      }
+      tried = true;
       if (r.provider === "plaid") {
         // A connection waiting for the user to sign in again can't sync; skip it (no failed record every run) until Reconnect.
         if (await plaidNeedsReauth(r.userId, r.integrationId)) {
@@ -117,8 +126,10 @@ async function runSync() {
         }
       }
       ok++;
+      await withUser(r.userId, (s) => recordAttempt(s, r.integrationId, true)).catch(() => undefined);
     } catch (e) {
-      failed++; // the error is recorded on the connection for the user to see
+      failed++;
+      if (tried) await withUser(r.userId, (s) => recordAttempt(s, r.integrationId, false)).catch(() => undefined); // the error is recorded on the connection for the user to see
       // One scrubbed report per kind of failure (name only, never provider text or content); Microsoft and Plaid record their own.
       if (r.provider === "google" || r.provider === "canvas")
         await recordError(getDb(), {

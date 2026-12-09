@@ -662,6 +662,9 @@ export const integrations = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     lastSyncedAt: tstz("last_synced_at"),
+    /** The sync cron's last try and how many in a row failed (services/sync-backoff.ts). */
+    lastAttemptAt: tstz("last_attempt_at"),
+    failureCount: integer("failure_count").notNull().default(0),
     lastError: text("last_error"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: createdAt(),

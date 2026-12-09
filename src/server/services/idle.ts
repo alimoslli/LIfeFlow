@@ -10,8 +10,7 @@ import type { UserScope } from "../db/with-user";
  * them: once they open the app they are seen again, so their connections sync on the next sync run and Gmail filing is
  * back on the next morning run. Notifications are not paused; they are how the skyling brings people back.
  *
- * Follow-up, not handled here: a connection that keeps failing never updates `last_synced_at`, so it is tried on every
- * run even for an idle account (as it was before this rule).
+ * A connection that keeps failing waits longer each time (services/sync-backoff.ts), and an idle one no more than every 3 days.
  *
  * "Opened" is the newest `sessions.last_seen_at` (stamped every 10 minutes of use with the app's cookie session), or when
  * the account was made if it has no session left. The doors without a session (Apple Health, text messages, forwarded
