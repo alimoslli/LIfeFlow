@@ -108,6 +108,10 @@ export function nextState(n: VerifiedNotification, now: Date): Next | null {
     case "EXPIRED":
     case "GRACE_PERIOD_EXPIRED":
       return { ...base, status: "expired", graceExpiresAt: null };
+    case "REFUND_REVERSED":
+      // Apple took the refund back: the purchase counts again for what it was signed as
+      if (!t) return null;
+      return { ...base, status: t.expiresAt && t.expiresAt > now ? "active" : "expired", graceExpiresAt: null, revokedAt: null };
     case "REFUND":
     case "REVOKE":
       return { ...base, status: "revoked", revokedAt: t?.revokedAt ?? n.signedAt };
@@ -152,6 +156,9 @@ export async function applyNotification(n: VerifiedNotification, now = new Date(
       userId = u?.id;
     }
     if (!userId) return finish("unknown_user");
+    // an account locked under 13 is never written to (the lock keeps the subscription rows only so the owner can review them)
+    const [owner] = await tx.select({ prefs: users.preferences }).from(users).where(eq(users.id, userId));
+    if (!owner || owner.prefs?.ageBlockedAt) return finish("ignored");
     await asUser(tx, userId, t.originalTransactionId);
     await tx.execute(sql`select id from users where id = ${userId} for update`);
     [row] = await tx.select().from(appStoreSubscriptions).where(eq(appStoreSubscriptions.originalTransactionId, t.originalTransactionId));

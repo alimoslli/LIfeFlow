@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Card } from "@/components/ui/surface";
+import { hasApplePro } from "@/server/billing";
 import { requireUser, withCurrentUser } from "@/server/auth/current-user";
 import { moneyLocked } from "@/server/auth/money-lock";
 import { hideMoneyLabels, MONEY_TRASH_KINDS } from "@/server/auth/money-writes";
@@ -19,6 +20,7 @@ export const metadata: Metadata = { title: "Privacy and your data" };
 export default async function DataSettings() {
   const user = await requireUser({ account: true });
   const withPassword = await accountHasPassword(getDb(), user.id);
+  const applePro = hasApplePro(user);
   const appleLeft = await appleAccessNotRevocable(getDb(), user.id);
   // Recently deleted lives here now (it was its own page; owner's page map 2026-11-10).
   const trash = await withCurrentUser(async (s, u) => ({ items: await listTrash(s), tz: u.timezone }), { account: true });
@@ -63,6 +65,11 @@ export default async function DataSettings() {
         {appleLeft && (
           <p className="mt-2 text-sm text-text-2" data-testid="apple-remove-line">
             You signed in with Apple, so also remove Skylings in your Apple ID settings (Sign in with Apple).
+          </p>
+        )}
+        {applePro && (
+          <p className="mt-2 text-sm text-text-2" data-testid="apple-subscription-line">
+            Your subscription is through Apple. Cancel it in your Apple ID settings, or Apple keeps charging you.
           </p>
         )}
         <ActionForm action={deleteAccountAction} className="mt-4 max-w-sm">

@@ -1,4 +1,4 @@
-import { createSign, randomUUID, X509Certificate } from "node:crypto";
+import { createPrivateKey, createSign, randomUUID, X509Certificate } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ const sh = (args: string[], cwd: string) => execFileSync("openssl", args, { cwd,
 
 export type Chain = { x5c: string[]; leafKeyPem: string; rootFingerprint: string };
 
-export function makeChain(opts: { days?: number; leafOid?: boolean } = {}): Chain {
+export function makeChain(opts: { days?: number; leafOid?: boolean; rsaLeaf?: boolean; hiddenOid?: boolean; interIsCa?: boolean } = {}): Chain {
   const d = mkdtempSync(path.join(tmpdir(), "apple-"));
   const days = String(opts.days ?? 3650);
   writeFileSync(
@@ -18,10 +18,11 @@ export function makeChain(opts: { days?: number; leafOid?: boolean } = {}): Chai
       "[root]",
       "basicConstraints=critical,CA:TRUE",
       "[inter]",
-      "basicConstraints=critical,CA:TRUE",
+      ...(opts.interIsCa === false ? [] : ["basicConstraints=critical,CA:TRUE"]),
       "1.2.840.113635.100.6.2.1=ASN1:NULL",
       "[leaf]",
-      ...(opts.leafOid === false ? [] : ["1.2.840.113635.100.6.11.1=ASN1:NULL"]),
+      // hiddenOid: Apple's marker bytes sit inside another extension's value, which is not the marker extension
+      ...(opts.hiddenOid ? ["1.2.3.4=DER:060a2a864886f76364060b01"] : opts.leafOid === false ? [] : ["1.2.840.113635.100.6.11.1=ASN1:NULL"]),
     ].join("\n"),
   );
   sh(["ecparam", "-name", "secp384r1", "-genkey", "-noout", "-out", "root.key"], d);
@@ -69,7 +70,8 @@ export function makeChain(opts: { days?: number; leafOid?: boolean } = {}): Chai
     ],
     d,
   );
-  sh(["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", "leaf.key"], d);
+  if (opts.rsaLeaf) sh(["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", "leaf.key"], d);
+  else sh(["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", "leaf.key"], d);
   sh(["req", "-new", "-key", "leaf.key", "-subj", "/CN=Test Leaf", "-out", "leaf.csr"], d);
   sh(
     [
@@ -109,7 +111,10 @@ const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url")
 export function sign(chain: Chain, payload: unknown, header: Record<string, unknown> = {}) {
   const h = enc({ alg: "ES256", x5c: chain.x5c, ...header });
   const body = `${h}.${enc(payload)}`;
-  const sig = createSign("sha256").update(body).sign({ key: chain.leafKeyPem, dsaEncoding: "ieee-p1363" });
+  const rsa = chain.leafKeyPem.includes("BEGIN PRIVATE KEY") && createPrivateKey(chain.leafKeyPem).asymmetricKeyType === "rsa";
+  const sig = createSign("sha256")
+    .update(body)
+    .sign(rsa ? { key: chain.leafKeyPem } : { key: chain.leafKeyPem, dsaEncoding: "ieee-p1363" });
   return `${body}.${sig.toString("base64url")}`;
 }
 

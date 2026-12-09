@@ -35,8 +35,8 @@ CREATE INDEX IF NOT EXISTS "app_store_subs_user_idx" ON "app_store_subscriptions
 CREATE UNIQUE INDEX IF NOT EXISTS "users_app_account_token_uq" ON "users" USING btree ("app_account_token");--> statement-breakpoint
 DROP POLICY IF EXISTS "owner_isolation" ON "app_store_subscriptions";--> statement-breakpoint
 CREATE POLICY "owner_isolation" ON "app_store_subscriptions" AS PERMISSIVE FOR ALL TO public USING (user_id = nullif(current_setting('app.user_id', true), '')::uuid) WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '')::uuid);--> statement-breakpoint
--- Found by its original transaction id before any user is known (a notification from Apple): only the row this transaction names.
+-- Found by its original transaction id before any user is known (a notification from Apple): read-only, only the row this transaction names. Every write runs under app.user_id.
 DROP POLICY IF EXISTS "otid_lookup" ON "app_store_subscriptions";--> statement-breakpoint
-CREATE POLICY "otid_lookup" ON "app_store_subscriptions" AS PERMISSIVE FOR ALL TO public USING (original_transaction_id = nullif(current_setting('app.apple_otid', true), '')) WITH CHECK (original_transaction_id = nullif(current_setting('app.apple_otid', true), ''));--> statement-breakpoint
+CREATE POLICY "otid_lookup" ON "app_store_subscriptions" AS PERMISSIVE FOR SELECT TO public USING (original_transaction_id = nullif(current_setting('app.apple_otid', true), ''));--> statement-breakpoint
 -- FORCE RLS (see 0001).
 ALTER TABLE "app_store_subscriptions" FORCE ROW LEVEL SECURITY;

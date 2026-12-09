@@ -101,6 +101,8 @@ export type UserPreferences = {
   ageBlockedAt?: string;
   /** A locked account whose bank or Google link is still being closed at the provider (retried by the sync cron). */
   ageLockClosing?: boolean;
+  /** Set by the under-13 lock when an App Store subscription was running; the owner reviews it (it is never cancelled from here). */
+  ageLockPaidApple?: boolean;
   /** Where they work, typed in the welcome; kept while they connect (they leave and come back) and made an employer when setup finishes. */
   welcomeJob?: string;
   /** First-run setup: "pending" only for accounts created since onboarding launched. */
@@ -2643,9 +2645,8 @@ export const appStoreSubscriptions = pgTable(
     ownerPolicy(),
     pgPolicy("otid_lookup", {
       as: "permissive",
-      for: "all",
+      for: "select",
       using: sql`original_transaction_id = nullif(current_setting('app.apple_otid', true), '')`,
-      withCheck: sql`original_transaction_id = nullif(current_setting('app.apple_otid', true), '')`,
     }),
   ],
 );

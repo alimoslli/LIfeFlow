@@ -1,4 +1,4 @@
-import { createPublicKey, verify, X509Certificate } from "node:crypto";
+import { verify, X509Certificate } from "node:crypto";
 
 /**
  * Apple's signed messages (StoreKit 2 transactions and App Store Server Notifications V2) are JWS tokens signed by a leaf
@@ -19,9 +19,77 @@ export const APP_BUNDLE_ID = "com.skylingsapp.app";
  */
 export const APPLE_ROOT_CA_G3_SHA256 = "63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79";
 
-/** DER of the OIDs Apple puts on its certificates: the receipt-signing leaf and the WWDR intermediate. */
-const OID_LEAF = Buffer.from([0x06, 0x0a, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x63, 0x64, 0x06, 0x0b, 0x01]); // 1.2.840.113635.100.6.11.1
-const OID_INTERMEDIATE = Buffer.from([0x06, 0x0a, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x63, 0x64, 0x06, 0x02, 0x01]); // 1.2.840.113635.100.6.2.1
+/** Apple's marker extensions: the receipt-signing leaf and the WWDR intermediate. They must be real extensions, not bytes anywhere in the cert. */
+const OID_LEAF = "1.2.840.113635.100.6.11.1";
+const OID_INTERMEDIATE = "1.2.840.113635.100.6.2.1";
+const OID_BASIC_CONSTRAINTS = "2.5.29.19";
+
+type Der = { tag: number; start: number; end: number };
+function readDer(buf: Buffer, at: number): Der {
+  if (at + 2 > buf.length) throw new AppleJwsError("bad certificate");
+  const tag = buf[at];
+  let len = buf[at + 1];
+  let off = at + 2;
+  if (len & 0x80) {
+    const n = len & 0x7f;
+    if (n < 1 || n > 4 || off + n > buf.length) throw new AppleJwsError("bad certificate");
+    len = 0;
+    for (let i = 0; i < n; i++) len = len * 256 + buf[off + i];
+    off += n;
+  }
+  if (off + len > buf.length) throw new AppleJwsError("bad certificate");
+  return { tag, start: off, end: off + len };
+}
+const children = (buf: Buffer, d: Der) => {
+  const out: Der[] = [];
+  for (let at = d.start; at < d.end;) {
+    const c = readDer(buf, at);
+    out.push(c);
+    at = c.end;
+  }
+  return out;
+};
+function oidString(buf: Buffer, d: Der): string {
+  const b = buf.subarray(d.start, d.end);
+  const parts: number[] = [Math.floor(b[0] / 40), b[0] % 40];
+  let v = 0;
+  for (let i = 1; i < b.length; i++) {
+    v = v * 128 + (b[i] & 0x7f);
+    if (!(b[i] & 0x80)) {
+      parts.push(v);
+      v = 0;
+    }
+  }
+  return parts.join(".");
+}
+
+/** The certificate's real X.509 extensions: oid -> the extension's value bytes. Throws on anything malformed. */
+export function certExtensions(cert: X509Certificate): Map<string, Buffer> {
+  const raw = cert.raw;
+  const top = readDer(raw, 0);
+  const tbs = children(raw, top)[0];
+  const out = new Map<string, Buffer>();
+  for (const f of children(raw, tbs)) {
+    if (f.tag !== 0xa3) continue; // [3] EXPLICIT extensions
+    const list = children(raw, readDer(raw, f.start));
+    for (const ext of list) {
+      const parts = children(raw, ext);
+      const oid = oidString(raw, parts[0]);
+      const value = parts[parts.length - 1];
+      if (value.tag !== 0x04 || out.has(oid)) throw new AppleJwsError("bad extension");
+      out.set(oid, raw.subarray(value.start, value.end));
+    }
+  }
+  return out;
+}
+
+function isCa(cert: X509Certificate): boolean {
+  const v = certExtensions(cert).get(OID_BASIC_CONSTRAINTS);
+  if (!v) return false;
+  const seq = readDer(v, 0);
+  const first = children(v, seq)[0];
+  return !!first && first.tag === 0x01 && v[first.start] !== 0;
+}
 
 export class AppleJwsError extends Error {}
 
@@ -29,8 +97,6 @@ export type VerifyOptions = {
   /** Fingerprints (colon hex) the chain may end at. Default: Apple Root CA G3. Tests pass their own. */
   roots?: string[];
   now?: Date;
-  /** Marker OIDs are Apple-specific; tests with generated certs turn the check off only when they say so. */
-  requireAppleOids?: boolean;
 };
 
 const b64u = (s: string) => Buffer.from(s, "base64url");
@@ -64,16 +130,19 @@ export function verifyAppleJws<T = Record<string, unknown>>(jws: unknown, opts: 
   if (!root.verify(root.publicKey)) throw new AppleJwsError("root not self-signed");
   if (!inter.verify(root.publicKey)) throw new AppleJwsError("intermediate not signed by root");
   if (!leaf.verify(inter.publicKey)) throw new AppleJwsError("leaf not signed by intermediate");
-  if (opts.requireAppleOids !== false) {
-    if (!leaf.raw.includes(OID_LEAF)) throw new AppleJwsError("not an Apple receipt-signing certificate");
-    if (!inter.raw.includes(OID_INTERMEDIATE)) throw new AppleJwsError("not an Apple intermediate");
+  try {
+    if (!isCa(inter) || !isCa(root)) throw new AppleJwsError("not a certificate authority");
+    if (!certExtensions(leaf).has(OID_LEAF)) throw new AppleJwsError("not an Apple receipt-signing certificate");
+    if (!certExtensions(inter).has(OID_INTERMEDIATE)) throw new AppleJwsError("not an Apple intermediate");
+  } catch (e) {
+    throw e instanceof AppleJwsError ? e : new AppleJwsError("bad certificate");
   }
-  const ok = verify(
-    "sha256",
-    Buffer.from(`${parts[0]}.${parts[1]}`),
-    { key: createPublicKey(leaf.publicKey.export({ type: "spki", format: "pem" })), dsaEncoding: "ieee-p1363" },
-    b64u(parts[2]),
-  );
+  if (leaf.publicKey.asymmetricKeyType !== "ec" || leaf.publicKey.asymmetricKeyDetails?.namedCurve !== "prime256v1")
+    throw new AppleJwsError("leaf key must be P-256");
+  const sig = b64u(parts[2]);
+  if (sig.length !== 64) throw new AppleJwsError("bad signature");
+  const ok = verify("sha256", Buffer.from(`${parts[0]}.${parts[1]}`), { key: leaf.publicKey, dsaEncoding: "ieee-p1363" }, sig);
+
   if (!ok) throw new AppleJwsError("bad signature");
   try {
     const payload = JSON.parse(b64u(parts[1]).toString("utf8"));

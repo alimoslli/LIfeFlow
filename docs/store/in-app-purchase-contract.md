@@ -31,3 +31,6 @@ After a purchase, refresh the session's plan: Pro is on while `users.apple_pro_u
 - `PAYWALL_IN_APP=on` (default off) will use the free/paid split in `src/lib/paywall.ts`. Nothing reads it yet; connecting stays free in the app (`FREE_IN_APP`, `canConnect`) until the app sells the purchase, then that goes in a separate step.
 - Student price: `studentPriceEligible()` is the hook for a school-email check; today nobody qualifies.
 - Open: confirm `APPLE_ROOT_CA_G3_SHA256` in `src/server/integrations/app-store.ts` against Apple's downloaded certificate (apple.com was unreachable when this was built). A wrong value fails closed.
+
+## Open owner decision: sandbox purchases in production
+The server accepts Sandbox-environment transactions and notifications in production (stored as `sandbox`), because App Review and TestFlight buy through the sandbox. A sandbox purchase therefore grants real Pro on the live app. The owner decides whether to keep that after launch or refuse `sandbox` once review is done. No code change is made for it.

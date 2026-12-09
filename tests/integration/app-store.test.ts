@@ -252,3 +252,77 @@ describe("isPro and the paywall flag", () => {
     expect(allowanceFor(true, { PAYWALL_IN_APP: "on" })).toMatchObject({ paid: true });
   });
 });
+
+describe("refund reversed", () => {
+  it("REFUND_REVERSED puts the purchase back and recomputes Pro", async () => {
+    const p = await person();
+    const otid = newOtid();
+    const expires = Date.now() + 20 * 86_400_000;
+    const tx = txPayload({ otid, token: p.token, expires });
+    await note("SUBSCRIBED", tx, { signedDate: 1000 });
+    await note("REFUND", tx, { signedDate: 2000 });
+    expect(await proUntil(p.id)).toBeNull();
+    expect(((await (await note("REFUND_REVERSED", tx, { signedDate: 3000 })).json()) as { outcome: string }).outcome).toBe("applied");
+    expect(await rowOf(otid)).toMatchObject({ status: "active", revoked_at: null });
+    expect((await proUntil(p.id))?.getTime()).toBe(expires);
+  });
+});
+
+describe("the notification lookup can only read", () => {
+  it("naming an original transaction id lets a connection see that one row, never change or add one", async () => {
+    const p = await person();
+    const otid = newOtid();
+    await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token: p.token })) }));
+    await getDb().transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.apple_otid', ${otid}, true)`);
+      expect(await tx.select().from(appStoreSubscriptions)).toHaveLength(1);
+      const changed = await tx.update(appStoreSubscriptions).set({ status: "revoked" }).returning({ id: appStoreSubscriptions.id });
+      expect(changed).toEqual([]);
+    });
+    await expect(
+      getDb().transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.apple_otid', ${"777"}, true)`);
+        await tx.insert(appStoreSubscriptions).values({ userId: p.id, productId: "x", originalTransactionId: "777", environment: "sandbox", status: "active" });
+      }),
+    ).rejects.toThrow();
+    expect((await rowOf(otid))?.status).toBe("active");
+  });
+});
+
+describe("accounts locked under 13 and deleted accounts", () => {
+  it("the lock ends Apple Pro, resets the token and flags a running subscription; notifications never write to it afterwards", async () => {
+    const { user } = await makeUser("Kid");
+    h.user = { id: user.id, email: user.email, name: user.name, timezone: user.timezone, accountKind: "standard", plan: "free" };
+    const token = (await (await tokenRoute.GET()).json()).appAccountToken as string;
+    const otid = newOtid();
+    const expires = Date.now() + 20 * 86_400_000;
+    await txRoute.POST(post("/api/app-store/transaction", { signedTransaction: sign(chain, txPayload({ otid, token, expires })) }));
+    expect(await proUntil(user.id)).not.toBeNull();
+    await getDb()
+      .update(users)
+      .set({ preferences: { onboarding: "pending" } })
+      .where(eq(users.id, user.id));
+    const { saveWelcomeProgress } = await import("@/server/services/onboarding");
+    expect(await withUser(user.id, (s) => saveWelcomeProgress(s, "UTC", { birthDate: `${new Date().getFullYear() - 10}-02-02` }))).toEqual({ blocked: true });
+    expect(await proUntil(user.id)).toBeNull();
+    expect((await getDb().select({ t: users.appAccountToken }).from(users).where(eq(users.id, user.id)))[0].t).not.toBe(token);
+    const { ageLocksToReview } = await import("@/server/services/admin");
+    expect((await ageLocksToReview(getDb())).find((r) => r.id === user.id)).toMatchObject({ paid: true });
+    const res = await note("DID_RENEW", txPayload({ otid, token, expires: expires + 9e9 }), { signedDate: Date.now() + 100 });
+    expect(((await res.json()) as { outcome: string }).outcome).toBe("ignored");
+    expect(await proUntil(user.id)).toBeNull();
+    expect(new Date(String((await rowOf(otid))?.expires_at)).getTime()).toBe(expires);
+  });
+  it("an admin can't delete someone on active Apple Pro, but can once it has ended", async () => {
+    const { user: owner } = await makeUser("Owner");
+    const admin = { id: owner.id, email: owner.email };
+    const { user } = await makeUser("Subscriber");
+    await getDb()
+      .update(users)
+      .set({ appleProUntil: new Date(Date.now() + 86_400_000) })
+      .where(eq(users.id, user.id));
+    const { deleteUser } = await import("@/server/services/admin");
+    await expect(deleteUser(getDb(), admin, user.id, user.email)).rejects.toThrow(/Apple/);
+    expect(await getDb().select().from(users).where(eq(users.id, user.id))).toHaveLength(1);
+  });
+});

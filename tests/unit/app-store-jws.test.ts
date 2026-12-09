@@ -48,6 +48,20 @@ describe("Apple JWS verification", () => {
     const plain = makeChain({ leafOid: false });
     expect(() => verifyAppleJws(sign(plain, {}), { roots: [plain.rootFingerprint] })).toThrow("receipt-signing");
   });
+  it("refuses an RSA leaf signed RS256 under an ES256 header, with Apple's OID hidden inside another extension (the reviewer's forgery)", () => {
+    const forged = makeChain({ rsaLeaf: true, hiddenOid: true });
+    expect(() => verifyAppleJws(sign(forged, { hi: 1 }), { roots: [forged.rootFingerprint] })).toThrow(AppleJwsError);
+  });
+  it("refuses an RSA leaf even with the real marker extension, and a hidden marker with an EC leaf", () => {
+    const rsa = makeChain({ rsaLeaf: true });
+    expect(() => verifyAppleJws(sign(rsa, {}), { roots: [rsa.rootFingerprint] })).toThrow("P-256");
+    const hidden = makeChain({ hiddenOid: true });
+    expect(() => verifyAppleJws(sign(hidden, {}), { roots: [hidden.rootFingerprint] })).toThrow("receipt-signing");
+  });
+  it("refuses an intermediate that isn't a CA", () => {
+    const c = makeChain({ interIsCa: false });
+    expect(() => verifyAppleJws(sign(c, {}), { roots: [c.rootFingerprint] })).toThrow("authority");
+  });
   it("refuses a wrong algorithm, a missing chain, and junk", () => {
     expect(() => verifyAppleJws(sign(chain, {}, { alg: "none" }), opts())).toThrow("bad algorithm");
     expect(() => verifyAppleJws(sign(chain, {}, { x5c: [] }), opts())).toThrow("bad chain");

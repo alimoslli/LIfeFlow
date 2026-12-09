@@ -4,7 +4,7 @@ import { COMPANION_KEYS, SKY_CHOICE } from "@/lib/companions";
 import { AGE_LINE, BIRTHDAY_NEEDED, CHECK_YEAR, birthDateProblem, isUnderAge } from "@/lib/birthday";
 import { todayIn } from "@/lib/dates";
 import { ServiceError } from "./errors";
-import { emailConfirmations, integrations, ownerInbox, users, waitlistReferrals } from "../db/schema";
+import { appStoreSubscriptions, emailConfirmations, integrations, ownerInbox, users, waitlistReferrals } from "../db/schema";
 import { closeAtProvider, OUTSIDE_PROVIDERS } from "./account-cleanup";
 import { provisionalName } from "@/lib/provisional-name";
 import type { Database } from "../db/client";
@@ -55,6 +55,8 @@ export const KEEP_ON_LOCK = new Set([
   "auth_challenges",
   "password_resets",
   "audit_events",
+  // billing facts only (no content): kept so the owner can review a subscription still running, as with the Stripe customer id
+  "app_store_subscriptions",
 ]);
 
 /**
@@ -117,6 +119,9 @@ async function blockUnderAge(scope: UserScope, prefs: Prefs) {
       await scope.tx.delete(integrations).where(and(eq(integrations.userId, scope.userId), sql`not (${inArray(integrations.provider, OUTSIDE_PROVIDERS)})`));
     else await scope.tx.execute(sql`delete from ${sql.identifier(table_name)} where user_id = ${scope.userId}`);
   }
+  const paidApple = (
+    await scope.tx.select({ s: appStoreSubscriptions.status }).from(appStoreSubscriptions).where(eq(appStoreSubscriptions.userId, scope.userId))
+  ).some((r) => r.s === "active" || r.s === "grace" || r.s === "billing_retry");
   // their AI allowance counters and anything set aside for them (numbers keyed by their id, not a table with a user column)
   await deleteUserBudgets(scope.userId, scope.tx);
   // people they invited no longer point at them (they keep their own accounts)
@@ -134,7 +139,15 @@ async function blockUnderAge(scope: UserScope, prefs: Prefs) {
       invitedBy: null,
       acceptedAt: null,
       emailVerifiedAt: null,
-      preferences: { onboarding: prefs.onboarding, ageBlockedAt: at, ...(outside.length ? { ageLockClosing: true } : {}) },
+      // Pro through Apple stops now, and the token StoreKit was given for them is no longer theirs
+      appleProUntil: null,
+      appAccountToken: sql`gen_random_uuid()`,
+      preferences: {
+        onboarding: prefs.onboarding,
+        ageBlockedAt: at,
+        ...(outside.length ? { ageLockClosing: true } : {}),
+        ...(paidApple ? { ageLockPaidApple: true } : {}),
+      },
     })
     .where(eq(users.id, scope.userId));
   return { blocked: true as const };

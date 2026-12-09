@@ -821,12 +821,11 @@
         "otid_lookup": {
           "name": "otid_lookup",
           "as": "PERMISSIVE",
-          "for": "ALL",
+          "for": "SELECT",
           "to": [
             "public"
           ],
-          "using": "original_transaction_id = nullif(current_setting('app.apple_otid', true), '')",
-          "withCheck": "original_transaction_id = nullif(current_setting('app.apple_otid', true), '')"
+          "using": "original_transaction_id = nullif(current_setting('app.apple_otid', true), '')"
         }
       },
       "checkConstraints": {},
