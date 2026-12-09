@@ -7,10 +7,11 @@ import { connectionRegistry, users } from "@/server/db/schema";
 import { withUser } from "@/server/db/with-user";
 import { openToApp } from "@/server/services/waitlist";
 import { errorResponse, HttpError } from "@/server/http";
-import { syncGoogleCalendar, syncGoogleEmail } from "@/server/integrations/google";
+import { googleNeedsReauth, syncGoogleCalendar, syncGoogleEmail } from "@/server/integrations/google";
 import { microsoftNeedsReauth, syncMicrosoftConnection } from "@/server/integrations/microsoft";
 import { plaidNeedsReauth, syncConnection } from "@/server/integrations/plaid";
 import { markCanvasError, syncCanvas, withCanvasLock } from "@/server/integrations/canvas";
+import { recordError } from "@/server/services/error-reports";
 import { retryLockClosing } from "@/server/services/onboarding";
 import { idleSyncDue, isIdle, lastSeenByUser } from "@/server/services/idle";
 
@@ -78,12 +79,17 @@ async function runSync() {
           skipped++;
           continue;
         }
-      } else if (r.provider === "google")
+      } else if (r.provider === "google") {
+        // A removed grant can't sync; skip it (no failed record every run) until Reconnect.
+        if (await googleNeedsReauth(r.userId)) {
+          skipped++;
+          continue;
+        }
         await withUser(r.userId, async (s) => {
           await syncGoogleCalendar(s, r.tz);
           await syncGoogleEmail(s);
         });
-      else if (r.provider === "outlook") {
+      } else if (r.provider === "outlook") {
         // Like Plaid: a connection waiting for Reconnect is skipped, and a failure is recorded on it (never stops the others).
         if (await microsoftNeedsReauth(r.userId)) {
           skipped++;
@@ -103,8 +109,11 @@ async function runSync() {
         }
       }
       ok++;
-    } catch {
+    } catch (e) {
       failed++; // the error is recorded on the connection for the user to see
+      // One scrubbed report per kind of failure (name only, never provider text or content); Microsoft and Plaid record their own.
+      if (r.provider === "google" || r.provider === "canvas")
+        await recordError(getDb(), { source: "server", route: "/api/cron/sync", message: `${r.provider} sync failed: ${e instanceof Error ? e.name : "Error"}` }).catch(() => undefined);
     }
   }
   // bank and Google links of accounts locked under 13 that didn't close at the provider the first time

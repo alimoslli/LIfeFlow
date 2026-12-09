@@ -14,10 +14,11 @@ import {
   type AccountType,
   type TransactionKind,
 } from "../db/schema";
-import type { Database } from "../db/client";
+import { getDb, type Database } from "../db/client";
 import { withUser, type UserScope } from "../db/with-user";
 import { cleanVendorName } from "@/lib/vendor";
 import { fetchWithTimeout } from "./timeout";
+import { recordError } from "../services/error-reports";
 import { tidyForUser } from "../services/finance/tidy";
 import { settleOwnMoves } from "../services/finance/own-moves";
 import { dropBankPay, settleBankPay } from "../services/finance/bank-pay";
@@ -453,6 +454,12 @@ export async function syncConnection(userId: string, integrationId: string, tz: 
         })
         .where(and(eq(integrations.id, integrationId), eq(integrations.userId, userId)));
       await s.tx.insert(syncJobs).values({ userId, integrationId, kind: "plaid.sync", status: "failed", finishedAt: new Date(), error: msg });
+    }).catch(() => undefined);
+    // one scrubbed report per kind of failure (names and Plaid's code only, never the bank's text)
+    await recordError(getDb(), {
+      source: "server",
+      route: "/api/cron/sync",
+      message: `plaid sync failed: ${e instanceof PlaidError ? (e.code ?? "error") : e instanceof Error ? e.name : "Error"}`,
     }).catch(() => undefined);
     throw e;
   }

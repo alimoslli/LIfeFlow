@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gte, lte, notInArray, notLike } from "drizzle-orm";
+import { and, eq, gte, lte, notInArray, notLike, sql } from "drizzle-orm";
 import { addDaysStr, localDateOf, localToInstant, startOfLocalDay } from "@/lib/dates";
 import { isDayOff } from "@/lib/holidays";
 import { truncate } from "@/lib/utils";
@@ -149,7 +149,7 @@ export async function saveGoogleConnection(scope: UserScope, creds: Creds, email
     lastError: null,
   };
   const existing = await getGoogleConnection(scope);
-  if (existing) await scope.tx.update(integrations).set(values).where(eq(integrations.id, existing.id));
+  if (existing) await scope.tx.update(integrations).set({ ...values, metadata: sql`${integrations.metadata} - 'needsReauth'` }).where(eq(integrations.id, existing.id));
   else {
     const [row] = await scope.tx
       .insert(integrations)
@@ -160,6 +160,14 @@ export async function saveGoogleConnection(scope: UserScope, creds: Creds, email
       .values({ userId: scope.userId, provider: "google", integrationId: row.id, externalId: "primary" })
       .onConflictDoNothing();
   }
+}
+
+/** True while the person must reconnect Google (the grant was removed); the sync cron skips it until then. */
+export async function googleNeedsReauth(userId: string) {
+  return withUser(userId, async (s) => {
+    const c = await getGoogleConnection(s);
+    return c?.status === "error" && c.metadata?.needsReauth === true;
+  });
 }
 
 export async function getGoogleConnection(scope: UserScope) {
@@ -189,7 +197,12 @@ async function accessToken(scope: UserScope, f: Fetch, force = false): Promise<s
     await withUser(scope.userId, (s2) =>
       s2.tx
         .update(integrations)
-        .set({ status: "error", lastError: revoked ? "Google access was removed. Reconnect Google." : "Couldn't refresh Google access." })
+        .set({
+          status: "error",
+          lastError: revoked ? "Google access was removed. Reconnect Google." : "Couldn't refresh Google access.",
+          // a removed grant can't come back by retrying: the sync cron waits for Reconnect
+          ...(revoked && { metadata: sql`${integrations.metadata} || '{"needsReauth": true}'::jsonb` }),
+        })
         .where(eq(integrations.id, conn.id)),
     );
     throw new GoogleError(revoked ? "Google access was removed. Reconnect Google in Settings, Integrations." : "Couldn't reach Google right now.", revoked);

@@ -10,6 +10,7 @@ import {
   disconnectGoogle,
   exchangeCode,
   getGoogleConnection,
+  googleNeedsReauth,
   newOAuthState,
   parseRecipients,
   readEmail,
@@ -207,7 +208,11 @@ describe("token refresh", () => {
     await u.run((s) => saveGoogleConnection(s, { refreshToken: "rt", accessToken: "old", expiresAt: Date.now() - 1000, scope: SCOPE }, "x@y.z"));
     await expect(u.run((s) => searchEmail(s, "x", 1, g.f))).rejects.toThrow(/Reconnect/);
     const conn = await u.run((s) => getGoogleConnection(s));
-    expect(conn).toMatchObject({ status: "error" });
+    expect(conn).toMatchObject({ status: "error", metadata: { needsReauth: true } });
+    // the cron waits for Reconnect, and reconnecting clears it
+    expect(await googleNeedsReauth(u.user.id)).toBe(true);
+    await u.run((s) => saveGoogleConnection(s, { refreshToken: "rt2", accessToken: "new", expiresAt: Date.now() + 3_600_000, scope: SCOPE }, "x@y.z"));
+    expect(await googleNeedsReauth(u.user.id)).toBe(false);
   });
 });
 
