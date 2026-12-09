@@ -66,3 +66,28 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+/// iOS 27 needs the scene lifecycle: this creates the app's window on the scene and passes links to AppDelegate, as before.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = UIStoryboard(name: "Main", bundle: nil).instantiateInitialViewController()
+        self.window = window
+        window.makeKeyAndVisible()
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        guard let app = UIApplication.shared.delegate as? AppDelegate else { return }
+        for context in URLContexts {
+            _ = app.application(UIApplication.shared, open: context.url, options: [:])
+        }
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        guard let app = UIApplication.shared.delegate as? AppDelegate else { return }
+        _ = app.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+    }
+}
