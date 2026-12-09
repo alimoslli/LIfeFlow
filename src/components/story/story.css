@@ -1,0 +1,30 @@
+.lf-accent {
+  font-style: normal;
+  display: inline-block;
+  transform: skewX(-6deg);
+  background: linear-gradient(180deg, #fff4cf 0%, #ffdc84 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.06em;
+}
+.lf-reveal[data-r="armed"] { opacity: 0; transform: translateY(18px) scale(0.97); }
+.lf-reveal[data-r="in"] { opacity: 1; transform: none; transition: opacity 0.6s ease calc(var(--d, 0ms)), transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(var(--d, 0ms)); }
+
+.lf-story { position: relative; --sp: 0; }
+.lf-story-stage {
+  position: sticky; top: 0.5rem; z-index: 5;
+}
+.lf-story-steps { position: relative; }
+.lf-step { min-height: 62vh; display: flex; flex-direction: column; justify-content: center; padding: 1.5rem 0; opacity: 1; }
+.lf-story[data-armed="on"] .lf-step { opacity: 0.38; transition: opacity 0.5s ease; }
+.lf-story[data-armed="on"] .lf-step[data-seen] { opacity: 0.38; }
+.lf-story[data-armed="on"] .lf-step:hover, .lf-story[data-armed="on"] .lf-step[data-now] { opacity: 1; }
+@media (min-width: 1024px) {
+  .lf-story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3.5rem; }
+  .lf-story-stage { order: 2; top: 6rem; align-self: start; height: max-content; }
+  .lf-step { min-height: 78vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+}

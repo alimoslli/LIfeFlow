@@ -8,7 +8,7 @@ import { BrandLockup } from "@/components/brand/brand-mark";
 import { CanvasLogo, GmailLogo, GoogleCalendarLogo, MicrosoftLogo } from "@/components/landing/logos";
 import { PixelHills } from "@/components/landing/pixel-hills";
 import { CompanionGlyph } from "@/components/sky/companion-glyph";
-import { CastCards } from "@/components/skylings/cast-cards";
+import { RewardsSection } from "@/components/skylings/rewards-section";
 import { NightSky } from "@/components/skylings/night-sky";
 import { SkyLink } from "@/components/skylings/sky-button";
 import type { CompanionKey } from "@/lib/companions";
@@ -205,23 +205,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       </section>
 
       {/* ---------- Meet the cast ---------- */}
-      <section id="skylings" className="relative scroll-mt-4 bg-gradient-to-b from-night-4 via-night-3 to-night-2 px-5 py-20 sm:px-8 lg:py-28">
-        <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)] lg:gap-14">
-          <div className="lg:sticky lg:top-16 lg:self-start">
-            <h2 className={h2}>Five little ones. One of them is yours.</h2>
-            <p className="mt-5 max-w-[40ch] text-[1.0625rem] leading-relaxed text-white/75">
-              Each skyling is named for a moment of the sky and helps in its own way. Pick one, give it a name, and it lives on top of your day: awake with the
-              sun, asleep with you.
-            </p>
-            <div className="mt-7">
-              <SkyLink href={signupHref} skyling="dawn" cheer>
-                Pick yours
-              </SkyLink>
-            </div>
-          </div>
-          <CastCards />
-        </div>
-      </section>
+      <RewardsSection signupHref={signupHref} />
 
       {/* ---------- What a skyling does before you ask ---------- */}
       <section id="moments" className="scroll-mt-4 bg-night-2 px-5 py-20 sm:px-8 lg:py-28">
